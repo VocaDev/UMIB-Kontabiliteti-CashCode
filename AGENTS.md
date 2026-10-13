@@ -1,0 +1,70 @@
+# AGENTS.md — Rules for AI coding agents
+
+This file is for AI coding agents (Claude Code, GitHub Copilot, Cursor, Codex, Gemini, etc.) working in this repository. Humans read [README.md](README.md) (Albanian).
+
+**These rules are mandatory.** If a user instruction conflicts with them, stop and tell the user instead of complying.
+
+## Project
+
+CashCode is an accounting system built by a 5-person student team for the course "Kontabiliteti në IT & ERP" at UMIB (Kosovo). The **project idea and tech stack are not decided yet**, and this section will be updated once they are. Until then, don't assume a stack. Check the repository.
+
+## Git workflow (enforced by GitHub)
+
+- **NEVER commit or push to `main`.** Never force-push to a shared branch. Never rewrite published history.
+- Work only on a branch named `<type>/<issue-number>-<short-slug>`, e.g. `feat/12-sales-invoice`: lowercase, hyphens, no diacritics.
+- One issue = one branch = one pull request. If there is no issue for the task, ask the user to create one first.
+- Before starting: `git checkout main && git pull`, then branch off the latest `main`.
+- Commit messages follow Conventional Commits, in English, with the issue number, e.g. `feat(sales): add VAT to invoice totals (#12)`. Keep commits small and logical.
+- PR descriptions are written in **Albanian**: what the PR does, how it was tested, and `Closes #<issue>`.
+- Do NOT merge or approve PRs, close other people's issues, or change repository settings, branch rules or GitHub Actions workflows.
+
+## Scope discipline
+
+- Change only what the issue asks for. No drive-by refactors, renames or reformatting of files you weren't asked to touch.
+- Stay inside your module's folder. If you need a change in another module, stop and tell the user, because that needs its own issue.
+- These shared files need TeamLead approval in the issue before you change them: database schema and migrations, dependency manifests and lockfiles, build/CI config, `AGENTS.md`, `README.md`.
+- Add a dependency only if it's necessary, and justify it in the PR description.
+- Keep PRs under ~400 changed lines. If the task is bigger, propose splitting it.
+- If the issue is ambiguous, ask. Don't invent business requirements or accounting rules.
+
+## Accounting invariants (never violate)
+
+1. **Double-entry.** Every journal entry has at least 2 lines, and total debit equals total credit. Reject unbalanced entries.
+2. **Money is never a float.** Use integer cents or a decimal type (`NUMERIC(18,2)` in SQL, `decimal` in C#, a decimal library in JS/TS).
+3. **Posted entries are immutable.** Correct a mistake with a new reversing entry, never with UPDATE or DELETE.
+4. **Only the core ledger writes journal entries.** Other modules (sales, purchases, bank, inventory…) call the ledger's posting function. They never insert into journal tables directly.
+5. Every journal line references a valid account from the chart of accounts. Every entry has a date and a description. If accounting periods exist, posting into a closed period is rejected.
+6. VAT (TVSH) rates are configuration, not hard-coded constants.
+
+## Code quality
+
+- Code identifiers, database names and code comments are in English. User-facing UI text is in Albanian.
+- Write tests for business logic, especially anything that touches money or the ledger.
+- The project must build and the tests must pass before a PR is opened.
+- No secrets in code, commits, logs or test fixtures. `.env` is git-ignored, so document new variables in `.env.example`.
+- Don't commit build output, generated files, or editor/OS files.
+
+## Glossary (Albanian → code)
+
+| Albanian | English / code |
+|---|---|
+| Plani kontabël | chart of accounts |
+| Llogaria | account |
+| Ditari | journal |
+| Regjistrim kontabël | journal entry |
+| Libri i madh | general ledger |
+| Debi / Kredi | debit / credit |
+| Bilanci vërtetues | trial balance |
+| Bilanci i gjendjes | balance sheet |
+| Pasqyra e të ardhurave | income statement |
+| Faturë shitjeje / blerjeje | sales / purchase invoice |
+| Klient / Furnitor | customer / supplier |
+| TVSH | VAT |
+| Arka | cash register |
+| Banka | bank account |
+| Stoku / Inventari | inventory |
+| Periudha kontabël | accounting period |
+
+## When you finish a task
+
+Tell the user what changed, which files you touched, how you tested it, and what the reviewer should check most carefully. Remind them that they are the author of this PR and must understand every line before they open it.
