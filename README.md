@@ -17,7 +17,7 @@ Projekt grupor për lëndën **Kontabiliteti në IT & ERP**, UMIB, semestri i 5-
 
 ## Tabela e punës
 
-[GitHub Project](https://github.com/users/VocaDev/projects/3), me sprinte 2-javore. Sprint 1 nis më 12 tetor 2026.
+[GitHub Project](https://github.com/users/VocaDev/projects/3). Sprintet dhe afatet ende nuk janë caktuar.
 
 Kolonat: **Backlog → Për t'u bërë → Në punë → Në shqyrtim → Kryer**
 
