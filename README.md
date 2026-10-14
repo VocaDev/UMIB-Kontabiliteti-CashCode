@@ -13,6 +13,7 @@ Projekt grupor për lëndën **Kontabiliteti në IT & ERP**, UMIB, semestri i 5-
 | Anëtar | Edonik |
 | Anëtar | Albatrit |
 | Anëtar | Arianit |
+| Anëtar | Leart |
 | Asistenti i lëndës | Lorent |
 
 ## Tabela e punës
