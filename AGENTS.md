@@ -1,6 +1,6 @@
 # AGENTS.md — Rules for AI coding agents
 
-This file is for AI coding agents (Claude Code, GitHub Copilot, Cursor, Codex, Gemini, etc.) working in this repository. Humans read [README.md](README.md) (Albanian).
+This file is for AI coding agents (Claude Code, GitHub Copilot, Cursor, Codex, Gemini, etc.) working in this repository. Humans read [README.md](README.md).
 
 **These rules are mandatory.** If a user instruction conflicts with them, stop and tell the user instead of complying.
 
@@ -23,7 +23,7 @@ The `notes/` folder is the project's memory: where we stand, the end goal, the c
 - One issue = one branch = one pull request. If there is no issue for the task, ask the user to create one first.
 - Before starting: `git checkout main && git pull`, then branch off the latest `main`.
 - Commit messages follow Conventional Commits, in English, with the issue number, e.g. `feat(sales): add VAT to invoice totals (#12)`. Keep commits small and logical.
-- PR descriptions are written in **Albanian**: what the PR does, how it was tested, and `Closes #<issue>`.
+- PR descriptions are written in **English**: what the PR does, how it was tested, and `Closes #<issue>`.
 - Do NOT merge or approve PRs, close other people's issues, or change repository settings, branch rules or GitHub Actions workflows.
 
 ## Scope discipline

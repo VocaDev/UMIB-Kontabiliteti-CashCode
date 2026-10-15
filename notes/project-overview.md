@@ -50,7 +50,7 @@ Non-negotiables so far:
 
 ## Next steps
 
-1. Collect the 6 ideas, choose one, and write it down in `notes/project-idea.md`
+1. Collect the 6 ideas (each person writes theirs in `ideas/`, as their issue says), choose one, and write the chosen idea up in `notes/project-idea.md`
 2. Ask the lecturer and Lorent what the system must do and how it's graded
 3. Decide the tech stack
 4. Split modules between people and plan the sprints
@@ -63,3 +63,4 @@ Append new decisions at the bottom. Never delete old ones.
 - **2026-10-15:** Everything on GitHub (issues, PRs, board) is written in English.
 - **2026-10-15:** Each member has their own idea sub-issue under #3.
 - **2026-10-15:** `notes/` is the project's memory for humans and AI agents.
+- **2026-10-15:** Personal ideas go in `ideas/`; only the chosen idea goes in `notes/`. PR descriptions are in English.
