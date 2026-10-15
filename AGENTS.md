@@ -46,7 +46,7 @@ The `notes/` folder is the project's memory: where we stand, the end goal, the c
 
 ## Code quality
 
-- Code identifiers, database names and code comments are in English. User-facing UI text is in Albanian.
+- Code identifiers, database names and code comments are in English. The UI has a language switch (Albanian and English). Every user-facing string goes through translation files, never hard-coded in components.
 - Write tests for business logic, especially anything that touches money or the ledger.
 - The project must build and the tests must pass before a PR is opened.
 - No secrets in code, commits, logs or test fixtures. `.env` is git-ignored, so document new variables in `.env.example`.
