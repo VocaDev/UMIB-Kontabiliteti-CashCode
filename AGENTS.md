@@ -8,6 +8,14 @@ This file is for AI coding agents (Claude Code, GitHub Copilot, Cursor, Codex, G
 
 CashCode is an accounting system built by a 5-person student team for the course "Kontabiliteti në IT & ERP" at UMIB (Kosovo). The **project idea and tech stack are not decided yet**, and this section will be updated once they are. Until then, don't assume a stack. Check the repository.
 
+## Project notes — read first
+
+The `notes/` folder is the project's memory: where we stand, the end goal, the chosen idea, and all decisions.
+
+- **Before any task**, read `notes/project-overview.md` and any other note relevant to the task.
+- **If your work changes the status or makes a decision**, update the relevant note in the same PR. Append to the decision log and never delete old entries.
+- If a note contradicts the code or the issue, stop and tell the user.
+
 ## Git workflow (enforced by GitHub)
 
 - **NEVER commit or push to `main`.** Never force-push to a shared branch. Never rewrite published history.
