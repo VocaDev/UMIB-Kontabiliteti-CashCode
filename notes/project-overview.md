@@ -66,3 +66,4 @@ Append new decisions at the bottom. Never delete old ones.
 - **2026-10-15:** Personal ideas go in `ideas/`; only the chosen idea goes in `notes/`. PR descriptions are in English.
 - **2026-10-15:** Everything in the repo is in English (README, docs, code, issues, PRs).
 - **2026-10-15:** The app UI has a language switch: Albanian (default) and English.
+- **2026-10-15:** Board automation: a PR with `Closes #N` moves the card to In Review; merging moves it to Done.

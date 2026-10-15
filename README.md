@@ -45,4 +45,4 @@ git checkout -b feat/12-sales-invoice
 git push -u origin feat/12-sales-invoice
 ```
 
-Then open the PR on GitHub and move the card to "In Review".
+Then open the PR on GitHub with `Closes #<issue>` in the description. The card moves to "In Review" by itself, and to "Done" when the PR is merged.
