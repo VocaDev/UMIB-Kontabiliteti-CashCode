@@ -64,3 +64,4 @@ Append new decisions at the bottom. Never delete old ones.
 - **2026-10-15:** Each member has their own idea sub-issue under #3.
 - **2026-10-15:** `notes/` is the project's memory for humans and AI agents.
 - **2026-10-15:** Personal ideas go in `ideas/`; only the chosen idea goes in `notes/`. PR descriptions are in English.
+- **2026-10-15:** Everything in the repo is in English (README, docs, code, issues, PRs).

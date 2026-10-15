@@ -1,48 +1,48 @@
-# CashCode — Sistemi i Kontabilitetit
+# CashCode — Accounting System
 
-Projekt grupor për lëndën **Kontabiliteti në IT & ERP**, UMIB, semestri i 5-të (2026/27).
+Group project for the course **Accounting in IT & ERP** (*Kontabiliteti në IT & ERP*), UMIB, Semester 5 (2026/27).
 
-> **Ideja e projektit dhe teknologjia:** vendosen në Sprint 1.
+> **Project idea and tech stack:** not decided yet. See [`notes/project-overview.md`](notes/project-overview.md) for where we stand.
 
-## Ekipi
+## Team
 
-| Roli | Emri |
+| Role | Name |
 |---|---|
 | TeamLead | Gentian Voca ([@VocaDev](https://github.com/VocaDev)) |
-| Anëtar | Albert |
-| Anëtar | Edonik |
-| Anëtar | Albatrit |
-| Anëtar | Arianit |
-| Anëtar | Leart |
-| Asistenti i lëndës | Lorent |
+| Member | Albert |
+| Member | Edonik |
+| Member | Albatrit |
+| Member | Arianit |
+| Member | Leart |
+| Course assistant | Lorent |
 
-## Tabela e punës
+## Board
 
-[GitHub Project](https://github.com/users/VocaDev/projects/3). Sprintet dhe afatet ende nuk janë caktuar.
+[GitHub Project](https://github.com/users/VocaDev/projects/3). Sprints and deadlines are not decided yet.
 
-Kolonat: **Backlog → Për t'u bërë → Në punë → Në shqyrtim → Kryer**
+Columns: **Backlog → Todo → In Progress → In Review → Done**
 
-## Rregullat
+## Rules
 
-1. **Asnjë push në `main`.** Çdo ndryshim hyn vetëm me Pull Request (PR).
-2. **Çdo PR e shqyrton dhe e bashkon TeamLead-i.**
-3. **Asnjë punë pa issue.** Një issue = një degë = një PR, me `Closes #12` në përshkrimin e PR-së.
-4. **Emri i degës:** `feat/12-fatura-e-shitjes`, `fix/31-tvsh` (me shkronja të vogla, pa ë/ç).
-5. **Commit-et shkruhen anglisht:** `feat(sales): add VAT to invoice (#12)`.
-6. **Kodi shkruhet anglisht, ndërfaqja shqip.**
-7. **Mos e prek modulin e tjetrit** pa folur me të.
-8. **`.env` dhe sekretet nuk hyjnë kurrë në repo.**
-9. **AI lejohet, por autori je ti.** Duhet ta kuptosh çdo rresht, sepse Lorenti mund të pyesë. Agjenti yt duhet ta ndjekë [AGENTS.md](AGENTS.md). Nëse nuk e lexon vetë (p.sh. Claude Code), thuaji: "lexo AGENTS.md".
-10. **Vendimet shkruhen në issue**, jo vetëm në grup.
+1. **No pushes to `main`.** Every change goes in through a Pull Request (PR).
+2. **The TeamLead reviews and merges every PR.**
+3. **No work without an issue.** One issue = one branch = one PR, with `Closes #12` in the PR description.
+4. **Branch names:** `feat/12-sales-invoice`, `fix/31-vat-rounding` (lowercase, no special characters).
+5. **Commit messages:** `feat(sales): add VAT to invoice (#12)`.
+6. **Everything on GitHub is in English:** code, commits, issues, PRs and docs.
+7. **Don't touch someone else's module** without talking to them first.
+8. **`.env` files and secrets never go into the repo.**
+9. **AI is allowed, but you are the author.** You must understand every line, because Lorent can ask about any of it. Your agent must follow [AGENTS.md](AGENTS.md). If it doesn't read it by itself (e.g. Claude Code), tell it: "read AGENTS.md".
+10. **Decisions are written in issues** or in `notes/`, not only in the group chat.
 
-## Hapat e punës
+## Workflow
 
 ```bash
 git checkout main
 git pull
-git checkout -b feat/12-fatura-e-shitjes
-# punon dhe bën commit
-git push -u origin feat/12-fatura-e-shitjes
+git checkout -b feat/12-sales-invoice
+# work and commit
+git push -u origin feat/12-sales-invoice
 ```
 
-Pastaj hap PR-në në GitHub dhe kaloje kartën në "Në shqyrtim".
+Then open the PR on GitHub and move the card to "In Review".
