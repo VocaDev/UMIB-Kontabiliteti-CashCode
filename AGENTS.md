@@ -6,14 +6,14 @@ This file is for AI coding agents (Claude Code, GitHub Copilot, Cursor, Codex, G
 
 ## Project
 
-CashCode is an accounting system built by a 5-person student team for the course "Kontabiliteti në IT & ERP" at UMIB (Kosovo). The **project idea and tech stack are not decided yet**, and this section will be updated once they are. Until then, don't assume a stack. Check the repository.
+CashCode is an accounting system built by a 6-person student team for the course "Kontabiliteti në IT & ERP" at UMIB (Kosovo). The **project idea and tech stack are not decided yet**, and this section will be updated once they are. Until then, don't assume a stack. Check the repository.
 
 ## Project notes — read first
 
 The `notes/` folder is the project's memory: where we stand, the end goal, the chosen idea, and all decisions.
 
 - **Before any task**, read `notes/project-overview.md` and any other note relevant to the task.
-- **If your work changes the status or makes a decision**, update the relevant note in the same PR. Append to the decision log and never delete old entries.
+- **Only edit `notes/` when your issue asks for it.** The TeamLead keeps `notes/project-overview.md` up to date, so parallel PRs don't collide on the same file. If your work changes the status or a decision, say so in the PR description instead. When you do edit a note, append to the decision log and never delete old entries.
 - If a note contradicts the code or the issue, stop and tell the user.
 
 ## Git workflow (enforced by GitHub)
@@ -48,7 +48,7 @@ The `notes/` folder is the project's memory: where we stand, the end goal, the c
 
 - Code identifiers, database names and code comments are in English. The UI has a language switch (Albanian and English), with Albanian as the default. Every user-facing string goes through translation files, never hard-coded in components.
 - Write tests for business logic, especially anything that touches money or the ledger.
-- The project must build and the tests must pass before a PR is opened.
+- Once there is code, the project must build and the tests must pass before a PR is opened.
 - No secrets in code, commits, logs or test fixtures. `.env` is git-ignored, so document new variables in `.env.example`.
 - Don't commit build output, generated files, or editor/OS files.
 

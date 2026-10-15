@@ -6,15 +6,15 @@ Group project for the course **Accounting in IT & ERP** (*Kontabiliteti në IT &
 
 ## Team
 
-| Role | Name |
-|---|---|
-| TeamLead | Gentian Voca ([@VocaDev](https://github.com/VocaDev)) |
-| Member | Albert |
-| Member | Edonik |
-| Member | Albatrit |
-| Member | Arianit |
-| Member | Leart |
-| Course assistant | Lorent |
+| Role | Name | GitHub |
+|---|---|---|
+| TeamLead | Gentian Voca | @VocaDev |
+| Member | Alberti | @41berti |
+| Member | Edoniki | @ed0n1k |
+| Member | Albatriti | @Albatriti |
+| Member | Arianiti | @Arianitxhafa |
+| Member | Learti | @Le4rt |
+| Course assistant | Lorent Sinani | @lorentsinani |
 
 ## Board
 

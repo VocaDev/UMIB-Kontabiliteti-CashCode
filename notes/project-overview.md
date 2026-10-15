@@ -35,7 +35,7 @@ Non-negotiables so far:
 
 **Done**
 - Private repo created, `main` protected (PRs only, TeamLead approves)
-- Team rules in `README.md`, agent rules in `AGENTS.md`
+- Team rules in `README.md`, agent rules in `AGENTS.md`, secrets ignored via `.gitignore`
 - GitHub Project board: Backlog → Todo → In Progress → In Review → Done
 
 **In progress**
