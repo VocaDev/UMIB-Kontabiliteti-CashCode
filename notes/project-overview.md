@@ -39,14 +39,14 @@ Non-negotiables so far:
 - GitHub Project board: Backlog → Todo → In Progress → In Review → Done
 
 **In progress**
-- #3: everyone sets up the repo locally and writes an idea (#4–#9, one per person, in `ideas/`)
+- #3: everyone sets up the repo locally and writes an idea (#4–#9, one per person, in `ideas/`). **Deadline: Monday 19 Oct 2026, 18:00.**
 
 **Not decided yet**
 - The project idea
 - Tech stack
 - Module split (who builds what)
 - Sprint length and dates
-- Deadline and grading criteria (to ask Lorent)
+- Project deadline and grading criteria (to ask Lorent)
 
 ## Next steps
 
@@ -67,3 +67,4 @@ Append new decisions at the bottom. Never delete old ones.
 - **2026-10-15:** Everything in the repo is in English (README, docs, code, issues, PRs).
 - **2026-10-15:** The app UI has a language switch: Albanian (default) and English.
 - **2026-10-15:** Board automation: a PR with `Closes #N` moves the card to In Review; merging moves it to Done.
+- **2026-10-16:** Every task gets a deadline (issue body + board "Deadline" field). Idea tasks #3–#9 are due Monday 19 Oct, 18:00.

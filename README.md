@@ -18,7 +18,7 @@ Group project for the course **Accounting in IT & ERP** (*Kontabiliteti në IT &
 
 ## Board
 
-[GitHub Project](https://github.com/users/VocaDev/projects/3). Sprints and deadlines are not decided yet.
+[GitHub Project](https://github.com/users/VocaDev/projects/3). Sprints are not decided yet. Every task has a deadline, written at the top of the issue and in the board's "Deadline" field.
 
 Columns: **Backlog → Todo → In Progress → In Review → Done**
 
