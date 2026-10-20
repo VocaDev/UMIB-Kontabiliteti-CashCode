@@ -161,3 +161,17 @@ Drafts never touch balances. The real system must work the same way.
 - [Audit trail](https://dribbble.com/shots/23535162)
 
 **Research:** NN/g on [data tables](https://www.nngroup.com/articles/data-tables/), [confirmation dialogs](https://www.nngroup.com/articles/confirmation-dialog/) and [dark mode](https://www.nngroup.com/articles/dark-mode/), plus `design/ux-research.md`.
+
+## Premium restyle (20 Oct 2026)
+
+The theme stays (logo colours, IBM Plex Sans, navy primary, gold only for the brand and sealed periods). What changed is how it feels, using Mercury's product UI as the reference for a calm, premium finance tool:
+
+- **No coloured left-border stripes anywhere.** Notices are soft tinted surfaces; the active menu item is a soft white shape; selected rows are a soft fill.
+- **Shapes:** rounded buttons (one navy primary, the rest soft grey), 8 px inputs and filters, 12 px cards and panels, no outer box around tables.
+- **Numbers:** key figures are big with smaller cents (`2 316,⁴⁰ €`); final totals get the accountant's double underline.
+- **Partners get an avatar** (tinted circle with initials) wherever a client, supplier or buyer is listed. Accounts don't.
+- **Accountant tables:** hairlines only, taller rows, the journal grouped by week.
+- **Owner (CEO) view:** lists are shown as cards (name, date and status on two lines, the amount on the right).
+- **Charts** use the navy brand colour instead of black and grey.
+
+Light and dark both work; no JavaScript errors; fits a 390 px phone.
