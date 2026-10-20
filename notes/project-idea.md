@@ -1,7 +1,7 @@
 # The Project Idea
 
 > **Status:** chosen on 2026-10-20. Built from the ideas in `ideas/` (Genti, Alberti, Arianiti, Albatriti).
-> **Product name:** not decided yet, the team votes on it (see [Product name](#product-name)). "CashCode" is the team name.
+> **Product name:** **Kontix**, proposed by the TeamLead on 2026-10-20; the team confirms it (see [Product name](#product-name)). "CashCode" is the team name.
 
 ## In one sentence
 
@@ -77,15 +77,15 @@ The same as in `AGENTS.md`: double-entry (debit = credit), money is never a floa
 
 ## Product name
 
-The team votes. Candidates so far:
+**Kontix** (proposed by the TeamLead on 2026-10-20; the team confirms it).
 
-| Name | Meaning | Why |
-|---|---|---|
-| **Vula** | "the stamp / seal" | Accountants stamp documents; the books are sealed and tamper-evident |
-| **Pasqyra** | "the mirror" | *Pasqyrat financiare* = the financial statements; the system mirrors the true books |
-| **Libri** | "the book" | *Mbaj librat* = keeping the books |
+- **Konto** is the accounting word for "account" (*konto 4400*, *plani kontabël*, *kontabiliteti*). Every accountant in Kosovo uses it daily, and it means the same in German and Italian.
+- **-ix** is the ending of modern software brands. It turns a plain word into a product name.
+- Together: *the modern system for your accounts*. A trusted accounting word with a modern tech finish.
 
-Anyone can add a candidate before the vote.
+Why it works: two syllables, easy to say in Albanian, English and German, sounds like a real ERP, and doesn't clash with the systems accountants in Kosovo already use. The earlier candidates (Vula, Pasqyra, Libri) are dropped.
+
+> **Pitch line:** *Kontix: from "konto", the heart of every set of books, built as a modern system for accountants who manage many companies.*
 
 ## Open questions for the lecturer and the assistant
 

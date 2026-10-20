@@ -6,7 +6,7 @@ This file is for AI coding agents (Claude Code, GitHub Copilot, Cursor, Codex, G
 
 ## Project
 
-CashCode is an accounting system built by a 6-person student team for the course "Kontabiliteti në IT & ERP" at UMIB (Kosovo). The **project idea is chosen**: read `notes/project-idea.md` (scope in three tiers; build tier 1 first). The **tech stack and product name are not decided yet**, and this section will be updated once they are. Until then, don't assume a stack. Check the repository.
+CashCode is an accounting system built by a 6-person student team for the course "Kontabiliteti në IT & ERP" at UMIB (Kosovo). The **project idea is chosen**: read `notes/project-idea.md` (scope in three tiers; build tier 1 first). The **product name is Kontix** (proposed, see `notes/project-idea.md`). The **tech stack is not decided yet**, and this section will be updated once it is. Until then, don't assume a stack. Check the repository.
 
 ## Project notes — read first
 

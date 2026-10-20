@@ -41,10 +41,10 @@ Non-negotiables so far:
 
 **In progress**
 - #3: idea tasks are done. All six idea cards (#4–#9) were closed on 20 Oct 2026.
-- Product name: the team votes (candidates in `notes/project-idea.md`)
+- Product name: **Kontix** proposed on 20 Oct, waiting for the team to confirm
 
 **Not decided yet**
-- Product name
+- Product name (Kontix proposed, team confirms)
 - Tech stack
 - Module split (who builds what)
 - Sprint length and dates
@@ -52,7 +52,7 @@ Non-negotiables so far:
 
 ## Next steps
 
-1. Vote on the product name
+1. Confirm the product name (Kontix)
 2. Ask the lecturer and Lorent what the system must do and how it's graded
 3. Decide the tech stack
 4. Split modules between people and plan the sprints
@@ -72,3 +72,4 @@ Append new decisions at the bottom. Never delete old ones.
 - **2026-10-16:** Every task gets a deadline (issue body + board "Deadline" field). Idea tasks #3–#9 are due Monday 19 Oct, 18:00.
 - **2026-10-20:** Idea chosen: an accounting system for accountants who manage many companies (also single-company mode), built from the ideas of Genti, Alberti, Arianiti and Albatriti. Scope in three tiers, see `notes/project-idea.md`. "CashCode" stays the team name; the product name is decided by team vote.
 - **2026-10-20:** Idea tasks #3–#9 closed as done (Edoniki and Learti presented their ideas together).
+- **2026-10-20:** Product name **Kontix** proposed by the TeamLead (*konto* + *-ix*); earlier candidates dropped. The team confirms it.
