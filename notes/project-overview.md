@@ -43,7 +43,7 @@ Non-negotiables so far:
 - #3: idea tasks are done. All six idea cards (#4–#9) were closed on 20 Oct 2026.
 - Product name: **Kontix** proposed on 20 Oct, waiting for the team to confirm
 - UI prototype and theme: a clickable prototype of every tier 1 page in `design/index.html`, live at https://vocadev.github.io/UMIB-Kontabiliteti-CashCode/ (still in development)
-- #27: UI/UX review. Everyone proposes changes in their own copy under `design/proposals/{name}/` (sub-issues #28–#33), due Monday 26 Oct, 18:00
+- #27: UI/UX review. Everyone proposes changes in their own copy under `design/proposals/{name}/` (sub-issues #28–#33), due Sunday 25 Oct, 16:00. A week of research and thinking, not a one-hour task
 
 **Not decided yet**
 - Product name (Kontix proposed, team confirms)
@@ -55,7 +55,7 @@ Non-negotiables so far:
 ## Next steps
 
 1. Confirm the product name (Kontix)
-2. Finish the UI/UX review (#27, due 26 Oct) and merge the best ideas into `design/index.html`
+2. Finish the UI/UX review (#27, due Sunday 25 Oct, 16:00) and merge the best ideas into `design/index.html`
 3. Ask the lecturer and Lorent what the system must do and how it's graded
 4. Decide the tech stack
 5. Split modules between people and plan the sprints
@@ -79,3 +79,4 @@ Append new decisions at the bottom. Never delete old ones.
 - **2026-10-20:** UI prototype added in `design/` (all tier 1 pages, three user modes) with the UX research behind it. It is published to GitHub Pages on every change to `design/` on `main`. Theme still in development.
 - **2026-10-20:** UI/UX review of the prototype (#27): every member proposes changes in their own copy under `design/proposals/{name}/` with a `notes.md`, one focus area each (#28–#33), due 26 Oct, 18:00. The TeamLead merges the best ideas into `design/index.html`.
 - **2026-10-20:** Change to #27: no focus areas this week. Everyone reviews every page and feature of the whole prototype and gives improvement ideas for every detail. The work is not split yet.
+- **2026-10-20:** #27 deadline moved to Sunday 25 Oct, 16:00. The review is a week-long task: research other systems and think through every detail. Members move their own card to In Progress when they start (the board does not do it automatically).
