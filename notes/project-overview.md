@@ -43,6 +43,7 @@ Non-negotiables so far:
 - #3: idea tasks are done. All six idea cards (#4–#9) were closed on 20 Oct 2026.
 - Product name: **Kontix** proposed on 20 Oct, waiting for the team to confirm
 - UI prototype and theme: a clickable prototype of every tier 1 page in `design/index.html`, live at https://vocadev.github.io/UMIB-Kontabiliteti-CashCode/ (still in development)
+- #27: UI/UX review. Everyone proposes changes in their own copy under `design/proposals/{name}/` (sub-issues #28–#33), due Monday 26 Oct, 18:00
 
 **Not decided yet**
 - Product name (Kontix proposed, team confirms)
@@ -54,9 +55,10 @@ Non-negotiables so far:
 ## Next steps
 
 1. Confirm the product name (Kontix)
-2. Ask the lecturer and Lorent what the system must do and how it's graded
-3. Decide the tech stack
-4. Split modules between people and plan the sprints
+2. Finish the UI/UX review (#27, due 26 Oct) and merge the best ideas into `design/index.html`
+3. Ask the lecturer and Lorent what the system must do and how it's graded
+4. Decide the tech stack
+5. Split modules between people and plan the sprints
 
 ## Decision log
 
@@ -75,3 +77,4 @@ Append new decisions at the bottom. Never delete old ones.
 - **2026-10-20:** Idea tasks #3–#9 closed as done (Edoniki and Learti presented their ideas together).
 - **2026-10-20:** Product name **Kontix** proposed by the TeamLead (*konto* + *-ix*); earlier candidates dropped. The team confirms it.
 - **2026-10-20:** UI prototype added in `design/` (all tier 1 pages, three user modes) with the UX research behind it. It is published to GitHub Pages on every change to `design/` on `main`. Theme still in development.
+- **2026-10-20:** UI/UX review of the prototype (#27): every member proposes changes in their own copy under `design/proposals/{name}/` with a `notes.md`, one focus area each (#28–#33), due 26 Oct, 18:00. The TeamLead merges the best ideas into `design/index.html`.
