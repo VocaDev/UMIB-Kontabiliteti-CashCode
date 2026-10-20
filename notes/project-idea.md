@@ -73,7 +73,34 @@ The same as in `AGENTS.md`: double-entry (debit = credit), money is never a floa
 
 ## Tech stack
 
-**Not decided yet.** The proposal on the table (from `ideas/Idea-Per-Projekt-Genti.md`) is Next.js + TypeScript, Supabase (PostgreSQL) and a small Python (FastAPI) service for AI and import. The team decides before coding starts.
+**Decided on 2026-10-20.**
+
+| Part | Choice | Why |
+|---|---|---|
+| UI and server | **Next.js + TypeScript** | One language for screens and server logic; fast UI; huge ecosystem |
+| Database, auth, files | **Supabase (PostgreSQL)** | Transactions, constraints and exact decimals are what accounting needs. Odoo runs on PostgreSQL too. Supabase is plain PostgreSQL, so we can move to any PostgreSQL host later without rewriting code |
+| AI and import | **Python (FastAPI)**, small service | Best tools for AI and messy Excel/CSV. It only returns drafts and never writes to the ledger |
+| App type | Web app, installable as a PWA | Works on any laptop or phone |
+
+### Architecture rules
+
+1. **Accounting logic lives on the server.** The browser never reads or writes ledger tables directly.
+2. **Posting is one transaction.** Check debit = credit, write the lines, update the hash chain and the balances: all or nothing.
+3. **Multi-tenant from day one.** Every business table has a `company_id`, protected by PostgreSQL Row Level Security. Adding this later is very painful, so it is in the first sprint.
+4. **Precomputed balances.** A balance per account per period, updated on posting. Reports read these instead of summing every line. Sealed periods never change, so their totals can be cached forever (this also makes the time machine cheap).
+5. **Background jobs** for imports, AI drafts, PDF exports and bank matching.
+6. **Money is never a float** (`NUMERIC(18,2)` in the database, a decimal library in TypeScript).
+
+### How it scales (10,000 users, thousands of companies)
+
+Accountants mostly read; they don't write thousands of rows per second. As an estimate, 5,000 companies with about 5,000 journal lines a year each is 25 million lines a year, which one well-indexed PostgreSQL server handles comfortably. To grow further:
+
+- The Next.js server is stateless, so we run more copies behind a load balancer.
+- Connection pooling, then read replicas so heavy reports don't slow down posting.
+- The hash chain is per company, so one firm's postings never wait for another's.
+- If needed, big tables (journal lines) are partitioned by year.
+- Backups with point-in-time restore.
+- If we outgrow Supabase, the same PostgreSQL database moves to a bigger managed server. The code doesn't change.
 
 ## Product name
 
@@ -91,5 +118,5 @@ Why it works: two syllables, easy to say in Albanian, English and German, sounds
 
 1. Which modules are the minimum for the project to be complete?
 2. Which reports and VAT books must match the official ATK format exactly?
-3. Is there a required tech stack?
+3. Is our tech stack fine, or is a specific one required?
 4. How is the project graded, and what is the final deadline?
