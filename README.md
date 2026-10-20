@@ -2,7 +2,7 @@
 
 Group project for the course **Accounting in IT & ERP** (*Kontabiliteti në IT & ERP*), UMIB, Semester 5 (2026/27).
 
-> **Project idea:** an accounting system for accountants who manage many companies, see [`notes/project-idea.md`](notes/project-idea.md). **Tech stack and product name:** not decided yet. See [`notes/project-overview.md`](notes/project-overview.md) for where we stand.
+> **Project idea:** an accounting system for accountants who manage many companies, see [`notes/project-idea.md`](notes/project-idea.md). **Product name:** Kontix (proposed, the team confirms). **Tech stack:** not decided yet. See [`notes/project-overview.md`](notes/project-overview.md) for where we stand.
 
 ## Team
 
