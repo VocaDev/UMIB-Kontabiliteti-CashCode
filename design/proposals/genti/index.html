@@ -1,0 +1,899 @@
+<!doctype html>
+<html lang="sq" data-theme="light">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Kontix · propozimi i Gentit (prototip në zhvillim)</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+/* =====================================================================
+   Kontix design tokens. Light is the default, dark is optional.
+   Colour carries meaning only: red = problem, amber = soon, green = money in / matched.
+   Gold = brand: logo, active nav marker, sealed periods. Nothing else.
+   ===================================================================== */
+:root{
+  --bg:#FFFFFF; --side:#F6F6F7; --head:#F7F7F8; --hover:#F2F2F4; --sel:#EAEAED; --field:#FFFFFF;
+  --rule:#DCDDE1; --rule-2:#C4C6CC; --input:#8E9199;
+  --ink:#111214; --ink-2:#43464D; --ink-3:#62656C;
+  --primary:#111214; --primary-ink:#FFFFFF; --link:#1F3A70;
+  --bad:#B42318; --bad-bg:#FDF1F0; --warn:#8A5300; --warn-bg:#FDF5E7; --ok:#1E6B44; --ok-bg:#EEF7F2;
+  --gold:#B8891C; --gold-ink:#7A5A10; --focus:#7A5A10;
+  --r:4px; --r-lg:6px; --row:36px;
+  --sans:"IBM Plex Sans",system-ui,sans-serif;
+  color-scheme:light;
+}
+[data-density="compact"]{--row:32px}
+[data-theme="dark"]{
+  --bg:#111214; --side:#0B0C0D; --head:#16171A; --hover:#1B1C20; --sel:#24262B; --field:#16171A;
+  --rule:#2E3035; --rule-2:#41444A; --input:#6E7179;
+  --ink:#E9EAEC; --ink-2:#B9BBC0; --ink-3:#9295A0;
+  --primary:#E9EAEC; --primary-ink:#111214; --link:#A9BEE6;
+  --bad:#F28B80; --bad-bg:#2A1715; --warn:#E5B062; --warn-bg:#2A2111; --ok:#6CCB98; --ok-bg:#12261B;
+  --gold-ink:#E2B13C; --focus:#E2B13C;
+  color-scheme:dark;
+}
+*{box-sizing:border-box;margin:0}
+html,body{height:100%}
+body{font-family:var(--sans);background:var(--bg);color:var(--ink);font-size:13.5px;line-height:1.5;-webkit-font-smoothing:antialiased}
+.n{font-variant-numeric:tabular-nums}
+button,input,select,textarea{font:inherit;color:inherit}
+button{background:none;border:0;cursor:pointer;padding:0}
+a{color:inherit;text-decoration:none}
+:focus-visible{outline:2px solid var(--focus);outline-offset:1px;border-radius:3px}
+h1[tabindex="-1"]:focus{outline:none}
+[hidden]{display:none!important}
+.sr{position:absolute!important;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
+svg.i{width:16px;height:16px;flex:none;stroke:currentColor;fill:none;stroke-width:1.6;stroke-linecap:round;stroke-linejoin:round}
+
+/* ---------- shell: sidebar (pinned 232px, rail 52px, hover-open), top bar ---------- */
+.app{display:grid;grid-template-columns:232px minmax(0,1fr);min-height:100vh}
+.app.rail{grid-template-columns:52px minmax(0,1fr)}
+.side{background:var(--side);border-right:1px solid var(--rule);display:flex;flex-direction:column;position:sticky;top:0;height:100vh;width:232px;z-index:16;overflow:hidden}
+.app.rail .side{width:52px;transition:width .14s ease}
+.app.rail .side.peek{width:232px;box-shadow:0 12px 32px rgba(0,0,0,.16);border-right-color:var(--rule-2)}
+.brand{display:flex;align-items:center;gap:10px;height:48px;padding:0 15px;border-bottom:1px solid var(--rule);flex:none;white-space:nowrap}
+.brand svg{width:22px;height:22px;flex:none}
+.brand b{font-weight:600;font-size:15px}
+.pin{margin-left:auto;width:26px;height:26px;border-radius:var(--r);display:grid;place-items:center;color:var(--ink-3)}
+.pin:hover{background:var(--hover);color:var(--ink)}
+.pin[aria-pressed="true"] svg{fill:currentColor}
+.nav{padding:8px;display:flex;flex-direction:column;gap:1px;overflow-y:auto;overflow-x:hidden;flex:1}
+.nav .grp{font-size:11.5px;color:var(--ink-3);padding:12px 10px 4px;white-space:nowrap}
+.nav .grp:first-child{padding-top:4px}
+.nav a{position:relative;display:flex;align-items:center;gap:10px;height:32px;padding:0 10px;border-radius:var(--r);color:var(--ink-2);white-space:nowrap}
+.nav a:hover{background:var(--hover);color:var(--ink)}
+.nav a[aria-current]{background:var(--sel);color:var(--ink);font-weight:500}
+.nav a[aria-current]::before{content:"";position:absolute;left:-8px;top:8px;bottom:8px;width:2px;background:var(--gold)}
+.nav a .c{margin-left:auto;font-size:12px;color:var(--ink-3)}
+.nav a .c.bad{color:var(--bad);font-weight:500}
+.app.rail .side:not(.peek) .grp,.app.rail .side:not(.peek) .lbl,.app.rail .side:not(.peek) .c,.app.rail .side:not(.peek) .brand b,.app.rail .side:not(.peek) .pin,.app.rail .side:not(.peek) .me div{display:none}
+.app.rail .side:not(.peek) .nav a{justify-content:center;padding:0}
+.me{border-top:1px solid var(--rule);padding:10px 12px;display:flex;gap:10px;align-items:center;flex:none;white-space:nowrap}
+.av{width:28px;height:28px;border-radius:50%;background:var(--sel);color:var(--ink-2);display:grid;place-items:center;font-size:11px;font-weight:600;flex:none}
+.me b{display:block;font-weight:500;font-size:12.5px}
+.me span{color:var(--ink-3);font-size:12px}
+main{min-width:0;display:flex;flex-direction:column}
+.top{height:48px;display:flex;align-items:center;gap:10px;padding:0 20px;border-bottom:1px solid var(--rule);background:var(--bg);position:sticky;top:0;z-index:12}
+.menubtn{display:none;width:32px;height:32px;border:1px solid var(--rule-2);border-radius:var(--r);place-items:center}
+.ctx{display:flex;align-items:center;gap:8px;height:32px;padding:0 10px;border:1px solid var(--rule-2);border-radius:var(--r);font-weight:500;white-space:nowrap;max-width:360px}
+.ctx:hover{background:var(--hover)}
+.ctx .sub{color:var(--ink-3);font-weight:400;overflow:hidden;text-overflow:ellipsis}
+.ctx.company{border-left:3px solid var(--link)}
+.ctx .ro{font-size:11.5px;color:var(--ink-3);border:1px solid var(--rule-2);border-radius:3px;padding:0 4px;font-weight:500}
+.search{flex:1;max-width:400px;height:32px;display:flex;align-items:center;gap:8px;padding:0 10px;border:1px solid var(--rule-2);border-radius:var(--r);color:var(--ink-3);background:var(--field);white-space:nowrap;overflow:hidden}
+.search span{overflow:hidden;text-overflow:ellipsis}
+.search kbd{margin-left:auto}
+.tools{margin-left:auto;display:flex;align-items:center;gap:2px}
+.tool{height:32px;min-width:32px;padding:0 8px;border-radius:var(--r);color:var(--ink-2);display:inline-flex;align-items:center;gap:6px;white-space:nowrap}
+.tool:hover{background:var(--hover);color:var(--ink)}
+kbd{font-family:var(--sans);font-size:11.5px;color:var(--ink-3);border:1px solid var(--rule-2);border-bottom-width:2px;border-radius:3px;padding:0 4px;line-height:16px;background:var(--bg)}
+
+/* ---------- page ---------- */
+.page{padding:20px 28px 96px;max-width:1440px;width:100%}
+.ph{display:flex;align-items:flex-end;justify-content:space-between;gap:16px;margin-bottom:16px;min-height:52px}
+.crumb{font-size:12.5px;color:var(--ink-3);margin-bottom:2px}
+.crumb a{color:var(--ink-3)} .crumb a:hover{color:var(--ink);text-decoration:underline}
+h1{font-size:20px;font-weight:600;letter-spacing:-.01em;display:flex;align-items:center;gap:10px;flex-wrap:wrap}
+.lede{color:var(--ink-2);margin-top:2px;min-height:20px}
+.actions{display:flex;gap:8px;align-items:center;flex-wrap:wrap}
+.btn{height:32px;padding:0 12px;border-radius:var(--r);border:1px solid var(--rule-2);background:var(--bg);font-weight:500;white-space:nowrap;display:inline-flex;align-items:center;gap:6px}
+.btn:hover{background:var(--hover)}
+.btn.pri{background:var(--primary);color:var(--primary-ink);border-color:var(--primary)}
+.btn.pri:hover{opacity:.88}
+.btn.danger{color:var(--bad)}
+.btn[aria-disabled="true"],.btn:disabled{opacity:.45;cursor:not-allowed}
+.btn.sm{height:28px;padding:0 10px;font-size:12.5px}
+.btn kbd{border-color:currentColor;opacity:.6;background:transparent;color:inherit}
+.link{color:var(--link);font-weight:500;text-decoration:underline;text-decoration-color:color-mix(in srgb,var(--link) 35%,transparent);text-underline-offset:2px}
+.link:hover{text-decoration-color:currentColor}
+.h2{font-size:14px;font-weight:600;margin:0 0 8px;display:flex;align-items:baseline;justify-content:space-between;gap:12px}
+.h2 small{font-weight:400;color:var(--ink-3);font-size:12.5px}
+.sec{margin-top:24px}
+.mut{color:var(--ink-3)} .bad{color:var(--bad)} .warn{color:var(--warn)} .ok{color:var(--ok)}
+.reason{font-size:12.5px;color:var(--ink-3)}
+
+/* ---------- status ---------- */
+.st{display:inline-flex;align-items:center;gap:6px;white-space:nowrap;color:var(--ink-2)}
+.st::before{content:"";width:6px;height:6px;border-radius:50%;background:currentColor;opacity:.55}
+.st.bad{color:var(--bad)} .st.bad::before{opacity:1}
+.st.warn{color:var(--warn)} .st.warn::before{opacity:1}
+.st.ok{color:var(--ok)} .st.ok::before{opacity:1}
+.tag{display:inline-flex;align-items:center;gap:4px;height:20px;font-size:12px;font-weight:500;border:1px solid var(--rule-2);border-radius:var(--r);padding:0 6px;color:var(--ink-2);white-space:nowrap}
+.tag.ai{border-style:dashed}
+.tag.lock{border-color:var(--gold);color:var(--gold-ink)}
+.seal{display:inline-flex;align-items:center;gap:6px;color:var(--ink-2);white-space:nowrap}
+.seal svg{width:14px;height:14px;flex:none}
+.steps{display:flex;align-items:center;gap:0;font-size:12.5px;color:var(--ink-3)}
+.steps span{display:inline-flex;align-items:center;gap:6px}
+.steps span+span::before{content:"";width:20px;height:1px;background:var(--rule-2);margin:0 8px}
+.steps .dot{width:8px;height:8px;border-radius:50%;border:1.5px solid var(--rule-2)}
+.steps .done{color:var(--ink-2)} .steps .done .dot{background:var(--ink-3);border-color:var(--ink-3)}
+.steps .cur{color:var(--ink);font-weight:500} .steps .cur .dot{border-color:var(--ink);box-shadow:0 0 0 3px var(--sel)}
+
+/* ---------- strips ---------- */
+.strip{display:grid;grid-auto-flow:column;grid-auto-columns:1fr;border:1px solid var(--rule);border-radius:var(--r-lg);margin-bottom:20px}
+.strip>*{padding:10px 16px;border-right:1px solid var(--rule);min-width:0}
+.strip>*:last-child{border-right:0}
+.strip .k{font-size:12px;color:var(--ink-3)}
+.strip .v{font-size:18px;font-weight:600;font-variant-numeric:tabular-nums;letter-spacing:-.01em}
+.strip .s{font-size:12.5px;color:var(--ink-3)}
+.strip .bad .k,.strip .bad .s{color:var(--bad)}
+.strip button{text-align:left}
+.strip button:hover{background:var(--hover)}
+.eq{display:flex;align-items:center;gap:14px;flex-wrap:wrap;padding:10px 16px;border:1px solid var(--rule);border-radius:var(--r-lg);margin-bottom:16px;background:var(--head)}
+.eq b{font-variant-numeric:tabular-nums}
+.eq .op{color:var(--ink-3)}
+.eq .res{margin-left:auto;font-weight:600}
+
+/* ---------- toolbar / filters ---------- */
+.tb{display:flex;align-items:center;gap:6px;margin-bottom:10px;flex-wrap:wrap}
+.seg{display:inline-flex;border:1px solid var(--rule-2);border-radius:var(--r);overflow:hidden}
+.seg button{height:28px;padding:0 10px;color:var(--ink-2);border-right:1px solid var(--rule-2);white-space:nowrap}
+.seg button:last-child{border-right:0}
+.seg button[aria-pressed="true"]{background:var(--sel);color:var(--ink);font-weight:500}
+.seg .c{color:var(--ink-3);margin-left:5px}
+.tb .right{margin-left:auto;display:flex;gap:6px;align-items:center}
+.fin{height:28px;width:220px;border:1px solid var(--input);border-radius:var(--r);padding:0 10px;background:var(--field)}
+.chip{height:28px;padding:0 10px;border:1px dashed var(--rule-2);border-radius:var(--r);color:var(--ink-2);display:inline-flex;align-items:center;gap:6px}
+.chip.on{border-style:solid;background:var(--head)}
+.chip b{font-weight:500}
+.utabs{display:flex;gap:4px;border-bottom:1px solid var(--rule);margin-bottom:14px}
+.utabs [role=tab]{height:36px;padding:0 10px;color:var(--ink-2);border-bottom:2px solid transparent;margin-bottom:-1px;white-space:nowrap}
+.utabs [role=tab][aria-selected="true"]{color:var(--ink);font-weight:600;border-bottom-color:var(--ink)}
+.utabs .c{color:var(--ink-3);margin-left:5px;font-weight:400}
+
+/* ---------- table ---------- */
+.bulk{display:none;align-items:center;gap:14px;height:40px;padding:0 14px;border-radius:var(--r-lg) var(--r-lg) 0 0;background:var(--primary);color:var(--primary-ink)}
+.bulk.on{display:flex}
+.bulk button{color:inherit;font-weight:500;text-decoration:underline;text-underline-offset:2px}
+.bulk .x{margin-left:auto;opacity:.75;text-decoration:none}
+.tw{border:1px solid var(--rule);border-radius:var(--r-lg);overflow:auto;background:var(--bg)}
+.bulk.on+.tw{border-radius:0 0 var(--r-lg) var(--r-lg)}
+table{width:100%;border-collapse:separate;border-spacing:0}
+th{position:sticky;top:0;z-index:1;text-align:left;font-weight:600;color:var(--ink-3);font-size:12.5px;height:34px;padding:0 12px;border-bottom:1px solid var(--rule);white-space:nowrap;background:var(--head)}
+th button{font-weight:600;color:inherit;display:inline-flex;gap:4px;align-items:center}
+th button:hover{color:var(--ink)}
+th .ar{opacity:.0;font-size:10px}
+th button:hover .ar,th[aria-sort] .ar{opacity:1}
+td{height:var(--row);padding:4px 12px;border-bottom:1px solid var(--rule);white-space:nowrap;vertical-align:middle}
+td:first-child,th:first-child{padding-left:16px} td:last-child,th:last-child{padding-right:16px}
+tbody tr:last-child td{border-bottom:0}
+tbody tr.row{cursor:pointer}
+tbody tr:hover{background:var(--hover)}
+tbody tr.on{background:var(--sel)}
+tbody tr.on td:first-child{box-shadow:inset 2px 0 0 var(--ink)}
+tbody tr:focus-visible{outline:2px solid var(--focus);outline-offset:-2px}
+tr.grp td{background:var(--head);font-weight:600;height:32px}
+tfoot td,tr.tot td{font-weight:600;border-top:1px solid var(--rule-2);border-bottom:0;background:var(--head);position:sticky;bottom:0}
+.r{text-align:right} .c{text-align:center}
+th.cb,td.cb{width:40px;padding-right:0}
+input[type=checkbox]{width:15px;height:15px;accent-color:var(--primary)}
+.nm{font-weight:500}
+.two{line-height:1.25}
+.two small{display:block;color:var(--ink-3);font-size:12px;font-weight:400}
+.dash{color:var(--ink-3)}
+.neg{color:var(--bad)}
+.more{width:28px;height:28px;border-radius:var(--r);display:inline-grid;place-items:center;color:var(--ink-3);opacity:0}
+tr:hover .more,tr:focus-within .more,.more[aria-expanded="true"]{opacity:1}
+.more:hover{background:var(--sel);color:var(--ink)}
+.tfoot{display:flex;justify-content:space-between;align-items:center;padding:8px 2px 0;color:var(--ink-3);font-size:12.5px}
+.pager{display:flex;gap:4px}
+.pager button{height:26px;min-width:26px;border:1px solid var(--rule-2);border-radius:var(--r);padding:0 6px;color:var(--ink-2)}
+.pager button[aria-current]{background:var(--sel);color:var(--ink);font-weight:600}
+.sk{display:block;height:10px;border-radius:3px;background:linear-gradient(90deg,var(--hover),var(--sel),var(--hover));background-size:200% 100%;animation:sk 1.2s linear infinite}
+@keyframes sk{to{background-position:-200% 0}}
+
+/* ---------- menus, popovers ---------- */
+.pop{position:fixed;z-index:30;background:var(--bg);border:1px solid var(--rule-2);border-radius:var(--r-lg);box-shadow:0 10px 30px rgba(0,0,0,.14);padding:4px;min-width:200px}
+.pop .mi{display:flex;align-items:center;gap:10px;width:100%;height:32px;padding:0 10px;border-radius:var(--r);text-align:left;color:var(--ink-2)}
+.pop .mi:hover,.pop .mi.act{background:var(--hover);color:var(--ink)}
+.pop .mi small{margin-left:auto;color:var(--ink-3);font-size:12px}
+.pop .sep{height:1px;background:var(--rule);margin:4px -4px}
+.pop .ph2{padding:6px 10px 4px;font-size:11.5px;color:var(--ink-3)}
+.pop input{width:100%;height:32px;border:0;border-bottom:1px solid var(--rule);padding:0 10px;background:transparent;outline:none;margin-bottom:4px}
+.months{display:grid;grid-template-columns:repeat(4,1fr);gap:4px;padding:6px}
+.months button{height:44px;border:1px solid var(--rule);border-radius:var(--r);display:flex;flex-direction:column;align-items:center;justify-content:center;font-size:12.5px;color:var(--ink-2)}
+.months button small{font-size:11px;color:var(--ink-3)}
+.months button:hover{background:var(--hover)}
+.months button.cur{border-color:var(--ink);color:var(--ink);font-weight:600}
+.months button:disabled{opacity:.4;cursor:default}
+.months .lk{color:var(--gold-ink)}
+
+/* ---------- side panel (sheet) ---------- */
+.wrap{display:grid;grid-template-columns:minmax(0,1fr);gap:16px;align-items:start}
+.wrap.open{grid-template-columns:minmax(0,1fr) 320px}
+.panel{border:1px solid var(--rule);border-radius:var(--r-lg);background:var(--bg)}
+.panel>header{display:flex;justify-content:space-between;align-items:flex-start;gap:10px;padding:12px 16px;border-bottom:1px solid var(--rule);background:var(--head);border-radius:var(--r-lg) var(--r-lg) 0 0}
+.panel h3,.panel .ph3{font-size:14px;font-weight:600}
+.panel section{padding:12px 16px;border-bottom:1px solid var(--rule)}
+.panel section:last-of-type{border-bottom:0}
+.panel h4{font-size:12px;font-weight:600;color:var(--ink-3);margin-bottom:6px}
+.panel>footer{padding:10px 16px;display:flex;gap:8px;justify-content:flex-end;border-top:1px solid var(--rule)}
+.sticky{position:sticky;top:64px}
+.x{width:28px;height:28px;border-radius:var(--r);display:grid;place-items:center;color:var(--ink-3)}
+.x:hover{background:var(--hover);color:var(--ink)}
+.kv{display:grid;grid-template-columns:1fr auto;row-gap:6px;column-gap:12px}
+.kv dt{color:var(--ink-2)} .kv dd{text-align:right;font-variant-numeric:tabular-nums}
+.ck{list-style:none;padding:0;display:grid;gap:7px}
+.ck li{display:grid;grid-template-columns:16px 1fr auto;gap:8px;align-items:center}
+.ck .b{width:14px;height:14px;border:1.5px solid var(--rule-2);border-radius:3px;display:grid;place-items:center}
+.ck li.ok{color:var(--ink-3)} .ck li.ok .b{background:var(--ink-3);border-color:var(--ink-3)}
+.ck li.ok .b::after{content:"";width:6px;height:3px;border:1.5px solid var(--bg);border-top:0;border-right:0;transform:rotate(-45deg) translate(1px,-1px)}
+.tl{list-style:none;padding:0;position:relative}
+.tl li{position:relative;padding:0 0 12px 18px}
+.tl li::before{content:"";position:absolute;left:4px;top:7px;width:7px;height:7px;border-radius:50%;background:var(--ink-3)}
+.tl li::after{content:"";position:absolute;left:7px;top:16px;bottom:0;width:1px;background:var(--rule)}
+.tl li:last-child::after{display:none}
+.tl small{display:block;color:var(--ink-3);font-size:12px}
+.tl .diff{font-size:12.5px;color:var(--ink-2)}
+.tl .diff s{color:var(--ink-3)}
+
+/* ---------- layout helpers ---------- */
+.cols{display:grid;grid-template-columns:minmax(0,1fr) 320px;gap:20px;align-items:start}
+.cols>*{min-width:0}
+.cols.half{grid-template-columns:1fr 1fr}
+.cols.split{grid-template-columns:minmax(0,5fr) minmax(0,6fr)}
+.box{border:1px solid var(--rule);border-radius:var(--r-lg);padding:12px 16px;margin-bottom:16px}
+.tasks{border:1px solid var(--rule);border-radius:var(--r-lg)}
+.tasks .t{display:grid;grid-template-columns:minmax(0,1fr) 130px auto;gap:16px;align-items:center;min-height:56px;padding:8px 16px;border-bottom:1px solid var(--rule)}
+.tasks .t:last-child{border-bottom:0}
+.tasks .t:hover{background:var(--hover)}
+.tasks .when{font-size:12.5px}
+.tasks .when b{display:block;font-weight:500;color:var(--ink)}
+.tasks .when.bad b{color:var(--bad)}
+.note{display:flex;gap:12px;align-items:center;padding:10px 14px;border:1px solid var(--rule);border-left:3px solid var(--warn);border-radius:var(--r);margin-bottom:14px;background:var(--bg)}
+.note.bad{border-left-color:var(--bad)} .note.info{border-left-color:var(--ink-3)} .note.lock{border-left-color:var(--gold)}
+.note .acts{margin-left:auto;display:flex;gap:12px;flex:none}
+.empty{border:1px dashed var(--rule-2);border-radius:var(--r-lg);padding:40px 24px;text-align:center;max-width:464px;margin:24px auto;color:var(--ink-2)}
+.empty b{display:block;color:var(--ink);font-size:15px;margin-bottom:4px}
+.empty .btn{margin-top:14px}
+.drop{border:1px dashed var(--rule-2);border-radius:var(--r-lg);padding:24px;text-align:center;color:var(--ink-2)}
+.drop b{display:block;color:var(--ink);margin-bottom:4px}
+.list{border:1px solid var(--rule);border-radius:var(--r-lg)}
+.list>div{display:flex;justify-content:space-between;align-items:center;gap:12px;min-height:44px;padding:6px 16px;border-bottom:1px solid var(--rule)}
+.list>div:last-child{border-bottom:0}
+
+/* ---------- forms + journal grid ---------- */
+.fields{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:12px;margin-bottom:14px}
+.fields.c2{grid-template-columns:1fr 1fr}
+.f label{display:block;font-size:12.5px;font-weight:500;color:var(--ink-2);margin-bottom:4px}
+.f label .opt{color:var(--ink-3);font-weight:400}
+.f input,.f select,.f textarea,.f .ro{width:100%;height:32px;border:1px solid var(--input);border-radius:var(--r);padding:0 10px;background:var(--field)}
+.f textarea{height:72px;padding:8px 10px;resize:vertical}
+.f .ro{display:flex;align-items:center;justify-content:space-between;background:var(--head);border-color:var(--rule)}
+.f input:focus,.f select:focus,.f textarea:focus{outline:2px solid var(--focus);outline-offset:-1px}
+.f .help{font-size:12px;color:var(--ink-3);margin-top:4px}
+.f .err{font-size:12px;color:var(--bad);margin-top:4px}
+.ai{display:flex;align-items:center;gap:12px;padding:9px 14px;border:1px dashed var(--rule-2);border-radius:var(--r);margin-bottom:14px;color:var(--ink-2)}
+.ai .acts{margin-left:auto;display:flex;gap:14px;flex:none}
+.grid td{height:36px;padding:2px 6px}
+.grid td:first-child{padding-left:14px;color:var(--ink-3);width:36px}
+.cell{width:100%;height:30px;border:1px solid transparent;border-radius:3px;padding:0 8px;background:transparent}
+.cell:hover{border-color:var(--rule-2)}
+.cell:focus{outline:none;border-color:var(--ink-2);background:var(--field);box-shadow:0 0 0 2px var(--sel)}
+.cell.amt{text-align:right;font-variant-numeric:tabular-nums}
+.cell.inv{border-color:var(--bad);background:var(--bad-bg)}
+.cell.aif{border-bottom:1px dashed var(--gold)}
+.acct{position:relative}
+.acct .code{color:var(--ink-3);font-variant-numeric:tabular-nums}
+.auto td{color:var(--ink-3)}
+.auto .tag{height:18px;font-size:11px}
+.lb{position:absolute;z-index:25;left:0;top:34px;width:340px;background:var(--bg);border:1px solid var(--rule-2);border-radius:var(--r-lg);box-shadow:0 10px 28px rgba(0,0,0,.14);padding:4px;max-height:260px;overflow:auto}
+.lb div{display:flex;gap:10px;height:30px;align-items:center;padding:0 8px;border-radius:var(--r);cursor:pointer;color:var(--ink-2)}
+.lb div span{color:var(--ink-3);width:40px;font-variant-numeric:tabular-nums}
+.lb div.act,.lb div:hover{background:var(--hover);color:var(--ink)}
+.hint{color:var(--ink-3);font-size:12.5px;padding:10px 14px;border-top:1px solid var(--rule);display:flex;gap:16px;flex-wrap:wrap}
+.dock{position:sticky;bottom:0;z-index:5;display:flex;align-items:center;gap:24px;margin-top:16px;padding:12px 16px;border:1px solid var(--rule);border-radius:var(--r-lg);background:var(--bg);box-shadow:0 -6px 16px rgba(0,0,0,.04)}
+.dock .tots{display:flex;gap:24px;align-items:baseline}
+.dock .tots span{color:var(--ink-3);margin-right:6px}
+.dock .why{font-size:12.5px}
+.dock .actions{margin-left:auto}
+.doc{border:1px solid var(--rule);border-radius:var(--r-lg);background:var(--head);padding:16px;position:sticky;top:64px}
+.paper{background:#fff;color:#1a1a1a;border:1px solid #d7d7d7;padding:22px 24px;font-size:11.5px;line-height:1.55}
+.paper .h5{font-size:14px;font-weight:700;margin-bottom:8px}
+.paper table{width:100%;margin-top:10px}
+.paper td{height:22px;padding:0 4px;border-bottom:1px solid #eee;font-size:11px;white-space:normal}
+.paper .rr{text-align:right}
+.paper mark{background:#FBF1D9;outline:1px solid #B8891C;color:inherit}
+.totals{margin-left:auto;width:320px;margin-top:12px}
+.totals div{display:flex;justify-content:space-between;padding:4px 0}
+.totals .g{border-top:1px solid var(--rule-2);margin-top:4px;padding-top:8px;font-weight:600}
+.posted .cell{pointer-events:none;border-color:transparent}
+
+/* ---------- reconciliation ---------- */
+.rec{border:1px solid var(--rule);border-radius:var(--r-lg)}
+.rec .row{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr) 170px;border-bottom:1px solid var(--rule);outline:none}
+.rec .row:last-child{border-bottom:0}
+.rec .row.head{background:var(--head);color:var(--ink-3);font-size:12.5px;font-weight:600}
+.rec .row>div{padding:10px 16px}
+.rec .row.head>div{padding:8px 16px}
+.rec .row>div+div{border-left:1px solid var(--rule)}
+.rec .row.cur{background:var(--hover)}
+.rec .row.cur>div:first-child{box-shadow:inset 2px 0 0 var(--ink)}
+.rec .amt{font-weight:600;font-variant-numeric:tabular-nums}
+.rec .why{color:var(--ink-3);font-size:12.5px}
+.rec .acts{display:flex;flex-direction:column;gap:6px;justify-content:center;align-items:flex-start}
+
+/* ---------- charts ---------- */
+.chart{border:1px solid var(--rule);border-radius:var(--r-lg);padding:14px 16px}
+.chart svg{width:100%;height:auto;display:block;max-height:220px}
+
+/* ---------- dialogs, toast, prototype switch ---------- */
+.ov{position:fixed;inset:0;background:rgba(0,0,0,.3);display:none;justify-content:center;align-items:flex-start;padding-top:12vh;z-index:40}
+.ov.on{display:flex}
+.dlg{width:min(560px,92vw);background:var(--bg);border:1px solid var(--rule-2);border-radius:8px;overflow:hidden;box-shadow:0 18px 44px rgba(0,0,0,.2)}
+.dlg>header{display:flex;justify-content:space-between;align-items:center;padding:14px 18px;border-bottom:1px solid var(--rule)}
+.dlg>header h2{font-size:15px;font-weight:600}
+.dlg .body{padding:16px 18px;display:grid;gap:12px}
+.dlg>footer{display:flex;justify-content:flex-end;gap:8px;padding:12px 18px;border-top:1px solid var(--rule);background:var(--head)}
+.cmd input{width:100%;height:48px;border:0;border-bottom:1px solid var(--rule);padding:0 18px;font-size:15px;background:transparent;outline:none}
+.cmd .res{max-height:400px;overflow:auto;padding:6px}
+.cmd .g{font-size:11.5px;color:var(--ink-3);padding:8px 10px 4px}
+.cmd .it{display:flex;align-items:center;gap:10px;height:34px;padding:0 10px;border-radius:var(--r);color:var(--ink-2);cursor:pointer}
+.cmd .it small{margin-left:auto;color:var(--ink-3);font-size:12px}
+.cmd .it[aria-selected="true"]{background:var(--sel);color:var(--ink)}
+.cmd footer{display:flex;gap:14px;padding:8px 14px;border-top:1px solid var(--rule);font-size:12px;color:var(--ink-3);background:var(--head)}
+.keys{display:grid;grid-template-columns:1fr 1fr;gap:4px 28px}
+.keys h5{grid-column:1/-1;font-size:12px;font-weight:600;color:var(--ink-3);margin-top:8px}
+.keys div{display:flex;justify-content:space-between;align-items:center;padding:4px 0;border-bottom:1px solid var(--rule)}
+.toast{position:fixed;left:50%;bottom:24px;transform:translate(-50%,16px);opacity:0;background:var(--primary);color:var(--primary-ink);padding:10px 14px;border-radius:var(--r-lg);transition:.18s;z-index:50;display:flex;gap:16px;align-items:center;max-width:92vw;pointer-events:none}
+.toast.on{opacity:1;transform:translate(-50%,0);pointer-events:auto}
+.toast button{color:inherit;font-weight:600;text-decoration:underline;text-underline-offset:2px}
+.proto{position:fixed;right:14px;bottom:14px;z-index:35}
+.proto>button{height:30px;padding:0 10px;border:1px dashed var(--rule-2);border-radius:var(--r);background:var(--bg);color:var(--ink-3);font-size:12px}
+.proto>button:hover{color:var(--ink)}
+
+/* ---------- responsive ---------- */
+@media (max-width:1280px){.wrap.open{grid-template-columns:1fr}.wrap.open .panel.sticky{position:static}}
+@media (max-width:1180px){.cols,.cols.split{grid-template-columns:1fr}.doc,.sticky{position:static}.fields{grid-template-columns:1fr 1fr}.strip{grid-auto-flow:row;grid-template-columns:1fr 1fr}.strip>*:nth-child(2n){border-right:0}.strip>*{border-bottom:1px solid var(--rule)}}
+@media (max-width:820px){
+  .app,.app.rail{grid-template-columns:minmax(0,1fr)}
+  .side{position:fixed;left:0;top:0;bottom:0;transform:translateX(-100%);transition:transform .16s;width:260px!important}
+  .side.peek{transform:none;box-shadow:0 12px 32px rgba(0,0,0,.2)}
+  .side .grp,.side .lbl,.side .c,.side .brand b,.side .me div{display:revert!important}
+  .side .nav a{justify-content:flex-start!important;padding:0 10px!important}
+  .pin{display:none!important}
+  .menubtn{display:grid}
+  .top{padding:0 12px;gap:6px}
+  .search span,.search kbd,.tool .lbl,.ctx .sub{display:none}
+  .search{flex:0 0 32px;padding:0;justify-content:center}
+  .ctx{max-width:150px;overflow:hidden}.ctx>span:first-child{overflow:hidden;text-overflow:ellipsis}#lang{display:none}
+  .page{padding:16px 14px 96px}
+  .ph{flex-direction:column;align-items:flex-start}
+  .cols.half,.strip{grid-template-columns:1fr}
+  .strip>*{border-right:0}
+  .fields,.fields.c2{grid-template-columns:1fr}
+  .tasks .t{grid-template-columns:1fr;gap:4px}
+  .rec .row{grid-template-columns:1fr}.rec .row>div+div{border-left:0;border-top:1px solid var(--rule)}
+  .dock{flex-wrap:wrap;gap:10px}
+  .hide-m{display:none}
+  .ai,.note{flex-wrap:wrap}.ai .acts,.note .acts{margin-left:0}
+  .seg{flex-wrap:wrap}.tb .right{margin-left:0;width:100%}.fin{width:100%}
+  .eq .res{margin-left:0}
+}
+@media (prefers-reduced-motion:reduce){*{transition:none!important;animation:none!important}}
+</style>
+</head>
+<body>
+<div class="app" id="app">
+  <aside class="side" id="side" aria-label="Menyja">
+    <div class="brand">
+      <svg viewBox="0 0 64 64" aria-hidden="true"><defs><mask id="m" maskUnits="userSpaceOnUse" x="0" y="0" width="64" height="64"><rect width="64" height="64" fill="#fff"/><rect x="2" y="24.5" width="42" height="4" stroke="#000" stroke-width="4"/><rect x="2" y="35.5" width="42" height="4" stroke="#000" stroke-width="4"/></mask></defs><path mask="url(#m)" d="M55 17 A25 25 0 1 0 55 47 L43 47 A17 17 0 1 1 43 17 Z" fill="currentColor"/><rect fill="#B8891C" x="17" y="24.5" width="27" height="4" rx=".5"/><rect fill="#B8891C" x="8" y="24.5" width="6" height="4" rx=".5" opacity=".7"/><rect fill="#B8891C" x="2" y="24.5" width="3" height="4" rx=".5" opacity=".45"/><rect fill="#B8891C" x="17" y="35.5" width="27" height="4" rx=".5"/><rect fill="#B8891C" x="8" y="35.5" width="6" height="4" rx=".5" opacity=".7"/><rect fill="#B8891C" x="2" y="35.5" width="3" height="4" rx=".5" opacity=".45"/></svg>
+      <b>Kontix</b>
+      <button class="pin" id="pin" aria-pressed="true" title="Hiqe fiksimin e menysë (Ctrl \)"><svg class="i" viewBox="0 0 24 24"><path d="M9 4h6l-1 6 3 3v2H7v-2l3-3z"/><path d="M12 15v5"/></svg><span class="sr">Fikso menynë</span></button>
+    </div>
+    <nav class="nav" id="nav" aria-label="Faqet"></nav>
+    <div class="me"><span class="av" id="meAv">GV</span><div><b id="meName"></b><span id="meRole"></span></div></div>
+  </aside>
+  <main id="main">
+    <div class="top">
+      <button class="menubtn" id="menubtn" aria-label="Hap menynë"><svg class="i" viewBox="0 0 24 24"><path d="M4 6h16M4 12h16M4 18h16"/></svg></button>
+      <button class="ctx" id="ctx" aria-haspopup="menu"><span id="ctxName"></span><span class="sub" id="ctxSub"></span><span class="ro" id="ctxRo" hidden>Vetëm shikim</span><svg class="i" viewBox="0 0 24 24" style="width:14px;height:14px;color:var(--ink-3)"><path d="M7 10l5 5 5-5"/></svg></button>
+      <button class="search" id="openCmd" aria-label="Kërko ose shkruaj një komandë"><svg class="i" viewBox="0 0 24 24"><circle cx="11" cy="11" r="7"/><path d="M20 20l-3.5-3.5"/></svg><span>Kërko klient, faturë, konto ose komandë</span><kbd>Ctrl K</kbd></button>
+      <div class="tools">
+        <button class="tool" id="period" aria-haspopup="dialog"><svg class="i" viewBox="0 0 24 24"><rect x="4" y="5" width="16" height="15" rx="2"/><path d="M4 10h16M9 3v4M15 3v4"/></svg><span class="lbl" id="periodLbl">Tetor 2026</span></button>
+        <button class="tool" id="theme" title="Ndrysho temën"><svg class="i" viewBox="0 0 24 24"><path d="M20 14.5A8 8 0 019.5 4a8 8 0 1010.5 10.5z"/></svg><span class="lbl" id="themeLbl">Tema e errët</span></button>
+        <button class="tool" id="lang" title="Gjuha"><span>SQ</span></button>
+        <button class="tool" id="openKeys" title="Shkurtoret e tastierës (?)"><span>?</span></button>
+      </div>
+    </div>
+    <div class="page" id="page"></div>
+  </main>
+</div>
+
+<div class="ov" id="ovCmd" role="dialog" aria-modal="true" aria-label="Kërkimi dhe komandat"><div class="dlg cmd"><input id="q" placeholder="Shkruani një faqe, klient, NUI, numër konto ose veprim" autocomplete="off" aria-controls="cmdRes"><div class="res" id="cmdRes" role="listbox"></div><footer><span><kbd>↑</kbd> <kbd>↓</kbd> lëvizni</span><span><kbd>Enter</kbd> hapni</span><span><kbd>Esc</kbd> mbyllni</span></footer></div></div>
+<div class="ov" id="ovKeys" role="dialog" aria-modal="true" aria-labelledby="kt"><div class="dlg"><header><h2 id="kt">Shkurtoret e tastierës</h2><button class="x" data-close aria-label="Mbyll">✕</button></header><div class="body"><div class="keys">
+  <p class="h5">Kudo</p><div>Kërkimi dhe komandat<kbd>Ctrl K</kbd></div><div>Ndrysho klientin<kbd>Ctrl Shift K</kbd></div><div>Fikso ose palos menynë<kbd>Ctrl \</kbd></div><div>Shkurtoret<kbd>?</kbd></div>
+  <p class="h5">Shko te</p><div>Faqja kryesore<kbd>G H</kbd></div><div>Regjistrimet<kbd>G J</kbd></div><div>Faturat<kbd>G I</kbd></div><div>Pajtimi bankar<kbd>G B</kbd></div><div>TVSH dhe librat<kbd>G T</kbd></div><div>Raportet<kbd>G R</kbd></div>
+  <p class="h5">Listat</p><div>Rreshti poshtë / lart<kbd>J / K</kbd></div><div>Hap rreshtin<kbd>Enter</kbd></div><div>Zgjidh rreshtin<kbd>X</kbd></div><div>Kërko në listë<kbd>/</kbd></div>
+  <p class="h5">Regjistrimi</p><div>Regjistrim i ri<kbd>N</kbd></div><div>Fusha tjetër<kbd>Enter</kbd></div><div>Mbush diferencën<kbd>=</kbd></div><div>Kopjo vlerën nga lart<kbd>Ctrl Shift D</kbd></div><div>Rresht i ri<kbd>F2</kbd></div><div>Posto<kbd>Ctrl Enter</kbd></div>
+</div></div></div></div>
+<div class="ov" id="ovLock" role="dialog" aria-modal="true" aria-labelledby="lt"><div class="dlg"><header><h2 id="lt">Vulos shtatorin 2026</h2><button class="x" data-close aria-label="Mbyll">✕</button></header>
+  <div class="body"><p>Pas vulosjes, asnjë regjistrim i shtatorit nuk mund të ndryshohet. Gabimet korrigjohen me stornim në një periudhë të hapur. Rihapja kërkon leje të veçantë dhe shënohet në historinë e ndryshimeve.</p>
+    <ul class="ck" id="lockChecks"></ul>
+    <div class="f"><label for="lockReason">Arsyeja</label><textarea id="lockReason" placeholder="P.sh. TVSH-ja dhe librat u dorëzuan në EDI, konfirmimi nr. ..."></textarea><div class="help">E detyrueshme. Ruhet në historinë e ndryshimeve.</div></div></div>
+  <footer><span class="reason" id="lockWhy" style="margin-right:auto"></span><button class="btn" data-close>Anulo</button><button class="btn pri" id="lockGo" disabled>Vulos shtatorin</button></footer></div></div>
+<div class="toast" id="toast" role="status" aria-live="polite"></div>
+<div class="proto"><button id="protoBtn" aria-haspopup="menu">Prototip: <span id="protoLbl">Zyrë kontabiliteti</span></button></div>
+
+<script>
+/* =====================================================================
+   0. Helpers
+   ===================================================================== */
+const $=(s,r=document)=>r.querySelector(s), $$=(s,r=document)=>[...r.querySelectorAll(s)];
+const root=document.documentElement;
+const fmt=(n,opt={})=>{if(n===null||n===undefined||n==='')return '';if(Math.abs(n)<0.005)return opt.zero?'0,00':'<span class="dash">–</span>';const s=n<0?'−':'';const[i,d]=Math.abs(n).toFixed(2).split('.');return s+i.replace(/\B(?=(\d{3})+(?!\d))/g,' ')+','+d};
+const fmtN=n=>{const[i,d]=Math.abs(n).toFixed(2).split('.');return (n<0?'−':'')+i.replace(/\B(?=(\d{3})+(?!\d))/g,' ')+','+d};
+const parseAmt=s=>{s=(s||'').trim();if(!s)return 0;if(!/^[\d\s.,−-]+$/.test(s))return NaN;s=s.replace(/\s/g,'').replace('−','-');if(/,\d{1,2}$/.test(s))s=s.replace(/\./g,'').replace(',','.');else s=s.replace(/,/g,'');const v=parseFloat(s);return isNaN(v)?NaN:v};
+const r2=v=>Math.round(v*100)/100;
+const time=()=>new Date().toLocaleTimeString('sq-AL',{hour:'2-digit',minute:'2-digit',hourCycle:'h23'});
+const I=n=>`<svg class="i" viewBox="0 0 24 24" aria-hidden="true">${ICON[n]||''}</svg>`;
+const ICON={
+ clients:'<path d="M3 21V8l9-5 9 5v13"/><path d="M9 21v-6h6v6"/>',inbox:'<path d="M4 13l3-8h10l3 8v6H4z"/><path d="M4 13h5l1 2h4l1-2h5"/>',cal:'<rect x="4" y="5" width="16" height="15" rx="2"/><path d="M4 10h16M9 3v4M15 3v4"/>',team:'<circle cx="9" cy="8" r="3"/><path d="M3 20c0-3 3-5 6-5s6 2 6 5M16 5a3 3 0 010 6M21 20c0-2-1-4-3-4.5"/>',
+ today:'<rect x="4" y="4" width="16" height="16" rx="2"/><path d="M8 12l3 3 5-6"/>',journal:'<path d="M5 4h11a3 3 0 013 3v13H8a3 3 0 01-3-3z"/><path d="M5 17a3 3 0 013-3h11"/>',inv:'<path d="M6 3h9l4 4v14H6z"/><path d="M14 3v5h5M9 13h6M9 17h4"/>',partners:'<circle cx="8" cy="8" r="3"/><circle cx="16" cy="10" r="2.5"/><path d="M2 20c0-3 3-5 6-5s6 2 6 5M14 20c.3-2 1.6-3.5 3.5-3.5 2 0 3.5 1.5 4 3.5"/>',
+ bank:'<path d="M3 10l9-6 9 6M5 10v8M19 10v8M9 10v8M15 10v8M3 20h18"/>',rec:'<path d="M4 7h11M4 12h7M4 17h11"/><path d="M15 13l2 2 4-4"/>',vat:'<path d="M7 3h10v18l-3-2-2 2-2-2-3 2z"/><path d="M10 8l4 6M10.5 13.5h0M13.5 8.5h0"/>',reports:'<path d="M5 20V10M12 20V4M19 20v-7"/>',
+ coa:'<path d="M4 5h4M4 12h4M4 19h4M11 5h9M11 12h9M11 19h9"/>',periods:'<rect x="5" y="10" width="14" height="10" rx="2"/><path d="M8 10V7a4 4 0 018 0v3"/>',io:'<path d="M8 4v12M4 8l4-4 4 4M16 20V8M12 16l4 4 4-4"/>',audit:'<path d="M12 7v5l3 2"/><path d="M3.5 12a8.5 8.5 0 102.5-6L3 9"/><path d="M3 4v5h5"/>',settings:'<circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.6 1.6 0 00.3 1.8l.1.1a2 2 0 11-2.8 2.8l-.1-.1a1.6 1.6 0 00-2.7 1.1V21a2 2 0 01-4 0v-.1A1.6 1.6 0 007.4 19.4l-.1.1a2 2 0 11-2.8-2.8l.1-.1A1.6 1.6 0 003 13.9H3a2 2 0 010-4h.1A1.6 1.6 0 004.6 7.4l-.1-.1a2 2 0 112.8-2.8l.1.1A1.6 1.6 0 0010 3V3a2 2 0 014 0v.1a1.6 1.6 0 002.7 1.1l.1-.1a2 2 0 112.8 2.8l-.1.1A1.6 1.6 0 0021 10h.1a2 2 0 010 4h-.1a1.6 1.6 0 00-1.6 1z"/>',
+ own:'<path d="M4 19h16M7 16v-5M12 16V6M17 16v-8"/>',upload:'<path d="M12 16V4M7 9l5-5 5 5M5 20h14"/>',more:'<circle cx="5" cy="12" r="1.3"/><circle cx="12" cy="12" r="1.3"/><circle cx="19" cy="12" r="1.3"/>',lock:'<rect x="5" y="11" width="14" height="9" rx="2"/><path d="M8 11V8a4 4 0 018 0v3"/>',doc:'<path d="M6 3h9l4 4v14H6z"/><path d="M14 3v5h5"/>'};
+const SEAL='<svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9" fill="none" stroke="#B8891C" stroke-width="2"/><path d="M8.5 12.3l2.4 2.4 4.6-4.8" stroke="#B8891C" stroke-width="2" fill="none"/></svg>';
+const seal=t=>`<span class="seal">${SEAL}${t}</span>`;
+const st=(t,c='')=>`<span class="st ${c}">${t}</span>`;
+const two=(a,b)=>`<div class="two">${a}<small>${b}</small></div>`;
+const esc=s=>String(s).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+
+/* =====================================================================
+   1. ONE source of truth: Furra Dardania's books (opening balances + October entries).
+      Every page below is calculated from this, so numbers always agree.
+   ===================================================================== */
+const ACC={
+ '1200':['Pajisjet','A'],'2410':['Klientët vendorë','A'],'2610':['Banka, ProCredit','A'],'2620':['Banka, TEB','A'],'2650':['Arka','A'],
+ '3010':['Kapitali aksionar','E'],'3400':['Fitimi i mbajtur','E'],'4010':['Furnitorët vendorë','L'],'4710':['TVSH e zbritshme','A'],'4720':['TVSH e pagueshme','L'],
+ '6010':['Lënda e parë','X'],'6020':['Shpenzime qiraje','X'],'6100':['Pagat bruto','X'],'6200':['Energjia elektrike','X'],'6810':['Shpenzime bankare','X'],'7010':['Shitja e produkteve','R']};
+const CLASS={'1':'Mjetet afatgjata','2':'Mjetet qarkulluese','3':'Kapitali','4':'Detyrimet','6':'Shpenzimet','7':'Të ardhurat'};
+const OPEN={'1200':24000,'2410':5420,'2610':16210.40,'2620':2110,'2650':410,'3010':-30000,'3400':-11624,'4010':-4210,'4720':-2316.40};
+const E=[
+ ['SH-2026-0395','01.10.2026','Shkolla Fillore Dardania, bukë për shkollën','Arta K.',[['2410',1500,0,'Shkolla Fillore Dardania'],['7010',0,1388.89],['4720',0,111.11]]],
+ ['SH-2026-0401','02.10.2026','Hotel Bjeshka, furnizim javor','Arta K.',[['2410',1960.50,0,'Hotel Bjeshka SH.P.K.'],['7010',0,1815.28],['4720',0,145.22]]],
+ ['BL-2026-0091','05.10.2026','Mulliri Drini, mielli 40 thasë','Arta K.',[['6010',3140,0],['4710',251.20,0],['4010',0,3391.20,'Mulliri Drini SH.P.K.']]],
+ ['SH-2026-0403','08.10.2026','Hotel Bjeshka, katering për evente','Genti V.',[['2410',4860,0,'Hotel Bjeshka SH.P.K.'],['7010',0,4500],['4720',0,360]]],
+ ['KS-2026-0101','10.10.2026','Shitjet me para në dorë, 1–9 tetor','Arta K.',[['2650',4320,0],['7010',0,4000],['4720',0,320]]],
+ ['RK-2026-0179','12.10.2026','KEDS, rryma e shtatorit (shuma e gabuar)','Genti V.',[['6200',221.48,0],['4010',0,221.48,'KEDS']],'reversed'],
+ ['RK-2026-0180','12.10.2026','Stornim i RK-2026-0179','Genti V.',[['6200',0,221.48],['4010',221.48,0,'KEDS']]],
+ ['RK-2026-0181','12.10.2026','KEDS, rryma e shtatorit','Genti V.',[['6200',196.74,0],['4710',15.74,0],['4010',0,212.48,'KEDS']]],
+ ['SH-2026-0405','12.10.2026','Restorant Liqeni, furnizim','Arta K.',[['2410',3024,0,'Restorant Liqeni'],['7010',0,2800],['4720',0,224]]],
+ ['RK-2026-0182','15.10.2026','Pagat e shtatorit, 12 punonjës','Genti V.',[['6100',6120,0],['2610',0,6120]]],
+ ['SH-2026-0409','15.10.2026','Kafe Ura, furnizim','Arta K.',[['2410',1275.30,0,'Kafe Ura'],['7010',0,1180.83],['4720',0,94.47]]],
+ ['BK-2026-0309','16.10.2026','Komision mirëmbajtjeje, ProCredit','Pajtimi bankar',[['6810',3.50,0],['2610',0,3.50]]],
+ ['BK-2026-0311','17.10.2026','Pagesë nga Hotel Bjeshka','Pajtimi bankar',[['2610',980,0],['2410',0,980,'Hotel Bjeshka SH.P.K.']]],
+ ['BK-2026-0312','18.10.2026','Pagesë për Mulliri Drini, fatura e gushtit','Pajtimi bankar',[['4010',1840,0,'Mulliri Drini SH.P.K.'],['2610',0,1840]]],
+ ['KS-2026-0102','18.10.2026','Depozitë nga arka në ProCredit','Arta K.',[['2610',4000,0],['2650',0,4000]]],
+ ['SH-2026-0412','19.10.2026','Market Fusha, shitje me shumicë','Arta K.',[['2410',1240,0,'Market Fusha'],['7010',0,1148.15],['4720',0,91.85]]],
+ ['KS-2026-0103','20.10.2026','Shitjet me para në dorë, 10–19 tetor','Arta K.',[['2650',4536,0],['7010',0,4200],['4720',0,336]]]
+].map(([nr,date,desc,by,lines,status])=>({nr,date,desc,by,status:status||'posted',lines}));
+const BOOK=(()=>{const mv={};Object.keys(ACC).forEach(k=>mv[k]={d:0,c:0});E.forEach(e=>e.lines.forEach(([a,d,c])=>{mv[a].d+=d;mv[a].c+=c}));
+  const bal=k=>r2((OPEN[k]||0)+mv[k].d-mv[k].c);return {mv,bal}})();
+const SUM=k=>BOOK.mv[k];
+const REV=-(-SUM('7010').c+SUM('7010').d)*-1, REVENUE=r2(SUM('7010').c-SUM('7010').d);
+const EXP=r2(['6010','6020','6100','6200','6810'].reduce((s,k)=>s+SUM(k).d-SUM(k).c,0));
+const PROFIT=r2(REVENUE-EXP);
+/* bank statement lines not yet in the books */
+const UNREC=[
+ {d:'19.10.2026',t:'TRANSFER MARKET FUSHA SH-2026-0398',a:2480,s:'Fatura SH-2026-0398, Market Fusha',sa:2480,why:'Shuma dhe numri i faturës përputhen',kind:'Sugjerim',acc:'Prano'},
+ {d:'20.10.2026',t:'POS KARTELA 19.10, 2 terminale',a:318.60,s:'Shitjet me kartelë, 19.10',sa:318.60,why:'Rregulli „POS ditor": shuma përputhet me arkën e 19.10',kind:'Rregull',acc:'Prano'},
+ {d:'14.10.2026',t:'PAGESE HYSEN KRASNIQI',a:60,s:'Fatura SH-2026-0388, Hysen Krasniqi',sa:120,why:'Pagesë e pjesshme: mbeten 60,00 të papaguara',kind:'Sugjerim',acc:'Prano pjesërisht',warn:1},
+ {d:'20.10.2026',t:'TARIFE TERMINALI POS',a:-12.40,s:'Nuk ka dokument në libra',sa:null,why:'Propozim: shpenzim bankar, konto 6810',kind:'Propozim',acc:'Krijo regjistrimin'}];
+const BANK_BOOK=BOOK.bal('2610');
+const BANK_STMT=r2(BANK_BOOK+UNREC.reduce((s,u)=>s+u.a,0));
+
+/* the accountant's clients (6 of 18 shown) */
+const CLIENTS=[
+ {id:'fd',name:'Furra Dardania SH.P.K.',nui:'811204563',next:['20.10.2026','Sot','TVSH dhe librat'],vat:['Pa dorëzuar','bad'],unrec:4,docs:3,close:2,who:'Genti V.',due:1,me:1,bank:BANK_BOOK,vatDue:2316.40},
+ {id:'mf',name:'Market Fusha SH.P.K.',nui:'811558907',next:['20.10.2026','Sot','TVSH dhe librat'],vat:['Pa dorëzuar','bad'],unrec:21,docs:6,close:1,who:'Arta K.',due:1,bank:8406.15,vatDue:3911.80},
+ {id:'ku',name:'Kafe Ura',nui:'812015339',next:['20.10.2026','Sot','TVSH dhe librat'],vat:['Draft, gati për dorëzim','warn'],unrec:3,docs:0,close:3,who:'Genti V.',due:1,me:1,bank:2140.70,vatDue:416.25},
+ {id:'ai',name:'Auto Servis Ibri SH.P.K.',nui:'810977102',next:['31.10.2026','pas 11 ditësh','Mbyllja e muajit'],vat:['E dorëzuar',''],unrec:9,docs:2,close:3,who:'Arta K.',bank:11260.00,vatDue:0},
+ {id:'kd',name:'Klinika Dentare Shëndeti',nui:'812330418',next:['15.11.2026','pas 26 ditësh','Paga dhe kontributet'],vat:['E dorëzuar',''],unrec:0,docs:0,close:5,who:'Genti V.',me:1,sealed:1,bank:42118.00,vatDue:0},
+ {id:'sk',name:'Studio Arkitektonike Kodra',nui:'810412776',next:['15.11.2026','pas 26 ditësh','Paga dhe kontributet'],vat:['E dorëzuar',''],unrec:0,docs:1,close:5,who:'Blerta L.',sealed:1,bank:11590.00,vatDue:0}];
+
+/* =====================================================================
+   2. Shared UI builders
+   ===================================================================== */
+function ph(title,lede,actions='',crumb=''){return `<div class="ph"><div>${crumb?`<div class="crumb">${crumb}</div>`:''}<h1>${title}</h1><p class="lede">${lede||''}</p></div><div class="actions">${actions}</div></div>`}
+function table(cols,rows,{id='',foot='',cls=''}={}){return `<div class="tw"><table ${id?`id="${id}"`:''} class="${cls}"><thead><tr>${cols.map(c=>{const o=typeof c==='string'?{t:c}:c;return `<th class="${o.cls||''}" ${o.sort?'':''}>${o.sort?`<button data-sort="${o.sort}">${o.t}<span class="ar">↓</span></button>`:o.t}</th>`}).join('')}</tr></thead><tbody>${rows.join('')}</tbody>${foot?`<tfoot>${foot}</tfoot>`:''}</table></div>`}
+const tr=(cells,attr='')=>`<tr ${attr}>${cells.map(c=>typeof c==='string'?`<td>${c}</td>`:`<td class="${c.c||''}">${c.v}</td>`).join('')}</tr>`;
+const R=v=>({c:'r n',v:typeof v==='number'?fmt(v):v});
+const seg=(arr,name,sel=0)=>`<div class="seg" role="group" aria-label="${name}">${arr.map((a,i)=>`<button aria-pressed="${i===sel}" data-f="${a[2]||''}">${a[0]}${a[1]!=null?`<span class="c">${a[1]}</span>`:''}</button>`).join('')}</div>`;
+const utabs=(arr,sel=0,id='')=>`<div class="utabs" role="tablist" ${id?`id="${id}"`:''}>${arr.map((a,i)=>`<button role="tab" aria-selected="${i===sel}" data-tab="${a[1]||i}">${a[0]}${a[2]!=null?`<span class="c">${a[2]}</span>`:''}</button>`).join('')}</div>`;
+const moreBtn=lbl=>`<button class="more" aria-label="Më shumë veprime për ${esc(lbl)}" aria-haspopup="menu">${I('more')}</button>`;
+
+/* =====================================================================
+   3. Views
+   ===================================================================== */
+const V={};
+V.firm=()=>{const n=CLIENTS.length;const need=CLIENTS.filter(c=>c.due).length;return ph('Klientët',`18 klientë, ${need} kërkojnë veprim sot`,'<button class="btn" data-go="docs">Dokumentet e reja (10)</button><button class="btn pri" data-go="setup">Klient i ri</button>')+`
+<div class="strip">
+ <button class="bad" data-filter="due"><div class="k">Sot, 20.10.2026</div><div class="v">3 klientë</div><div class="s">TVSH dhe librat e shtatorit pa dorëzuar</div></button>
+ <button data-filter="all"><div class="k">E radhës, 31.10.2026</div><div class="v">0 nga 18</div><div class="s">Mbyllja e tetorit, pas 11 ditësh</div></button>
+ <div><div class="k">Këtë muaj</div><div class="v">51 nga 54</div><div class="s">Deklarata të dorëzuara: paga 18, kontribute 18, TVSH 15</div></div>
+</div>
+<div class="tb">${seg([['Të gjithë',18,'all'],['Me afat sot',3,'due'],['Pa pajtuar',4,'rec'],['Të mitë',7,'me']],'Filtro klientët')}
+ <div class="right"><input class="fin" id="cfind" placeholder="Filtro sipas emrit ose NUI" aria-label="Filtro sipas emrit ose NUI"><button class="btn sm">Pamja: Standarde ▾</button></div></div>
+<div class="wrap" id="wrap"><div>
+ <div class="bulk" id="bulk"><b id="bulkN"></b><button data-toast="Drafti i TVSH-së u përgatit për klientët e zgjedhur.">Përgatit TVSH-në</button><button>Cakto përgjegjësin</button><button>Eksporto librat</button><button class="x" id="bulkX">Anulo (Esc)</button></div>
+ ${table([{t:'<input type="checkbox" id="all" aria-label="Zgjidh të gjithë klientët">',cls:'cb'},{t:'Klienti',sort:'name'},{t:'Afati i ardhshëm',sort:'next'},'TVSH-ja e shtatorit',{t:'Lëvizje pa pajtuar',cls:'r',sort:'unrec'},{t:'Dokumente të reja',cls:'r'},'Mbyllja e tetorit','Përgjegjësi',{t:'<span class="sr">Veprime</span>',cls:'r'}],
+  CLIENTS.map(c=>tr([{c:'cb',v:`<input type="checkbox" aria-label="Zgjidh ${esc(c.name)}">`},two(`<span class="nm">${c.name}</span>`,'NUI '+c.nui),two(`<span class="${c.next[1]==='Sot'?'bad':''}">${c.next[1]==='Sot'?'Sot':c.next[0]}: ${c.next[2]}</span>`,c.next[1]==='Sot'?c.next[0]:c.next[1]),st(c.vat[0],c.vat[1]),R(c.unrec?String(c.unrec):'<span class="dash">–</span>'),R(c.docs?String(c.docs):'<span class="dash">–</span>'),c.sealed?seal('E vulosur'):`${c.close} nga 5 hapa`,c.who,{c:'r',v:moreBtn(c.name)}],`class="row" tabindex="0" data-id="${c.id}" ${c.due?'data-due':''} ${c.unrec?'data-rec':''} ${c.me?'data-me':''}`)),{id:'clients'})}
+ <div class="tfoot"><span>Shfaqen 1–6 nga 18 klientë, renditur sipas afatit</span><div class="pager"><button aria-current="page">1</button><button>2</button><button>3</button><button aria-label="Faqja tjetër">›</button></div></div>
+</div><aside class="panel sticky" id="drawer" hidden aria-label="Përmbledhja e klientit"></aside></div>`};
+function drawerHTML(c){return `<header><div><h2 class="ph3">${c.name}</h2><div class="mut">NUI ${c.nui}</div></div><button class="x" id="dClose" aria-label="Mbyll panelin">✕</button></header>
+<section><h4>Gjendja</h4><dl class="kv"><dt>Banka, sipas librave</dt><dd>${fmtN(c.bank)} €</dd><dt>TVSH për pagesë, shtator</dt><dd>${c.vatDue?fmtN(c.vatDue)+' €':'<span class="dash">–</span>'}</dd><dt>Periudha e hapur</dt><dd>tetor 2026</dd><dt>Afati i ardhshëm</dt><dd>${c.next[0]}</dd></dl></section>
+<section><h4>Mbyllja e tetorit, ${c.close} nga 5</h4><ul class="ck">${['Faturat e shitjes','Pagat','Pajtimi i bankës','TVSH dhe librat në EDI','Vulosja e periudhës'].map((t,i)=>`<li class="${i<c.close?'ok':''}"><span class="b"></span>${t}<span>${i===2&&i>=c.close&&c.unrec?`<button class="link" data-go="rec">${c.unrec} lëvizje</button>`:''}${i===3&&i>=c.close?'<button class="link" data-go="vat">Përgatit</button>':''}</span></li>`).join('')}</ul></section>
+<footer><button class="btn pri" data-go="co">Hap klientin <kbd>Enter</kbd></button></footer>`}
+
+V.docs=()=>ph('Dokumentet e reja','Faturat dhe fletëpagesat e dërguara nga klientët. Asgjë nuk postohet pa miratimin tuaj.','<button class="btn">Ngarko dokumente</button>')+
+utabs([['Duke u lexuar','read',1],['Për shqyrtim','rev',7],['Gati për postim','ready',2],['Postuar sot','done',9]],1,'dtabs')+`<div id="dbody">${docsTable('rev')}</div>`;
+const DOCS=[
+ ['QIRA-10.pdf','Email, sot 08:40','Furra Dardania','Faturë blerjeje','Pronat Gashi SH.P.K.',590,'Përputhet me qiranë e shtatorit',''],
+ ['IMG_2041.jpg','Nga pronari, sot 09:12','Furra Dardania','Faturë blerjeje','Ambalazhi Pro',264,'NUI e furnitorit mungon','warn'],
+ ['IPKO-10.pdf','Email, dje','Furra Dardania','Faturë blerjeje','IPKO Telecommunications',35,'Interneti, njëlloj si çdo muaj',''],
+ ['shitjet-tetor.xlsx','43 rreshta, dje','Market Fusha','Fatura shitjeje','Të ndryshëm',12405.60,'2 rreshta pa NUI të blerësit (mund të jenë persona fizikë)','warn'],
+ ['KEDS-10.pdf','Email, dje','Kafe Ura','Faturë blerjeje','KEDS',212.48,'Rryma, njëlloj si çdo muaj',''],
+ ['IPKO-10.pdf','Email, dje','Auto Servis Ibri','Faturë blerjeje','IPKO Telecommunications',35,'Interneti',''],
+ ['fat-0077.pdf','Email, 18.10.2026','Auto Servis Ibri','Faturë blerjeje','Pjesë Auto Kosova',1180,'Shuma më e lartë se zakonisht','warn']];
+function docsTable(t){if(t==='read')return `<div class="tw"><table><thead><tr><th>Dokumenti</th><th>Klienti</th><th>Lloji</th><th class="r">Shuma (€)</th></tr></thead><tbody>${[1].map(()=>`<tr><td>${two('<span class="nm">fat-0081.pdf</span>','Duke u lexuar…')}</td><td><span class="sk" style="width:120px"></span></td><td><span class="sk" style="width:90px"></span></td><td class="r"><span class="sk" style="width:60px;margin-left:auto"></span></td></tr>`).join('')}</tbody></table></div>`;
+ if(t!=='rev')return `<div class="empty"><b>${t==='ready'?'2 dokumente gati për postim':'9 dokumente u postuan sot'}</b>Në prototip shfaqet vetëm lista "Për shqyrtim".<br><button class="btn" data-tab-go="rev">Shko te Për shqyrtim</button></div>`;
+ return `<div class="tb"><span class="mut">7 dokumente, më të vjetrat në fund</span><div class="right"><button class="btn sm" data-go="docr">Shqyrto me radhë <kbd>Enter</kbd></button></div></div>`+table([{t:'<input type="checkbox" aria-label="Zgjidh të gjitha">',cls:'cb'},'Dokumenti','Klienti','Lloji','Partneri',{t:'Shuma (€)',cls:'r'},'Shënimi',{t:'<span class="sr">Veprime</span>',cls:'r'}],
+ DOCS.map(d=>tr([{c:'cb',v:`<input type="checkbox" aria-label="Zgjidh ${d[0]}">`},two(`<span class="nm">${d[0]}</span>`,d[1]),d[2],d[3],d[4],R(d[5]),`<span class="${d[7]}">${d[6]}</span>`,{c:'r',v:'<button class="link" data-go="docr">Shqyrto</button>'}],'class="row" tabindex="0" data-go="docr"')))}
+
+V.docr=()=>ph('Shqyrto dokumentin','1 nga 7 për shqyrtim','<button class="btn">Kalo <kbd>J</kbd></button><button class="btn">Refuzo</button><button class="btn pri" data-go="je">Krijo regjistrimin <kbd>Ctrl Enter</kbd></button>',`<a href="#" data-go="docs">Dokumentet e reja</a> / QIRA-10.pdf`)+`
+<div class="cols split"><div class="doc"><div class="paper"><p class="h5">PRONAT GASHI SH.P.K.</p><p>NUI <mark>810556120</mark>, Rr. Bislim Bajgora 3, Mitrovicë<br>Llogaria: ProCredit 1110 2233 4455 6677</p>
+<p style="margin-top:10px"><b>Faturë nr. QIRA-10/2026</b><br>Data: <mark>20.10.2026</mark>, afati: 30.10.2026<br>Blerësi: Furra Dardania SH.P.K., NUI 811204563</p>
+<table><tr><td>Qiraja e lokalit, tetor 2026</td><td class="rr"><mark>500,00</mark></td></tr><tr><td>TVSH 18%</td><td class="rr">90,00</td></tr><tr><td><b>Gjithsej për pagesë</b></td><td class="rr"><b><mark>590,00 €</mark></b></td></tr></table></div></div>
+<div><div class="ai"><span class="tag ai">AI</span><span>Fushat e shënuara me vijë të ndërprerë janë lexuar nga dokumenti. Klikoni një fushë për ta parë në PDF.</span></div>
+<div class="fields c2"><div class="f"><label>Furnitori</label><input class="aif" value="Pronat Gashi SH.P.K."><div class="help">Partner ekzistues, NUI 810556120</div></div><div class="f"><label>Nr. i faturës</label><input value="QIRA-10/2026"></div>
+<div class="f"><label>Data e faturës</label><input value="20.10.2026"></div><div class="f"><label>Afati i pagesës</label><input value="30.10.2026"></div></div>
+${table(['Konto','Përshkrimi','TVSH',{t:'Vlera pa TVSH (€)',cls:'r'},{t:'TVSH (€)',cls:'r'}],[tr(['<span class="mut">6020</span> Shpenzime qiraje','Qiraja e lokalit, tetor','18%',R(500),R(90)])],{foot:tr(['Gjithsej','','',R(500),R(90)])})}
+<p class="mut sec" style="margin-top:12px">Pas miratimit krijohet regjistrimi RK-2026-0187 në draft. Asgjë nuk postohet automatikisht.</p></div></div>`;
+
+V.co=()=>ph('Puna e sotme','Furra Dardania SH.P.K., periudha e hapur: tetor 2026','<button class="btn" data-go="io">Importo ekstrakt bankar</button><button class="btn pri" data-go="je">Regjistrim i ri <kbd>N</kbd></button>')+`
+<div class="cols"><div><div class="h2">Për t'u kryer <small>5 detyra, sipas afatit</small></div><div class="tasks">
+<div class="t">${two('<span class="nm">Dorëzoni TVSH-në dhe librat e shtatorit</span>','Drafti është gati. Për pagesë: 2 316,40 €. 2 fatura blerjeje pa NUI.')}<div class="when bad"><b>Sot</b>20.10.2026</div><button class="btn sm" data-go="vat">Shqyrto dhe dorëzo</button></div>
+<div class="t">${two('<span class="nm">Pajtoni 4 lëvizje bankare</span>',`ProCredit. Diferenca mes bankës dhe librave: ${fmtN(BANK_STMT-BANK_BOOK)} €.`)}<div class="when"><b>Deri më 31.10.2026</b>pas 11 ditësh</div><button class="btn sm" data-go="rec">Fillo pajtimin</button></div>
+<div class="t">${two('<span class="nm">Shqyrtoni 3 dokumente të reja</span>','Të përgatitura si draft. Nuk postohen pa miratimin tuaj.')}<div class="when"><b>Pa afat</b>&nbsp;</div><button class="btn sm" data-go="docr">Shqyrto</button></div>
+<div class="t">${two('<span class="nm">Përgatitni pagat e tetorit</span>','12 punonjës. Tatimi në paga dhe kontributet deri më 15.11.2026.')}<div class="when"><b>15.11.2026</b>pas 26 ditësh</div><button class="btn sm">Hap pagat</button></div>
+<div class="t">${two('<span class="nm mut">Vulosni periudhën e tetorit</span>','E mundur pasi të pajtohet banka dhe të dorëzohet TVSH-ja.')}<div class="when"><b>31.10.2026</b>&nbsp;</div><span class="reason">Jo ende</span></div>
+</div></div>
+<div><div class="h2">Gjendja sot</div><div class="box"><dl class="kv"><dt>Banka, ProCredit</dt><dd>${fmtN(BANK_BOOK)} €</dd><dt>Banka, TEB</dt><dd>${fmtN(BOOK.bal('2620'))} €</dd><dt>Arka</dt><dd>${fmtN(BOOK.bal('2650'))} €</dd><dt>Klientët ju detyrohen</dt><dd>${fmtN(BOOK.bal('2410'))} €</dd><dt>U detyroheni furnitorëve</dt><dd>${fmtN(-BOOK.bal('4010'))} €</dd></dl></div>
+<div class="h2">Regjistrimet e fundit <small><button class="link" data-go="journal">Të gjitha</button></small></div><div class="box"><dl class="kv"><dt>RK-2026-0187, qiraja</dt><dd>${st('Draft','warn')}</dd><dt>KS-2026-0103, shitjet me para në dorë</dt><dd>${st('Postuar')}</dd><dt>SH-2026-0412, Market Fusha</dt><dd>${st('Postuar')}</dd></dl></div></div></div>`;
+
+V.journal=()=>{const rows=[...E].reverse();return ph('Regjistrimet','Ditari i regjistrimeve kontabël','<button class="btn">Eksporto</button><button class="btn pri" data-go="je">Regjistrim i ri <kbd>N</kbd></button>')+
+`<div class="tb">${seg([['Të gjitha',18,'all'],['Draft',1,'draft'],['Postuar',16,'posted'],['Stornuar',1,'reversed']],'Statusi')}<span class="chip on">Periudha: <b>tetor 2026</b></span><span class="chip">+ Llogaria</span><span class="chip">+ Krijuar nga</span><div class="right"><input class="fin" placeholder="Kërko nr., përshkrim ose shumë" aria-label="Kërko në regjistrime"></div></div>`+
+table([{t:'Nr.',sort:'nr'},{t:'Data',sort:'date'},'Përshkrimi',{t:'Shuma (€)',cls:'r'},'Statusi','Krijuar nga'],
+ [tr([`<button class="link" data-go="je">RK-2026-0187</button>`,'20.10.2026','Qiraja e lokalit për tetor',R(590),st('Draft','warn')+' <span class="tag ai">AI</span>','AI, pret miratimin e Genti V.'],'class="row" tabindex="0" data-go="je"')].concat(rows.map(e=>{const amt=e.lines.reduce((s,l)=>s+l[1],0);return tr([`<span class="nm">${e.nr}</span>`,e.date,e.status==='reversed'?`<span class="mut">${e.desc}</span>`:e.desc,{c:'r n',v:e.status==='reversed'?`<s class="mut">${fmtN(amt)}</s>`:fmtN(amt)},e.status==='reversed'?st('Stornuar'):st('Postuar'),e.by],'class="row" tabindex="0"')})))+
+`<div class="tfoot"><span>18 regjistrime në tetor 2026</span><span>Shuma e regjistrimeve të postuara: ${fmtN(E.filter(e=>e.status==='posted').reduce((s,e)=>s+e.lines.reduce((a,l)=>a+l[1],0),0))} €</span></div>`};
+
+V.je=()=>ph(`RK-2026-0187 <span class="tag">Draft</span>`,`<span class="steps"><span class="cur"><i class="dot"></i>Draft</span><span><i class="dot"></i>Postuar</span><span><i class="dot"></i>E pajtuar</span><span><i class="dot"></i>E vulosur</span></span>`,`<span class="reason" id="saved">Ruajtur ${time()}</span><button class="btn" id="histBtn" aria-expanded="false">Historia</button><button class="btn" id="docBtn" aria-pressed="false">Dokumenti</button>`,`<a href="#" data-go="journal">Regjistrimet</a> / RK-2026-0187`)+`
+<div class="cols" id="jeCols" style="grid-template-columns:minmax(0,1fr)"><div id="jeMain">
+<div class="fields"><div class="f"><label for="jd">Data</label><input id="jd" value="20.10.2026"></div><div class="f"><label>Periudha</label><div class="ro">tetor 2026 <span class="mut">e hapur</span></div></div><div class="f"><label for="jn">Dokumenti</label><input id="jn" value="QIRA-10/2026"></div><div class="f"><label for="jp">Përshkrimi</label><input id="jp" value="Qiraja e lokalit për tetor"></div></div>
+<div class="ai"><span class="tag ai">AI</span><span><b>Propozuar nga QIRA-10.pdf.</b> Furnitori, shuma dhe muaji përputhen me qiranë e shtatorit (RK-2026-0164). Fushat me vijë të ndërprerë janë lexuar nga dokumenti.</span><span class="acts"><button class="link" id="docLink">Shiko në dokument</button><button class="link">Refuzo propozimin</button></span></div>
+<div class="tw"><table class="grid" id="jeGrid"><thead><tr><th>#</th><th style="width:30%">Llogaria</th><th>Partneri</th><th>Përshkrimi</th><th>TVSH</th><th class="r" style="width:130px">Debi (€)</th><th class="r" style="width:130px">Kredi (€)</th></tr></thead><tbody id="jeBody"></tbody><tfoot><tr><td></td><td colspan="4">Gjithsej</td><td class="r n" id="tD"></td><td class="r n" id="tC"></td></tr></tfoot></table>
+<div class="hint"><span><kbd>Enter</kbd> fusha tjetër</span><span><kbd>=</kbd> mbush diferencën</span><span><kbd>F2</kbd> rresht i ri</span><span><kbd>Ctrl Shift D</kbd> kopjo nga lart</span><span>Shkruani kodin ose emrin e kontos</span></div></div>
+<div class="dock" id="dock"><div class="tots"><div><span>Debi</span><b class="n" id="fD"></b></div><div><span>Kredi</span><b class="n" id="fC"></b></div><div><span>Diferenca</span><b class="n" id="fX"></b></div></div><span class="why bad" id="why"></span><div class="actions"><button class="btn">Ruaj draftin</button><button class="btn pri" id="post">Posto <kbd>Ctrl Enter</kbd></button></div></div>
+</div>
+<aside id="jeSide" hidden></aside></div>`;
+const JE_LINES=[{a:'6020',p:'Pronat Gashi SH.P.K.',t:'Qiraja tetor',v:'18%',d:'500,00',c:'',ai:1},{a:'4710',p:'Pronat Gashi SH.P.K.',t:'TVSH 18%',v:'',d:'90,00',c:'',auto:1},{a:'4010',p:'Pronat Gashi SH.P.K.',t:'Detyrimi ndaj qiradhënësit',v:'',d:'',c:'575,00',ai:1}];
+
+V.inv=()=>ph('Faturat','Shitjet dhe blerjet e Furra Dardania','<button class="btn">Importo nga Excel</button><button class="btn pri" data-go="invd">Faturë e re</button>')+
+utabs([['Shitjet','s',8],['Blerjet','p',3]],0,'itabs')+`<div id="ibody">${invTable('s')}</div>`;
+function invTable(t){if(t==='p')return table(['Nr. i faturës','Data','Furnitori','Afati',{t:'Vlera pa TVSH (€)',cls:'r'},{t:'TVSH (€)',cls:'r'},{t:'Gjithsej (€)',cls:'r'},'Statusi'],[
+ tr(['QIRA-10/2026','20.10.2026','Pronat Gashi SH.P.K.','30.10.2026',R(500),R(90),R(590),st('Draft, pa regjistruar','warn')]),
+ tr(['MD-7790','05.10.2026','Mulliri Drini SH.P.K.','04.11.2026',R(3140),R(251.20),R(3391.20),st('E papaguar')]),
+ tr(['KEDS-09','12.10.2026','KEDS','30.10.2026',R(196.74),R(15.74),R(212.48),st('E papaguar')])]);
+ const S=[['SH-2026-0413','20.10.2026','Hotel Bjeshka SH.P.K.','19.11.2026',850,68,918,st('Draft','warn')],['SH-2026-0412','19.10.2026','Market Fusha SH.P.K.','18.11.2026',1148.15,91.85,1240,st('E papaguar')],['SH-2026-0409','15.10.2026','Kafe Ura','28.10.2026',1180.83,94.47,1275.30,st('E papaguar')],['SH-2026-0405','12.10.2026','Restorant Liqeni','11.11.2026',2800,224,3024,st('E papaguar')],['SH-2026-0403','08.10.2026','Hotel Bjeshka SH.P.K.','07.11.2026',4500,360,4860,st('E papaguar')],['SH-2026-0401','02.10.2026','Hotel Bjeshka SH.P.K.','16.10.2026',1815.28,145.22,1960.50,st('Paguar 980,00, 4 ditë vonesë','bad')],['SH-2026-0395','01.10.2026','Shkolla Fillore Dardania','05.11.2026',1388.89,111.11,1500,st('E papaguar')],['SH-2026-0398','08.09.2026','Market Fusha SH.P.K.','08.09.2026',2296.30,183.70,2480,st('42 ditë vonesë','bad')]];
+ return `<div class="tb">${seg([['Të gjitha',8,''],['Draft',1,''],['Të papaguara',6,''],['Me vonesë',2,'']],'Statusi')}<span class="chip on">Periudha: <b>tetor 2026 + të hapura</b></span><div class="right"><input class="fin" placeholder="Kërko nr. ose blerës" aria-label="Kërko faturë"></div></div>`+
+ table([{t:'Nr. i faturës',sort:'nr'},{t:'Data',sort:'d'},'Blerësi','Afati',{t:'Vlera pa TVSH (€)',cls:'r'},{t:'TVSH (€)',cls:'r'},{t:'Gjithsej (€)',cls:'r'},'Statusi'],S.map(s=>tr([`<button class="link" data-go="invd">${s[0]}</button>`,s[1],s[2],s[3],R(s[4]),R(s[5]),R(s[6]),s[7]],'class="row" tabindex="0" data-go="invd"')),{foot:tr(['Gjithsej, 8 fatura','','','',R(15179.45),R(1278.35),R(16457.80),''])})}
+
+V.invd=()=>ph(`SH-2026-0413 <span class="tag">Draft</span>`,'<span class="steps"><span class="cur"><i class="dot"></i>Draft</span><span><i class="dot"></i>Postuar</span><span><i class="dot"></i>Paguar</span></span>','<button class="btn">Ruaj draftin</button><button class="btn pri" data-toast="Fatura SH-2026-0413 u postua. U krijua regjistrimi kontabël SH-2026-0413.">Posto faturën</button>',`<a href="#" data-go="inv">Faturat</a> / Shitjet / SH-2026-0413`)+`
+<div class="cols split"><div>
+<div class="fields c2"><div class="f"><label>Blerësi</label><input value="Hotel Bjeshka SH.P.K."><div class="help">NUI 811902245, Rugovë, Pejë</div></div><div class="f"><label>Nr. i faturës</label><div class="ro">SH-2026-0413 <span class="mut">automatik</span></div></div>
+<div class="f"><label>Data e faturës</label><input value="20.10.2026"></div><div class="f"><label>Afati i pagesës</label><input value="19.11.2026"><div class="help">30 ditë, sipas kontratës</div></div></div>
+${table(['Artikulli',{t:'Sasia',cls:'r'},{t:'Çmimi (€)',cls:'r'},'TVSH',{t:'Vlera (€)',cls:'r'}],[tr(['Bukë e bardhë, 500 g',R('400'),R(0.60),'8%',R(240)]),tr(['Kifle me gjizë',R('300'),R(0.70),'8%',R(210)]),tr(['Tortë për evente',R('4'),R(100),'8%',R(400)]),tr(['<button class="link">+ Shto artikull</button>','','','',''])])}
+<div class="totals"><div><span class="mut">Vlera pa TVSH</span><span class="n">850,00 €</span></div><div><span class="mut">TVSH 8%</span><span class="n">68,00 €</span></div><div class="g"><span>Gjithsej për pagesë</span><span class="n">918,00 €</span></div></div>
+<div class="f sec"><label>Shënim për blerësin <span class="opt">(opsionale)</span></label><textarea placeholder="P.sh. faleminderit për bashkëpunimin"></textarea></div>
+</div><div class="doc"><div class="paper"><p class="h5">FURRA DARDANIA SH.P.K.</p><p>NUI 811204563, Rr. Mbretëresha Teutë 14, Mitrovicë<br>ProCredit: 1110 0000 1234 5678</p><p style="margin:10px 0"><b>Faturë nr. SH-2026-0413</b><br>Data: 20.10.2026, afati i pagesës: 19.11.2026<br>Blerësi: Hotel Bjeshka SH.P.K., NUI 811902245<br>Rugovë, Pejë</p>
+<table><tr><td>Bukë e bardhë 500 g</td><td class="rr">400 × 0,60</td><td class="rr">240,00</td></tr><tr><td>Kifle me gjizë</td><td class="rr">300 × 0,70</td><td class="rr">210,00</td></tr><tr><td>Tortë për evente</td><td class="rr">4 × 100,00</td><td class="rr">400,00</td></tr><tr><td>Vlera pa TVSH</td><td></td><td class="rr">850,00</td></tr><tr><td>TVSH 8%</td><td></td><td class="rr">68,00</td></tr><tr><td><b>Gjithsej për pagesë</b></td><td></td><td class="rr"><b>918,00 €</b></td></tr></table></div><p class="reason" style="margin-top:8px">Pamja e PDF-së që i dërgohet blerësit</p></div></div>`;
+
+V.partners=()=>ph('Partnerët','Klientët dhe furnitorët e Furra Dardania','<button class="btn">Importo</button><button class="btn pri">Partner i ri</button>')+
+utabs([['Klientët','c',7],['Furnitorët','s',5]],0,'ptabs')+`<div id="pbody">${partnersTable('c')}</div>`;
+function partnersTable(t,f='all'){if(t==='s')return table(['Emri','NUI','Qyteti',{t:'Faturat e hapura',cls:'r'},{t:'Saldo (€)',cls:'r'}],[
+ tr(['<span class="nm">Mulliri Drini SH.P.K.</span>','811330442','Vushtrri',R('1'),R(3391.20)]),tr(['<span class="nm">KEDS</span>','810990012','Prishtinë',R('1'),R(212.48)]),tr(['<span class="nm">Pronat Gashi SH.P.K.</span>','810556120','Mitrovicë',R('<span class="dash">–</span>'),R(0)]),tr(['<span class="nm">Ambalazhi Pro</span>','<span class="warn">Mungon</span>','Prishtinë',R('<span class="dash">–</span>'),R(0)]),tr(['<span class="nm">Furnitorë të tjerë (4)</span>','','',R('4'),R(2370)])],{foot:tr(['Gjithsej detyrimet ndaj furnitorëve','','','',R(-BOOK.bal('4010'))])});
+ if(f==='nonui')return `<div class="empty"><b>Të gjithë klientët kanë NUI</b>Personat fizikë nuk kanë nevojë për NUI në faturat e shitjes.</div>`;
+ return `<div class="tb">${seg([['Të gjithë',7,'all'],['Me borxh',6,'debt'],['Me vonesë',2,'late'],['Pa NUI',0,'nonui']],'Filtro')}</div>`+table(['Emri','NUI','Qyteti',{t:'Faturat e hapura',cls:'r'},{t:'Saldo (€)',cls:'r'},'Vonesa'],[
+ tr(['<span class="nm">Hotel Bjeshka SH.P.K.</span>','811902245','Rugovë',R('3'),R(5840.50),'<span class="bad">4 ditë</span>']),tr(['<span class="nm">Market Fusha SH.P.K.</span>','811558907','Mitrovicë',R('2'),R(3720),'<span class="bad">42 ditë</span>']),tr(['<span class="nm">Restorant Liqeni</span>','810330981','Zubin Potok',R('1'),R(3024),'<span class="dash">–</span>']),tr(['<span class="nm">Shkolla Fillore Dardania</span>','811234001','Mitrovicë',R('1'),R(1500),'<span class="dash">–</span>']),tr(['<span class="nm">Kafe Ura</span>','812015339','Mitrovicë',R('1'),R(1275.30),'<span class="dash">–</span>']),tr(['<span class="nm">Hysen Krasniqi</span>','<span class="mut">Person fizik</span>','Vushtrri',R('1'),R(120),'<span class="dash">–</span>']),tr(['<span class="nm">Klientë të tjerë (12)</span>','','',R('12'),R(2820),''])],{foot:tr(['Gjithsej klientët ju detyrohen','','','',R(BOOK.bal('2410')),''])})}
+
+V.bank=()=>ph('Banka dhe arka','','<button class="btn" data-go="io">Importo ekstrakt (CSV, Excel)</button><button class="btn pri" data-go="rec">Pajto ProCredit</button>')+`
+<div class="strip"><button data-go="rec"><div class="k">ProCredit, ****4021</div><div class="v">${fmtN(BANK_BOOK)} €</div><div class="s warn">Sipas bankës ${fmtN(BANK_STMT)} €, 4 lëvizje pa pajtuar</div></button><div><div class="k">TEB, ****7710</div><div class="v">${fmtN(BOOK.bal('2620'))} €</div><div class="s">E pajtuar deri më 20.10.2026</div></div><div><div class="k">Arka</div><div class="v">${fmtN(BOOK.bal('2650'))} €</div><div class="s">Numëruar më 19.10.2026</div></div></div>
+<div class="h2">ProCredit, lëvizjet e tetorit <small>Saldot janë sipas librave</small></div>`+
+`<div class="tb">${seg([['Të gjitha',9,''],['Pa pajtuar',4,''],['Të pajtuara',5,'']],'Statusi')}</div>`+
+table(['Data','Përshkrimi në ekstrakt',{t:'Hyrje (€)',cls:'r'},{t:'Dalje (€)',cls:'r'},'Regjistrimi','Statusi'],[
+ ...UNREC.map(u=>tr([u.d,u.t,R(u.a>0?u.a:''),R(u.a<0?-u.a:''),'<span class="dash">–</span>',st('Pa pajtuar','warn')])),
+ tr(['18.10.2026','DEPOZITE NGA ARKA',R(4000),R(''),'KS-2026-0102',st('E pajtuar','ok')]),tr(['18.10.2026','MULLIRI DRINI FAT 7731',R(''),R(1840),'BK-2026-0312',st('E pajtuar','ok')]),tr(['17.10.2026','HOTEL BJESHKA PAGESE',R(980),R(''),'BK-2026-0311',st('E pajtuar','ok')]),tr(['16.10.2026','KOMISION MIREMBAJTJE',R(''),R(3.50),'BK-2026-0309',st('E pajtuar','ok')]),tr(['15.10.2026','PAGAT SHTATOR 12 PUNONJES',R(''),R(6120),'RK-2026-0182',st('E pajtuar','ok')])]);
+
+V.rec=()=>ph('Pajtimi bankar','ProCredit Bank, ****4021, deri më 20.10.2026','<button class="btn">Rregullat e pajtimit</button><button class="btn" data-go="io">Importo ekstrakt</button>',`<a href="#" data-go="bank">Banka dhe arka</a> / Pajtimi`)+`
+<div class="eq" aria-live="polite"><span>Sipas librave <b id="eqB">${fmtN(BANK_BOOK)}</b></span><span class="op">+</span><span>Pa pajtuar <b id="eqU">${fmtN(BANK_STMT-BANK_BOOK)}</b></span><span class="op">=</span><span>Sipas bankës <b>${fmtN(BANK_STMT)}</b></span><span class="res" id="eqR">Mbeten 4 lëvizje</span></div>
+<div class="rec" id="rec"><div class="row head"><div>Lëvizja në bankë</div><div>Në libra</div><div><span class="sr">Veprimi</span></div></div>
+${UNREC.map((u,i)=>`<div class="row" tabindex="0" data-i="${i}"><div>${two(`${u.d}, ${u.t}`,'')}<div class="amt">${u.a>0?'+':''}${fmtN(u.a)} €</div></div><div>${u.sa!=null?`<div>${u.s}</div><div class="amt">${fmtN(u.sa)} €</div>`:`<div class="mut">${u.s}</div>`}<div class="why ${u.warn?'warn':''}">${u.why} <span class="tag" style="height:18px;font-size:11px;margin-left:6px">${u.kind}</span></div></div><div class="acts"><button class="btn sm" data-acc>${u.acc}</button><button class="link" style="font-size:12.5px">Gjej tjetër</button></div></div>`).join('')}
+</div><p class="reason" style="margin-top:8px"><kbd>J</kbd> <kbd>K</kbd> lëvizni mes lëvizjeve, <kbd>Enter</kbd> pranon sugjerimin e lëvizjes së zgjedhur.</p>`;
+
+V.vat=()=>ph('TVSH dhe librat','Shtatori 2026. Deklarata dhe pagesa në ATK (EDI): sot, 20.10.2026','<button class="btn">Eksporto librat për EDI</button><button class="btn" data-toast="Plotësoni së pari NUI-të që mungojnë. Pastaj shënojeni si të dorëzuar." aria-describedby="vatWhy">Shëno si të dorëzuar</button>')+`
+<div class="note"><span><b>2 fatura blerjeje pa NUI të furnitorit.</b> EDI nuk i pranon. Plotësojini para eksportit.</span><span class="acts"><button class="link" data-tab-go="p">Shfaqi</button></span></div>
+<div class="strip"><div><div class="k">Furnizimet me 8%</div><div class="v">${fmtN(21340)}</div><div class="s">TVSH ${fmtN(1707.20)}</div></div><div><div class="k">Furnizimet me 18%</div><div class="v">${fmtN(6120)}</div><div class="s">TVSH ${fmtN(1101.60)}</div></div><div><div class="k">TVSH e zbritshme</div><div class="v">${fmtN(492.40)}</div><div class="s">Nga 31 fatura blerjeje</div></div><div class="bad"><div class="k">TVSH për pagesë</div><div class="v">2 316,40 €</div><div class="s">Afati: sot</div></div></div>`+
+utabs([['Libri i shitjeve','s',64],['Libri i blerjeve','p',31],['Përmbledhja për EDI','e']],0,'vtabs')+`<div id="vbody">${vatBook('s')}</div>`;
+function vatBook(t){if(t==='e')return `<div class="list">${[['Furnizimet e tatueshme me 8%','21 340,00','1 707,20'],['Furnizimet e tatueshme me 18%','6 120,00','1 101,60'],['Furnizimet e liruara','0,00','0,00'],['Blerjet, TVSH e zbritshme','6 155,00','492,40']].map(r=>`<div><span>${r[0]}</span><span class="n">Vlera ${r[1]} €, TVSH ${r[2]} €</span></div>`).join('')}<div><b>TVSH për pagesë</b><b class="n">2 316,40 €</b></div></div>`;
+ if(t==='p')return table(['Data','Nr. i faturës','Furnitori','NUI',{t:'Vlera pa TVSH (€)',cls:'r'},'Norma',{t:'TVSH (€)',cls:'r'}],[tr(['26.09.2026','AP-0912','Ambalazhi Pro','<span class="bad">Mungon</span> <button class="link">Plotëso</button>',R(244.44),'8%',R(19.56)]),tr(['21.09.2026','GR-118','Shtypshkronja Graf','<span class="bad">Mungon</span> <button class="link">Plotëso</button>',R(150),'18%',R(27)]),tr(['15.09.2026','MD-7731','Mulliri Drini SH.P.K.','811330442',R(1703.70),'8%',R(136.30)])],{foot:tr(['Gjithsej shtator, 31 fatura','','','',R(6155),'',R(492.40)])});
+ return table(['Data','Nr. i faturës','Blerësi','NUI',{t:'Vlera pa TVSH (€)',cls:'r'},'Norma',{t:'TVSH (€)',cls:'r'},{t:'Gjithsej (€)',cls:'r'}],[tr(['30.09.2026','SH-2026-0397','Market Fusha SH.P.K.','811558907',R(1450),'8%',R(116),R(1566)]),tr(['28.09.2026','SH-2026-0390','Restorant Liqeni','810330981',R(640),'8%',R(51.20),R(691.20)]),tr(['25.09.2026','SH-2026-0388','Hysen Krasniqi','<span class="mut">Person fizik</span>',R(111.11),'8%',R(8.89),R(120)]),tr(['22.09.2026','SH-2026-0384','Hotel Bjeshka SH.P.K.','811902245',R(2300),'18%',R(414),R(2714)])],{foot:tr(['Gjithsej shtator, 64 fatura','','','',R(27460),'',R(2808.80),R(30268.80)])})}
+
+V.reports=()=>ph('Raportet','Furra Dardania SH.P.K., tetor 2026 deri më 20.10','<button class="btn">PDF</button><button class="btn">Excel</button>')+
+utabs([['Bilanci provues','tb'],['Pasqyra e të ardhurave','pl'],['Bilanci i gjendjes','bs'],['Kartela e llogarisë','lc']],0,'rtabs')+`<div id="rbody">${report('tb')}</div>`;
+function report(t){
+ if(t==='lc')return V.ledger(true);
+ if(t==='pl'){const lines=[['7010','Shitja e produkteve',REVENUE,19640]];const ex=[['6010','Lënda e parë',3140,3020],['6100','Pagat bruto',6120,6120],['6200','Energjia elektrike',196.74,214.10],['6810','Shpenzime bankare',3.50,3.50]];const sept=[19640,9357.60];
+  return table(['Konto','Emri',{t:'Tetor, deri më 20 (€)',cls:'r'},{t:'Shtator, deri më 20 (€)',cls:'r'},{t:'Ndryshimi',cls:'r'}],['<tr class="grp"><td colspan="5">Të ardhurat</td></tr>',...lines.map(l=>tr([l[0],l[1],R(l[2]),R(l[3]),R(((l[2]-l[3])/l[3]*100).toFixed(1).replace('.',',')+'%')])),tr(['','<b>Gjithsej të ardhurat</b>',R(`<b>${fmtN(REVENUE)}</b>`),R(`<b>${fmtN(sept[0])}</b>`),'']),'<tr class="grp"><td colspan="5">Shpenzimet</td></tr>',...ex.map(l=>tr([l[0],l[1],R(l[2]),R(l[3]),R(l[3]?((l[2]-l[3])/l[3]*100).toFixed(1).replace('.',',')+'%':'')])),tr(['','<b>Gjithsej shpenzimet</b>',R(`<b>${fmtN(EXP)}</b>`),R(`<b>${fmtN(sept[1])}</b>`),''])],{foot:tr(['','Fitimi para tatimit',R(PROFIT),R(r2(sept[0]-sept[1])),R(((PROFIT-(sept[0]-sept[1]))/(sept[0]-sept[1])*100).toFixed(1).replace('.',',')+'%')])})}
+ if(t==='bs'){const A=['1200','2410','2610','2620','2650','4710'],L=['4010','4720'],Q=['3010','3400'];const sA=A.reduce((s,k)=>s+BOOK.bal(k),0),sL=-L.reduce((s,k)=>s+BOOK.bal(k),0),sQ=-Q.reduce((s,k)=>s+BOOK.bal(k),0);
+  return `<div class="cols half"><div>${table(['Aktivet',{t:'(€)',cls:'r'}],A.map(k=>tr([`<span class="mut">${k}</span> ${ACC[k][0]}`,R(BOOK.bal(k))])),{foot:tr(['Gjithsej aktivet',R(sA)])})}</div><div>${table(['Detyrimet dhe kapitali',{t:'(€)',cls:'r'}],[...L.map(k=>tr([`<span class="mut">${k}</span> ${ACC[k][0]}`,R(-BOOK.bal(k))])),...Q.map(k=>tr([`<span class="mut">${k}</span> ${ACC[k][0]}`,R(-BOOK.bal(k))])),tr(['Fitimi i periudhës',R(PROFIT)])],{foot:tr(['Gjithsej detyrimet dhe kapitali',R(r2(sL+sQ+PROFIT))])})}</div></div><p class="reason" style="margin-top:8px">${Math.abs(sA-(sL+sQ+PROFIT))<.01?'Aktivet = Detyrimet + Kapitali. Bilanci është i balancuar.':'Kujdes: bilanci nuk është i balancuar.'}</p>`}
+ let tD=[0,0,0,0,0,0];const rows=[];Object.keys(CLASS).forEach(cl=>{const ks=Object.keys(ACC).filter(k=>k[0]===cl);if(!ks.length)return;rows.push(`<tr class="grp"><td colspan="8">${cl} ${CLASS[cl]}</td></tr>`);ks.forEach(k=>{const o=OPEN[k]||0,m=SUM(k),b=BOOK.bal(k);const v=[o>0?o:0,o<0?-o:0,m.d,m.c,b>0?b:0,b<0?-b:0];v.forEach((x,i)=>tD[i]+=x);
+  rows.push(tr([k==='2610'?`<button class="link" data-tab-go="lc">${k}</button>`:k,ACC[k][0],...v.map(R)],'class="row"'))})});
+ const ok=v=>Math.abs(tD[v]-tD[v+1])<.01;
+ return table(['Konto','Emri',{t:'Fillestare D',cls:'r'},{t:'Fillestare K',cls:'r'},{t:'Lëvizje D',cls:'r'},{t:'Lëvizje K',cls:'r'},{t:'Përfundimtare D',cls:'r'},{t:'Përfundimtare K',cls:'r'}],rows,{foot:tr(['','Gjithsej',...tD.map(x=>R(r2(x)))])})+`<p class="reason" style="margin-top:8px">${ok(0)&&ok(2)&&ok(4)?'E balancuar: Debi = Kredi në çdo kolonë.':'Kujdes: kolonat nuk janë të balancuara.'} Shumat në euro.</p>`}
+
+V.ledger=(inner)=>{const k='2610';let b=OPEN[k];const rows=[`<tr class="grp"><td colspan="5">Saldo më 1.10.2026</td><td class="r n">${fmtN(b)}</td></tr>`];E.filter(e=>e.lines.some(l=>l[0]===k)).forEach(e=>e.lines.filter(l=>l[0]===k).forEach(l=>{b=r2(b+l[1]-l[2]);rows.push(tr([e.date,e.nr,e.desc,R(l[1]||''),R(l[2]||''),R(b)]))}));
+ const body=table(['Data','Dokumenti','Përshkrimi',{t:'Debi (€)',cls:'r'},{t:'Kredi (€)',cls:'r'},{t:'Saldo (€)',cls:'r'}],rows,{foot:tr([{c:'',v:`Saldo më 20.10.2026 <button class="link" style="margin-left:10px;font-weight:500" data-toast="Saldo = ${fmtN(OPEN[k])} në fillim + ${fmtN(SUM(k).d)} hyrje − ${fmtN(SUM(k).c)} dalje = ${fmtN(BANK_BOOK)}.">Shpjego këtë shumë</button>`},'','',R(SUM(k).d),R(SUM(k).c),R(BANK_BOOK)])});
+ return inner?`<div class="tb"><span class="chip on">Llogaria: <b>2610 Banka, ProCredit</b></span><span class="chip on">Periudha: <b>tetor 2026</b></span></div>`+body:ph('Kartela e llogarisë','2610 Banka, ProCredit, tetor 2026','<button class="btn">Excel</button>',`<a href="#" data-go="reports">Raportet</a> / Kartela`)+body};
+
+V.coa=()=>ph('Plani kontabël',`${Object.keys(ACC).length} konto në përdorim (nga 134)`,'<button class="btn">Importo</button><button class="btn pri">Konto e re</button>')+
+`<div class="tb">${seg([['Me lëvizje',16,''],['Të gjitha',134,''],['Të çaktivizuara',6,'']],'Filtro')}<div class="right"><input class="fin" placeholder="Kërko sipas kodit ose emrit" aria-label="Kërko konto"></div></div>`+
+table(['Konto','Emri','Lloji',{t:'Saldo D (€)',cls:'r'},{t:'Saldo K (€)',cls:'r'}],Object.keys(CLASS).flatMap(cl=>{const ks=Object.keys(ACC).filter(k=>k[0]===cl);return ks.length?[`<tr class="grp"><td colspan="5">${cl} ${CLASS[cl]}</td></tr>`,...ks.map(k=>{const b=BOOK.bal(k);return tr([k,ACC[k][0],{A:'Aktiv',L:'Pasiv',E:'Kapital',X:'Shpenzim',R:'Të ardhura'}[ACC[k][1]],R(b>0?b:''),R(b<0?-b:'')],'class="row" tabindex="0"')})]:[]}));
+
+V.periods=()=>ph('Periudhat','Periudhat vulosen me radhë. Një periudhë e vulosur nuk ndryshohet më: gabimet korrigjohen me stornim.','')+
+table(['Periudha','Statusi','Vulosur nga','Data','Arsyeja',{t:'<span class="sr">Veprimi</span>',cls:'r'}],[
+ tr(['<span class="nm">Tetor 2026</span>',st('E hapur'),'','','',{c:'r',v:'<span class="reason">Pas 31.10.2026</span>'}]),
+ tr(['<span class="nm">Shtator 2026</span>',st('E hapur, TVSH-ja afat sot','bad'),'','','',{c:'r',v:'<button class="btn sm" id="lockBtn">Vulos shtatorin</button>'}]),
+ tr(['Gusht 2026',seal('E vulosur'),'Genti V.','18.09.2026','TVSH dhe librat u dorëzuan në EDI, nr. 2026-08-4471','']),
+ tr(['Korrik 2026',seal('E vulosur'),'Genti V.','19.08.2026','TVSH dhe librat u dorëzuan në EDI, nr. 2026-07-3902','']),
+ tr(['Qershor 2026',seal('E vulosur'),'Arta K.','17.07.2026','TVSH dhe librat u dorëzuan në EDI, nr. 2026-06-3310',''])]);
+
+V.io=()=>ph('Import dhe eksport','Para çdo importi i shihni rreshtat dhe gabimet. Asgjë nuk ruhet pa konfirmimin tuaj.','')+`<div class="cols half"><div>
+<div class="h2">Importo</div><div class="drop"><b>Tërhiqni një skedar këtu</b>Excel, CSV, PDF ose foto<br><button class="btn sm" style="margin-top:10px">Zgjidhni skedarin</button></div>
+<div class="list sec">${['Ekstrakt bankar (ProCredit, TEB, BKT, Raiffeisen)','Fatura shitjeje nga Excel','Partnerët','Plani kontabël'].map(t=>`<div><span>${t}</span><button class="link">Shkarko shabllonin</button></div>`).join('')}</div></div>
+<div><div class="h2">Eksporto</div><div class="list">${[['Librat e TVSH-së për EDI','Excel'],['Bilanci provues','Excel, PDF'],['Pasqyrat financiare','PDF'],['Të gjitha regjistrimet e vitit','CSV']].map(r=>`<div><span>${r[0]}</span><span class="mut">${r[1]}</span></div>`).join('')}</div></div></div>
+<div class="h2 sec">Importet e fundit</div>`+table(['Skedari','Lloji','Data',{t:'Rreshta',cls:'r'},'Rezultati'],[
+ tr(['ekstrakt-teb-tetor.csv','Ekstrakt bankar','20.10.2026 08:20',R('–'),'<span class="bad">Dështoi: formati i datës në rreshtin 1 nuk u njoh</span> <button class="link">Shiko gabimet</button>']),
+ tr(['ekstrakt-procredit-tetor.csv','Ekstrakt bankar','20.10.2026 08:14',R('9'),'9 të lexuara, 5 të pajtuara automatikisht, 4 për shqyrtim']),
+ tr(['shitjet-tetor.xlsx','Fatura shitjeje','19.10.2026 17:02',R('43'),'<span class="warn">41 gati, 2 pa NUI të blerësit</span>'])]);
+
+V.audit=()=>ph('Historia e ndryshimeve','Çdo veprim ruhet dhe nuk mund të fshihet.','<button class="btn">Eksporto</button>')+`
+<div class="note info"><span><b>Regjistrat janë të paprekur.</b> 412 regjistrime të postuara në 2026, asnjë ndryshim pas postimit. Kontrolli i fundit: sot, 06:00.</span></div>
+<div class="tb"><span class="chip on">Data: <b>tetor 2026</b></span><span class="chip">+ Përdoruesi</span><span class="chip">+ Objekti</span></div>
+<div class="cols"><div>`+table(['Koha','Përdoruesi','Veprimi','Objekti'],[
+ tr(['20.10.2026 12:04','Genti V.','Ndryshoi shumën në draft','RK-2026-0187'],'class="row on"'),tr(['20.10.2026 09:41','Arta K.','Postoi faturën','SH-2026-0412']),tr(['20.10.2026 08:14','Sistemi','Importoi ekstraktin bankar, 9 rreshta','ProCredit, tetor']),tr(['12.10.2026 15:20','Genti V.','Stornoi regjistrimin','RK-2026-0179']),tr(['18.09.2026 16:02','Genti V.','Vulosi periudhën','Gusht 2026'])])+`</div>
+<aside class="panel"><header><div><h2 class="ph3">RK-2026-0187</h2><div class="mut">Regjistrim kontabël, draft</div></div></header><section><ul class="tl">
+<li><b>Genti V.</b> ndryshoi rreshtin 3<div class="diff">Kredi: <s>590,00</s> → 575,00</div><small>20.10.2026 12:04</small></li>
+<li><b>Genti V.</b> hapi propozimin<small>20.10.2026 12:02</small></li>
+<li><b>AI</b> krijoi propozimin nga QIRA-10.pdf<div class="diff">3 rreshta, 590,00 €</div><small>20.10.2026 08:41</small></li></ul></section></aside></div>`;
+
+V.settings=()=>ph('Cilësimet','Furra Dardania SH.P.K.','')+utabs([['Përdoruesit dhe rolet','u'],['Kompania','c'],['Normat e TVSH-së','v'],['Gjuha dhe formatet','l']],0,'stabs')+`<div id="sbody">${settings('u')}</div>`;
+function settings(t){if(t==='v')return table(['Norma','Përdorimi','Nga data'],[tr(['18%','Norma standarde','01.09.2015']),tr(['8%','Ushqimet bazë, rryma, uji etj.','01.09.2015']),tr(['0%','Eksport, me të drejtë zbritjeje','']),tr(['E liruar','Pa të drejtë zbritjeje',''])])+'<p class="reason" style="margin-top:8px">Normat janë konfigurim, jo kod. Ndryshimi vlen nga data e caktuar.</p>';
+ if(t==='l')return `<div class="fields c2" style="max-width:640px"><div class="f"><label>Gjuha e ndërfaqes</label><select><option>Shqip</option><option>English</option></select></div><div class="f"><label>Formati i datës</label><select><option>dd.MM.yyyy (20.10.2026)</option></select></div><div class="f"><label>Ndarësi i mijësheve</label><select><option>Hapësirë (18 420,35)</option><option>Pikë (18.420,35)</option></select><div class="help">Pyetni kontabilistët cilin preferojnë.</div></div><div class="f"><label>Dendësia e tabelave</label><select id="dens"><option value="">Standarde (36 px)</option><option value="compact">Kompakte (32 px)</option></select></div></div>`;
+ if(t==='c')return `<div class="fields c2" style="max-width:640px"><div class="f"><label>Emri</label><input value="Furra Dardania SH.P.K."></div><div class="f"><label>NUI</label><input value="811204563"></div><div class="f"><label>Adresa</label><input value="Rr. Mbretëresha Teutë 14, Mitrovicë"></div><div class="f"><label>Fillimi i vitit financiar</label><input value="01.01"></div></div>`;
+ return table(['Emri','Email','Roli','Çfarë mund të bëjë',{t:'<span class="sr">Veprime</span>',cls:'r'}],[tr(['<span class="nm">Genti Voca</span>','genti@zyra-voca.com','Kontabilist, administrator','Gjithçka, përfshirë vulosjen dhe rihapjen',{c:'r',v:moreBtn('Genti Voca')}]),tr(['<span class="nm">Arta Krasniqi</span>','arta@zyra-voca.com','Kontabiliste','Regjistron dhe poston, nuk vulos',{c:'r',v:moreBtn('Arta Krasniqi')}]),tr(['<span class="nm">Blerta Lushi</span>','blerta@zyra-voca.com','Asistente','Krijon drafte, nuk poston',{c:'r',v:moreBtn('Blerta Lushi')}]),tr(['<span class="nm">Besnik Krasniqi</span>','besnik@furradardania.com','Pronar','Vetëm shikim, dërgon dokumente',{c:'r',v:moreBtn('Besnik Krasniqi')}])])+'<div style="margin-top:12px"><button class="btn">Fto një përdorues</button></div>'}
+
+V.setup=()=>ph('Klient i ri','Katër hapa para regjistrimit të parë. Mund ta lini në gjysmë dhe ta vazhdoni më vonë.','',`<a href="#" data-go="firm">Klientët</a> / Klient i ri`)+`<div class="cols"><div class="tasks">
+${[['Të dhënat e kompanisë','Emri, NUI, adresa, viti financiar','Plotëso',0],['Plani kontabël','Standardi i Kosovës ose importo nga Excel','Zgjidh',0],['Saldot fillestare','Nga bilanci i fundit ose nga sistemi i vjetër','Importo',0],['Fto pronarin','Shikim i thjeshtë dhe dërgim dokumentesh','Fto',0]].map((s,i)=>`<div class="t">${two(`<span class="nm">${i+1}. ${s[0]}</span>`,s[1])}<div class="when"><b>${i===0?'Hapi i parë':''}</b>&nbsp;</div><button class="btn sm ${i===0?'pri':''}">${s[2]}</button></div>`).join('')}</div>
+<div class="box"><b>Nga sistemi i vjetër?</b><p class="mut" style="margin-top:4px">Importoni planin kontabël, partnerët dhe saldot nga Excel. Para ruajtjes i shihni të gjitha rreshtat.</p></div></div>`;
+
+V.own=()=>{const sept=[19640,9357.60];const sp=r2(sept[0]-sept[1]);const ch=(a,b)=>((a-b)/b*100).toFixed(1).replace('.',',');const cash=r2(BANK_BOOK+BOOK.bal('2620')+BOOK.bal('2650'));
+ const months=[['maj',9820],['qershor',11240],['korrik',12610],['gusht',10150],['shtator',sp],['tetor',PROFIT]];const mx=14000;
+ return ph('Përmbledhja e tetorit','Deri më 20.10.2026, krahasuar me të njëjtat ditë të shtatorit. Librat i mban Zyra Kontabël Voca.','')+`
+<div class="strip"><div><div class="k">Të ardhurat</div><div class="v">${fmtN(REVENUE)} €</div><div class="s">Shtatori: ${fmtN(sept[0])} €, ${ch(REVENUE,sept[0])}%</div></div><div><div class="k">Shpenzimet</div><div class="v">${fmtN(EXP)} €</div><div class="s">Shtatori: ${fmtN(sept[1])} €, ${ch(EXP,sept[1])}%</div></div><div><div class="k">Fitimi</div><div class="v">${fmtN(PROFIT)} €</div><div class="s">Shtatori: ${fmtN(sp)} €, ${ch(PROFIT,sp)}%</div></div><div><div class="k">Para në bankë dhe arkë</div><div class="v">${fmtN(cash)} €</div><div class="s">Sipas librave, sot</div></div></div>
+<div class="chart"><div class="h2">Fitimi sipas muajve <small>tetori deri më 20</small></div><svg viewBox="0 0 640 180" role="img" aria-label="Fitimi sipas muajve, nga maji te tetori">
+${[0,5000,10000].map(v=>{const y=150-v/mx*130;return `<line x1="56" x2="636" y1="${y}" y2="${y}" stroke="var(--rule)"/><text x="48" y="${y+4}" text-anchor="end" font-size="11" fill="var(--ink-3)" font-family="IBM Plex Sans">${(v/1000)} mijë</text>`}).join('')}
+${months.map((m,i)=>{const h=m[1]/mx*130,x=80+i*94;return `<rect x="${x}" y="${150-h}" width="48" height="${h}" fill="${i===5?'var(--ink)':'var(--ink-3)'}" opacity="${i===5?1:.35}"/><text x="${x+24}" y="${144-h}" text-anchor="middle" font-size="11" fill="var(--ink-2)" font-family="IBM Plex Sans">${fmtN(m[1]).split(',')[0]}</text><text x="${x+24}" y="168" text-anchor="middle" font-size="11" fill="${i===5?'var(--ink)':'var(--ink-3)'}" font-family="IBM Plex Sans">${m[0]}</text>`}).join('')}</svg></div>
+<div class="cols half sec"><div><div class="h2">Kush ju detyrohet <small>${fmtN(BOOK.bal('2410'))} € gjithsej</small></div>${table(['Klienti','<span class="sr">Statusi</span>',{t:'(€)',cls:'r'}],[tr(['Hotel Bjeshka SH.P.K.','<span class="bad">980,00 me 4 ditë vonesë</span>',R(5840.50)]),tr(['Market Fusha SH.P.K.','<span class="bad">2 480,00 me 42 ditë vonesë</span>',R(3720)]),tr(['Restorant Liqeni','<span class="mut">afati 11.11.2026</span>',R(3024)]),tr(['Shkolla Fillore Dardania','<span class="mut">afati 05.11.2026</span>',R(1500)]),tr(['Kafe Ura','<span class="mut">afati 28.10.2026</span>',R(1275.30)]),tr(['Të tjerë (13)','',R(2940)])])}</div>
+<div><div class="h2">Çfarë duhet të paguani <small>30 ditët e ardhshme</small></div>${table(['Detyrimi','Afati',{t:'(€)',cls:'r'}],[tr(['TVSH e shtatorit, ATK','<span class="bad">sot</span>',R(2316.40)]),tr(['KEDS, rryma','30.10.2026',R(212.48)]),tr(['Pagat e tetorit (vlerësim)','31.10.2026',R(6120)]),tr(['Mulliri Drini, mielli','04.11.2026',R(3391.20)]),tr(['Tatimi në paga dhe kontributet (vlerësim)','15.11.2026',R(1105.60)])])}</div></div>`};
+
+V.upload=()=>ph('Dërgo dokumente','Fotografoni ose ngarkoni faturat. Kontabilisti juaj i sheh menjëherë.','')+`<div class="drop" style="padding:40px"><b>Fotografoni faturën ose zgjidhni një skedar</b>PDF, foto ose Excel<div class="actions" style="justify-content:center;margin-top:12px"><button class="btn pri">Fotografo</button><button class="btn">Zgjidhni skedarin</button></div></div>`+
+'<div class="h2 sec">Të dërguara së fundi</div>'+table(['Dokumenti','Dërguar','Statusi'],[tr(['IMG_2041.jpg','20.10.2026 09:12',st('Te kontabilisti','warn')]),tr(['KEDS-09.pdf','12.10.2026',st('U regjistrua')]),tr(['MD-7790.pdf','05.10.2026',st('U regjistrua')])]);
+
+/* =====================================================================
+   4. Navigation, roles, modes
+   ===================================================================== */
+const NAV={
+ firm:[['g','Zyra'],['firm','Klientët','clients','18'],['docs','Dokumentet e reja','inbox','10'],['g','Klienti i hapur: Furra Dardania'],['co','Puna e sotme','today'],['journal','Regjistrimet','journal'],['inv','Faturat','inv'],['partners','Partnerët','partners'],['bank','Banka dhe arka','bank'],['rec','Pajtimi bankar','rec','4'],['vat','TVSH dhe librat','vat','sot'],['reports','Raportet','reports'],['coa','Plani kontabël','coa'],['periods','Periudhat','periods'],['io','Import dhe eksport','io'],['audit','Historia e ndryshimeve','audit'],['settings','Cilësimet','settings']],
+ single:[['g','Furra Dardania'],['co','Puna e sotme','today'],['docs','Dokumentet e reja','inbox','3'],['journal','Regjistrimet','journal'],['inv','Faturat','inv'],['partners','Partnerët','partners'],['bank','Banka dhe arka','bank'],['rec','Pajtimi bankar','rec','4'],['vat','TVSH dhe librat','vat','sot'],['reports','Raportet','reports'],['coa','Plani kontabël','coa'],['periods','Periudhat','periods'],['io','Import dhe eksport','io'],['audit','Historia e ndryshimeve','audit'],['settings','Cilësimet','settings']],
+ owner:[['g','Furra Dardania'],['own','Përmbledhja','own'],['inv','Faturat','inv'],['reports','Raportet','reports'],['upload','Dërgo dokumente','upload']]};
+const PARENT={je:'journal',invd:'inv',ledger:'reports',docr:'docs',setup:'firm'};
+const ME={firm:['Genti Voca','Kontabilist, administrator','GV'],single:['Arta Krasniqi','Kontabiliste, Furra Dardania','AK'],owner:['Besnik Krasniqi','Pronar, vetëm shikim','BK']};
+const MODE_LBL={firm:'Zyrë kontabiliteti',single:'Kontabilist i kompanisë',owner:'Pronar'};
+let mode='firm',view='firm';
+function renderNav(){$('#nav').innerHTML=NAV[mode].map(i=>i[0]==='g'?`<div class="grp">${i[1]}</div>`:`<a href="#" data-go="${i[0]}" title="${i[1]}" ${i[0]===(PARENT[view]||view)?'aria-current="page"':''}>${I(i[2])}<span class="lbl">${i[1]}</span>${i[3]?`<span class="c ${i[3]==='sot'?'bad':''}">${i[3]}</span>`:''}</a>`).join('');
+ const m=ME[mode];$('#meName').textContent=m[0];$('#meRole').textContent=m[1];$('#meAv').textContent=m[2]}
+function go(v){if(!V[v])return;if(mode==='owner'&&!['own','inv','reports','upload'].includes(v))v='own';view=v;closePops();
+ let html=V[v]();if(mode==='owner'&&v!=='upload')html=html.replace(/<button class="btn pri"[^>]*>[^<]*(<kbd>[^<]*<\/kbd>)?<\/button>/g,'').replace(/<button class="btn"[^>]*>Importo[^<]*<\/button>/g,'');
+ $('#page').innerHTML=html;renderNav();
+ const firmLevel=v==='firm'||v==='setup'||(v==='docs'&&mode==='firm')||(v==='docr'&&mode==='firm');
+ $('#ctxName').textContent=firmLevel?'Zyra Kontabël Voca':'Furra Dardania SH.P.K.';$('#ctxSub').textContent=firmLevel?'18 klientë':'NUI 811204563';
+ $('#ctx').classList.toggle('company',!firmLevel&&mode==='firm');$('#ctxRo').hidden=mode!=='owner';
+ $$('#page .f').forEach((f,i)=>{const l=$('label',f),c=$('input,select,textarea',f);if(l&&c&&!c.id){c.id='f'+i+'-'+v;l.htmlFor=c.id}});
+ bind(v);$('#side').classList.remove('peek');scrollTo(0,0);const h=$('#page h1');if(h&&v!=='rec'){h.tabIndex=-1;h.focus({preventScroll:true})}}
+function setMode(m){mode=m;$('#protoLbl').textContent=MODE_LBL[m];go({firm:'firm',single:'co',owner:'own'}[m])}
+
+/* =====================================================================
+   5. Behaviour per view
+   ===================================================================== */
+function rowsNav(sel){/* J/K + Enter on any list with focusable rows */}
+function bind(v){
+ $$('.seg').forEach(g=>g.addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;$$('button',g).forEach(x=>x.setAttribute('aria-pressed',x===b));if(v==='firm')filterClients(b.dataset.f);if(v==='partners'&&b.dataset.f){$('#pbody').innerHTML=partnersTable('c',b.dataset.f==='nonui'?'nonui':'all');bind('partners-in')}}));
+ if(v==='firm'){
+  $$('#clients tbody tr').forEach(r=>{r.addEventListener('click',e=>{if(e.target.closest('input,.more'))return;openDrawer(r.dataset.id)});r.addEventListener('keydown',e=>{if(e.key==='Enter'){e.preventDefault();openDrawer(r.dataset.id)}})});
+  $$('#clients tbody input').forEach(i=>i.onchange=bulk);$('#all').onchange=e=>{$$('#clients tbody tr:not([hidden]) input').forEach(i=>i.checked=e.target.checked);bulk()};$('#bulkX').onclick=()=>clearSel();
+  $$('[data-filter]').forEach(b=>b.onclick=()=>{const f=b.dataset.filter;$$('.seg button').forEach(x=>x.setAttribute('aria-pressed',x.dataset.f===f));filterClients(f)});
+  $('#cfind').oninput=e=>{const q=e.target.value.toLowerCase();$$('#clients tbody tr').forEach(r=>r.hidden=!r.textContent.toLowerCase().includes(q))};
+  $$('th [data-sort]').forEach(b=>b.onclick=()=>{$$('th').forEach(t=>t.removeAttribute('aria-sort'));const th=b.closest('th');const dir=th.dataset.dir==='a'?'d':'a';th.dataset.dir=dir;th.setAttribute('aria-sort',dir==='a'?'ascending':'descending');b.querySelector('.ar').textContent=dir==='a'?'↑':'↓';const tb=$('#clients tbody');const k=b.dataset.sort;const rows=[...tb.rows];rows.sort((x,y)=>{const A=CLIENTS.find(c=>c.id===x.dataset.id),B=CLIENTS.find(c=>c.id===y.dataset.id);let a=k==='name'?A.name:k==='unrec'?A.unrec:A.next[0].split('.').reverse().join(''),bb=k==='name'?B.name:k==='unrec'?B.unrec:B.next[0].split('.').reverse().join('');return (a>bb?1:a<bb?-1:0)*(dir==='a'?1:-1)});rows.forEach(r=>tb.appendChild(r))});
+ }
+ if(v==='docs'||v==='inv'||v==='partners'||v==='vat'||v==='reports'||v==='settings'){
+  const map={docs:['dtabs','dbody',docsTable],inv:['itabs','ibody',invTable],partners:['ptabs','pbody',partnersTable],vat:['vtabs','vbody',vatBook],reports:['rtabs','rbody',report],settings:['stabs','sbody',settings]}[v];
+  const sw=t=>{$$(`#${map[0]} [role=tab]`).forEach(x=>x.setAttribute('aria-selected',x.dataset.tab===t));$('#'+map[1]).innerHTML=map[2](t);bindInner()};
+  $$(`#${map[0]} [role=tab]`).forEach(b=>b.onclick=()=>sw(b.dataset.tab));
+  $('#'+map[0]).onkeydown=e=>{if(!/Arrow(Left|Right)/.test(e.key))return;const tabs=$$(`#${map[0]} [role=tab]`);const i=tabs.findIndex(t=>t.getAttribute('aria-selected')==='true');const n=tabs[(i+(e.key==='ArrowRight'?1:-1)+tabs.length)%tabs.length];sw(n.dataset.tab);n.focus()};
+  document.querySelectorAll('[data-tab-go]').forEach(b=>b.onclick=()=>sw(b.dataset.tabGo));
+  function bindInner(){$$('[data-tab-go]').forEach(b=>b.onclick=()=>sw(b.dataset.tabGo));const d=$('#dens');if(d)d.onchange=()=>{root.dataset.density=d.value;toast(d.value?'Tabelat tani janë kompakte (32 px).':'Tabelat tani janë standarde (36 px).')}}
+  bindInner();
+ }
+ if(v==='je')bindJE();
+ if(v==='rec')bindRec();
+ if(v==='periods')$('#lockBtn').onclick=()=>openLock();
+ $$('.more').forEach(b=>b.addEventListener('click',e=>{e.stopPropagation();rowMenu(b)}));
+}
+function filterClients(f){$$('#clients tbody tr').forEach(r=>r.hidden=f&&f!=='all'&&!r.hasAttribute('data-'+f))}
+function bulk(){const n=$$('#clients tbody input:checked').length;$('#bulk').classList.toggle('on',n>0);$('#bulkN').textContent=n===1?'1 klient i zgjedhur':n+' klientë të zgjedhur'}
+function clearSel(){$$('#clients tbody input,#all').forEach(i=>i.checked=false);bulk()}
+let lastRow=null;
+function openDrawer(id){const c=CLIENTS.find(x=>x.id===id);if(!c)return;lastRow=$(`#clients tr[data-id="${id}"]`);$$('#clients tbody tr').forEach(r=>r.classList.toggle('on',r===lastRow));const d=$('#drawer');d.innerHTML=drawerHTML(c);d.hidden=false;$('#wrap').classList.add('open');$('#dClose').onclick=closeDrawer;$('[data-go="co"]',d).focus()}
+function closeDrawer(){const d=$('#drawer');if(!d||d.hidden)return false;d.hidden=true;$('#wrap').classList.remove('open');$$('#clients tbody tr').forEach(r=>r.classList.remove('on'));lastRow&&lastRow.focus();return true}
+
+/* journal entry: account picker, validation, auto VAT line, balancing */
+function bindJE(){const body=$('#jeBody');let lines=JSON.parse(JSON.stringify(JE_LINES));
+ const render=()=>{body.innerHTML=lines.map((l,i)=>`<tr class="${l.auto?'auto':''}"><td>${i+1}</td><td><div class="acct"><input class="cell ${l.ai?'aif':''}" data-k="a" data-i="${i}" value="${l.a} ${ACC[l.a]?ACC[l.a][0]:''}" aria-label="Llogaria, rreshti ${i+1}" ${l.auto?'readonly':''} autocomplete="off"></div></td><td><input class="cell ${l.ai?'aif':''}" data-k="p" data-i="${i}" value="${esc(l.p)}" aria-label="Partneri, rreshti ${i+1}" ${l.auto?'readonly':''}></td><td><input class="cell" data-k="t" data-i="${i}" value="${esc(l.t)}" aria-label="Përshkrimi, rreshti ${i+1}"></td><td>${l.auto?'<span class="tag">automatik</span>':`<select class="cell" data-k="v" data-i="${i}" aria-label="TVSH, rreshti ${i+1}"><option value="">–</option><option ${l.v==='8%'?'selected':''}>8%</option><option ${l.v==='18%'?'selected':''}>18%</option></select>`}</td><td><input class="cell amt ${l.ai?'aif':''}" data-k="d" data-i="${i}" value="${l.d}" inputmode="decimal" aria-label="Debi, rreshti ${i+1}" ${l.auto?'readonly':''}></td><td><input class="cell amt ${l.ai?'aif':''}" data-k="c" data-i="${i}" value="${l.c}" inputmode="decimal" aria-label="Kredi, rreshti ${i+1}" ${l.auto?'readonly':''}></td></tr>`).join('');calc()};
+ const vatSync=()=>{lines=lines.filter(l=>!l.auto);const out=[];lines.forEach(l=>{out.push(l);const r=l.v==='18%'?.18:l.v==='8%'?.08:0;const base=parseAmt(l.d);if(r&&base>0)out.push({a:'4710',p:l.p,t:'TVSH '+l.v,v:'',d:fmtN(r2(base*r)),c:'',auto:1})});lines=out};
+ const calc=()=>{let D=0,C=0,bad=false;$$('.amt',body).forEach(i=>{const v=parseAmt(i.value);if(isNaN(v)){i.classList.add('inv');bad=true;return}i.classList.remove('inv');i.dataset.k==='d'?D+=v:C+=v});D=r2(D);C=r2(C);
+  $('#tD').textContent=$('#fD').textContent=fmtN(D);$('#tC').textContent=$('#fC').textContent=fmtN(C);const x=r2(Math.abs(D-C));$('#fX').textContent=fmtN(x);$('#fX').className='n '+(x?'bad':'');
+  const ok=!bad&&x===0&&D>0;const post=$('#post');post.setAttribute('aria-disabled',!ok);$('#why').textContent=bad?'Një shumë nuk është numër i vlefshëm.':x?`Diferenca ${fmtN(x)} € duhet të jetë 0,00 para postimit.`:'';$('#saved').textContent='Ruajtur '+time()};
+ body.addEventListener('input',e=>{const t=e.target,i=+t.dataset.i,k=t.dataset.k;if(k==='d'||k==='c'||k==='t'||k==='p'){lines[i][k]=t.value}if(k==='a')showLB(t,i);calc()});
+ body.addEventListener('change',e=>{const t=e.target,i=+t.dataset.i;if(t.dataset.k==='v'){lines[i].v=t.value;vatSync();render();toast(t.value?`Rreshti i TVSH-së ${t.value} u shtua automatikisht.`:'Rreshti i TVSH-së u hoq.')}if(t.dataset.k==='d'&&t.value){lines[i].d=fmtN(parseAmt(t.value)||0);if(lines[i].v){vatSync();render()}}});
+ body.addEventListener('focusout',e=>{const t=e.target;if((t.dataset.k==='d'||t.dataset.k==='c')&&t.value&&!isNaN(parseAmt(t.value))){t.value=fmtN(parseAmt(t.value));lines[+t.dataset.i][t.dataset.k]=t.value}setTimeout(()=>{if(!body.contains(document.activeElement)||!document.activeElement.dataset||document.activeElement.dataset.k!=='a')hideLB()},120)});
+ body.addEventListener('keydown',e=>{const t=e.target;if(!t.classList.contains('cell'))return;const i=+t.dataset.i,k=t.dataset.k;
+  if(LB&&k==='a'){if(e.key==='ArrowDown'||e.key==='ArrowUp'){e.preventDefault();lbMove(e.key==='ArrowDown'?1:-1);return}if(e.key==='Enter'){e.preventDefault();lbPick();return}if(e.key==='Escape'){hideLB();return}}
+  if(e.key==='='&&(k==='d'||k==='c')){e.preventDefault();let D=0,C=0;lines.forEach((l,j)=>{if(j===i)return;D+=parseAmt(l.d)||0;C+=parseAmt(l.c)||0});const need=k==='d'?C-D:D-C;t.value=need>0?fmtN(r2(need)):'';lines[i][k]=t.value;calc();return}
+  if(e.key==='F2'){e.preventDefault();lines.push({a:'',p:'',t:'',v:'',d:'',c:''});render();$(`[data-k="a"][data-i="${lines.length-1}"]`).focus();return}
+  if(e.ctrlKey&&e.shiftKey&&e.key.toLowerCase()==='d'&&i>0){e.preventDefault();t.value=lines[i-1][k]||'';lines[i][k]=t.value;calc();return}
+  if(e.key==='Enter'&&!e.ctrlKey){e.preventDefault();const cells=$$('.cell:not([readonly])',body);let n=cells.indexOf(t);if(k==='d'&&t.value)n++;if(n===cells.length-1){lines.push({a:'',p:lines[i].p,t:'',v:'',d:'',c:''});render();$(`[data-k="a"][data-i="${lines.length-1}"]`).focus()}else cells[n+1].focus()}});
+ const post=$('#post');post.onclick=()=>{if(post.getAttribute('aria-disabled')==='true'){toast($('#why').textContent||'Regjistrimi nuk mund të postohet.');$('#fX').scrollIntoView({block:'nearest'});return}postJE()};
+ $('#histBtn').onclick=()=>side('hist');$('#docBtn').onclick=()=>side('doc');$('#docLink').onclick=()=>side('doc');
+ render();window._post=()=>post.click()}
+function side(w){const s=$('#jeSide'),c=$('#jeCols');const open=s.hidden||s.dataset.w!==w;s.hidden=!open;s.dataset.w=w;c.style.gridTemplateColumns=open?'minmax(0,1fr) 360px':'minmax(0,1fr)';$('#histBtn').setAttribute('aria-expanded',open&&w==='hist');$('#docBtn').setAttribute('aria-pressed',open&&w==='doc');
+ s.innerHTML=w==='doc'?`<div class="doc"><div class="paper"><p class="h5">PRONAT GASHI SH.P.K.</p><p>NUI <mark>810556120</mark></p><p>Faturë nr. QIRA-10/2026, data <mark>20.10.2026</mark></p><table><tr><td>Qiraja e lokalit, tetor 2026</td><td class="rr"><mark>500,00</mark></td></tr><tr><td>TVSH 18%</td><td class="rr">90,00</td></tr><tr><td><b>Gjithsej</b></td><td class="rr"><b><mark>590,00 €</mark></b></td></tr></table></div><p class="reason" style="margin-top:8px">Fushat e verdha u lexuan nga dokumenti. Totali i faturës është 590,00 €, kredia në rreshtin 3 është 575,00 €.</p></div>`:
+ `<div class="panel sticky"><header><div><h2 class="ph3">Historia</h2><div class="mut">RK-2026-0187</div></div></header><section><ul class="tl"><li><b>Genti V.</b> ndryshoi rreshtin 3<div class="diff">Kredi: <s>590,00</s> → 575,00</div><small>20.10.2026 12:04</small></li><li><b>Genti V.</b> hapi propozimin<small>20.10.2026 12:02</small></li><li><b>AI</b> krijoi propozimin nga QIRA-10.pdf<div class="diff">3 rreshta, 590,00 €</div><small>20.10.2026 08:41</small></li></ul></section></div>`}
+function postJE(){const m=$('#jeMain');m.classList.add('posted');$$('#jeMain input,#jeMain select').forEach(i=>{i.readOnly=true;i.disabled=i.tagName==='SELECT'});$('.ph h1').innerHTML='RK-2026-0187 <span class="tag">Postuar</span>';$('.steps').innerHTML='<span class="done"><i class="dot"></i>Draft</span><span class="cur"><i class="dot"></i>Postuar</span><span><i class="dot"></i>E pajtuar</span><span><i class="dot"></i>E vulosur</span>';
+ $('#dock .actions').innerHTML='<span class="reason">Postuar nga Genti V., '+time()+'. Nuk ndryshohet më.</span><button class="btn">Storno</button><button class="btn">Printo</button>';$('#why').textContent='';$('.ai').remove();toast('U postua RK-2026-0187.')}
+let LB=null,lbIdx=0,lbInput=null,lbRow=0;
+function showLB(inp,i){hideLB();const q=inp.value.toLowerCase().trim();const items=Object.keys(ACC).filter(k=>(k+' '+ACC[k][0]).toLowerCase().includes(q.replace(/^(\d+)\s.*/,'$1'))||!q);if(!items.length)return;lbInput=inp;lbRow=i;lbIdx=0;LB=document.createElement('div');LB.className='lb';LB.setAttribute('role','listbox');LB.innerHTML=items.map((k,j)=>`<div role="option" data-k="${k}" class="${j?'':'act'}"><span>${k}</span>${ACC[k][0]}</div>`).join('');inp.parentElement.appendChild(LB);LB.onmousedown=e=>{const o=e.target.closest('[data-k]');if(o){e.preventDefault();lbIdx=[...LB.children].indexOf(o);lbPick()}}}
+function lbMove(d){const o=[...LB.children];o[lbIdx].classList.remove('act');lbIdx=(lbIdx+d+o.length)%o.length;o[lbIdx].classList.add('act');o[lbIdx].scrollIntoView({block:'nearest'})}
+function lbPick(){const k=LB.children[lbIdx].dataset.k;lbInput.value=k+' '+ACC[k][0];const inp=lbInput;hideLB();const cells=$$('#jeBody .cell:not([readonly])');cells[cells.indexOf(inp)+1]?.focus()}
+function hideLB(){LB&&LB.remove();LB=null}
+
+/* bank reconciliation: Enter only acts on the focused row; undo */
+function bindRec(){let left=UNREC.length,undo=null;const rows=()=>$$('#rec .row:not(.head)');let cur=0;
+ const set=i=>{const r=rows();if(!r.length)return;cur=(i+r.length)%r.length;r.forEach((x,j)=>x.classList.toggle('cur',j===cur));r[cur].focus();r.forEach((x,j)=>x.querySelector('[data-acc]').classList.toggle('pri',j===cur))};
+ const upd=()=>{const rem=rows().reduce((s,r)=>s+UNREC[+r.dataset.i].a,0);$('#eqU').textContent=fmtN(rem);$('#eqR').textContent=left?`Mbeten ${left} lëvizje`:'E pajtuar plotësisht ✓';const b=$('[data-go="rec"] .c');if(b)b.textContent=left||''};
+ const acc=row=>{if(!row)return;const ph=document.createComment('r');row.replaceWith(ph);left--;upd();const nx=rows();toast(`U pajtua. Mbeten ${left} lëvizje.`,'Anulo',()=>{ph.replaceWith(row);left++;upd();set(rows().indexOf(row))});if(nx.length)set(Math.min(cur,nx.length-1))};
+ rows().forEach((r,j)=>{r.onclick=e=>{if(e.target.closest('[data-acc]')){acc(r);return}if(!e.target.closest('button'))set(j)};r.onkeydown=e=>{if(e.target!==r)return;if(e.key==='Enter'){e.preventDefault();acc(r)}if(e.key==='j'){e.preventDefault();set(rows().indexOf(r)+1)}if(e.key==='k'){e.preventDefault();set(rows().indexOf(r)-1)}}});
+ set(0)}
+
+/* period lock: in order, reason required, blockers explained */
+function openLock(){const blockers=[['TVSH-ja e shtatorit e dorëzuar në EDI',false],['Banka e pajtuar deri më 30.09.2026',true],['Asnjë draft në shtator',true]];
+ $('#lockChecks').innerHTML=blockers.map(b=>`<li class="${b[1]?'ok':''}"><span class="b"></span>${b[0]}<span class="${b[1]?'mut':'bad'}">${b[1]?'Në rregull':'Mungon'}</span></li>`).join('');
+ const ta=$('#lockReason'),go=$('#lockGo'),why=$('#lockWhy');ta.value='';const blocked=blockers.some(b=>!b[1]);
+ const upd=()=>{const ok=!blocked&&ta.value.trim().length>=5;go.disabled=!ok;why.textContent=blocked?'Shtatori nuk mund të vuloset: TVSH-ja nuk është dorëzuar.':ta.value.trim().length<5?'Shkruani arsyen.':''};ta.oninput=upd;upd();openOv('#ovLock',ta)}
+
+/* =====================================================================
+   6. Global: sidebar, popovers, palette, keys, toast, theme
+   ===================================================================== */
+const app=$('#app'),sideEl=$('#side'),pinB=$('#pin');
+function setPin(on,save=true){app.classList.toggle('rail',!on);pinB.setAttribute('aria-pressed',on);pinB.title=on?'Palos menynë (Ctrl \\)':'Fikso menynë (Ctrl \\)';sideEl.classList.remove('peek');if(save)try{localStorage.setItem('kontix2-pin',on?'1':'0')}catch(e){}}
+let pt;sideEl.addEventListener('mouseenter',()=>{if(app.classList.contains('rail')){clearTimeout(pt);pt=setTimeout(()=>sideEl.classList.add('peek'),120)}});
+sideEl.addEventListener('mouseleave',()=>{clearTimeout(pt);pt=setTimeout(()=>sideEl.classList.remove('peek'),200)});
+sideEl.addEventListener('focusin',()=>{if(app.classList.contains('rail'))sideEl.classList.add('peek')});
+pinB.onclick=()=>setPin(app.classList.contains('rail'));
+$('#menubtn').onclick=()=>sideEl.classList.toggle('peek');
+if(matchMedia('(max-width:1180px)').matches)setPin(false,false);else try{setPin(localStorage.getItem('kontix2-pin')!=='0',false)}catch(e){}
+
+let POP=null,popOwner=null;
+function closePops(){if(POP){POP.remove();POP=null;popOwner&&popOwner.setAttribute('aria-expanded','false');popOwner=null}}
+function pop(owner,html,{w=260,align='left'}={}){closePops();const r=owner.getBoundingClientRect();POP=document.createElement('div');POP.className='pop';POP.style.width=w+'px';POP.innerHTML=html;document.body.appendChild(POP);const left=align==='right'?Math.max(8,r.right-w):r.left;POP.style.left=Math.min(left,innerWidth-w-8)+'px';POP.style.top=(r.bottom+4)+'px';popOwner=owner;owner.setAttribute('aria-expanded','true');const f=POP.querySelector('input,button');f&&f.focus();return POP}
+document.addEventListener('mousedown',e=>{if(POP&&!POP.contains(e.target)&&e.target.closest('button')!==popOwner)closePops()});
+function rowMenu(b){const p=pop(b,`<button class="mi">Hap</button><button class="mi">Cakto përgjegjësin</button><button class="mi">Eksporto librat</button><div class="sep"></div><button class="mi">Arkivo</button>`,{w:200,align:'right'});p.setAttribute('role','menu');$$('.mi',p).forEach(m=>{m.setAttribute('role','menuitem');m.onclick=()=>{closePops();toast(m.textContent+' (prototip)')}})}
+$('#ctx').onclick=()=>{if(mode!=='firm'){toast(mode==='owner'?'Si pronar e shihni vetëm kompaninë tuaj.':'Ju punoni vetëm për Furra Dardania.');return}
+ const p=pop($('#ctx'),`<input placeholder="Kërko klient ose NUI" aria-label="Kërko klient"><div class="ph2">Zyra</div><button class="mi" data-c="firm">Të gjithë klientët<small>18</small></button><div class="ph2">Të fundit</div>${CLIENTS.slice(0,5).map(c=>`<button class="mi" data-c="co">${c.name}<small>${c.nui}</small></button>`).join('')}<div class="sep"></div><button class="mi" data-c="setup">+ Klient i ri</button>`,{w:320});
+ $$('.mi',p).forEach(m=>m.onclick=()=>{closePops();go(m.dataset.c)});$('input',p).oninput=e=>{const q=e.target.value.toLowerCase();$$('.mi',p).forEach(m=>m.hidden=!m.textContent.toLowerCase().includes(q))}};
+$('#period').onclick=()=>{const M=['jan','shk','mar','pri','maj','qer','kor','gus','sht','tet','nën','dhj'];const p=pop($('#period'),`<div class="ph2">Periudha, 2026</div><div class="months">${M.map((m,i)=>`<button ${i>9?'disabled':''} class="${i===9?'cur':''}" data-m="${i}">${m}<small class="${i<8?'lk':i===8?'bad':''}">${i<8?'e vulosur':i===8?'e hapur':i===9?'e hapur':''}</small></button>`).join('')}</div><div class="sep"></div><button class="mi">Tremujori III 2026</button><button class="mi">Viti 2026</button>`,{w:300,align:'right'});
+ $$('.months button,.mi',p).forEach(b=>b.onclick=()=>{closePops();toast('Periudha u ndryshua (prototip).')})};
+$('#protoBtn').onclick=()=>{const p=pop($('#protoBtn'),`<div class="ph2">Shiko prototipin si</div>${Object.keys(MODE_LBL).map(m=>`<button class="mi ${m===mode?'act':''}" data-m="${m}">${MODE_LBL[m]}</button>`).join('')}<div class="sep"></div><div class="ph2">Ky menu nuk është pjesë e produktit.</div>`,{w:240,align:'right'});const r=$('#protoBtn').getBoundingClientRect();p.style.top=(r.top-p.offsetHeight-6)+'px';$$('.mi',p).forEach(b=>b.onclick=()=>{closePops();setMode(b.dataset.m)})};
+
+/* overlays with focus trap */
+let ovReturn=null;
+function openOv(sel,focusEl){ovReturn=document.activeElement;const o=$(sel);o.classList.add('on');(focusEl||$('input,textarea,button',o)).focus()}
+function closeOv(){const o=$('.ov.on');if(!o)return false;o.classList.remove('on');ovReturn&&ovReturn.focus&&ovReturn.focus();return true}
+$$('.ov').forEach(o=>{o.addEventListener('click',e=>{if(e.target===o||e.target.closest('[data-close]'))closeOv()});o.addEventListener('keydown',e=>{if(e.key!=='Tab')return;const f=$$('input,textarea,button:not([disabled]),select',o).filter(x=>x.offsetParent);if(!f.length)return;const a=f[0],z=f[f.length-1];if(e.shiftKey&&document.activeElement===a){e.preventDefault();z.focus()}else if(!e.shiftKey&&document.activeElement===z){e.preventDefault();a.focus()}})});
+$('#lockGo').onclick=()=>{closeOv();toast('Shtatori u vulos. Veprimi u shënua në historinë e ndryshimeve.')};
+
+/* command palette */
+const LABEL={firm:'Klientët',docs:'Dokumentet e reja',docr:'Shqyrto dokumentet',co:'Puna e sotme',journal:'Regjistrimet',je:'Regjistrim i ri',inv:'Faturat',invd:'Faturë e re',partners:'Partnerët',bank:'Banka dhe arka',rec:'Pajtimi bankar',vat:'TVSH dhe librat',reports:'Raportet',ledger:'Kartela e llogarisë',coa:'Plani kontabël',periods:'Periudhat',io:'Import dhe eksport',audit:'Historia e ndryshimeve',settings:'Cilësimet',own:'Përmbledhja',upload:'Dërgo dokumente',setup:'Klient i ri'};
+let cmdItems=[],cmdSel=0;
+const allowed=()=>NAV[mode].filter(i=>i[0]!=='g').map(i=>i[0]);
+function cmdRender(){const q=$('#q').value.toLowerCase().trim();const G=[['Shko te',allowed().map(k=>[LABEL[k],'',k])],['Krijo',mode==='owner'?[]:[['Regjistrim i ri','N','je'],['Faturë shitjeje e re','','invd'],['Klient i ri','','setup']]],['Klientët',mode==='firm'?CLIENTS.map(c=>[c.name,c.nui,'co']):[]],['Kontot',mode==='owner'?[]:Object.keys(ACC).map(k=>[k+' '+ACC[k][0],'Kartela','ledger'])]];
+ cmdItems=[];let h='';G.forEach(([g,its])=>{const f=its.filter(i=>(i[0]+' '+i[1]).toLowerCase().includes(q.replace(/^[#>@]/,'')));if(!f.length)return;h+=`<div class="g">${g}</div>`;f.slice(0,q?20:6).forEach(i=>{h+=`<div class="it" role="option" data-n="${cmdItems.length}" aria-selected="${cmdItems.length===cmdSel}">${i[0]}<small>${i[1]}</small></div>`;cmdItems.push(i)})});
+ $('#cmdRes').innerHTML=h||'<div class="g">Asnjë rezultat. Provoni emrin, NUI-n ose numrin e kontos.</div>'}
+function openCmd(){$('#q').value='';cmdSel=0;cmdRender();openOv('#ovCmd',$('#q'))}
+$('#q').oninput=()=>{cmdSel=0;cmdRender()};
+$('#cmdRes').onclick=e=>{const it=e.target.closest('.it');if(it){closeOv();go(cmdItems[+it.dataset.n][2])}};
+$('#openCmd').onclick=openCmd;$('#openKeys').onclick=()=>openOv('#ovKeys');
+
+/* toast with optional action; pauses on hover */
+let tt;function toast(msg,act,fn){const t=$('#toast');t.innerHTML=`<span>${msg}</span>${act?`<button>${act}</button>`:''}`;t.classList.add('on');if(act)$('button',t).onclick=()=>{fn();t.classList.remove('on')};clearTimeout(tt);const hide=()=>{tt=setTimeout(()=>t.classList.remove('on'),act?10000:4000)};hide();t.onmouseenter=()=>clearTimeout(tt);t.onmouseleave=hide}
+
+$('#theme').onclick=()=>{const d=root.dataset.theme==='dark';root.dataset.theme=d?'light':'dark';$('#themeLbl').textContent=d?'Tema e errët':'Tema e çelët'};
+$('#lang').onclick=()=>toast('Ndërfaqja në anglisht vjen me përkthimin e plotë.');
+document.addEventListener('click',e=>{const g=e.target.closest('[data-go]');if(g&&!e.target.closest('input')){e.preventDefault();go(g.dataset.go);return}const t=e.target.closest('[data-toast]');if(t)toast(t.dataset.toast)});
+
+let gk=0;
+document.addEventListener('keydown',e=>{const typing=/INPUT|TEXTAREA|SELECT/.test(document.activeElement.tagName);
+ if((e.ctrlKey||e.metaKey)&&e.key.toLowerCase()==='k'){e.preventDefault();if(e.shiftKey&&mode==='firm'){$('#ctx').click();return}$('#ovCmd').classList.contains('on')?closeOv():openCmd();return}
+ if((e.ctrlKey||e.metaKey)&&e.key==='\\'){e.preventDefault();setPin(app.classList.contains('rail'));return}
+ if(e.key==='Escape'){if(LB){hideLB();return}if(POP){closePops();return}if(closeOv())return;if(view==='firm'&&closeDrawer())return;if(view==='firm')clearSel();return}
+ if($('#ovCmd').classList.contains('on')){const n=cmdItems.length;if(!n)return;if(e.key==='ArrowDown'||e.key==='ArrowUp'){e.preventDefault();cmdSel=(cmdSel+(e.key==='ArrowDown'?1:-1)+n)%n;cmdRender();$('#cmdRes [aria-selected="true"]').scrollIntoView({block:'nearest'})}if(e.key==='Enter'){e.preventDefault();closeOv();go(cmdItems[cmdSel][2])}return}
+ if($('.ov.on'))return;
+ if((e.ctrlKey||e.metaKey)&&e.key==='Enter'){if(view==='je'){e.preventDefault();window._post()}return}
+ if(typing)return;
+ if(e.key==='?'){openOv('#ovKeys');return}
+ if(e.key==='/'){const f=$('.fin');if(f){e.preventDefault();f.focus()}return}
+ if(gk){gk=0;const m={h:{firm:'firm',single:'co',owner:'own'}[mode],j:'journal',i:'inv',b:'rec',t:'vat',r:'reports'}[e.key];if(m&&(allowed().includes(m)))go(m);return}
+ if(e.key==='g'){gk=1;setTimeout(()=>gk=0,900);return}
+ if(e.key==='n'&&mode!=='owner'){go('je');return}
+ if((e.key==='j'||e.key==='k')&&view!=='rec'){const rows=$$('tbody tr.row:not([hidden])');if(!rows.length)return;const i=rows.indexOf(document.activeElement);const n=rows[Math.max(0,Math.min(rows.length-1,i+(e.key==='j'?1:-1)))]||rows[0];n.focus();return}
+ if(e.key==='x'&&document.activeElement.matches('#clients tr')){const c=$('input',document.activeElement);c.checked=!c.checked;bulk();return}
+ if(e.key==='Enter'&&document.activeElement.matches('tr.row[data-go]')){go(document.activeElement.dataset.go)}
+});
+
+setMode('firm');
+</script>
+</body>
+</html>
