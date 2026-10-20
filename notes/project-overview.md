@@ -38,6 +38,7 @@ Non-negotiables so far:
 - Team rules in `README.md`, agent rules in `AGENTS.md`, secrets ignored via `.gitignore`
 - GitHub Project board: Backlog → Todo → In Progress → In Review → Done
 - Ideas collected in `ideas/` (Genti, Alberti, Arianiti, Albatriti) and the chosen idea written up in `notes/project-idea.md`
+- Tech stack decided: Next.js + TypeScript, Supabase (PostgreSQL), small Python (FastAPI) service (see `notes/project-idea.md`)
 
 **In progress**
 - #3: idea tasks are done. All six idea cards (#4–#9) were closed on 20 Oct 2026.
@@ -47,7 +48,6 @@ Non-negotiables so far:
 
 **Not decided yet**
 - Product name (Kontix proposed, team confirms)
-- Tech stack
 - Module split (who builds what)
 - Sprint length and dates
 - Project deadline and grading criteria (to ask Lorent)
@@ -57,8 +57,7 @@ Non-negotiables so far:
 1. Confirm the product name (Kontix)
 2. Finish the UI/UX review (#27, due Sunday 25 Oct, 16:00) and merge the best ideas into `design/index.html`
 3. Ask the lecturer and Lorent what the system must do and how it's graded
-4. Decide the tech stack
-5. Split modules between people and plan the sprints
+4. Split modules between people and plan the sprints
 
 ## Decision log
 
@@ -80,3 +79,4 @@ Append new decisions at the bottom. Never delete old ones.
 - **2026-10-20:** UI/UX review of the prototype (#27): every member proposes changes in their own copy under `design/proposals/{name}/` with a `notes.md`, one focus area each (#28–#33), due 26 Oct, 18:00. The TeamLead merges the best ideas into `design/index.html`.
 - **2026-10-20:** Change to #27: no focus areas this week. Everyone reviews every page and feature of the whole prototype and gives improvement ideas for every detail. The work is not split yet.
 - **2026-10-20:** #27 deadline moved to Sunday 25 Oct, 16:00. The review is a week-long task: research other systems and think through every detail. Members move their own card to In Progress when they start (the board does not do it automatically).
+- **2026-10-20:** Tech stack decided: Next.js + TypeScript, Supabase (PostgreSQL), and a small Python (FastAPI) service for AI and import. Architecture rules (server-side accounting logic, one-transaction posting, `company_id` + Row Level Security from day one, precomputed balances, background jobs) are in `notes/project-idea.md` and `AGENTS.md`.
