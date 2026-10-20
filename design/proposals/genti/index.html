@@ -394,6 +394,189 @@ tr:hover .more,tr:focus-within .more,.more[aria-expanded="true"]{opacity:1}
   .eq .res{margin-left:0}
 }
 @media (prefers-reduced-motion:reduce){*{transition:none!important;animation:none!important}}
+
+/* =====================================================================
+   Premium restyle (2026-10-20). Reference: Mercury's product UI, in Kontix colours.
+   Soft surfaces instead of lines, rounded shapes, one navy primary, gold only for
+   the brand and sealed periods, partner avatars, smaller cents, no left-border stripes.
+   ===================================================================== */
+:root{--r:8px; --r-lg:12px; --row:44px}
+:root:not([data-theme="dark"]){
+  --bg:#FFFFFF; --side:#F7F7F9; --head:#FAFAFB; --hover:#F3F4F7; --sel:#ECEEF3; --field:#FFFFFF;
+  --rule:#ECEDF1; --rule-2:#DCDFE5; --input:#CED2D9;
+  --ink:#16191F; --ink-2:#464B55; --ink-3:#6B707A;
+  --primary:#13254A; --primary-ink:#FFFFFF; --link:#1F3A70;
+  --soft:#F1F2F5; --soft-2:#E7E9EE;
+  --bad:#B42318; --bad-bg:#FDF0EF; --warn:#8A5300; --warn-bg:#FCF4E4; --ok:#1E7A4D; --ok-bg:#EAF6EF; --info-bg:#EEF2F9;
+}
+[data-density="compact"]{--row:36px}
+[data-theme="dark"]{
+  --bg:#111214; --ink:#E9EAEC; --ink-2:#B9BBC0; --ink-3:#9295A0; --link:#A9BEE6; --bad-bg:#2A1715; --warn-bg:#2A2111; --ok-bg:#12261B;
+  --side:#0D0E10; --head:#141518; --hover:#1A1C20; --sel:#23262C; --rule:#24262B; --rule-2:#34373E; --input:#4A4E57;
+  --soft:#1C1E23; --soft-2:#262930; --info-bg:#162033; --primary:#E2B13C; --primary-ink:#111214;
+}
+body{font-size:14px}
+svg.i{stroke-width:1.5}
+
+/* shell */
+.side{border-right:0}
+.brand{border-bottom:0;height:56px}
+.brand b{font-size:16px;letter-spacing:-.01em}
+.nav{padding:6px 10px;gap:2px}
+.nav .grp{font-size:12px;font-weight:500;padding:16px 10px 6px}
+.nav a{height:36px;border-radius:var(--r);color:var(--ink-2)}
+.nav a:hover{background:var(--soft)}
+.nav a[aria-current]{background:var(--bg);color:var(--ink);font-weight:500;box-shadow:0 0 0 1px var(--rule),0 1px 2px rgba(16,24,40,.04)}
+.nav a[aria-current]::before{display:none}
+.nav a[aria-current] svg.i{color:var(--gold)}
+.nav a .c{font-size:12px;min-width:20px;height:20px;padding:0 6px;border-radius:999px;background:var(--soft-2);color:var(--ink-2);display:inline-grid;place-items:center}
+.nav a .c.bad{background:var(--bad-bg);color:var(--bad)}
+.me{border-top:0}
+.top{height:60px;border-bottom:0;padding:0 28px}
+.ctx{height:36px;border:0;background:var(--soft);border-radius:var(--r)}
+.ctx:hover{background:var(--soft-2)}
+.ctx.company{border-left:0}
+.ctx .ro{border:0;background:var(--bg);border-radius:6px;padding:1px 6px}
+.search{height:36px;border:0;background:var(--soft);border-radius:var(--r)}
+.tool{height:36px;border-radius:var(--r)}
+.tool:hover{background:var(--soft)}
+kbd{border:0;background:var(--bg);box-shadow:0 0 0 1px var(--rule-2);border-radius:4px;padding:0 5px}
+
+/* page */
+.page{padding:24px 36px 96px}
+.ph{margin-bottom:22px}
+h1{font-size:28px;font-weight:500;letter-spacing:-.025em}
+.lede{color:var(--ink-3)}
+.crumb{font-size:13px}
+.btn{height:36px;padding:0 16px;border:0;border-radius:999px;background:var(--soft);color:var(--ink)}
+.btn:hover{background:var(--soft-2)}
+.btn.pri{background:var(--primary);color:var(--primary-ink)}
+.btn.pri:hover{opacity:1;filter:brightness(1.15)}
+.btn.sm{height:30px;padding:0 12px}
+.btn kbd{box-shadow:none;background:transparent;opacity:.65}
+.h2{font-size:15px;font-weight:600;margin-bottom:12px}
+.sec{margin-top:32px}
+
+/* tags and status: small, quiet, only when it matters */
+.tag{width:max-content;height:22px;border-radius:6px;border:1px solid var(--rule-2);padding:0 7px;font-weight:500}
+.tag.lock{border-color:color-mix(in srgb,var(--gold) 55%,transparent);color:var(--gold-ink);background:color-mix(in srgb,var(--gold) 9%,transparent)}
+.tag.ai{border-style:solid;background:var(--info-bg);border-color:transparent;color:var(--link)}
+
+/* key figures: no boxes, big numbers, small cents */
+.strip{border:0;border-radius:0;gap:40px;margin-bottom:28px;grid-auto-columns:max-content}
+.strip>*{border:0!important;padding:0}
+.strip .k{font-size:13px}
+.strip .v{font-size:26px;font-weight:500;letter-spacing:-.02em;margin:2px 0}
+.strip button{border-radius:var(--r);padding:6px 10px;margin:-6px -10px}
+.strip button:hover{background:var(--soft)}
+.strip .bad .v{color:var(--bad)}
+.eq{border:0;background:var(--soft);border-radius:var(--r-lg);padding:14px 18px}
+.ct{font-size:.72em;vertical-align:.32em;margin-left:1px;letter-spacing:0}
+
+/* filters */
+.seg{border:0;background:var(--soft);border-radius:var(--r);padding:3px;gap:2px}
+.seg button{height:30px;border:0;border-radius:6px;padding:0 12px}
+.seg button[aria-pressed="true"]{background:var(--bg);box-shadow:0 1px 2px rgba(16,24,40,.08),0 0 0 1px var(--rule)}
+.chip{height:34px;border:1px solid var(--rule-2);border-radius:var(--r);padding:0 12px}
+.chip.on{background:var(--soft);border-color:transparent}
+.fin{height:36px;border:0;background:var(--soft);border-radius:var(--r)}
+.utabs{gap:20px;border-bottom:1px solid var(--rule)}
+.utabs [role=tab]{padding:0 2px;height:40px}
+.utabs [role=tab][aria-selected="true"]{border-bottom-color:var(--primary);font-weight:500}
+
+/* tables: no outer box, hairlines only, taller rows */
+.tw{border:0;border-radius:0;overflow:auto}
+th{background:var(--bg);font-weight:500;font-size:13px;height:40px;border-bottom:1px solid var(--rule)}
+th button{font-weight:500}
+td{border-bottom:1px solid var(--rule)}
+td:first-child,th:first-child{padding-left:8px} td:last-child,th:last-child{padding-right:8px}
+tbody tr:hover{background:var(--head)}
+tbody tr.on{background:var(--sel)}
+tbody tr.on td:first-child{box-shadow:none}
+tr.grp td{background:transparent;font-size:12px;font-weight:500;color:var(--ink-3);text-transform:uppercase;letter-spacing:.05em;height:38px;padding-top:14px;vertical-align:bottom}
+tfoot td,tr.tot td{background:var(--bg);border-top:1px solid var(--rule-2)}
+tfoot td.r,tr.tot td.r{text-decoration:underline;text-decoration-style:double;text-underline-offset:5px;text-decoration-thickness:1px}
+.bulk{border-radius:var(--r-lg);margin-bottom:8px}
+.bulk.on+.tw{border-radius:0}
+.more{border-radius:6px}
+.pager button{border:0;background:var(--soft);border-radius:6px}
+
+/* partner avatars */
+.pa{display:inline-flex;align-items:center;gap:10px;min-width:0}
+.av2{width:26px;height:26px;border-radius:50%;display:inline-grid;place-items:center;font-size:10.5px;font-weight:600;flex:none;letter-spacing:.02em}
+
+/* surfaces */
+.pop{border:0;border-radius:var(--r-lg);box-shadow:0 0 0 1px var(--rule),0 12px 32px rgba(16,24,40,.12);padding:6px}
+.pop .mi{border-radius:6px}
+.months button{border:0;background:var(--soft);border-radius:var(--r)}
+.months button.cur{background:var(--primary);color:var(--primary-ink)}
+.months button.cur small{color:inherit;opacity:.75}
+.panel,.box,.tasks,.list,.chart,.rec,.doc,.dock{border-color:var(--rule);border-radius:var(--r-lg)}
+.panel>header{background:transparent;border-bottom-color:var(--rule);border-radius:var(--r-lg) var(--r-lg) 0 0;padding:16px 18px}
+.panel section{padding:14px 18px;border-bottom-color:var(--rule)}
+.tasks .t{border-bottom-color:var(--rule);min-height:64px;padding:10px 18px}
+.tasks .t:hover{background:var(--head)}
+.tasks .t:first-child{border-radius:var(--r-lg) var(--r-lg) 0 0}.tasks .t:last-child{border-radius:0 0 var(--r-lg) var(--r-lg)}
+.box{padding:16px 18px}
+.list>div{min-height:48px;padding:8px 18px;border-bottom-color:var(--rule)}
+.doc{background:var(--soft);border:0}
+
+/* notes: a soft tinted surface, never a coloured stripe */
+.note{border:0!important;border-radius:var(--r-lg);background:var(--warn-bg);padding:12px 16px;color:var(--ink)}
+.note.bad{background:var(--bad-bg)} .note.info{background:var(--soft)} .note.lock{background:color-mix(in srgb,var(--gold) 10%,var(--bg))}
+.ai{border:0;background:var(--info-bg);border-radius:var(--r-lg);padding:12px 16px;color:var(--ink)}
+.empty,.drop{border-radius:var(--r-lg);border-color:var(--rule-2)}
+
+/* forms */
+.f label{font-weight:500;color:var(--ink-2)}
+.f input,.f select,.f textarea,.f .ro{height:38px;border-color:var(--input);border-radius:var(--r)}
+.f .ro{background:var(--soft);border-color:transparent}
+.f input:focus,.f select:focus,.f textarea:focus{outline:none;border-color:var(--primary);box-shadow:0 0 0 3px color-mix(in srgb,var(--primary) 14%,transparent)}
+.cell{border-radius:6px;height:32px}
+.cell:focus{border-color:var(--primary);box-shadow:0 0 0 3px color-mix(in srgb,var(--primary) 14%,transparent)}
+.lb{border:0;border-radius:var(--r-lg);box-shadow:0 0 0 1px var(--rule),0 12px 32px rgba(16,24,40,.12)}
+.lb div{border-radius:6px}
+.hint{border-top-color:var(--rule)}
+.dock{box-shadow:0 -1px 0 var(--rule),0 -8px 24px rgba(16,24,40,.05);border:0}
+.totals .g{text-decoration:none}
+.totals .g span:last-child{text-decoration:underline double;text-underline-offset:5px;text-decoration-thickness:1px}
+
+/* reconciliation */
+.rec .row{border-bottom-color:var(--rule)}
+.rec .row.head{background:transparent;font-weight:500}
+.rec .row>div+div{border-left-color:var(--rule)}
+.rec .row.cur{background:var(--head)}
+.rec .row.cur>div:first-child{box-shadow:none}
+
+/* dialogs, toast */
+.ov{background:rgba(15,20,30,.28)}
+.dlg{border:0;border-radius:16px;box-shadow:0 24px 60px rgba(16,24,40,.22)}
+.dlg>header,.dlg>footer{border-color:var(--rule)}
+.dlg>footer{background:var(--bg)}
+.cmd input{height:56px;font-size:16px}
+.cmd .it{height:38px;border-radius:var(--r)}
+.cmd footer{background:var(--bg)}
+.toast{border-radius:999px;padding:10px 18px}
+.proto>button{border:0;background:var(--soft);border-radius:999px;height:32px;padding:0 14px}
+
+/* the owner (CEO) sees lists as cards */
+[data-mode="owner"] .tw thead{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0)}
+[data-mode="owner"] .tw table,[data-mode="owner"] .tw tbody{display:block}
+[data-mode="owner"] .tw tbody tr{display:flex;flex-wrap:wrap;align-items:center;column-gap:16px;row-gap:4px;position:relative;border:1px solid var(--rule);border-radius:var(--r-lg);padding:14px 170px 14px 18px;margin-bottom:8px;background:var(--bg);min-height:72px}
+[data-mode="owner"] .tw tbody tr:hover{background:var(--head)}
+[data-mode="owner"] .tw td{display:block;border:0;height:auto;padding:0!important;white-space:nowrap}
+[data-mode="owner"] .tw td:first-child{flex-basis:100%;font-weight:500;font-size:15px}
+[data-mode="owner"] .tw td:not(:first-child):not(.r){font-size:13px;color:var(--ink-3)}
+[data-mode="owner"] .tw td.r{position:absolute;right:18px;top:50%;transform:translateY(-50%);font-size:18px;font-weight:500}
+[data-mode="owner"] .tw td.r:has(~ td.r){display:none}
+[data-mode="owner"] .tw td.cb{display:none}
+[data-mode="owner"] .tw tfoot{display:block}
+[data-mode="owner"] .tw tfoot tr{display:flex;justify-content:space-between;align-items:baseline;padding:14px 18px 0}
+[data-mode="owner"] .tw tfoot td,[data-mode="owner"] .tw tfoot td.r{position:static;transform:none;background:none;border:0;padding:0!important;height:auto;font-size:15px}
+[data-mode="owner"] .tw tfoot td:empty,[data-mode="owner"] .tw tfoot td.r:has(~ td.r){display:none}
+.chart rect[fill="var(--ink)"]{fill:var(--primary)}
+.chart rect[fill="var(--ink-3)"]{fill:var(--primary);opacity:.2}
+@media (max-width:820px){.page{padding:16px 14px 96px}.strip{gap:18px;grid-auto-columns:auto}.top{padding:0 12px}}
 </style>
 </head>
 <body>
@@ -744,7 +927,7 @@ function go(v){if(!V[v])return;if(mode==='owner'&&!['own','inv','reports','uploa
  $('#ctx').classList.toggle('company',!firmLevel&&mode==='firm');$('#ctxRo').hidden=mode!=='owner';
  $$('#page .f').forEach((f,i)=>{const l=$('label',f),c=$('input,select,textarea',f);if(l&&c&&!c.id){c.id='f'+i+'-'+v;l.htmlFor=c.id}});
  bind(v);$('#side').classList.remove('peek');scrollTo(0,0);const h=$('#page h1');if(h&&v!=='rec'){h.tabIndex=-1;h.focus({preventScroll:true})}}
-function setMode(m){mode=m;$('#protoLbl').textContent=MODE_LBL[m];go({firm:'firm',single:'co',owner:'own'}[m])}
+function setMode(m){mode=m;document.documentElement.dataset.mode=m;$('#protoLbl').textContent=MODE_LBL[m];go({firm:'firm',single:'co',owner:'own'}[m])}
 
 /* =====================================================================
    5. Behaviour per view
@@ -893,6 +1076,31 @@ document.addEventListener('keydown',e=>{const typing=/INPUT|TEXTAREA|SELECT/.tes
  if(e.key==='Enter'&&document.activeElement.matches('tr.row[data-go]')){go(document.activeElement.dataset.go)}
 });
 
+
+/* =====================================================================
+   Premium restyle helpers: partner avatars and smaller cents.
+   Runs after every render (MutationObserver on #page), never touches inputs.
+   ===================================================================== */
+const AVC=[['#E8EDF7','#1F3A70'],['#E6F4EC','#1E6B44'],['#FBF1DC','#7A5A10'],['#F4E9F2','#7A2E66'],['#E7F2F4','#1D5F6B'],['#F1ECE6','#6B4A2B'],['#EEEAF8','#4B3A8C']];
+const SKIP_NAME=/^(Të tjerë|Gjithsej|Totali|—|–)/;
+function initials(t){const w=t.replace(/SH\.?P\.?K\.?|L\.?L\.?C\.?|\(.*?\)/gi,'').replace(/[^\p{L}\p{N}\s]/gu,' ').trim().split(/\s+/).filter(Boolean);return ((w[0]||'?')[0]+(w[1]?w[1][0]:'')).toUpperCase()}
+function avatar(t){let h=0;for(const c of t)h=(h*31+c.charCodeAt(0))>>>0;const [bg,fg]=AVC[h%AVC.length];return `<span class="av2" aria-hidden="true" style="background:${bg};color:${fg}">${initials(t)}</span>`}
+const NAME_COLS=/^(Klienti|Furnitori|Partneri|Emri|Blerësi|Shitësi|Kush)/i;
+function decorate(root){
+ // avatars: first cell of rows in tables whose name column is a partner/client
+ root.querySelectorAll('table').forEach(tb=>{const ths=[...tb.querySelectorAll('thead th')];if(ths.some(th=>/^(Konto|Llogaria)/.test(th.textContent.trim())))return;const idx=ths.findIndex(th=>NAME_COLS.test(th.textContent.trim()));if(idx<0)return;
+  tb.querySelectorAll('tbody tr').forEach(tr=>{const td=tr.children[idx];if(!td||td.dataset.av)return;td.dataset.av=1;const tgt=td.querySelector('.nm')||td;const name=(tgt.firstChild&&tgt.firstChild.nodeType===3?tgt.firstChild.textContent:tgt.textContent).trim();if(!name||SKIP_NAME.test(name)||td.querySelector('input'))return;
+   const wrap=document.createElement('span');wrap.className='pa';wrap.innerHTML=avatar(name);const inner=document.createElement('span');inner.style.minWidth='0';while(td.firstChild)inner.appendChild(td.firstChild);wrap.appendChild(inner);td.appendChild(wrap)})});
+ // journal: group rows by week (accountant view)
+ if(typeof view!=='undefined'&&view==='journal'){root.querySelectorAll('table').forEach(tb=>{if(tb.dataset.wk)return;const ths=[...tb.querySelectorAll('thead th')];const di=ths.findIndex(th=>/^Data/.test(th.textContent.trim()));if(di<0)return;tb.dataset.wk=1;const M=['janar','shkurt','mars','prill','maj','qershor','korrik','gusht','shtator','tetor','nëntor','dhjetor'];let last='';
+  [...tb.querySelectorAll('tbody tr')].forEach(tr=>{const m=(tr.children[di]?.textContent||'').match(/(\d{2})\.(\d{2})\.(\d{4})/);if(!m)return;const d=new Date(+m[3],+m[2]-1,+m[1]);const mon=new Date(d);mon.setDate(d.getDate()-((d.getDay()+6)%7));const sun=new Date(mon);sun.setDate(mon.getDate()+6);const k=mon.toDateString();if(k===last)return;last=k;
+   const g=document.createElement('tr');g.className='grp';g.innerHTML=`<td colspan="${tr.children.length}">Java ${mon.getDate()}–${sun.getDate()} ${M[sun.getMonth()]}</td>`;tr.before(g)})})}
+ // smaller cents in amounts (text only, never inside inputs)
+ const walker=document.createTreeWalker(root,NodeFilter.SHOW_TEXT,{acceptNode:n=>{const p=n.parentElement;if(!p||p.closest('input,textarea,select,.ct,svg,script,.cell'))return NodeFilter.FILTER_REJECT;return /\d,\d{2}/.test(n.nodeValue)&&p.closest('.n,td.r,.v,.amt,.kv dd,.totals,.eq b,.dock .tots')?NodeFilter.FILTER_ACCEPT:NodeFilter.FILTER_REJECT}});
+ const nodes=[];while(walker.nextNode())nodes.push(walker.currentNode);
+ nodes.forEach(n=>{const frag=document.createElement('span');frag.innerHTML=n.nodeValue.replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/(\d),(\d{2})(?!\d)/g,'$1<span class="ct">,$2</span>');n.replaceWith(...frag.childNodes)});
+}
+let decoBusy=false;new MutationObserver(()=>{if(decoBusy)return;decoBusy=true;requestAnimationFrame(()=>{decorate($('#page'));decoBusy=false})}).observe($('#page'),{childList:true,subtree:true});
 setMode('firm');
 </script>
 </body>
