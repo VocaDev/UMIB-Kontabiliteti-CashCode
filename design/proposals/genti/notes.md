@@ -168,7 +168,7 @@ The theme stays (logo colours, IBM Plex Sans, navy primary, gold only for the br
 
 - **No coloured left-border stripes anywhere.** Notices are soft tinted surfaces; the active menu item is a soft white shape; selected rows are a soft fill.
 - **Shapes:** rounded buttons (one navy primary, the rest soft grey), 8 px inputs and filters, 12 px cards and panels, no outer box around tables.
-- **Numbers:** key figures are big with smaller cents (`2 316,⁴⁰ €`); final totals get the accountant's double underline.
+- **Key figures** sit in bordered 12 px cards (the urgent one is tinted red); big numbers with smaller cents (`2 316,⁴⁰ €`); final totals get the accountant's double underline.
 - **Partners get an avatar** (tinted circle with initials) wherever a client, supplier or buyer is listed. Accounts don't.
 - **Accountant tables:** hairlines only, taller rows, the journal grouped by week.
 - **Owner (CEO) view:** lists are shown as cards (name, date and status on two lines, the amount on the right).
