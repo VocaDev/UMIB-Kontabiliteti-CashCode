@@ -42,6 +42,7 @@ Non-negotiables so far:
 **In progress**
 - #3: idea tasks are done. All six idea cards (#4–#9) were closed on 20 Oct 2026.
 - Product name: **Kontix** proposed on 20 Oct, waiting for the team to confirm
+- UI prototype and theme: a clickable prototype of every tier 1 page in `design/index.html`, live at https://vocadev.github.io/UMIB-Kontabiliteti-CashCode/ (still in development)
 
 **Not decided yet**
 - Product name (Kontix proposed, team confirms)
@@ -73,3 +74,4 @@ Append new decisions at the bottom. Never delete old ones.
 - **2026-10-20:** Idea chosen: an accounting system for accountants who manage many companies (also single-company mode), built from the ideas of Genti, Alberti, Arianiti and Albatriti. Scope in three tiers, see `notes/project-idea.md`. "CashCode" stays the team name; the product name is decided by team vote.
 - **2026-10-20:** Idea tasks #3–#9 closed as done (Edoniki and Learti presented their ideas together).
 - **2026-10-20:** Product name **Kontix** proposed by the TeamLead (*konto* + *-ix*); earlier candidates dropped. The team confirms it.
+- **2026-10-20:** UI prototype added in `design/` (all tier 1 pages, three user modes) with the UX research behind it. It is published to GitHub Pages on every change to `design/` on `main`. Theme still in development.
