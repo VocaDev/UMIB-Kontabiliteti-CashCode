@@ -1,6 +1,6 @@
 # CashCode — Project Overview
 
-> **Last updated:** 2026-10-15
+> **Last updated:** 2026-10-20
 > This is the project's memory. Humans and AI agents read it before starting work, and update it when something changes.
 
 ## What this is
@@ -37,12 +37,14 @@ Non-negotiables so far:
 - Private repo created, `main` protected (PRs only, TeamLead approves)
 - Team rules in `README.md`, agent rules in `AGENTS.md`, secrets ignored via `.gitignore`
 - GitHub Project board: Backlog → Todo → In Progress → In Review → Done
+- Ideas collected in `ideas/` (Genti, Alberti, Arianiti, Albatriti) and the chosen idea written up in `notes/project-idea.md`
 
 **In progress**
-- #3: everyone sets up the repo locally and writes an idea (#4–#9, one per person, in `ideas/`). **Deadline: Monday 19 Oct 2026, 18:00.**
+- #3: idea tasks. Edoniki (#6) and Learti (#9) have not sent theirs yet (deadline was Monday 19 Oct, 18:00).
+- Product name: the team votes (candidates in `notes/project-idea.md`)
 
 **Not decided yet**
-- The project idea
+- Product name
 - Tech stack
 - Module split (who builds what)
 - Sprint length and dates
@@ -50,7 +52,7 @@ Non-negotiables so far:
 
 ## Next steps
 
-1. Collect the 6 ideas (each person writes theirs in `ideas/`, as their issue says), choose one, and write the chosen idea up in `notes/project-idea.md`
+1. Vote on the product name
 2. Ask the lecturer and Lorent what the system must do and how it's graded
 3. Decide the tech stack
 4. Split modules between people and plan the sprints
@@ -68,3 +70,4 @@ Append new decisions at the bottom. Never delete old ones.
 - **2026-10-15:** The app UI has a language switch: Albanian (default) and English.
 - **2026-10-15:** Board automation: a PR with `Closes #N` moves the card to In Review; merging moves it to Done.
 - **2026-10-16:** Every task gets a deadline (issue body + board "Deadline" field). Idea tasks #3–#9 are due Monday 19 Oct, 18:00.
+- **2026-10-20:** Idea chosen: an accounting system for accountants who manage many companies (also single-company mode), built from the ideas of Genti, Alberti, Arianiti and Albatriti. Scope in three tiers, see `notes/project-idea.md`. "CashCode" stays the team name; the product name is decided by team vote.
