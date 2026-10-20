@@ -578,6 +578,36 @@ tfoot td.r,tr.tot td.r{text-decoration:underline;text-decoration-style:double;te
 .chart rect[fill="var(--ink)"]{fill:var(--primary)}
 .chart rect[fill="var(--ink-3)"]{fill:var(--primary);opacity:.2}
 @media (max-width:820px){.page{padding:16px 14px 96px}.strip{gap:8px;grid-auto-columns:auto}.top{padding:0 12px}}
+
+/* ---------- edge cases (audit 20 Oct) ---------- */
+.tag.ai{display:inline-flex;padding:0 7px;margin:0 0 0 6px;border-radius:6px;height:22px;width:max-content;vertical-align:middle}
+.utabs{overflow-x:auto;scrollbar-width:none;flex-wrap:nowrap}.utabs::-webkit-scrollbar{display:none}
+.utabs [role=tab]{flex:none}
+th.r{white-space:normal;line-height:1.25;max-width:140px;min-width:96px;vertical-align:bottom;padding-bottom:9px}
+td.wrap{white-space:normal;min-width:220px;max-width:360px;line-height:1.35}
+/* owner cards only on lists (summary + invoices), never on reports */
+[data-mode="owner"]:not([data-view="own"]):not([data-view="inv"]) .tw table{display:table}
+[data-mode="owner"]:not([data-view="own"]):not([data-view="inv"]) .tw thead{position:static;width:auto;height:auto;overflow:visible;clip:auto}
+[data-mode="owner"]:not([data-view="own"]):not([data-view="inv"]) .tw tbody{display:table-row-group}
+[data-mode="owner"]:not([data-view="own"]):not([data-view="inv"]) .tw tfoot{display:table-footer-group}
+[data-mode="owner"]:not([data-view="own"]):not([data-view="inv"]) .tw tbody tr,[data-mode="owner"]:not([data-view="own"]):not([data-view="inv"]) .tw tfoot tr{display:table-row;border:0;padding:0;margin:0;min-height:0;position:static}
+[data-mode="owner"]:not([data-view="own"]):not([data-view="inv"]) .tw td,[data-mode="owner"]:not([data-view="own"]):not([data-view="inv"]) .tw td.r,[data-mode="owner"]:not([data-view="own"]):not([data-view="inv"]) .tw tfoot td{display:table-cell;position:static;transform:none;border-bottom:1px solid var(--rule);height:var(--row);padding:4px 12px!important;font-size:inherit;font-weight:inherit;white-space:nowrap;color:inherit}
+[data-mode="owner"]:not([data-view="own"]):not([data-view="inv"]) .tw tr.grp td{font-size:12px;font-weight:500;color:var(--ink-3)}
+[data-mode="owner"]:not([data-view="own"]):not([data-view="inv"]) .tw tfoot td{font-weight:600}
+
+/* ---------- life: people, files, progress, greeting ---------- */
+.pp{width:22px;height:22px;border-radius:50%;display:inline-grid;place-items:center;font-size:9.5px;font-weight:600;background:var(--primary);color:var(--primary-ink);flex:none;margin-right:8px;vertical-align:middle}
+.ft{display:inline-grid;place-items:center;width:30px;height:34px;border-radius:6px;font-size:9px;font-weight:600;letter-spacing:.03em;flex:none;margin-right:10px;position:relative}
+.ft.pdf{background:#FDECEA;color:#B42318}.ft.xlsx,.ft.csv{background:#E6F4EC;color:#1E6B44}.ft.jpg,.ft.png,.ft.jpeg{background:#E8EDF7;color:#1F3A70}
+.fwrap{display:inline-flex;align-items:center}
+.prog{display:flex;gap:3px;margin-top:6px;width:96px}
+.prog i{flex:1;height:4px;border-radius:2px;background:var(--soft-2)}
+.prog i.on{background:var(--primary)}
+.pbar{height:6px;border-radius:3px;background:var(--soft-2);margin-top:10px;overflow:hidden}
+.pbar i{display:block;height:6px;border-radius:3px;background:var(--primary)}
+.strip .bad .pbar i{background:var(--bad)}
+.hello{font-size:13.5px;color:var(--ink-3);margin-bottom:6px}
+.hello b{color:var(--ink);font-weight:500}
 </style>
 </head>
 <body>
@@ -920,7 +950,7 @@ const MODE_LBL={firm:'Zyrë kontabiliteti',single:'Kontabilist i kompanisë',own
 let mode='firm',view='firm';
 function renderNav(){$('#nav').innerHTML=NAV[mode].map(i=>i[0]==='g'?`<div class="grp">${i[1]}</div>`:`<a href="#" data-go="${i[0]}" title="${i[1]}" ${i[0]===(PARENT[view]||view)?'aria-current="page"':''}>${I(i[2])}<span class="lbl">${i[1]}</span>${i[3]?`<span class="c ${i[3]==='sot'?'bad':''}">${i[3]}</span>`:''}</a>`).join('');
  const m=ME[mode];$('#meName').textContent=m[0];$('#meRole').textContent=m[1];$('#meAv').textContent=m[2]}
-function go(v){if(!V[v])return;if(mode==='owner'&&!['own','inv','reports','upload'].includes(v))v='own';view=v;closePops();
+function go(v){if(!V[v])return;if(mode==='owner'&&!['own','inv','reports','upload'].includes(v))v='own';view=v;document.documentElement.dataset.view=v;closePops();
  let html=V[v]();if(mode==='owner'&&v!=='upload')html=html.replace(/<button class="btn pri"[^>]*>[^<]*(<kbd>[^<]*<\/kbd>)?<\/button>/g,'').replace(/<button class="btn"[^>]*>Importo[^<]*<\/button>/g,'');
  $('#page').innerHTML=html;renderNav();
  const firmLevel=v==='firm'||v==='setup'||(v==='docs'&&mode==='firm')||(v==='docr'&&mode==='firm');
@@ -1096,6 +1126,19 @@ function decorate(root){
  if(typeof view!=='undefined'&&view==='journal'){root.querySelectorAll('table').forEach(tb=>{if(tb.dataset.wk)return;const ths=[...tb.querySelectorAll('thead th')];const di=ths.findIndex(th=>/^Data/.test(th.textContent.trim()));if(di<0)return;tb.dataset.wk=1;const M=['janar','shkurt','mars','prill','maj','qershor','korrik','gusht','shtator','tetor','nëntor','dhjetor'];let last='';
   [...tb.querySelectorAll('tbody tr')].forEach(tr=>{const m=(tr.children[di]?.textContent||'').match(/(\d{2})\.(\d{2})\.(\d{4})/);if(!m)return;const d=new Date(+m[3],+m[2]-1,+m[1]);const mon=new Date(d);mon.setDate(d.getDate()-((d.getDay()+6)%7));const sun=new Date(mon);sun.setDate(mon.getDate()+6);const k=mon.toDateString();if(k===last)return;last=k;
    const g=document.createElement('tr');g.className='grp';g.innerHTML=`<td colspan="${tr.children.length}">Java ${mon.getDate()}–${sun.getDate()} ${M[sun.getMonth()]}</td>`;tr.before(g)})})}
+ // people in "who" columns get a small solid avatar
+ root.querySelectorAll('table').forEach(tb=>{const ths=[...tb.querySelectorAll('thead th')];const i=ths.findIndex(th=>/^(Përgjegjësi|Krijuar nga|Përdoruesi|Kush)/.test(th.textContent.trim()));if(i<0)return;
+  tb.querySelectorAll('tbody tr').forEach(tr=>{const td=tr.children[i];if(!td||td.dataset.pp)return;td.dataset.pp=1;const t=td.textContent.trim();const m=t.match(/(Genti V\.|Arta K\.|Blerta L\.|Besnik K\.)/);if(/^AI\b/.test(t)){td.insertAdjacentHTML('afterbegin','<span class="pp" aria-hidden="true" style="background:var(--info-bg);color:var(--link)">AI</span>')}else if(m){const ini=m[1].split(' ').map(x=>x[0]).join('');td.insertAdjacentHTML('afterbegin',`<span class="pp" aria-hidden="true">${ini}</span>`)}else if(/^AI\b/.test(t))td.insertAdjacentHTML('afterbegin','<span class="pp" aria-hidden="true" style="background:var(--info-bg);color:var(--link)">AI</span>');else if(/^Pajtimi/.test(t))td.insertAdjacentHTML('afterbegin','<span class="pp" aria-hidden="true" style="background:var(--soft-2);color:var(--ink-2)">⇄</span>')})});
+ // file names get a file-type badge
+ root.querySelectorAll('td .nm, .two .nm').forEach(n=>{if(n.dataset.ft)return;const m=n.textContent.trim().match(/\.(pdf|xlsx|csv|jpe?g|png)$/i);if(!m)return;n.dataset.ft=1;const td=n.closest('td');if(!td||td.querySelector('.ft'))return;const ext=m[1].toLowerCase();const w=document.createElement('span');w.className='fwrap';w.innerHTML=`<span class="ft ${ext}" aria-hidden="true">${ext.toUpperCase().replace('JPEG','JPG')}</span>`;const inner=document.createElement('span');while(td.firstChild)inner.appendChild(td.firstChild);w.appendChild(inner);td.appendChild(w)});
+ // "2 nga 5 hapa" gets a 5-step bar, "X nga Y" key figures get a progress bar
+ root.querySelectorAll('td').forEach(td=>{if(td.dataset.pg)return;const m=td.textContent.trim().match(/^(\d) nga (\d) hapa$/);if(!m)return;td.dataset.pg=1;td.insertAdjacentHTML('beforeend',`<div class="prog" aria-hidden="true">${Array.from({length:+m[2]},(_,k)=>`<i class="${k<+m[1]?'on':''}"></i>`).join('')}</div>`)});
+ root.querySelectorAll('.strip .v').forEach(v=>{const p=v.parentElement;if(p.dataset.pg)return;const m=v.textContent.trim().match(/^(\d+) nga (\d+)$/);if(!m)return;p.dataset.pg=1;const pc=Math.round(100*m[1]/m[2]);p.insertAdjacentHTML('beforeend',`<div class="pbar" aria-hidden="true"><i style="width:${pc}%"></i></div>`)});
+ // long free text may wrap instead of pushing the table wider
+ root.querySelectorAll('td').forEach(td=>{if(td.dataset.wr)return;td.dataset.wr=1;if(!td.querySelector('input,button,.tag')&&td.textContent.trim().length>48)td.classList.add('wrap')});
+ // a personal greeting on the start pages
+ if((view==='firm'||view==='co'||view==='own')&&!root.querySelector('.hello')){const h=root.querySelector('.ph>div');const n=document.querySelector('#meName')?.textContent.split(' ')[0]||'';const d=new Date(2026,9,20);const D=['E diel','E hënë','E martë','E mërkurë','E enjte','E premte','E shtunë'];const M=['janar','shkurt','mars','prill','maj','qershor','korrik','gusht','shtator','tetor','nëntor','dhjetor'];
+  if(h)h.insertAdjacentHTML('afterbegin',`<div class="hello">${D[d.getDay()]}, ${d.getDate()} ${M[d.getMonth()]} · <b>Mirëmëngjes, ${n}</b></div>`)}
  // smaller cents in amounts (text only, never inside inputs)
  const walker=document.createTreeWalker(root,NodeFilter.SHOW_TEXT,{acceptNode:n=>{const p=n.parentElement;if(!p||p.closest('input,textarea,select,.ct,svg,script,.cell'))return NodeFilter.FILTER_REJECT;return /\d,\d{2}/.test(n.nodeValue)&&p.closest('.n,td.r,.v,.amt,.kv dd,.totals,.eq b,.dock .tots')?NodeFilter.FILTER_ACCEPT:NodeFilter.FILTER_REJECT}});
  const nodes=[];while(walker.nextNode())nodes.push(walker.currentNode);

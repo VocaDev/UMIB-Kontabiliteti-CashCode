@@ -175,3 +175,20 @@ The theme stays (logo colours, IBM Plex Sans, navy primary, gold only for the br
 - **Charts** use the navy brand colour instead of black and grey.
 
 Light and dark both work; no JavaScript errors; fits a 390 px phone.
+
+## Edge cases and life (20 Oct 2026)
+
+An automated audit of every page (1440, 1180, 1024 and 390 px, light and dark) checked for clipped text, rows with abnormal height, stacked badges and horizontal scrolling. Fixed:
+
+- The "AI" tag no longer drops under "Draft" (it was picking up the AI-suggestion box style).
+- Tabs scroll sideways on phones instead of widening the page.
+- Long notes wrap inside their cell instead of pushing the last column off screen.
+- Owner reports show real tables again (cards are only for the owner's summary and invoices).
+- Numeric column headers wrap to two lines so the table fits.
+
+To make the screens feel less empty, with real information rather than decoration:
+
+- A greeting with the date on the start pages ("E martë, 20 tetor · Mirëmëngjes, Genti").
+- People (who is responsible, who posted) get a solid navy avatar; AI and bank matching get their own marks.
+- Files show a PDF / JPG / XLSX badge.
+- "2 nga 5 hapa" gets a five-step bar; "51 nga 54" key figures get a progress bar.
