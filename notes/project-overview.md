@@ -78,3 +78,4 @@ Append new decisions at the bottom. Never delete old ones.
 - **2026-10-20:** Product name **Kontix** proposed by the TeamLead (*konto* + *-ix*); earlier candidates dropped. The team confirms it.
 - **2026-10-20:** UI prototype added in `design/` (all tier 1 pages, three user modes) with the UX research behind it. It is published to GitHub Pages on every change to `design/` on `main`. Theme still in development.
 - **2026-10-20:** UI/UX review of the prototype (#27): every member proposes changes in their own copy under `design/proposals/{name}/` with a `notes.md`, one focus area each (#28–#33), due 26 Oct, 18:00. The TeamLead merges the best ideas into `design/index.html`.
+- **2026-10-20:** Change to #27: no focus areas this week. Everyone reviews every page and feature of the whole prototype and gives improvement ideas for every detail. The work is not split yet.
