@@ -40,7 +40,7 @@ Non-negotiables so far:
 - Ideas collected in `ideas/` (Genti, Alberti, Arianiti, Albatriti) and the chosen idea written up in `notes/project-idea.md`
 
 **In progress**
-- #3: idea tasks. Edoniki (#6) and Learti (#9) have not sent theirs yet (deadline was Monday 19 Oct, 18:00).
+- #3: idea tasks are done. All six idea cards (#4–#9) were closed on 20 Oct 2026.
 - Product name: the team votes (candidates in `notes/project-idea.md`)
 
 **Not decided yet**
@@ -71,3 +71,4 @@ Append new decisions at the bottom. Never delete old ones.
 - **2026-10-15:** Board automation: a PR with `Closes #N` moves the card to In Review; merging moves it to Done.
 - **2026-10-16:** Every task gets a deadline (issue body + board "Deadline" field). Idea tasks #3–#9 are due Monday 19 Oct, 18:00.
 - **2026-10-20:** Idea chosen: an accounting system for accountants who manage many companies (also single-company mode), built from the ideas of Genti, Alberti, Arianiti and Albatriti. Scope in three tiers, see `notes/project-idea.md`. "CashCode" stays the team name; the product name is decided by team vote.
+- **2026-10-20:** Idea tasks #3–#9 closed as done (Edoniki and Learti presented their ideas together).
