@@ -8,6 +8,8 @@ This file is for AI coding agents (Claude Code, GitHub Copilot, Cursor, Codex, G
 
 CashCode is an accounting system built by a 6-person student team for the course "Kontabiliteti në IT & ERP" at UMIB (Kosovo). The **project idea is chosen**: read `notes/project-idea.md` (scope in three tiers; build tier 1 first). The **product name is Kontix** (proposed, see `notes/project-idea.md`). The **tech stack is not decided yet**, and this section will be updated once it is. Until then, don't assume a stack. Check the repository.
 
+The `design/` folder holds the UI prototype (`design/index.html`, published at https://vocadev.github.io/UMIB-Kontabiliteti-CashCode/) and the UX research behind it (`design/ux-research.md`). It is a design reference, not production code: follow its look and patterns when building screens, but don't import from it. Its theme is still in development.
+
 ## Project notes — read first
 
 The `notes/` folder is the project's memory: where we stand, the end goal, the chosen idea, and all decisions.
