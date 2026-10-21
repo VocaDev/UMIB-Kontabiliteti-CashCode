@@ -200,6 +200,10 @@ h1 .st{font-size:13.5px;font-weight:500}
 .blockmsg{color:var(--bad);font-size:12.5px;max-width:440px}
 .blockmsg:empty{display:none}
 .cell[readonly],.cell[readonly]:hover{border-color:transparent;background:transparent;cursor:default}
+td.wrapc{white-space:normal;min-width:180px}
+td.lockc{white-space:normal;min-width:240px;padding-top:6px;padding-bottom:6px}
+td.lockc .sub2{display:block;margin-top:3px;max-width:320px}
+.ftr .blockmsg{margin-right:auto;align-self:center}
 .hist{list-style:none;padding:0;border:1px solid var(--rule);border-radius:6px}
 .hist li{display:grid;grid-template-columns:130px 1fr auto;gap:12px;align-items:center;padding:8px 14px;border-bottom:1px solid var(--rule)}
 .hist li:last-child{border-bottom:0}
@@ -302,11 +306,7 @@ kbd{font-family:var(--sans);font-size:12px;color:var(--ink-2)}
     <h5 data-t="Navigimi">Navigimi</h5><div><span data-t="Faqja kryesore">Faqja kryesore</span><kbd>G H</kbd></div><div><span data-t="Regjistrimet">Regjistrimet</span><kbd>G J</kbd></div><div><span data-t="Faturat">Faturat</span><kbd>G I</kbd></div><div><span data-t="Pajtimi bankar">Pajtimi bankar</span><kbd>G B</kbd></div><div><span data-t="Raportet">Raportet</span><kbd>G R</kbd></div><div><span data-t="TVSH dhe librat">TVSH dhe librat</span><kbd>G T</kbd></div>
     <h5 data-t="Puna">Puna</h5><div><span data-t="Regjistrim i ri">Regjistrim i ri</span><kbd>N</kbd></div><div><span data-t="Posto">Posto</span><kbd>Ctrl Enter</kbd></div><div><span data-t="Mbush diferencën">Mbush diferencën</span><kbd>=</kbd></div><div><span data-t="Fusha tjetër">Fusha tjetër</span><kbd>Enter</kbd></div><div><span data-t="Prano sugjerimin (pajtimi)">Prano sugjerimin (pajtimi)</span><kbd>Enter</kbd></div><div><span data-t="Rreshti tjetër / i mëparshëm">Rreshti tjetër / i mëparshëm</span><kbd>J / K</kbd></div>
   </div></div></div>
-<div class="ov" id="ovLock" role="dialog" aria-modal="true" aria-label="Vulos periudhën"><div class="dlg">
-  <div style="padding:16px 18px 0;font-weight:600;font-size:15px">Vulos tetorin 2026 për Furra Dardania SH.P.K.?</div>
-  <div class="body"><p class="mut">Pas vulosjes, asnjë regjistrim në tetor nuk mund të ndryshohet. Gabimet korrigjohen me stornim në një periudhë të hapur. Rihapja kërkon leje të veçantë dhe shënohet në historinë e ndryshimeve.</p>
-    <div class="f"><label>Arsyeja (detyrueshme)</label><textarea placeholder="P.sh. TVSH-ja dhe librat u dorëzuan në EDI më 20.11.2026"></textarea></div></div>
-  <div class="ftr"><button class="btn" data-close>Anulo</button><button class="btn pri" data-close data-toast="Tetori u vulos. Veprimi u shënua në historinë e ndryshimeve.">Vulos tetorin</button></div></div></div>
+<div class="ov" id="ovLock" role="dialog" aria-modal="true" aria-labelledby="lockT"><div class="dlg" id="lockDlg"></div></div>
 <div class="edge" id="edge" aria-hidden="true"></div>
 <div class="toast" id="toast" role="status"></div>
 <div class="proto"><span data-t="Prototip në zhvillim, shiko si:">Prototip në zhvillim, shiko si:</span>
@@ -360,7 +360,14 @@ const EN={
  'Posto është i bllokuar: shkruani shumat në debi dhe në kredi.':'Post is blocked: enter the debit and credit amounts.','Posto është i bllokuar: debia dhe kredia ndryshojnë me {x} €. Shtypni = te shuma për ta mbushur.':'Post is blocked: debit and credit differ by {x} €. Type = in an amount to fill it.',
  'AI propozoi regjistrimin nga QIRA-10.pdf':'AI proposed the entry from QIRA-10.pdf','{u} ruajti draftin':'{u} saved the draft','{u} postoi regjistrimin':'{u} posted the entry','gjurma':'hash','Postoi regjistrimin':'Posted the entry',
  'U postua RK-2026-0187, {x} €.':'Posted RK-2026-0187, {x} €.','Ky regjistrim është postuar. Për ta ndryshuar, bëni stornim.':'This entry is posted. To change it, reverse it.',
- 'Stornimi krijon një regjistrim të ri me debi dhe kredi të këmbyera, në periudhën e hapur. RK-2026-0187 mbetet i pandryshuar.':'A reversal creates a new entry with debit and credit swapped, in the open period. RK-2026-0187 stays unchanged.'
+ 'Stornimi krijon një regjistrim të ri me debi dhe kredi të këmbyera, në periudhën e hapur. RK-2026-0187 mbetet i pandryshuar.':'A reversal creates a new entry with debit and credit swapped, in the open period. RK-2026-0187 stays unchanged.',
+ // VAT filed → period can be sealed
+ 'Eksporto librat (Excel)':'Export books (Excel)','Shëno si të dorëzuar':'Mark as filed','Vulos shtatorin':'Seal September','Vulos tetorin':'Seal October','Shko te TVSH':'Go to VAT','E hapur, TVSH e dorëzuar':'Open, VAT filed','Anulo':'Cancel','Arsyeja (detyrueshme)':'Reason (required)',
+ 'Shtatori 2026. U shënua si e dorëzuar në EDI më 20.10.2026.':'September 2026. Marked as filed in EDI on 20.10.2026.','TVSH-ja e shtatorit u shënua si e dorëzuar. Tani mund ta vulosni shtatorin.':'September VAT was marked as filed. You can now seal September.','Shënoi TVSH-në si të dorëzuar':'Marked VAT as filed',
+ 'Tetori ende nuk ka mbaruar. TVSH-ja e tetorit dorëzohet deri më 20.11.2026.':'October is not over yet. October VAT is filed by 20.11.2026.','Shënoni së pari TVSH-në e shtatorit si të dorëzuar.':'First mark September VAT as filed.',
+ 'Vulos shtatorin 2026 për Furra Dardania SH.P.K.?':'Seal September 2026 for Furra Dardania SH.P.K.?','Pas vulosjes, asnjë regjistrim në shtator nuk mund të ndryshohet. Gabimet korrigjohen me stornim në një periudhë të hapur. Rihapja kërkon leje të veçantë dhe shënohet në historinë e ndryshimeve.':'After sealing, no entry in September can be changed. Mistakes are corrected with a reversing entry in an open period. Reopening needs special permission and is recorded in the audit trail.',
+ 'P.sh. TVSH-ja dhe librat u dorëzuan në EDI më 20.10.2026':'E.g. VAT and books were filed in EDI on 20.10.2026','Shkruani arsyen për ta vulosur.':'Type a reason to seal.','Vulosi periudhën, arsyeja: {r}':'Sealed the period, reason: {r}','Shtatori u vulos. Veprimi u shënua në historinë e ndryshimeve.':'September was sealed. The action was recorded in the audit trail.',
+ 'U shënua si e dorëzuar. Për pagesë: 2 316,40 €':'Marked as filed. To pay: 2 316,40 €','U krye':'Done'
 };
 const tx=s=>lang==='en'&&EN[s]||s;
 function applyLang(){root.lang=lang;$('#lang').textContent=lang.toUpperCase();$('#theme').textContent=tx(root.dataset.theme==='dark'?'E çelët':'E errët');
@@ -370,9 +377,11 @@ function applyLang(){root.lang=lang;$('#lang').textContent=lang.toUpperCase();$(
 const V={};
 // What the user changed in this session, so a posted entry stays posted when they come back to it.
 const JE=[['6020','Shpenzime qiraje'],['4710','TVSH e zbritshme 18%'],['4010','Furnitorët vendorë']];
-const STATE={je:{posted:false,at:'',lines:[['Qiraja tetor','500,00',''],['TVSH 18%','90,00',''],['Detyrimi ndaj qiradhënësit','','575,00']]}};
+const STATE={je:{posted:false,at:'',lines:[['Qiraja tetor','500,00',''],['TVSH 18%','90,00',''],['Detyrimi ndaj qiradhënësit','','575,00']]},sepFiled:false,sealed:null};
 const LOG=[]; // audit lines added in this session, newest first
 const hm=()=>new Date().toLocaleTimeString('sq',{hour:'2-digit',minute:'2-digit',hourCycle:'h23'});
+const who=()=>ME[mode][0].replace(/(\S+) (\S).*/,'$1 $2.');
+const esc=s=>String(s).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
 V.firm=()=>ph('Klientët','E martë, 20 tetor 2026','<button class="btn">Importo dokumente</button><button class="btn pri">Klient i ri</button>')+`
 <div class="dl"><div><div class="d">15 tetor</div><div class="w">${tx('Tatimi në paga dhe kontributet e shtatorit')}</div><div class="s">18 nga 18 të dorëzuara</div></div>
 <div class="now"><div class="d">Sot, 20 tetor</div><div class="w">TVSH dhe librat e shtatorit</div><div class="s">3 klientë pa dorëzuar</div></div>
@@ -382,7 +391,7 @@ V.firm=()=>ph('Klientët','E martë, 20 tetor 2026','<button class="btn">Importo
 <div class="wrap" id="wrap"><div>
 <div class="bulk" id="bulk"><b id="bulkN"></b><button class="linkbtn">Përgatit TVSH-në</button><button class="linkbtn">Cakto përgjegjësin</button><button class="linkbtn">Eksporto librat</button><span class="esc">Esc për të anuluar</span></div>
 ${tbl([['<input type="checkbox" id="all" aria-label="Zgjidh të gjithë">','cb'],'Klienti','Afati i ardhshëm','TVSH shtator',['Pa pajtuar','r'],['Dokumente','r'],'Mbyllja e tetorit','Përgjegjësi'],[
-[['data-due data-rec data-me'],'<input type="checkbox">','<div class="two"><div class="nm">Furra Dardania SH.P.K.</div><div class="sub2">NUI 811204563</div></div>','<span class="bad">Sot, TVSH</span>',st('Pa dorëzuar','bad'),'14','4','2 nga 5','Genti V.'],
+[['data-due data-rec data-me'],'<input type="checkbox">','<div class="two"><div class="nm">Furra Dardania SH.P.K.</div><div class="sub2">NUI 811204563</div></div>','<span class="bad">Sot, TVSH</span>',STATE.sepFiled?st('E dorëzuar'):st('Pa dorëzuar','bad'),'14','4','2 nga 5','Genti V.'],
 [['data-due data-rec'],'<input type="checkbox">','<div class="two"><div class="nm">Market Fusha</div><div class="sub2">NUI 811558907</div></div>','<span class="bad">Sot, TVSH</span>',st('Pa dorëzuar','bad'),'21','6','1 nga 5','Arta K.'],
 [['data-due data-rec data-me'],'<input type="checkbox">','<div class="two"><div class="nm">Kafe Ura</div><div class="sub2">NUI 812015339</div></div>','<span class="bad">Sot, TVSH</span>',st('Draft, gati për dorëzim','warn'),'3','<span class="mut">–</span>','3 nga 5','Genti V.'],
 [['data-rec'],'<input type="checkbox">','<div class="two"><div class="nm">Auto Servis Ibri</div><div class="sub2">NUI 810977102</div></div>','31.10, mbyllja',st('E dorëzuar'),'9','2','3 nga 5','Arta K.'],
@@ -405,7 +414,7 @@ tbl(['Dokumenti','Klienti','Lloji','Partneri',['Shuma','r'],'Shënimi','Statusi'
 
 V.co=()=>ph('Puna e sotme','Periudha e hapur: tetor 2026','<button class="btn">Importo ekstrakt bankar</button><button class="btn pri" data-go="je">Regjistrim i ri</button>')+`
 <div class="cols"><div><div class="h2">Për t'u kryer</div><div class="tasks"><ul>
-<li><div class="two"><div class="nm">Dorëzo TVSH-në dhe librat e shtatorit</div><div class="sub2">Drafti është gati. Për pagesë: 2 316,40 €</div></div><div class="bad">Sot</div><button class="linkbtn r" data-go="vat">Shqyrto dhe dorëzo</button></li>
+${STATE.sepFiled?`<li><div class="two"><div class="nm mut">Dorëzo TVSH-në dhe librat e shtatorit</div><div class="sub2">${tx('U shënua si e dorëzuar. Për pagesë: 2 316,40 €')}</div></div><div class="mut">${tx('U krye')}</div><button class="linkbtn r" data-go="periods">${tx('Vulos shtatorin')}</button></li>`:'<li><div class="two"><div class="nm">Dorëzo TVSH-në dhe librat e shtatorit</div><div class="sub2">Drafti është gati. Për pagesë: 2 316,40 €</div></div><div class="bad">Sot</div><button class="linkbtn r" data-go="vat">Shqyrto dhe dorëzo</button></li>'}
 <li><div class="two"><div class="nm">Pajto 14 rreshta bankarë</div><div class="sub2">ProCredit. Për 9 prej tyre ka sugjerim.</div></div><div class="warn">Deri më 31.10</div><button class="linkbtn r" data-go="rec">Fillo pajtimin</button></li>
 <li><div class="two"><div class="nm">Shqyrto 4 fatura të sjella nga dokumentet</div><div class="sub2">Të përgatitura si draft. Nuk postohen pa miratimin tuaj.</div></div><div class="mut">Pa afat</div><button class="linkbtn r" data-go="docs">Shqyrto</button></li>
 <li><div class="two"><div class="nm">Përgatit pagat e tetorit</div><div class="sub2">12 punonjës. Tatimi dhe kontributet deri më 15.11.</div></div><div class="mut">15.11</div><button class="linkbtn r">Hap pagat</button></li>
@@ -492,7 +501,7 @@ V.rec=()=>ph('Pajtimi bankar','ProCredit Bank, ****4021','<button class="btn">Rr
 <div class="row"><div><div class="two"><div>14.10.2026, PAGESE HYSEN KRASNIQI</div><div class="amt n">+60,00 €</div></div></div><div><div class="two"><div>Fatura SH-2026-0388, Hysen Krasniqi</div><div class="amt n">120,00 €</div><div class="why warn">Pagesë e pjesshme: mbeten 60,00 € të papaguara</div></div></div><div class="acts"><button class="btn sm" data-acc>Prano pjesërisht</button><button class="linkbtn" style="font-size:12.5px">Gjej tjetër</button></div></div>
 </div>`;
 
-V.vat=()=>ph('TVSH dhe librat','Shtatori 2026. Afati në ATK (EDI): sot, 20 tetor','<button class="btn">Eksporto librat (Excel)</button><button class="btn pri" data-toast="Deklarata u shënua si e dorëzuar më 20.10.2026. Shtojeni numrin e konfirmimit nga EDI.">Shëno si të dorëzuar</button>')+`
+V.vat=()=>ph('TVSH dhe librat',STATE.sepFiled?'Shtatori 2026. U shënua si e dorëzuar në EDI më 20.10.2026.':'Shtatori 2026. Afati në ATK (EDI): sot, 20 tetor',`<button class="btn">${tx('Eksporto librat (Excel)')}</button>`+(STATE.sepFiled?`<button class="btn pri" data-go="periods">${tx('Vulos shtatorin')}</button>`:`<button class="btn pri" id="fileVat">${tx('Shëno si të dorëzuar')}</button>`))+`
 <div class="note"><span><b>2 fatura blerjeje pa NUI të furnitorit.</b> EDI nuk i pranon pa NUI. Plotësojini para eksportit.</span><span class="acts"><button class="linkbtn" data-go="partners">Plotëso</button></span></div>
 <div class="dl c5"><div><div class="d">Shitjet 18%</div><div class="big n">6 120,00 €</div><div class="s">TVSH 1 101,60 €</div></div><div><div class="d">Shitjet 8%</div><div class="big n">21 340,00 €</div><div class="s">TVSH 1 707,20 €</div></div><div><div class="d">Shitjet e liruara</div><div class="big n">0,00 €</div><div class="s">–</div></div><div><div class="d">TVSH e zbritshme</div><div class="big n">492,40 €</div><div class="s">Nga 31 fatura blerjeje</div></div><div class="now"><div class="d">TVSH për pagesë</div><div class="big n">2 316,40 €</div><div class="s">Deri sot, 20.10</div></div></div>`+
 stabs(['Libri i shitjeve','Libri i blerjeve','Përmbledhja për EDI'])+
@@ -560,13 +569,16 @@ tbl(['Konto','Emri','Lloji',['Saldo','r'],'Përdorimi'],[
 '<tr class="grp"><td colspan="5">7 Të ardhurat</td></tr>',
 ['7010','Shitja e produkteve','Të ardhura','<span class="n">14 230,00</span>','Faturat e shitjes']]);
 
-V.periods=()=>ph('Periudhat','Një periudhë e vulosur nuk mund të ndryshohet më. Gabimet korrigjohen me stornim.','')+
-tbl(['Periudha','Statusi','Vulosur nga','Data','Arsyeja',''],[
-['Tetor 2026',st('E hapur','warn'),'','','','<button class="btn sm" id="lockBtn">Vulos tetorin</button>'],
-['Shtator 2026',st('E hapur, TVSH-ja skadon sot','bad'),'','','','<button class="btn sm" aria-disabled="true" title="Dorëzoni së pari TVSH-në e shtatorit">Vulos</button>'],
+// A period can be sealed only after its VAT is filed (the rule the prototype already states for September).
+// A disabled button always says why, in text, not only in a tooltip.
+const blocked=(label,why,extra='')=>`<button class="btn sm" aria-disabled="true" data-toast="${why}">${tx(label)}</button><span class="sub2">${tx(why)}</span>${extra}`;
+V.periods=()=>{const S=STATE.sealed,F=STATE.sepFiled;return ph('Periudhat','Një periudhë e vulosur nuk mund të ndryshohet më. Gabimet korrigjohen me stornim.','')+
+tbl(['Periudha','Statusi','Vulosur nga','Data',['Arsyeja','wrapc'],['','lockc']],[
+['Tetor 2026',st('E hapur','warn'),'','','',blocked('Vulos tetorin','Tetori ende nuk ka mbaruar. TVSH-ja e tetorit dorëzohet deri më 20.11.2026.')],
+S?['Shtator 2026',seal('E vulosur'),S.by,S.at,esc(S.why),'']:['Shtator 2026',F?st('E hapur, TVSH e dorëzuar','warn'):st('E hapur, TVSH-ja skadon sot','bad'),'','','',F?`<button class="btn sm" id="lockBtn">${tx('Vulos shtatorin')}</button>`:blocked('Vulos shtatorin','Shënoni së pari TVSH-në e shtatorit si të dorëzuar.',` <button class="linkbtn" data-go="vat">${tx('Shko te TVSH')}</button>`)],
 ['Gusht 2026',seal('E vulosur'),'Genti V.','20.09.2026','TVSH dhe librat u dorëzuan në EDI',''],
 ['Korrik 2026',seal('E vulosur'),'Genti V.','19.08.2026','TVSH dhe librat u dorëzuan në EDI',''],
-['Qershor 2026',seal('E vulosur'),'Arta K.','18.07.2026','TVSH dhe librat u dorëzuan në EDI','']]);
+['Qershor 2026',seal('E vulosur'),'Arta K.','18.07.2026','TVSH dhe librat u dorëzuan në EDI','']])};
 
 V.io=()=>ph('Import dhe eksport','','')+`<div class="cols half"><div>
 <div class="h2">Importo</div><div class="drop"><b>Tërhiqni një skedar këtu</b>Excel, CSV, PDF ose foto. Ju tregojmë rreshtat para se të ruhet çdo gjë.</div>
@@ -658,7 +670,7 @@ function bind(v){
   if(post)post.onclick=()=>{if(post.getAttribute('aria-disabled')==='true'){toast(blk.textContent||tx('Diferenca duhet të jetë 0,00 para postimit.'));return}
    // posting freezes the lines: from now on the entry is read-only and can only be reversed
    STATE.je.lines=$$('.je tbody tr').map(r=>[...r.querySelectorAll('.cell')].map(c=>c.value));STATE.je.posted=true;STATE.je.at=hm();
-   LOG.unshift(['20.10.2026 '+STATE.je.at,ME[mode][0].replace(/(\S+) (\S).*/,'$1 $2.'),tx('Postoi regjistrimin'),'RK-2026-0187','a41d…6be0']);
+   LOG.unshift(['20.10.2026 '+STATE.je.at,who(),tx('Postoi regjistrimin'),'RK-2026-0187','a41d…6be0']);
    go('je');toast(tx('U postua RK-2026-0187, {x} €.').replace('{x}',fmt(D)))};
   bal();window._post=()=>post?post.click():toast(tx('Ky regjistrim është postuar. Për ta ndryshuar, bëni stornim.'));
  }
@@ -670,8 +682,21 @@ function bind(v){
   rows().forEach((r,j)=>r.onclick=()=>set(j));
   window._rec={next:()=>set(i+1),prev:()=>set(i-1),acc};
  }
- if(v==='periods'){$('#lockBtn').onclick=()=>$('#ovLock').classList.add('on')}
+ if(v==='periods'&&$('#lockBtn'))$('#lockBtn').onclick=openLock;
+ if(v==='vat'&&$('#fileVat'))$('#fileVat').onclick=()=>{STATE.sepFiled=true;LOG.unshift(['20.10.2026 '+hm(),who(),tx('Shënoi TVSH-në si të dorëzuar'),'TVSH, shtator 2026','–']);
+  go('vat');toast(tx('TVSH-ja e shtatorit u shënua si e dorëzuar. Tani mund ta vulosni shtatorin.'))};
 }
+// Sealing needs a typed reason: the button stays blocked, and says so, until there is one.
+function openLock(){$('#lockDlg').innerHTML=`<div class="dh" id="lockT">${tx('Vulos shtatorin 2026 për Furra Dardania SH.P.K.?')}</div>
+ <div class="body"><p class="mut">${tx('Pas vulosjes, asnjë regjistrim në shtator nuk mund të ndryshohet. Gabimet korrigjohen me stornim në një periudhë të hapur. Rihapja kërkon leje të veçantë dhe shënohet në historinë e ndryshimeve.')}</p>
+ <div class="f"><label for="lockWhy">${tx('Arsyeja (detyrueshme)')}</label><textarea id="lockWhy" placeholder="${tx('P.sh. TVSH-ja dhe librat u dorëzuan në EDI më 20.10.2026')}"></textarea></div></div>
+ <div class="ftr"><span class="blockmsg" id="lockMsg">${tx('Shkruani arsyen për ta vulosur.')}</span><button class="btn" data-close>${tx('Anulo')}</button><button class="btn pri" id="lockOk" aria-disabled="true" aria-describedby="lockMsg">${tx('Vulos shtatorin')}</button></div>`;
+ const why=$('#lockWhy'),ok=$('#lockOk'),msg=$('#lockMsg');
+ why.oninput=()=>{const e=!why.value.trim();ok.setAttribute('aria-disabled',e);msg.textContent=e?tx('Shkruani arsyen për ta vulosur.'):''};
+ ok.onclick=()=>{const r=why.value.trim();if(!r){toast(tx('Shkruani arsyen për ta vulosur.'));why.focus();return}
+  STATE.sealed={by:who(),at:'20.10.2026',why:r};LOG.unshift(['20.10.2026 '+hm(),who(),tx('Vulosi periudhën, arsyeja: {r}').replace('{r}',esc(r)),'Shtator 2026','c52f…1e08']);
+  closeAll();go('periods');toast(tx('Shtatori u vulos. Veprimi u shënua në historinë e ndryshimeve.'))};
+ openOv($('#ovLock'),why)}
 const toast=h=>{const t=$('#toast');t.textContent=h;t.classList.add('on');clearTimeout(t.t);t.t=setTimeout(()=>t.classList.remove('on'),3400)};
 $('#theme').onclick=()=>{const d=root.dataset.theme==='dark';root.dataset.theme=d?'light':'dark';$('#theme').textContent=tx(d?'E errët':'E çelët')};
 $('#lang').onclick=()=>{lang=lang==='en'?'sq':'en';try{localStorage.setItem('kontix-lang',lang)}catch(e){}
@@ -685,9 +710,12 @@ let sel=0,items=[];
 const allowed=()=>NAV[mode].filter(i=>i[0]!=='grp').map(i=>i[0]).concat(mode==='owner'?[]:['je','invd','ledger']);
 const render=()=>{const q=$('#q').value.toLowerCase();items=allowed().map(k=>[LABEL[k],'Faqe',k]).concat(mode==='owner'?[]:extra).filter(c=>(c[0]+' '+c[1]+' '+(EN[c[0]]||'')).toLowerCase().includes(q));sel=Math.min(sel,Math.max(items.length-1,0));
  $('#list').innerHTML=items.map((c,i)=>`<li aria-selected="${i===sel}" data-i="${i}">${tx(c[0])}<span>${tx(c[1])}</span></li>`).join('')||`<li>${tx('Asnjë rezultat')}</li>`};
-const openCmd=()=>{ovCmd.classList.add('on');$('#q').value='';sel=0;render();setTimeout(()=>$('#q').focus(),10)};
-function closeAll(){$$('.ov').forEach(o=>o.classList.remove('on'))}
-$('#openCmd').onclick=openCmd;$('#ctx').onclick=openCmd;$('#openKeys').onclick=()=>ovKeys.classList.add('on');
+// Dialogs take focus when they open and give it back to what opened them when they close.
+let lastFocus=null;
+function openOv(o,f){if(!o.classList.contains('on'))lastFocus=document.activeElement;o.classList.add('on');setTimeout(()=>(f||o.querySelector('input,textarea,button'))?.focus(),10)}
+const openCmd=()=>{$('#q').value='';sel=0;render();openOv(ovCmd,$('#q'))};
+function closeAll(){const open=$$('.ov.on');open.forEach(o=>o.classList.remove('on'));if(open.length&&lastFocus&&document.contains(lastFocus))lastFocus.focus();lastFocus=null}
+$('#openCmd').onclick=openCmd;$('#ctx').onclick=openCmd;$('#openKeys').onclick=()=>openOv(ovKeys);
 $$('.ov').forEach(o=>o.addEventListener('click',e=>{if(e.target===o)closeAll()}));
 $('#list').onclick=e=>{const li=e.target.closest('li[data-i]');if(li){closeAll();go(items[+li.dataset.i][2])}};
 $('#q').oninput=()=>{sel=0;render()};
@@ -703,7 +731,7 @@ document.addEventListener('keydown',e=>{
  if((e.ctrlKey||e.metaKey)&&e.key==='Enter'){if(view==='je')window._post();return}
  if(typing)return;
  if(view==='rec'&&window._rec){if(e.key==='j'){window._rec.next();return}if(e.key==='k'){window._rec.prev();return}if(e.key==='Enter'){window._rec.acc();return}}
- if(e.key==='?'){ovKeys.classList.add('on');return}
+ if(e.key==='?'){openOv(ovKeys);return}
  if(g){g=0;const m={h:{firm:'firm',single:'co',owner:'own'}[mode],j:'journal',i:'inv',b:'rec',r:'reports',t:'vat'}[e.key];if(m&&allowed().concat(['firm','co','own']).includes(m))go(m);return}
  if(e.key==='g'){g=1;setTimeout(()=>g=0,800);return}
  if(e.key==='n'&&mode!=='owner')go('je');
