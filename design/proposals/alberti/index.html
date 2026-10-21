@@ -196,6 +196,13 @@ input[type=checkbox]{width:14px;height:14px;accent-color:#111214}
 .tot2{display:flex;gap:28px}
 .tot2 span{color:var(--ink-3);margin-right:6px}
 .saved{color:var(--ink-3);font-size:12.5px}
+h1 .st{font-size:13.5px;font-weight:500}
+.blockmsg{color:var(--bad);font-size:12.5px;max-width:440px}
+.blockmsg:empty{display:none}
+.cell[readonly],.cell[readonly]:hover{border-color:transparent;background:transparent;cursor:default}
+.hist{list-style:none;padding:0;border:1px solid var(--rule);border-radius:6px}
+.hist li{display:grid;grid-template-columns:130px 1fr auto;gap:12px;align-items:center;padding:8px 14px;border-bottom:1px solid var(--rule)}
+.hist li:last-child{border-bottom:0}
 .foot .actions{margin-left:auto}
 .doc{border:1px solid var(--rule);border-radius:6px;background:var(--head);padding:18px;min-height:520px}
 .paper{background:#fff;color:#1a1a1a;border:1px solid #d8d8d8;padding:22px 24px;font-size:11.5px;line-height:1.5;box-shadow:0 1px 0 #ddd}
@@ -346,7 +353,14 @@ const EN={
  'Fatura SH-2026-0413 u postua. U krijua regjistrimi kontabël.':'Invoice SH-2026-0413 was posted. The journal entry was created.',
  // sample data fixes
  'Shpjego këtë shumë':'Explain this amount','Saldo më 20 tetor = 16 210,40 € në fillim + 11 902,60 € hyrje − 9 692,65 € dalje = 18 420,35 €. E njëjta shumë është në bilancin vërtetues dhe në ekstraktin e ProCredit.':'Balance on 20 October = 16 210,40 € at the start + 11 902,60 € in − 9 692,65 € out = 18 420,35 €. The same amount is in the trial balance and on the ProCredit statement.',
- '125 konto të tjera':'125 other accounts','Në balancë':'Balanced','Tatimi në paga dhe kontributet e shtatorit':'Payroll tax and pension, September','Tatimi në paga dhe kontributet e tetorit':'Payroll tax and pension, October','Stornim':'Reversal'
+ '125 konto të tjera':'125 other accounts','Në balancë':'Balanced','Tatimi në paga dhe kontributet e shtatorit':'Payroll tax and pension, September','Tatimi në paga dhe kontributet e tetorit':'Payroll tax and pension, October','Stornim':'Reversal',
+ // journal entry: draft → posted
+ 'Regjistrim kontabël':'Journal entry','tetor 2026, e hapur':'October 2026, open','Propozuar nga QIRA-10.pdf: furnitori, shuma dhe muaji përputhen me qiranë e shtatorit.':"Proposed from QIRA-10.pdf: the supplier, amount and month match September's rent.",'Shiko dokumentin':'View document','Hiqe':'Remove','Diferenca':'Difference','Ruaj draftin':'Save draft','Storno':'Reverse','Historia':'History',
+ 'Enter kalon te fusha tjetër. Shkruani = te shuma për ta mbushur diferencën.':'Enter moves to the next field. Type = in an amount to fill the difference.',
+ 'Posto është i bllokuar: shkruani shumat në debi dhe në kredi.':'Post is blocked: enter the debit and credit amounts.','Posto është i bllokuar: debia dhe kredia ndryshojnë me {x} €. Shtypni = te shuma për ta mbushur.':'Post is blocked: debit and credit differ by {x} €. Type = in an amount to fill it.',
+ 'AI propozoi regjistrimin nga QIRA-10.pdf':'AI proposed the entry from QIRA-10.pdf','{u} ruajti draftin':'{u} saved the draft','{u} postoi regjistrimin':'{u} posted the entry','gjurma':'hash','Postoi regjistrimin':'Posted the entry',
+ 'U postua RK-2026-0187, {x} €.':'Posted RK-2026-0187, {x} €.','Ky regjistrim është postuar. Për ta ndryshuar, bëni stornim.':'This entry is posted. To change it, reverse it.',
+ 'Stornimi krijon një regjistrim të ri me debi dhe kredi të këmbyera, në periudhën e hapur. RK-2026-0187 mbetet i pandryshuar.':'A reversal creates a new entry with debit and credit swapped, in the open period. RK-2026-0187 stays unchanged.'
 };
 const tx=s=>lang==='en'&&EN[s]||s;
 function applyLang(){root.lang=lang;$('#lang').textContent=lang.toUpperCase();$('#theme').textContent=tx(root.dataset.theme==='dark'?'E çelët':'E errët');
@@ -354,6 +368,11 @@ function applyLang(){root.lang=lang;$('#lang').textContent=lang.toUpperCase();$(
 
 /* ======================= VIEWS ======================= */
 const V={};
+// What the user changed in this session, so a posted entry stays posted when they come back to it.
+const JE=[['6020','Shpenzime qiraje'],['4710','TVSH e zbritshme 18%'],['4010','Furnitorët vendorë']];
+const STATE={je:{posted:false,at:'',lines:[['Qiraja tetor','500,00',''],['TVSH 18%','90,00',''],['Detyrimi ndaj qiradhënësit','','575,00']]}};
+const LOG=[]; // audit lines added in this session, newest first
+const hm=()=>new Date().toLocaleTimeString('sq',{hour:'2-digit',minute:'2-digit',hourCycle:'h23'});
 V.firm=()=>ph('Klientët','E martë, 20 tetor 2026','<button class="btn">Importo dokumente</button><button class="btn pri">Klient i ri</button>')+`
 <div class="dl"><div><div class="d">15 tetor</div><div class="w">${tx('Tatimi në paga dhe kontributet e shtatorit')}</div><div class="s">18 nga 18 të dorëzuara</div></div>
 <div class="now"><div class="d">Sot, 20 tetor</div><div class="w">TVSH dhe librat e shtatorit</div><div class="s">3 klientë pa dorëzuar</div></div>
@@ -397,7 +416,7 @@ V.co=()=>ph('Puna e sotme','Periudha e hapur: tetor 2026','<button class="btn">I
 V.journal=()=>ph('Regjistrimet','Ditari i të gjitha regjistrimeve kontabël','<button class="btn">Eksporto</button><button class="btn pri" data-go="je">Regjistrim i ri</button>')+
 tabs([['Të gjitha',412],['Draft',3],['Postuar',405],['Stornuar',4]])+
 tbl(['Nr.','Data','Përshkrimi','Dokumenti',['Shuma','r'],'Statusi','Krijuar nga'],[
-['<a class="linkbtn" data-go="je">RK-2026-0187</a>','20.10.2026','Qiraja e lokalit për tetor','QIRA-10.pdf','<span class="n">590,00 €</span>',st('Draft','warn')+' <span class="tag aitag">AI</span>','Propozim, Genti V.'],
+['<a class="linkbtn" data-go="je">RK-2026-0187</a>','20.10.2026','Qiraja e lokalit për tetor','QIRA-10.pdf','<span class="n">590,00 €</span>',STATE.je.posted?st('Postuar','ok'):st('Draft','warn')+' <span class="tag aitag">AI</span>','Propozim, Genti V.'],
 ['SH-2026-0412','19.10.2026','Shitje me shumicë, Market Fusha','SH-0412','<span class="n">1 240,00 €</span>',st('Postuar','ok'),'Arta K.'],
 ['BL-2026-0098','18.10.2026','Mielli, 40 thasë','MD-7731.pdf','<span class="n">1 840,00 €</span>',st('Postuar','ok'),'Arta K.'],
 ['BK-2026-0311','17.10.2026','Pagesë nga Hotel Bjeshka','Ekstrakt ProCredit','<span class="n">980,00 €</span>',st('Postuar','ok'),'Pajtimi bankar'],
@@ -405,16 +424,18 @@ tbl(['Nr.','Data','Përshkrimi','Dokumenti',['Shuma','r'],'Statusi','Krijuar nga
 ['RK-2026-0180','12.10.2026','<div class="two"><div>Stornim i RK-2026-0179</div><div class="sub2">Shuma e gabuar në KEDS-09.pdf</div></div>','','<span class="n">221,48 €</span>',st('Postuar','ok')+` <span class="tag">${tx('Stornim')}</span>`,'Genti V.'],
 ['RK-2026-0179','12.10.2026','<div class="two"><div>Rryma e shtatorit, KEDS</div><div class="sub2">Stornuar me RK-2026-0180</div></div>','KEDS-09.pdf','<span class="n">221,48 €</span>',st('Stornuar'),'Genti V.']]);
 
-V.je=()=>ph('RK-2026-0187','Draft, regjistrim kontabël','<span class="saved" id="saved">Ruajtur 12:04</span>',`<a href="#" data-go="journal">Regjistrimet</a> / RK-2026-0187`)+`
-<div class="fields"><div class="f"><label>Data</label><div class="i n">20.10.2026</div></div><div class="f"><label>Periudha</label><div class="i ro">tetor 2026, e hapur</div></div><div class="f"><label>Dokumenti</label><div class="i">QIRA-10.pdf</div></div><div class="f"><label>Përshkrimi</label><div class="i">Qiraja e lokalit për tetor</div></div></div>
-<div class="ai"><span class="tag aitag">AI</span><span>Propozuar nga QIRA-10.pdf: furnitori, shuma dhe muaji përputhen me qiranë e shtatorit.</span><span class="acts"><button class="linkbtn">Shiko dokumentin</button><button class="linkbtn">Hiqe</button></span></div>
-<div class="tw"><table class="je"><thead><tr><th>#</th><th>Llogaria</th><th>Partneri</th><th>Përshkrimi</th><th class="r" style="width:140px">Debi</th><th class="r" style="width:140px">Kredi</th></tr></thead><tbody>
-<tr><td class="idx">1</td><td><span class="code">6020</span>Shpenzime qiraje</td><td>Pronat Gashi SH.P.K.</td><td><input class="cell" value="Qiraja tetor"></td><td><input class="cell amt" data-s="d" value="500,00"></td><td><input class="cell amt" data-s="c" value=""></td></tr>
-<tr><td class="idx">2</td><td><span class="code">4710</span>TVSH e zbritshme 18%</td><td>Pronat Gashi SH.P.K.</td><td><input class="cell" value="TVSH 18%"></td><td><input class="cell amt" data-s="d" value="90,00"></td><td><input class="cell amt" data-s="c" value=""></td></tr>
-<tr><td class="idx">3</td><td><span class="code">4010</span>Furnitorët vendorë</td><td>Pronat Gashi SH.P.K.</td><td><input class="cell" value="Detyrimi ndaj qiradhënësit"></td><td><input class="cell amt" data-s="d" value=""></td><td><input class="cell amt" data-s="c" value="575,00"></td></tr>
-</tbody><tfoot><tr class="tot"><td></td><td colspan="3">Gjithsej</td><td class="r n" id="tD"></td><td class="r n" id="tC"></td></tr></tfoot></table>
-<div class="newline">Enter kalon te fusha tjetër. Shkruani = te shuma për ta mbushur diferencën.</div></div>
-<div class="foot"><div class="tot2"><div><span>Debi</span><b class="n" id="fD"></b></div><div><span>Kredi</span><b class="n" id="fC"></b></div><div><span>Diferenca</span><b class="n" id="fX"></b></div></div><div class="actions"><button class="btn">Ruaj draftin</button><button class="btn pri" id="post">Posto</button></div></div>`;
+V.je=()=>{const P=STATE.je.posted,ro=P?' readonly tabindex="-1"':'',who=mode==='single'?'Arta K.':'Genti V.';
+ const hist=[['20.10.2026 12:04',tx('{u} ruajti draftin').replace('{u}',who),''],['20.10.2026 11:58',tx('AI propozoi regjistrimin nga QIRA-10.pdf'),'']];
+ if(P)hist.unshift(['20.10.2026 '+STATE.je.at,tx('{u} postoi regjistrimin').replace('{u}',who),tx('gjurma')+' a41d…6be0']);
+ return ph(`RK-2026-0187 <span id="jeSt">${P?st('Postuar','ok'):st('Draft','warn')}</span>`,'Regjistrim kontabël',`<span class="saved" id="saved">${P?tx('Postuar')+' '+STATE.je.at:tx('Ruajtur')+' 12:04'}</span>`,`<a href="#" data-go="journal">${tx('Regjistrimet')}</a> / RK-2026-0187`)+`
+<div class="fields"><div class="f"><label>${tx('Data')}</label><div class="i n">20.10.2026</div></div><div class="f"><label>${tx('Periudha')}</label><div class="i ro">${tx('tetor 2026, e hapur')}</div></div><div class="f"><label>${tx('Dokumenti')}</label><div class="i">QIRA-10.pdf</div></div><div class="f"><label>${tx('Përshkrimi')}</label><div class="i">Qiraja e lokalit për tetor</div></div></div>
+<div class="ai"><span class="tag aitag">AI</span><span>${tx('Propozuar nga QIRA-10.pdf: furnitori, shuma dhe muaji përputhen me qiranë e shtatorit.')}</span><span class="acts"><button class="linkbtn">${tx('Shiko dokumentin')}</button>${P?'':`<button class="linkbtn">${tx('Hiqe')}</button>`}</span></div>
+<div class="tw"><table class="je"><thead><tr><th>#</th><th>${tx('Llogaria')}</th><th>${tx('Partneri')}</th><th>${tx('Përshkrimi')}</th><th class="r" style="width:140px">${tx('Debi')}</th><th class="r" style="width:140px">${tx('Kredi')}</th></tr></thead><tbody>
+${JE.map((a,k)=>{const l=STATE.je.lines[k];return `<tr><td class="idx">${k+1}</td><td><span class="code">${a[0]}</span>${a[1]}</td><td>Pronat Gashi SH.P.K.</td><td><input class="cell" value="${l[0]}" aria-label="${tx('Përshkrimi')} ${k+1}"${ro}></td><td><input class="cell amt" data-s="d" value="${l[1]}" aria-label="${tx('Debi')} ${k+1}"${ro}></td><td><input class="cell amt" data-s="c" value="${l[2]}" aria-label="${tx('Kredi')} ${k+1}"${ro}></td></tr>`}).join('')}
+</tbody><tfoot><tr class="tot"><td></td><td colspan="3">${tx('Gjithsej')}</td><td class="r n" id="tD"></td><td class="r n" id="tC"></td></tr></tfoot></table>
+${P?'':`<div class="newline">${tx('Enter kalon te fusha tjetër. Shkruani = te shuma për ta mbushur diferencën.')}</div>`}</div>
+<div class="foot"><div class="tot2"><div><span>${tx('Debi')}</span><b class="n" id="fD"></b></div><div><span>${tx('Kredi')}</span><b class="n" id="fC"></b></div><div><span>${tx('Diferenca')}</span><b class="n" id="fX"></b></div></div><span class="blockmsg" id="block" role="status"></span><div class="actions">${P?`<button class="btn" data-toast="Stornimi krijon një regjistrim të ri me debi dhe kredi të këmbyera, në periudhën e hapur. RK-2026-0187 mbetet i pandryshuar.">${tx('Storno')}</button>`:`<button class="btn">${tx('Ruaj draftin')}</button><button class="btn pri" id="post" aria-describedby="block">${tx('Posto')}</button>`}</div></div>
+<div class="sec"><div class="h2">${tx('Historia')}</div><ul class="hist">${hist.map(h=>`<li><span class="mut n">${h[0]}</span><span>${h[1]}</span><span class="hash">${h[2]}</span></li>`).join('')}</ul></div>`};
 
 V.inv=()=>ph('Faturat','','<button class="btn">Importo nga Excel</button><button class="btn pri" data-go="invd">Faturë e re</button>')+
 stabs(['Shitjet','Blerjet'])+tabs([['Të gjitha',86],['Draft',2],['Të papaguara',11],['Me vonesë',3]])+
@@ -559,6 +580,7 @@ V.io=()=>ph('Import dhe eksport','','')+`<div class="cols half"><div>
 V.audit=()=>ph('Historia e ndryshimeve','Çdo veprim ruhet dhe nuk mund të fshihet.','<button class="btn">Eksporto</button>')+`
 <div class="note" style="border-left-color:var(--ink-3)"><span><b>Zinxhiri i regjistrimeve është i plotë.</b> 1 284 regjistrime të postuara, asnjë ndryshim i paautorizuar. Kontrolli i fundit: sot, 06:00.</span></div>`+
 tbl(['Koha','Përdoruesi','Veprimi','Objekti','Gjurma'],[
+...LOG.map(l=>[l[0],l[1],l[2],l[3],`<span class="hash">${l[4]}</span>`]),
 ['20.10.2026 12:04','Genti V.','Ruajti draftin','RK-2026-0187','<span class="hash">–</span>'],
 ['20.10.2026 09:41','Arta K.','Postoi faturën','SH-2026-0412','<span class="hash">7f3a…c219</span>'],
 ['20.10.2026 08:14','Sistemi','Importoi ekstraktin bankar, 58 rreshta','ProCredit, tetor','<span class="hash">–</span>'],
@@ -622,16 +644,23 @@ function bind(v){
   $('#dClose').onclick=()=>{$('#drawer').hidden=true;$('#wrap').classList.remove('open')};
  }
  if(v==='je'){
-  let D=0,C=0;const post=$('#post');
+  let D=0,C=0;const post=$('#post'),blk=$('#block');
   const bal=()=>{D=0;C=0;$$('.je .amt').forEach(i=>i.dataset.s==='d'?D+=val(i.value):C+=val(i.value));
    $('#tD').textContent=$('#fD').textContent=fmt(D);$('#tC').textContent=$('#fC').textContent=fmt(C);
    const x=Math.abs(D-C),ok=x<.005&&D>0;$('#fX').textContent=fmt(x);$('#fX').className='n '+(ok?'':'bad');
-   post.setAttribute('aria-disabled',!ok);post.title=ok?'':'Debia dhe kredia duhet të jenë të barabarta';
-   const s=$('#saved');if(s)s.textContent=tx('Ruajtur')+' '+new Date().toLocaleTimeString('sq',{hour:'2-digit',minute:'2-digit'})};
-  $$('.je .amt').forEach(i=>{i.oninput=bal;i.onkeydown=e=>{if(e.key==='='){e.preventDefault();const own=val(i.value),need=i.dataset.s==='d'?C-(D-own):D-(C-own);i.value=need>0?fmt(need):'';bal()}}});
+   if(!post)return;
+   // the reason is shown as text next to the button, not only as a tooltip
+   const why=ok?'':D===0&&C===0?tx('Posto është i bllokuar: shkruani shumat në debi dhe në kredi.'):tx('Posto është i bllokuar: debia dhe kredia ndryshojnë me {x} €. Shtypni = te shuma për ta mbushur.').replace('{x}',fmt(x));
+   post.setAttribute('aria-disabled',!ok);post.title=why;blk.textContent=why;
+   const s=$('#saved');if(s)s.textContent=tx('Ruajtur')+' '+hm()};
+  $$('.je .amt').forEach(i=>{i.oninput=bal;i.onkeydown=e=>{if(e.key==='='&&!i.readOnly){e.preventDefault();const own=val(i.value),need=i.dataset.s==='d'?C-(D-own):D-(C-own);i.value=need>0?fmt(need):'';bal()}}});
   $$('.je .cell').forEach((c,k,a)=>c.addEventListener('keydown',e=>{if(e.key==='Enter'&&!e.ctrlKey){e.preventDefault();(a[k+1]||a[0]).focus()}}));
-  post.onclick=()=>post.getAttribute('aria-disabled')==='true'?toast(tx('Diferenca duhet të jetë 0,00 para postimit.')):toast('U postua RK-2026-0187, '+fmt(D)+' €');
-  bal();window._post=()=>post.click();
+  if(post)post.onclick=()=>{if(post.getAttribute('aria-disabled')==='true'){toast(blk.textContent||tx('Diferenca duhet të jetë 0,00 para postimit.'));return}
+   // posting freezes the lines: from now on the entry is read-only and can only be reversed
+   STATE.je.lines=$$('.je tbody tr').map(r=>[...r.querySelectorAll('.cell')].map(c=>c.value));STATE.je.posted=true;STATE.je.at=hm();
+   LOG.unshift(['20.10.2026 '+STATE.je.at,ME[mode][0].replace(/(\S+) (\S).*/,'$1 $2.'),tx('Postoi regjistrimin'),'RK-2026-0187','a41d…6be0']);
+   go('je');toast(tx('U postua RK-2026-0187, {x} €.').replace('{x}',fmt(D)))};
+  bal();window._post=()=>post?post.click():toast(tx('Ky regjistrim është postuar. Për ta ndryshuar, bëni stornim.'));
  }
  if(v==='rec'){
   const rows=()=>$$('#rec .row:not(.head)');let i=0;
