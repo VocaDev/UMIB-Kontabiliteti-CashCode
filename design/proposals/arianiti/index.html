@@ -445,14 +445,19 @@ ${tbl([['<input type="checkbox" id="all" aria-label="Zgjidh të gjithë">','cb']
 <div id="dBody">${drawerBody(CO)}</div>
 <footer><button class="btn pri" id="dOpen">Hap klientin</button></footer></aside></div>`;
 
-V.docs=()=>ph('Dokumente të reja','Faturat dhe fletëpagesat e dërguara nga klientët. Asgjë nuk postohet pa miratimin tuaj.','<button class="btn pri">Ngarko dokumente</button>')+
-tabs([['Duke u lexuar',2],['Për shqyrtim',7],['Gati për postim',3],['Postuar sot',9]],1)+
-tbl(['Dokumenti','Klienti','Lloji','Partneri',['Shuma','r'],'Shënimi','Statusi',''],[
-['<div class="two"><div class="nm">IMG_2041.jpg</div><div class="sub2">Dërguar nga pronari, 09:12</div></div>','Furra Dardania','Faturë blerjeje','Mulliri Drini SH.P.K.','<span class="n">1 840,00 €</span>','<span class="warn">NUI e furnitorit mungon</span>',st('Për shqyrtim','warn'),'<button class="linkbtn">Shqyrto</button>'],
-['<div class="two"><div class="nm">QIRA-10.pdf</div><div class="sub2">Email, 08:40</div></div>','Furra Dardania','Faturë blerjeje','Pronat Gashi SH.P.K.','<span class="n">590,00 €</span>','Përputhet me qiranë e shtatorit',st('Për shqyrtim','warn'),'<button class="linkbtn" data-go="je">Shqyrto</button>'],
-['<div class="two"><div class="nm">shitjet-tetor.xlsx</div><div class="sub2">43 rreshta</div></div>','Market Fusha','Fatura shitjeje','Të ndryshëm','<span class="n">12 405,60 €</span>','<span class="warn">2 rreshta pa NUI të blerësit</span>',st('Për shqyrtim','warn'),'<button class="linkbtn">Shqyrto</button>'],
-['<div class="two"><div class="nm">KEDS-shtator.pdf</div><div class="sub2">Email, dje</div></div>','Kafe Ura','Faturë blerjeje','KEDS','<span class="n">212,48 €</span>','Rrymë, njëlloj si çdo muaj',st('Për shqyrtim','warn'),'<button class="linkbtn">Shqyrto</button>'],
-['<div class="two"><div class="nm">IPKO-10.pdf</div><div class="sub2">Email, dje</div></div>','Auto Servis Ibri','Faturë blerjeje','IPKO Telecommunications','<span class="n">35,00 €</span>','Internet',st('Për shqyrtim','warn'),'<button class="linkbtn">Shqyrto</button>']]);
+/* documents carry their client: the firm sees all of them, a single company only its own */
+const DOCS=[
+['IMG_2041.jpg','Dërguar nga pronari, 09:12','Furra Dardania','Faturë blerjeje','Mulliri Drini SH.P.K.','1 840,00 €','<span class="warn">NUI e furnitorit mungon</span>',''],
+['QIRA-10.pdf','Email, 08:40','Furra Dardania','Faturë blerjeje','Pronat Gashi SH.P.K.','590,00 €','Përputhet me qiranë e shtatorit','je'],
+['FT-2231.pdf','Email, 07:55','Furra Dardania','Faturë blerjeje','Qumështi Dukagjini SH.P.K.','486,00 €','Qumësht dhe gjizë për kiflet',''],
+['IMG_2039.jpg','Dërguar nga pronari, dje','Furra Dardania','Faturë blerjeje','Pika Karburanti Ibri','60,00 €','Karburant për furgonin',''],
+['shitjet-tetor.xlsx','43 rreshta','Market Fusha','Fatura shitjeje','Të ndryshëm','12 405,60 €','<span class="warn">2 rreshta pa NUI të blerësit</span>',''],
+['KEDS-shtator.pdf','Email, dje','Kafe Ura','Faturë blerjeje','KEDS','212,48 €','Rrymë, njëlloj si çdo muaj',''],
+['IPKO-10.pdf','Email, dje','Auto Servis Ibri','Faturë blerjeje','IPKO Telecommunications','35,00 €','Internet','']];
+V.docs=()=>{const one=mode==='single',own=CO.replace(/ SH\.P\.K\./,''),rows=DOCS.filter(d=>!one||d[2]===own);
+ return ph('Dokumente të reja',one?'Faturat dhe fletëpagesat e dërguara nga pronari dhe me email. Asgjë nuk postohet pa miratimin tuaj.':'Faturat dhe fletëpagesat e dërguara nga klientët. Asgjë nuk postohet pa miratimin tuaj.','<button class="btn pri">Ngarko dokumente</button>')+
+ tabs(one?[['Duke u lexuar',1],['Për shqyrtim',rows.length],['Gati për postim',1],['Postuar sot',3]]:[['Duke u lexuar',2],['Për shqyrtim',rows.length],['Gati për postim',3],['Postuar sot',9]],1)+
+ tbl(['Dokumenti',...(one?[]:['Klienti']),'Lloji','Partneri',['Shuma','r'],'Shënimi','Statusi',''],rows.map(d=>[`<div class="two"><div class="nm">${d[0]}</div><div class="sub2">${d[1]}</div></div>`,...(one?[]:[d[2]]),d[3],d[4],`<span class="n">${d[5]}</span>`,d[6],st('Për shqyrtim','warn'),`<button class="linkbtn"${d[7]?` data-go="${d[7]}"`:''}>Shqyrto</button>`]))};
 
 V.co=()=>ph('Puna e sotme','Periudha e hapur: tetor 2026','<button class="btn">Importo ekstrakt bankar</button><button class="btn pri" data-go="je">Regjistrim i ri</button>')+`
 <div class="cols"><div><div class="h2">Për t'u kryer</div><div class="tasks"><ul>
@@ -657,7 +662,11 @@ tbl(['Koha','Përdoruesi','Veprimi','Objekti','Gjurma'],[
 ['20.09.2026 16:02','Genti V.','Vulosi periudhën, arsyeja: TVSH u dorëzua','Gusht 2026','<span class="hash">e4c0…9a71</span>']]);
 
 V.settings=()=>ph('Cilësimet',CO,'')+stabs(['Përdoruesit dhe rolet','Kompania','TVSH','Gjuha dhe formatet'])+
-tbl(['Emri','Email','Roli','Qasja'],[
+tbl(['Emri','Email','Roli','Qasja'],mode==='single'?[
+// a company that keeps its own books has its own users, not the accounting firm's staff
+['<span class="nm">Arta Krasniqi</span>','arta@furradardania.com','Kontabiliste, administratore','Të gjitha veprimet'],
+['<span class="nm">Besnik Krasniqi</span>','besnik@furradardania.com','Pronar','Vetëm shikim, dërgon dokumente'],
+['<span class="nm">Drita Berisha</span>','drita@furradardania.com','Arkëtare','Krijon drafte për arkën, nuk poston']]:[
 ['<span class="nm">Genti Voca</span>','genti@zyra-voca.com','Kontabilist, administrator','Të gjitha veprimet'],
 ['<span class="nm">Arta Krasniqi</span>','arta@zyra-voca.com','Kontabiliste','Regjistron dhe poston, nuk vulos periudha'],
 ['<span class="nm">Besnik Krasniqi</span>','besnik@furradardania.com','Pronar','Vetëm shikim, dërgon dokumente'],

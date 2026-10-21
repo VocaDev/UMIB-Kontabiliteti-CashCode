@@ -12,6 +12,8 @@ Genti's proposal (#28) already covers a lot: one source of truth for the numbers
 4. **Slow bank reconciliation** when most lines are obvious.
 5. **Chasing the owner for missing documents** by phone and Viber, outside the system.
 
+Alberti's proposal (#29) covers the language switch (SQ/EN), the phone layout, one money format, WCAG contrast and freezing a posted entry. I didn't rebuild those either; our proposals agree on the number fixes and the sealed-period guard, which were found independently.
+
 ## How I reviewed it
 
 - I used every page in all three modes (accounting firm, company accountant, owner) and both themes, at 1440 px, 800 px and 375 px (phone).
@@ -117,6 +119,7 @@ Genti's proposal (#28) already covers a lot: one source of truth for the numbers
 | 22 | Import dhe eksport | "44 të pajtuar automatikisht" contradicts the rule in this proposal that reconciliation is never automatic, only suggested | Not fixed |
 | 23 | Cilësimet | The sub-tabs (Kompania, TVSH, Gjuha) don't change the content, and Market Fusha's settings list Furra's owner, Besnik Krasniqi | Not fixed |
 | 24 | Pronar → Dërgo dokumente | KEDS-shtator.pdf shows as Furra's and "U regjistrua", but in Dokumente të reja it belongs to Kafe Ura and is still "Për shqyrtim" | Not fixed |
+| 25 | Single company → Dokumente të reja, Cilësimet | A company keeping its own books saw other clients' documents (Market Fusha, Kafe Ura, Auto Servis) and the accounting firm's staff as its users. The list also showed 5 documents under a "7" tab, and only 2 of Furra's 4 | Fixed: the company sees only its 4 documents (no "Klienti" column) and its own users; the firm sees all 7. Names like "Genti V." in Regjistrimet, Periudhat and Historia still come from the firm. Alberti found this too (#29) |
 
 ### Second pass (21 Oct): making the numbers agree
 
@@ -161,7 +164,7 @@ Sealing a month only protects the books if the journal entry form respects it. B
 
 - **164 page renders** (every page in all three modes, both themes, both densities) with no JavaScript errors and no duplicate IDs.
 - **Every flow end to end:** accept all safe bank matches and undo with Ctrl Z, ask the owner, the VAT wizard (it won't finish without the confirmation number), seal September, the date guard after sealing, open Kafe Ura from the side panel and post there, the owner's reply, and the command palette (Ctrl K).
-- **Fixed on the way:** a double full stop after the company name in three messages ("…SH.P.K.. Veprimi"); "Pyetja iu dërgua … më 21.10" now says 20.10; the debit, credit and description cells in Regjistrimi have names for screen readers ("Debi, rreshti 1").
+- **Fixed on the way:** a double full stop after the company name in three messages ("…SH.P.K.. Veprimi"); "Pyetja iu dërgua … më 21.10" now says 20.10; the debit, credit and description cells in Regjistrimi have names for screen readers ("Debi, rreshti 1"); single-company mode no longer shows other clients' documents or the firm's users (#25).
 
 ## Page by page (Faqe pas faqeje)
 
