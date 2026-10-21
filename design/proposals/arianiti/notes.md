@@ -127,6 +127,24 @@ The four deadline boxes showed dates, but not how much time is left or how they 
 - **Weekend rule.** 15 November 2026 is a Sunday, so the ATK deadline moves to Monday 16 November, and the card says why ("15.11 bie të dielën, afati kalon të hënën"). The prototype said "15.11" in four places; all now say 16.11. Month-end close is marked "Afat i zyrës, jo i ATK-së", so it is not shifted.
 - **The VAT card is a button:** clicking it filters the table to "Me afat sot", the 3 clients behind the red number.
 - **Deadlines are data, not text.** The strip computes the weekday, the days left and the weekend shift from dates. In the real system the same list must also know Kosovo's public holidays (for example 1 and 2 January, 17 February, 9 April, 9 May, Eid days).
+### Posting date guard in Regjistrimi (idea 7, built on 21 Oct)
+
+Sealing a month only protects the books if the journal entry form respects it. Before, the date was plain text and the period was always "tetor 2026, e hapur", whatever the date said. Now the **date field is real and decides the period**:
+
+| Date typed | What the form says | Post |
+|---|---|---|
+| October | Nothing, it's the open month | Allowed |
+| September, still open | "Shtatori 2026 është ende i hapur, por nuk është muaji aktual." The rest depends on the VAT wizard: VAT is due today / the EDI books were already downloaded, download them again / VAT was filed (confirmation number), this needs a corrected return | Allowed, with a warning |
+| A sealed month | "Gushti 2026 është i vulosur (Genti V., 20.09.2026). Regjistrimi nuk mund të postohet aty." plus a hint to reverse in the open period and a **Përdor 01.09.2026** button (the first open day; 01.10.2026 once September is sealed) | Blocked |
+| Wrong year (20.10.2025, 20.10.2062) | "A keni dashur 20.10.2026?" with a button | Blocked |
+| November | "Data është në të ardhmen. Regjistrimi hyn në nëntor 2026." | Allowed, with a warning |
+| Further ahead, or not a date (abc, 31.09.2026) | "Kontrolloni vitin." / "Data 31.09.2026 nuk ekziston në kalendar." | Blocked |
+
+- The **Periudha** field and the **"Postohet në … · {periudha}"** line next to Post follow the date live, and so does the post message.
+- **Typing shortcuts:** "20.10" becomes 20.10.2026 and "1/9/2026" becomes 01.09.2026 when you leave the field. Errors show only when you leave the field, never while you type.
+- **Why not just an error:** a bare "period closed" error tells you what's wrong but not what to do. Each message says why and offers the nearest date that works, and for a correction it points to reversal (stornim), which is how a sealed month must be fixed.
+- Small fix on the way: sealing September wrote "21.10.2026" in the periods table, though the prototype's today is 20.10.
+
 **Lesson for the real system:** every one of these came from numbers typed by hand into separate screens. In the product, every figure must be computed from posted entries, and we should have an automatic check (opening balances sum to 0, Debit = Credit, ledger closing = trial balance closing) that runs on every period close.
 
 ## Ideas I could not build (yet)
@@ -137,7 +155,7 @@ The four deadline boxes showed dates, but not how much time is left or how they 
 4. **Close checklist per client on the firm home.** The "2 nga 5" in "Mbyllja e tetorit" should open that client's checklist directly.
 5. **A rule editor for reconciliation:** see every rule, how many lines it matched this month, and switch it off. A rule should never auto-post. It only moves lines into "Përputhje të sigurta".
 6. **Duplicate detection in Dokumente të reja:** "this looks like MD-7731, already posted on 18.10" before posting the same invoice twice.
-7. **Posting date guard.** Typing a date in a sealed month shows inline: "Shtatori është i vulosur. Përdorni 01.10.2026 ose bëni stornim." (September is sealed: use 01.10.2026 or reverse.)
+7. ~~Posting date guard.~~ Built on 21 Oct, see "Posting date guard" below.
 8. **Identity colour chosen at client creation** (6–8 colours that work in both themes), with a monogram for colour-blind users.
 9. **The owner's weekly email:** profit so far, who owes them, what they must pay this week, and open questions. Many owners will never open the app.
 
@@ -146,6 +164,7 @@ The four deadline boxes showed dates, but not how much time is left or how they 
 - Should "Prano të gjitha" also cover **rule-based** matches, or only exact amount + reference matches?
 - Is a **required** EDI confirmation number realistic, or do accountants sometimes file without getting one right away?
 - Does the owner want to **see** the accountant's questions in the app, or only get them by Viber or email?
+- Should posting into the previous open month (September, before it's sealed) need a second click, or is the warning enough?
 - Confirm with an accountant: an ATK deadline that falls on a weekend or public holiday moves to the next working day (the time line assumes this).
 - Are identity colours useful, or noise? Test with 2–3 accountants who handle 10+ clients.
 

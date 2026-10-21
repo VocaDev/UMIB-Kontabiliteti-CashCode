@@ -196,6 +196,10 @@ input[type=checkbox]{width:14px;height:14px;accent-color:#111214}
 .f label{display:block;font-size:12px;color:var(--ink-3);margin-bottom:3px}
 .f .i{height:32px;display:flex;align-items:center;justify-content:space-between;padding:0 10px;border:1px solid var(--rule-2);border-radius:5px;background:var(--field)}
 .f .i.ro{background:var(--head);border-color:var(--rule);color:var(--ink-2)}
+.f input.i{width:100%;font:inherit;color:var(--ink)}
+.f .i.warn{border-color:var(--warn)}
+.f .i.bad{border-color:var(--bad)}
+.f .i.badt{color:var(--bad)}
 .f .i.area{height:auto;min-height:56px;align-items:flex-start;padding:8px 10px}
 .ai{display:flex;align-items:center;gap:12px;padding:9px 12px;border:1px solid var(--rule);border-left:2px solid var(--gold);border-radius:5px;margin-bottom:14px;color:var(--ink-2)}
 .ai .acts{margin-left:auto;display:flex;gap:14px}
@@ -472,7 +476,8 @@ tbl(['Nr.','Data','Përshkrimi','Dokumenti',['Shuma','r'],'Statusi','Krijuar nga
 ['RK-2026-0180','12.10.2026','Stornim i RK-0179','','<span class="n">−221,48 €</span>',st('Postuar','ok'),'Genti V.']]);
 
 V.je=()=>ph('RK-2026-0187','Draft, regjistrim kontabël','<span class="saved" id="saved">Ruajtur 12:04</span>',`<a href="#" data-go="journal">Regjistrimet</a> / RK-2026-0187`)+`
-<div class="fields"><div class="f"><label>Data</label><div class="i n">20.10.2026</div></div><div class="f"><label>Periudha</label><div class="i ro">tetor 2026, e hapur</div></div><div class="f"><label>Dokumenti</label><div class="i">QIRA-10.pdf</div></div><div class="f"><label>Përshkrimi</label><div class="i">Qiraja e lokalit për tetor</div></div></div>
+<div class="fields"><div class="f"><label for="jeDate">Data</label><input class="i n" id="jeDate" value="20.10.2026" inputmode="decimal" autocomplete="off" aria-describedby="dateMsg"></div><div class="f"><label>Periudha</label><div class="i ro" id="jePer">tetor 2026, e hapur</div></div><div class="f"><label>Dokumenti</label><div class="i">QIRA-10.pdf</div></div><div class="f"><label>Përshkrimi</label><div class="i">Qiraja e lokalit për tetor</div></div></div>
+<div id="dateMsg" role="status"></div>
 <div class="ai"><span class="tag aitag">AI</span><span>Propozuar nga QIRA-10.pdf: furnitori, shuma dhe muaji përputhen me qiranë e shtatorit.</span><span class="acts"><button class="linkbtn">Shiko dokumentin</button><button class="linkbtn">Hiqe</button></span></div>
 <div class="tw"><table class="je"><thead><tr><th>#</th><th>Llogaria</th><th>Partneri</th><th>Përshkrimi</th><th class="r" style="width:140px">Debi</th><th class="r" style="width:140px">Kredi</th></tr></thead><tbody>
 <tr><td class="idx">1</td><td><span class="code">6020</span>Shpenzime qiraje</td><td>Pronat Gashi SH.P.K.</td><td><input class="cell" value="Qiraja tetor"></td><td><input class="cell amt" data-s="d" value="500,00"></td><td><input class="cell amt" data-s="c" value=""></td></tr>
@@ -480,7 +485,7 @@ V.je=()=>ph('RK-2026-0187','Draft, regjistrim kontabël','<span class="saved" id
 <tr><td class="idx">3</td><td><span class="code">4010</span>Furnitorët vendorë</td><td>Pronat Gashi SH.P.K.</td><td><input class="cell" value="Detyrimi ndaj qiradhënësit"></td><td><input class="cell amt" data-s="d" value=""></td><td><input class="cell amt" data-s="c" value="590,00"></td></tr>
 </tbody><tfoot><tr class="tot"><td></td><td colspan="3">Gjithsej</td><td class="r n" id="tD"></td><td class="r n" id="tC"></td></tr></tfoot></table>
 <div class="newline">Enter kalon te fusha tjetër. Shkruani = te shuma për ta mbushur diferencën.</div></div>
-<div class="foot"><div class="tot2"><div><span>Debi</span><b class="n" id="fD"></b></div><div><span>Kredi</span><b class="n" id="fC"></b></div><div><span>Diferenca</span><b class="n" id="fX"></b></div></div><div class="actions"><span class="where">Postohet në ${dot(CO)}<b>${CO}</b>· tetor 2026</span><button class="btn">Ruaj draftin</button><button class="btn pri" id="post">Posto</button></div></div>`;
+<div class="foot"><div class="tot2"><div><span>Debi</span><b class="n" id="fD"></b></div><div><span>Kredi</span><b class="n" id="fC"></b></div><div><span>Diferenca</span><b class="n" id="fX"></b></div></div><div class="actions"><span class="where">Postohet në ${dot(CO)}<b>${CO}</b>· <span id="jeWhere">tetor 2026</span></span><button class="btn">Ruaj draftin</button><button class="btn pri" id="post">Posto</button></div></div>`;
 
 V.inv=()=>ph('Faturat','',mode==='owner'?'<span class="mut">Vetëm për shikim</span>':'<button class="btn">Importo nga Excel</button><button class="btn pri" data-go="invd">Faturë e re</button>')+
 stabs(['Shitjet','Blerjet'])+tabs([['Të gjitha',86],['Draft',2],['Të papaguara',11],['Me vonesë',3]])+
@@ -625,7 +630,7 @@ V.periods=()=>{const it=closeItems(),left=it.filter(x=>!x[2]);return ph('Periudh
 `<div class="h2 sec">Të gjitha periudhat</div>`+
 tbl(['Periudha','Statusi','Vulosur nga','Data','Arsyeja',''],[
 ['Tetor 2026',st('E hapur','warn'),'','','',`<span class="blk">${sepSealed?'Mbyllet pas 31.10':'Mbyllet pasi të vuloset shtatori'}</span>`],
-sepSealed?['Shtator 2026',seal('E vulosur'),'Genti V.','21.10.2026','TVSH dhe librat u dorëzuan në EDI','']:['Shtator 2026',st('E hapur, TVSH-ja skadon sot','bad'),'','','',''],
+sepSealed?['Shtator 2026',seal('E vulosur'),'Genti V.','20.10.2026','TVSH dhe librat u dorëzuan në EDI','']:['Shtator 2026',st('E hapur, TVSH-ja skadon sot','bad'),'','','',''],
 ['Gusht 2026',seal('E vulosur'),'Genti V.','20.09.2026','TVSH dhe librat u dorëzuan në EDI',''],
 ['Korrik 2026',seal('E vulosur'),'Genti V.','19.08.2026','TVSH dhe librat u dorëzuan në EDI',''],
 ['Qershor 2026',seal('E vulosur'),'Arta K.','18.07.2026','TVSH dhe librat u dorëzuan në EDI','']])};
@@ -726,16 +731,47 @@ function bind(v){
   $('#dClose').onclick=()=>{$('#drawer').hidden=true;$('#wrap').classList.remove('open')};
  }
  if(v==='je'){
-  let D=0,C=0;const post=$('#post');
+  let D=0,C=0,P='tetor 2026';const post=$('#post'),di=$('#jeDate');
   const bal=()=>{D=0;C=0;$$('.je .amt').forEach(i=>i.dataset.s==='d'?D+=val(i.value):C+=val(i.value));
    $('#tD').textContent=$('#fD').textContent=fmt(D);$('#tC').textContent=$('#fC').textContent=fmt(C);
    const x=Math.abs(D-C),ok=x<.005&&D>0;$('#fX').textContent=fmt(x);$('#fX').className='n '+(ok?'':'bad');
-   post.setAttribute('aria-disabled',!ok);post.title=ok?'':'Debia dhe kredia duhet të jenë të barabarta';
+   post.setAttribute('aria-disabled',!(ok&&P));post.title=!P?'Data duhet të jetë në një periudhë të hapur':ok?'':'Debia dhe kredia duhet të jenë të barabarta';
    const s=$('#saved');if(s)s.textContent='Ruajtur '+new Date().toLocaleTimeString('sq',{hour:'2-digit',minute:'2-digit',hour12:false})};
   $$('.je .amt').forEach(i=>{i.oninput=bal;i.onkeydown=e=>{if(e.key==='='){e.preventDefault();const own=val(i.value),need=i.dataset.s==='d'?C-(D-own):D-(C-own);i.value=need>0?fmt(need):'';bal()}}});
   $$('.je .cell').forEach((c,k,a)=>c.addEventListener('keydown',e=>{if(e.key==='Enter'&&!e.ctrlKey){e.preventDefault();(a[k+1]||a[0]).focus()}}));
-  post.onclick=()=>post.getAttribute('aria-disabled')==='true'?toast('Diferenca duhet të jetë 0,00 para postimit.'):toast('U postua RK-2026-0187 në '+CO+', tetor 2026: '+fmt(D)+' €');
-  bal();window._post=()=>post.click();
+  post.onclick=()=>post.getAttribute('aria-disabled')==='true'?toast(P?'Diferenca duhet të jetë 0,00 para postimit.':'Data e regjistrimit duhet të jetë në një periudhë të hapur.'):toast('U postua RK-2026-0187 në '+CO+', '+P+': '+fmt(D)+' €');
+  /* posting date guard: the date decides the period, and a sealed period takes no new entries.
+     The message says why and offers the nearest date that works, instead of a bare error */
+  const MON=['janar','shkurt','mars','prill','maj','qershor','korrik','gusht','shtator','tetor','nëntor','dhjetor'],NOW=2026*12+9;
+  const MOND=['Janari','Shkurti','Marsi','Prilli','Maji','Qershori','Korriku','Gushti','Shtatori','Tetori','Nëntori','Dhjetori'];
+  const parse=s=>{const m=/^(\d{1,2})\.(\d{1,2})\.(\d{4})$/.exec(s);if(!m)return null;const d=new Date(+m[3],m[2]-1,+m[1]);return d.getMonth()===m[2]-1&&d.getDate()===+m[1]?d:null};
+  const dstr=d=>ddmm(d)+'.'+d.getFullYear();
+  const openFrom=()=>new Date(2026,sepSealed?9:8,1);
+  // same day this year if that is open (a typo in the year), otherwise the first open day
+  const fix=d=>{const s=new Date(2026,d.getMonth(),d.getDate());return s.getMonth()===d.getMonth()&&s>=openFrom()&&s<=TODAY?s:d<openFrom()?openFrom():TODAY};
+  const use=d=>`<span class="acts"><button class="btn sm" data-fix="${dstr(d)}">Përdor ${dstr(d)}</button></span>`;
+  const check=final=>{const d=parse(di.value.trim());let html='',cls='',label='–';P=null;
+   if(!d){if(final){cls='bad';html=`<div class="note bad"><span>${/^\d{1,2}\.\d{1,2}\.\d{4}$/.test(di.value.trim())?`Data ${di.value.trim()} nuk ekziston në kalendar.`:`Shkruani datën si DD.MM.VVVV, për shembull ${dstr(TODAY)}.`}</span></div>`}}
+   else{const k=d.getFullYear()*12+d.getMonth(),name=MON[d.getMonth()]+' '+d.getFullYear(),Name=MOND[d.getMonth()]+' '+d.getFullYear(),f=fix(d);
+    const typo=+new Date(2026,d.getMonth(),d.getDate())===+f&&d.getFullYear()!==2026?` A keni dashur ${dstr(f)}?`:'';
+    const by={[NOW-1]:'Genti V., 20.10.2026',[NOW-2]:'Genti V., 20.09.2026',[NOW-3]:'Genti V., 19.08.2026',[NOW-4]:'Arta K., 18.07.2026'}[k];
+    if(k===NOW){P=name;label=name+', e hapur'}
+    else if(k===NOW-1&&!sepSealed){P=name;label=name+', e hapur';cls='warn';
+     html=`<div class="note"><span><b>${Name} është ende i hapur, por nuk është muaji aktual.</b> ${vatStep===4?`TVSH-ja e shtatorit është dorëzuar në EDI (konfirmimi ${vatRef||'–'}). Ky regjistrim ndryshon shumat e deklaruara dhe kërkon deklaratë korrigjuese.`:vatStep>=2?'Librat për EDI janë shkarkuar tashmë. Pas postimit shkarkojini sërish para dorëzimit.':'TVSH-ja e shtatorit dorëzohet sot, kështu që ky regjistrim hyn në deklaratë.'}</span>${use(TODAY)}</div>`}
+    else if(k<NOW){label=name+', e vulosur';cls='bad';
+     html=`<div class="note bad"><span><b>${Name} është i vulosur${by?' ('+by+')':''}.</b> Regjistrimi nuk mund të postohet aty.${typo||' Nëse po korrigjoni një gabim të atij muaji, bëni stornim në periudhën e hapur.'}</span>${use(f)}</div>`}
+    else if(k===NOW+1){P=name;label=name+', pa filluar';cls='warn';
+     html=`<div class="note"><span><b>Data është në të ardhmen.</b> Regjistrimi hyn në ${name}, që fillon më 01.11.2026.</span>${use(TODAY)}</div>`}
+    else{label=name+', pa filluar';cls='bad';
+     html=`<div class="note bad"><span><b>Data është shumë larg në të ardhmen.</b>${typo||' Kontrolloni vitin.'}</span>${use(f)}</div>`}}
+   $('#dateMsg').innerHTML=html;di.classList.toggle('warn',cls==='warn');di.classList.toggle('bad',cls==='bad');
+   $('#jePer').textContent=label;$('#jePer').classList.toggle('badt',cls==='bad');$('#jeWhere').textContent=P||'–';bal()};
+  // "20.10" or "1/9/2026" become 20.10.2026 and 01.09.2026 when you leave the field
+  di.oninput=()=>check(false);
+  di.onblur=()=>{let s=di.value.trim().replace(/[\/-]/g,'.');if(/^\d{1,2}\.\d{1,2}\.?$/.test(s))s=s.replace(/\.$/,'')+'.2026';const d=parse(s);di.value=d?dstr(d):s;check(true)};
+  di.onkeydown=e=>{if(e.key==='Enter'){e.preventDefault();di.blur()}};
+  $('#dateMsg').onclick=e=>{const b=e.target.closest('[data-fix]');if(b){di.value=b.dataset.fix;check(true);di.focus()}};
+  check(true);window._post=()=>post.click();
  }
  if(v==='rec'){
   const rows=()=>$$('#rec .row:not(.head):not(.grp)');let i=0,done=44;const ALL=58;
