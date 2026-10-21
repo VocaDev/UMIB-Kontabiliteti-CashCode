@@ -214,6 +214,16 @@ input.filter::placeholder{color:var(--ink-3)}
 tr.empty td{color:var(--ink-3);white-space:normal}
 .dlg li kbd{margin-left:8px}
 .rec .row.empty{display:block;padding:16px 14px;color:var(--ink-2)}
+input.i{font:inherit;color:var(--ink);width:100%}
+input.i[readonly]{background:var(--head);border-color:var(--rule);color:var(--ink-2)}
+.f .i.ro.bad{color:var(--bad)}
+.steps{list-style:none;padding:0;display:flex;gap:8px;flex-wrap:wrap;margin:0 0 16px}
+.steps li{flex:1;min-width:170px;border:1px solid var(--rule);border-radius:6px;padding:8px 12px;color:var(--ink)}
+.steps li b{display:inline-grid;place-items:center;width:20px;height:20px;border-radius:50%;border:1px solid var(--rule-2);font-size:12px;font-weight:500;margin-right:6px}
+.steps li span{display:block;font-size:12.5px;color:var(--ink-3)}
+.steps li.cur{border-color:var(--warn)}
+.steps li.ok{color:var(--ink-3)}
+.steps li.ok b{background:var(--ink-3);border-color:var(--ink-3);color:var(--bg)}
 .dropb{margin-top:12px;display:flex;gap:8px;justify-content:center;flex-wrap:wrap}
 .btn.phone{display:none}
 .st.busy::before{animation:pulse 1.2s ease-in-out infinite}
@@ -342,7 +352,7 @@ kbd{font-family:var(--sans);font-size:12px;color:var(--ink-2)}
   <div class="keys">
     <h5 data-t="Kudo">Kudo</h5><div><span data-t="Kërkimi dhe komandat">Kërkimi dhe komandat</span><kbd>Ctrl K</kbd></div><div><span data-t="Fikso ose fshih menynë">Fikso ose fshih menynë</span><kbd>Ctrl \</kbd></div><div><span data-t="Shkurtoret">Shkurtoret</span><kbd>?</kbd></div><div><span data-t="Mbyll dialogun ose anulo zgjedhjen">Mbyll dialogun ose anulo zgjedhjen</span><kbd>Esc</kbd></div><div><span data-t="Kërko në listë">Kërko në listë</span><kbd>/</kbd></div>
     <h5 data-t="Navigimi">Navigimi</h5><div><span data-t="Faqja kryesore">Faqja kryesore</span><kbd>G H</kbd></div><div><span data-t="Regjistrimet">Regjistrimet</span><kbd>G J</kbd></div><div><span data-t="Faturat">Faturat</span><kbd>G I</kbd></div><div><span data-t="Pajtimi bankar">Pajtimi bankar</span><kbd>G B</kbd></div><div><span data-t="Raportet">Raportet</span><kbd>G R</kbd></div><div><span data-t="TVSH dhe librat">TVSH dhe librat</span><kbd>G T</kbd></div>
-    <h5 data-t="Puna">Puna</h5><div><span data-t="Regjistrim i ri">Regjistrim i ri</span><kbd>N</kbd></div><div><span data-t="Posto">Posto</span><kbd>Ctrl Enter</kbd></div><div><span data-t="Mbush diferencën">Mbush diferencën</span><kbd>=</kbd></div><div><span data-t="Fusha tjetër">Fusha tjetër</span><kbd>Enter</kbd></div><div><span data-t="Prano sugjerimin (pajtimi)">Prano sugjerimin (pajtimi)</span><kbd>Enter</kbd></div><div><span data-t="Rreshti tjetër / i mëparshëm">Rreshti tjetër / i mëparshëm</span><kbd>J / K</kbd></div>
+    <h5 data-t="Puna">Puna</h5><div><span data-t="Regjistrim i ri">Regjistrim i ri</span><kbd>N</kbd></div><div><span data-t="Posto">Posto</span><kbd>Ctrl Enter</kbd></div><div><span data-t="Mbush diferencën">Mbush diferencën</span><kbd>=</kbd></div><div><span data-t="Fusha tjetër">Fusha tjetër</span><kbd>Enter</kbd></div><div><span data-t="Prano sugjerimin (pajtimi)">Prano sugjerimin (pajtimi)</span><kbd>Enter</kbd></div><div><span data-t="Rreshti tjetër / i mëparshëm">Rreshti tjetër / i mëparshëm</span><kbd>J / K</kbd></div><div><span data-t="Zhbëj pajtimin e fundit">Zhbëj pajtimin e fundit</span><kbd>Ctrl Z</kbd></div>
   </div></div></div>
 <div class="ov" id="ovLock" role="dialog" aria-modal="true" aria-labelledby="lockT"><div class="dlg" id="lockDlg"></div></div>
 <div class="edge" id="edge" aria-hidden="true"></div>
@@ -418,6 +428,10 @@ const EN={
  'Partner':'Partner','Ndrysho temën':'Change theme','Kalo në temën e errët':'Switch to the dark theme','Kalo në temën e çelët':'Switch to the light theme',
  'Furra Dardania SH.P.K. · shumat në euro':'Furra Dardania SH.P.K. · amounts in euro','Shumat në euro':'Amounts in euro',
  'Regjistrimet e fundit':'Recent entries','Po lexohen furnitori, data dhe shumat':'Reading the supplier, date and amounts','Filtro sipas përdoruesit, veprimit ose objektit':'Filter by user, action or object',
+ ', e vulosur':', sealed',', e hapur':', open','{p} është e vulosur. Asnjë regjistrim nuk mund të shtohet ose të ndryshohet në këtë periudhë.':'{p} is sealed. No entry can be added or changed in this period.',
+ 'Posto është i bllokuar: shkruani datën si dd.mm.vvvv.':'Post is blocked: type the date as dd.mm.yyyy.','Posto është i bllokuar: {p} është e vulosur. Zgjidhni një datë në një periudhë të hapur ose korrigjoni me stornim.':'Post is blocked: {p} is sealed. Pick a date in an open period, or correct it with a reversing entry.',
+ 'Zhbëj (Ctrl Z)':'Undo (Ctrl Z)','Pajtimi u zhbë.':'The reconciliation was undone.','Zhbëj pajtimin e fundit':'Undo the last reconciliation',
+ 'Hapat e dorëzimit':'Filing steps','Plotësoni NUI-të që mungojnë':'Fill in the missing NUIs','2 fatura blerjeje':'2 purchase invoices','Eksportoni librat':'Export the books','Excel për EDI':'Excel for EDI','Dorëzoni në EDI të ATK-së':"Submit in ATK's EDI",'jashtë Kontix-it':'outside Kontix','pastaj shtatori mund të vuloset':'then September can be sealed',
  'Zgjidhni skedarin':'Choose a file','Bëj foto':'Take a photo','{n} skedarë u zgjodhën. Në këtë prototip nuk ngarkohen.':'{n} files chosen. This prototype does not upload them.',
  '{a} nga 58 të pajtuara':'{a} of 58 reconciled','Enter pranon sugjerimin, J dhe K lëvizin':'Enter accepts the suggestion, J and K move','Nuk ka më sugjerime. Mbeten {n} rreshta pa dokument në libra.':'No more suggestions. {n} lines have no document in the books yet.','Kthehu te banka':'Back to the bank'
 };
@@ -432,10 +446,16 @@ function applyLang(){root.lang=lang;$('#lang').textContent=lang.toUpperCase();
 const V={};
 // What the user changed in this session, so a posted entry stays posted when they come back to it.
 const JE=[['6020','Shpenzime qiraje'],['4710','TVSH e zbritshme 18%'],['4010','Furnitorët vendorë']];
-const STATE={je:{posted:false,at:'',lines:[['Qiraja tetor','500,00',''],['TVSH 18%','90,00',''],['Detyrimi ndaj qiradhënësit','','575,00']]},sepFiled:false,sealed:null};
+const STATE={je:{posted:false,at:'',date:'20.10.2026',lines:[['Qiraja tetor','500,00',''],['TVSH 18%','90,00',''],['Detyrimi ndaj qiradhënësit','','575,00']]},sepFiled:false,sealed:null};
 const LOG=[]; // audit lines added in this session, newest first
 const hm=()=>new Date().toLocaleTimeString('sq',{hour:'2-digit',minute:'2-digit',hourCycle:'h23'});
 const who=()=>ME[mode][0].replace(/(\S+) (\S).*/,'$1 $2.');
+const MONTHS=['janar','shkurt','mars','prill','maj','qershor','korrik','gusht','shtator','tetor','nëntor','dhjetor'];
+// The period of a dd.mm.yyyy date, as the Periods page shows it: June–August 2026 and earlier are sealed,
+// September once it is sealed in this session, October open. Later months have no status in the prototype.
+const period=s=>{const m=/^(\d{1,2})\.(\d{1,2})\.(\d{4})$/.exec(s.trim());if(!m)return null;const d=+m[1],mo=+m[2],y=+m[3],dt=new Date(y,mo-1,d);
+ if(dt.getMonth()!==mo-1||dt.getDate()!==d)return null;
+ return {name:MONTHS[mo-1]+' '+y,sealed:y<2026||y===2026&&(mo<=8||mo===9&&!!STATE.sealed),open:y===2026&&(mo===10||mo===9&&!STATE.sealed)}};
 const esc=s=>String(s).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
 V.firm=()=>ph('Klientët','E martë, 20 tetor 2026','<button class="btn">Importo dokumente</button><button class="btn pri">Klient i ri</button>')+`
 <div class="dl"><div><div class="d">15 tetor</div><div class="w">${tx('Tatimi në paga dhe kontributet e shtatorit')}</div><div class="s">18 nga 18 të dorëzuara</div></div>
@@ -483,7 +503,7 @@ ${STATE.sepFiled?`<li><div class="two"><div class="nm mut">Dorëzo TVSH-në dhe 
 V.journal=()=>ph('Regjistrimet','Ditari i të gjitha regjistrimeve kontabël','<button class="btn">Eksporto</button><button class="btn pri" data-go="je">Regjistrim i ri</button>')+
 tabs([['Të gjitha',412],['Draft',3],['Postuar',405],['Stornuar',4]],0,qbox('Kërko numër, përshkrim ose dokument')+`<span class="sel-in">tetor 2026</span>`)+
 tbl(['Nr.','Data','Përshkrimi','Dokumenti',['Shuma (€)','r'],'Statusi','Krijuar nga'],[
-['<a class="linkbtn" data-go="je">RK-2026-0187</a>','20.10.2026','Qiraja e lokalit për tetor','QIRA-10.pdf','<span class="n">590,00</span>',STATE.je.posted?st('Postuar','ok'):st('Draft','warn')+' <span class="tag aitag">AI</span>','Propozim, Genti V.'],
+['<a class="linkbtn" data-go="je">RK-2026-0187</a>',esc(STATE.je.date),'Qiraja e lokalit për tetor','QIRA-10.pdf','<span class="n">590,00</span>',STATE.je.posted?st('Postuar','ok'):st('Draft','warn')+' <span class="tag aitag">AI</span>','Propozim, Genti V.'],
 ['SH-2026-0412','19.10.2026','Shitje me shumicë, Market Fusha','SH-0412','<span class="n">1 240,00</span>',st('Postuar','ok'),'Arta K.'],
 ['BL-2026-0098','18.10.2026','Mielli, 40 thasë','MD-7731.pdf','<span class="n">1 840,00</span>',st('Postuar','ok'),'Arta K.'],
 ['BK-2026-0311','17.10.2026','Pagesë nga Hotel Bjeshka','Ekstrakt ProCredit','<span class="n">980,00</span>',st('Postuar','ok'),'Pajtimi bankar'],
@@ -495,7 +515,8 @@ V.je=()=>{const P=STATE.je.posted,ro=P?' readonly tabindex="-1"':'',who=mode==='
  const hist=[['20.10.2026 12:04',tx('{u} ruajti draftin').replace('{u}',who),''],['20.10.2026 11:58',tx('AI propozoi regjistrimin nga QIRA-10.pdf'),'']];
  if(P)hist.unshift(['20.10.2026 '+STATE.je.at,tx('{u} postoi regjistrimin').replace('{u}',who),tx('gjurma')+' a41d…6be0']);
  return ph(`RK-2026-0187 <span id="jeSt">${P?st('Postuar','ok'):st('Draft','warn')}</span>`,'Regjistrim kontabël',`<span class="saved" id="saved">${P?tx('Postuar')+' '+STATE.je.at:tx('Ruajtur')+' 12:04'}</span>`,`<a href="#" data-go="journal">${tx('Regjistrimet')}</a> / RK-2026-0187`)+`
-<div class="fields"><div class="f"><label>${tx('Data')}</label><div class="i n">20.10.2026</div></div><div class="f"><label>${tx('Periudha')}</label><div class="i ro">${tx('tetor 2026, e hapur')}</div></div><div class="f"><label>${tx('Dokumenti')}</label><div class="i">QIRA-10.pdf</div></div><div class="f"><label>${tx('Përshkrimi')}</label><div class="i">Qiraja e lokalit për tetor</div></div></div>
+<div class="fields"><div class="f"><label for="jeDate">${tx('Data')}</label><input class="i n" id="jeDate" value="${STATE.je.date}" inputmode="numeric" autocomplete="off"${ro}></div><div class="f"><label>${tx('Periudha')}</label><div class="i ro" id="jePer"></div></div><div class="f"><label>${tx('Dokumenti')}</label><div class="i">QIRA-10.pdf</div></div><div class="f"><label>${tx('Përshkrimi')}</label><div class="i">Qiraja e lokalit për tetor</div></div></div>
+<div class="note bad" id="perNote" hidden></div>
 <div class="ai"><span class="tag aitag">AI</span><span>${tx('Propozuar nga QIRA-10.pdf: furnitori, shuma dhe muaji përputhen me qiranë e shtatorit.')}</span><span class="acts"><button class="linkbtn">${tx('Shiko dokumentin')}</button>${P?'':`<button class="linkbtn">${tx('Hiqe')}</button>`}</span></div>
 <div class="tw"><table class="je"><thead><tr><th>#</th><th>${tx('Llogaria')}</th><th>${tx('Partneri')}</th><th>${tx('Përshkrimi')}</th><th class="r" style="width:140px">${tx('Debi (€)')}</th><th class="r" style="width:140px">${tx('Kredi (€)')}</th></tr></thead><tbody>
 ${JE.map((a,k)=>{const l=STATE.je.lines[k];return `<tr><td class="idx">${k+1}</td><td><span class="code">${a[0]}</span>${a[1]}</td><td>Pronat Gashi SH.P.K.</td><td><input class="cell" value="${l[0]}" aria-label="${tx('Përshkrimi')} ${k+1}"${ro}></td><td><input class="cell amt" data-s="d" value="${l[1]}" aria-label="${tx('Debi')} ${k+1}"${ro}></td><td><input class="cell amt" data-s="c" value="${l[2]}" aria-label="${tx('Kredi')} ${k+1}"${ro}></td></tr>`}).join('')}
@@ -552,7 +573,7 @@ tbl(['Data','Përshkrimi',['Hyrje (€)','r'],['Dalje (€)','r'],['Saldo (€)'
 ['15.10.2026','PAGAT SHTATOR 12 PUNONJES','','<span class="n">6 120,00</span>','<span class="n">15 491,45</span>',st('E pajtuar','ok')]]);
 
 V.rec=()=>ph('Pajtimi bankar','ProCredit Bank, ****4021','<button class="btn">Rregullat e pajtimit</button><button class="btn">Importo ekstrakt</button>',`<a href="#" data-go="bank">Banka dhe arka</a> / Pajtimi`)+`
-<div class="meter"><span id="recN">${tx('{a} nga 58 të pajtuara').replace('{a}',44)}</span><span class="bar"><i id="recBar" style="width:75.9%"></i></span><span class="mut">${tx('Enter pranon sugjerimin, J dhe K lëvizin')}</span></div>
+<div class="meter"><span id="recN">${tx('{a} nga 58 të pajtuara').replace('{a}',44)}</span><span class="bar"><i id="recBar" style="width:75.9%"></i></span><span class="mut">${tx('Enter pranon sugjerimin, J dhe K lëvizin')}</span><button class="linkbtn" id="recUndo" hidden>${tx('Zhbëj (Ctrl Z)')}</button></div>
 <div class="rec" id="rec"><div class="row head"><div>Rreshti në bankë</div><div>Sugjerimi në libra</div><div></div></div>
 <div class="row cur"><div><div class="two"><div>19.10.2026, TRANSFER MARKET FUSHA SH-0398</div><div class="amt n">+2 480,00 €</div></div></div><div><div class="two"><div>Fatura SH-2026-0398, Market Fusha</div><div class="amt n">2 480,00 €</div><div class="why">Shuma dhe numri i faturës përputhen</div></div></div><div class="acts"><button class="btn pri sm" data-acc>Prano</button><button class="linkbtn" style="font-size:12.5px">Gjej tjetër</button></div></div>
 <div class="row"><div><div class="two"><div>20.10.2026, POS shitje 19.10, 3 terminale</div><div class="amt n">+1 312,40 €</div></div></div><div><div class="two"><div>Shitjet me para në dorë, 19.10</div><div class="amt n">1 312,40 €</div><div class="why">Rregulli "POS ditor" përputhet me arkën e 19.10</div></div></div><div class="acts"><button class="btn sm" data-acc>Prano</button><button class="linkbtn" style="font-size:12.5px">Gjej tjetër</button></div></div>
@@ -562,6 +583,7 @@ V.rec=()=>ph('Pajtimi bankar','ProCredit Bank, ****4021','<button class="btn">Rr
 
 V.vat=()=>ph('TVSH dhe librat',STATE.sepFiled?'Shtatori 2026. U shënua si e dorëzuar në EDI më 20.10.2026.':'Shtatori 2026. Afati në ATK (EDI): sot, 20 tetor',`<button class="btn">${tx('Eksporto librat (Excel)')}</button>`+(STATE.sepFiled?`<button class="btn pri" data-go="periods">${tx('Vulos shtatorin')}</button>`:`<button class="btn pri" id="fileVat">${tx('Shëno si të dorëzuar')}</button>`))+`
 <div class="note"><span><b>2 fatura blerjeje pa NUI të furnitorit.</b> EDI nuk i pranon pa NUI. Plotësojini para eksportit.</span><span class="acts"><button class="linkbtn" data-go="partners">Plotëso</button></span></div>
+<ol class="steps" aria-label="${tx('Hapat e dorëzimit')}">${[['Plotësoni NUI-të që mungojnë','2 fatura blerjeje'],['Eksportoni librat','Excel për EDI'],['Dorëzoni në EDI të ATK-së','jashtë Kontix-it'],['Shënoni si të dorëzuar','pastaj shtatori mund të vuloset']].map((s,k)=>`<li class="${STATE.sepFiled?'ok':k===0?'cur':''}"${!STATE.sepFiled&&k===0?' aria-current="step"':''}><b>${k+1}</b>${tx(s[0])}<span>${tx(s[1])}</span></li>`).join('')}</ol>
 <div class="dl c5"><div><div class="d">Shitjet 18%</div><div class="big n">6 120,00 €</div><div class="s">TVSH 1 101,60 €</div></div><div><div class="d">Shitjet 8%</div><div class="big n">21 340,00 €</div><div class="s">TVSH 1 707,20 €</div></div><div><div class="d">Shitjet e liruara</div><div class="big n">0,00 €</div><div class="s">–</div></div><div><div class="d">TVSH e zbritshme</div><div class="big n">492,40 €</div><div class="s">Nga 31 fatura blerjeje</div></div><div class="now"><div class="d">TVSH për pagesë</div><div class="big n">2 316,40 €</div><div class="s">Deri sot, 20.10</div></div></div>`+
 stabs(['Libri i shitjeve','Libri i blerjeve','Përmbledhja për EDI'])+
 tbl(['Data','Nr. faturës','Blerësi','NUI',['Baza (€)','r'],'Norma',['TVSH (€)','r'],['Gjithsej (€)','r']],[
@@ -742,16 +764,22 @@ function bind(v){
    // in the table the header says €; the footer figures stand alone, so they carry it
    $('#tD').textContent=fmt(D);$('#fD').textContent=fmt(D)+' €';$('#tC').textContent=fmt(C);$('#fC').textContent=fmt(C)+' €';
    const x=Math.abs(D-C),ok=x<.005&&D>0;$('#fX').textContent=fmt(x)+' €';$('#fX').className='n '+(ok?'':'bad');
+   // the period follows the date; a sealed period blocks posting before anything else
+   const p=period($('#jeDate').value);
+   $('#jePer').textContent=!p?'–':p.name+(p.sealed?tx(', e vulosur'):p.open?tx(', e hapur'):'');$('#jePer').classList.toggle('bad',!!p&&p.sealed);
+   const pn=$('#perNote');pn.hidden=!(p&&p.sealed&&post);if(!pn.hidden)pn.textContent=tx('{p} është e vulosur. Asnjë regjistrim nuk mund të shtohet ose të ndryshohet në këtë periudhë.').replace('{p}',p.name);
    if(!post)return;
    // the reason is shown as text next to the button, not only as a tooltip
-   const why=ok?'':D===0&&C===0?tx('Posto është i bllokuar: shkruani shumat në debi dhe në kredi.'):tx('Posto është i bllokuar: debia dhe kredia ndryshojnë me {x} €. Shtypni = te shuma për ta mbushur.').replace('{x}',fmt(x));
-   post.setAttribute('aria-disabled',!ok);post.title=why;blk.textContent=why;
+   const why=!p?tx('Posto është i bllokuar: shkruani datën si dd.mm.vvvv.'):p.sealed?tx('Posto është i bllokuar: {p} është e vulosur. Zgjidhni një datë në një periudhë të hapur ose korrigjoni me stornim.').replace('{p}',p.name)
+    :ok?'':D===0&&C===0?tx('Posto është i bllokuar: shkruani shumat në debi dhe në kredi.'):tx('Posto është i bllokuar: debia dhe kredia ndryshojnë me {x} €. Shtypni = te shuma për ta mbushur.').replace('{x}',fmt(x));
+   post.setAttribute('aria-disabled',!!why);post.title=why;blk.textContent=why;
    const s=$('#saved');if(s)s.textContent=tx('Ruajtur')+' '+hm()};
+  $('#jeDate').oninput=bal;
   $$('.je .amt').forEach(i=>{i.oninput=bal;i.onkeydown=e=>{if(e.key==='='&&!i.readOnly){e.preventDefault();const own=val(i.value),need=i.dataset.s==='d'?C-(D-own):D-(C-own);i.value=need>0?fmt(need):'';bal()}}});
   $$('.je .cell').forEach((c,k,a)=>c.addEventListener('keydown',e=>{if(e.key==='Enter'&&!e.ctrlKey){e.preventDefault();(a[k+1]||a[0]).focus()}}));
   if(post)post.onclick=()=>{if(post.getAttribute('aria-disabled')==='true'){toast(blk.textContent||tx('Diferenca duhet të jetë 0,00 para postimit.'));return}
    // posting freezes the lines: from now on the entry is read-only and can only be reversed
-   STATE.je.lines=$$('.je tbody tr').map(r=>[...r.querySelectorAll('.cell')].map(c=>c.value));STATE.je.posted=true;STATE.je.at=hm();
+   STATE.je.lines=$$('.je tbody tr').map(r=>[...r.querySelectorAll('.cell')].map(c=>c.value));STATE.je.date=$('#jeDate').value.trim();STATE.je.posted=true;STATE.je.at=hm();
    LOG.unshift(['20.10.2026 '+STATE.je.at,who(),tx('Postoi regjistrimin'),'RK-2026-0187','a41d…6be0']);
    go('je');toast(tx('U postua RK-2026-0187, {x} €.').replace('{x}',fmt(D)))};
   bal();window._post=()=>post?post.click():toast(tx('Ky regjistrim është postuar. Për ta ndryshuar, bëni stornim.'));
@@ -761,11 +789,15 @@ function bind(v){
   const set=k=>{const r=rows();if(!r.length)return;i=(k+r.length)%r.length;r.forEach((x,j)=>{x.classList.toggle('cur',j===i);x.querySelector('[data-acc]').classList.toggle('pri',j===i)})};
   // the meter and the toast count the statement (58 lines, 14 open), not only the rows on screen
   const meter=()=>{const n=44+done;$('#recN').textContent=tx('{a} nga 58 të pajtuara').replace('{a}',n);$('#recBar').style.width=(n/58*100).toFixed(1)+'%'};
-  const acc=()=>{const r=rows()[i];if(!r)return;r.remove();done++;meter();toast(tx('U pajtua. Mbeten {n} rreshta.').replace('{n}',14-done));
+  // undo keeps the removed row itself, so its buttons and handlers come back with it
+  const undo=[],showU=()=>$('#recUndo').hidden=!undo.length;
+  const acc=()=>{const r=rows()[i];if(!r)return;undo.push([r,i]);r.remove();done++;meter();showU();toast(tx('U pajtua. Mbeten {n} rreshta.').replace('{n}',14-done));
    if(!rows().length)$('#rec').insertAdjacentHTML('beforeend',`<div class="row empty">${tx('Nuk ka më sugjerime. Mbeten {n} rreshta pa dokument në libra.').replace('{n}',14-done)} <button class="linkbtn" data-go="bank">${tx('Kthehu te banka')}</button></div>`);set(i)};
+  const back=()=>{const u=undo.pop();if(!u)return;$('#rec .row.empty')?.remove();const[r,k]=u,list=rows();list[k]?list[k].before(r):$('#rec').append(r);done--;meter();showU();set(k);toast(tx('Pajtimi u zhbë.'))};
+  $('#recUndo').onclick=back;
   $$('#rec [data-acc]').forEach(b=>b.onclick=e=>{e.stopPropagation();i=rows().indexOf(b.closest('.row'));acc()});
   rows().forEach((r,j)=>r.onclick=()=>set(j));
-  window._rec={next:()=>set(i+1),prev:()=>set(i-1),acc};
+  window._rec={next:()=>set(i+1),prev:()=>set(i-1),acc,back};
  }
  if(v==='periods'&&$('#lockBtn'))$('#lockBtn').onclick=openLock;
  if(v==='invd'&&$('#postInv'))$('#postInv').onclick=()=>{STATE.invPosted=true;LOG.unshift(['20.10.2026 '+hm(),who(),tx('Postoi faturën'),'SH-2026-0413','9be2…47c1']);
@@ -828,6 +860,7 @@ document.addEventListener('keydown',e=>{
  if(typing)return;
  // Enter accepts only when focus is not on a control; a focused button or link does its own job and nothing else
  const onCtl=()=>{const a=document.activeElement;return a&&a!==document.body&&a.matches('button,a,select,[tabindex]')};
+ if(view==='rec'&&window._rec&&(e.ctrlKey||e.metaKey)&&e.key.toLowerCase()==='z'){e.preventDefault();window._rec.back();return}
  if(view==='rec'&&window._rec){if(e.key==='j'){window._rec.next();return}if(e.key==='k'){window._rec.prev();return}if(e.key==='Enter'&&!onCtl()){window._rec.acc();return}}
  if(e.key==='?'){openOv(ovKeys);return}
  if(e.key==='/'){const s=$('#page [data-q]');if(s){e.preventDefault();s.focus()}return}
