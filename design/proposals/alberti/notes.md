@@ -102,3 +102,95 @@ Good, keep as is: "Asgjë nuk postohet pa miratimin tuaj" is said right in the l
 | C3 | Phone | The three-column task grid collapses to ~3 px for the text at 375 px (see G2). | | Stack the deadline and button under the text. | S | High | Not built |
 
 Good, keep as is: every task says what, how much and by when, and the disabled last task says *why* it's not available yet ("Pasi të pajtohet banka dhe të dorëzohet TVSH-ja").
+
+## 4. Journal: Regjistrimet (firm, single-company)
+
+| # | Area | Problem | Why it matters | Proposal | Effort | Priority | Status |
+|---|---|---|---|---|---|---|---|
+| J1 | Reversal | The reversed entry RK-0179 shows its amount **struck through**, and its description is replaced by "Shuma e gabuar, u stornua me RK-0180". The reversing entry RK-0180 shows **−221,48 €**. | Strikethrough reads as "deleted", but a reversed entry stays posted and still counts. The reversal offsets it. An entry's total (sum of debits = sum of credits) is never negative. Both signals teach the wrong model of invariant 3 in `AGENTS.md`. | Keep the original description and a normal amount. Status "Stornuar" plus "nga RK-0180" as a link. Show RK-0180 as a positive 221,48 with a *Stornim i RK-0179* link. | S | High | Not built |
+| J2 | Search and period | No search and no period filter. The status tabs don't filter. | Research decision 10: saved views and filter chips on every list, and the period is the main filter. | A search input in the empty right slot of the tab bar (the `tabs()` helper already has `data-right`), plus the period chip "tetor 2026". | S | Med | Not built |
+| J3 | Numbers | The same entry is "RK-2026-0182" in the journal and "RK-0182" in the ledger card and today's work. | Searching for one form doesn't find the other. | One format everywhere. The full form in lists, the short form only where the year is obvious. | S | Low | Not built |
+| J4 | Order | RK-0180 (the reversal) is listed *below* RK-0179 in a list sorted newest first. | Small, but accountants notice. | Sort by number within the same date. | S | Low | Not built |
+| J5 | "Krijuar nga" | "Propozim, Genti V." doesn't say that the AI proposed it and that Genti must approve it. | AI drafts must be clearly marked as "waiting for a person". | "AI, pret miratimin e Genti V." | S | Low | Not built |
+
+## 5. Journal entry: RK-2026-0187 (firm, single-company)
+
+| # | Area | Problem | Why it matters | Proposal | Effort | Priority | Status |
+|---|---|---|---|---|---|---|---|
+| E1 | Balance check | When debit ≠ credit, "Posto" is dimmed and the reason is only in a `title` tooltip ("Debia dhe kredia duhet të jenë të barabarta"), which you see only on mouse hover. | Research decision 4: "the button explains why". Keyboard and touch users never see a tooltip. | A visible line next to the buttons: "Posto është i bllokuar: debia dhe kredia ndryshojnë me 15,00 €. Shtypni = te shuma për ta mbushur." It goes away when the difference is 0,00. | S | High | Not built |
+| E2 | Draft → posted | After "Posto" (or Ctrl+Enter) a toast says "U postua", but the page stays a **Draft**, every amount is still editable, and "Posto" can be pressed again. | Posted entries are immutable (invariant 3). The prototype should show the state change, because it's the most important rule in the system. | After posting: status "Postuar", the cells become read-only, the hash appears, and the actions become "Storno" (reverse) instead of "Ruaj draftin" and "Posto". | M | High | Not built |
+| E3 | Audit trail | The entry page has no history. Who created it, from which document, when it was saved and by whom it was posted are only on the separate audit page. | `notes/project-idea.md`: "Six months later, nobody remembers why an entry was booked that way." The history belongs *on* the entry. | A short "Historia" list under the grid: "AI propozoi nga QIRA-10.pdf", "Genti V. ruajti draftin, 12:04", and after posting "Postuar nga … , gjurma 7f3a…". | S | High | Not built |
+| E4 | New entry | "Regjistrim i ri" (button and `N`) opens the existing draft RK-2026-0187 instead of an empty entry. | A user who presses N expects an empty form. | Open an empty entry with today's date and the open period. | M | Med | Not built |
+| E5 | Account field | The account and partner cells are plain text and can't be changed. | Account search by code *and* name is the core of fast entry. | A combobox: type "60" or "qira", get "6020 Shpenzime qiraje". | L | Med | Not built |
+| E6 | Lines | There is no way to add a line (only the hint "Enter kalon te fusha tjetër"). | Real entries have 2 to 20 lines. | "+ Shto rresht" at the end of the grid, and Enter on the last cell adds a line. | M | Med | Not built |
+| E7 | Locked period | There is no example of what happens when the date falls in a sealed period. | Invariant 5: posting into a closed period is rejected. The UI should show it. | When the date is in a sealed month: a red note "Gushti 2026 është i vulosur. Zgjidhni një datë në tetor ose bëni stornim." and Post is blocked with that reason. | M | Med | Not built |
+| E8 | Status | The status is plain text in the lede ("Draft, regjistrim kontabël"). | Lists show a badge, the detail page should too. | The same status badge as in the list. | S | Low | Not built |
+
+Good, keep as is:
+
+- The live Debi / Kredi / Diferenca footer.
+- `=` fills the difference.
+- Enter moves to the next field.
+- Ctrl+Enter posts.
+- The AI banner says *why* it proposed the entry.
+
+## 6. Invoices: Faturat (firm, single-company, owner)
+
+| # | Area | Problem | Why it matters | Proposal | Effort | Priority | Status |
+|---|---|---|---|---|---|---|---|
+| I1 | Money format | "Pa TVSH" and "TVSH" have no €, but "Gjithsej" does, in the same row. | See G3. | Bare numbers in cells and "(€)" in the headers. | S | High | Not built |
+| I2 | Owner mode | The owner (read-only) sees "Importo nga Excel" and the primary "Faturë e re", and can open the draft SH-2026-0413 and click **Posto faturën**. | The owner role is "vetëm shikim" (Settings). A read-only user must never see a post button. | In owner mode, hide the create and import actions, show "Vetëm për shikim", and don't link the draft. | S | High | Not built |
+| I3 | Order | The list isn't sorted (08.09 sits between 15.10 and 02.10). | | Sort by date, newest first. | S | Low | Not built |
+| I4 | Totals | No total for the filtered list ("Të papaguara: 11, 9 842,30 €"). | Owners and accountants both ask "how much is unpaid?". | A sticky totals row (research decision 5). | S | Low | Not built |
+
+## 7. Invoice detail: SH-2026-0413 (firm, single-company)
+
+| # | Area | Problem | Why it matters | Proposal | Effort | Priority | Status |
+|---|---|---|---|---|---|---|---|
+| V1 | After posting | The same issue as E2: after "Posto faturën" the page stays a draft with both buttons active. | The immutability rule again. | Show "Postuar" and replace the actions. Corrections go through a correcting document, whose exact Kosovo name is an open question. | S | Med | Not built |
+| V2 | PDF preview | The preview shows no due date, payment details (bank account) or buyer address, even though the form has the due date. | Customers pay from the PDF. | Add the due date and the bank account. What Kosovo law requires on an invoice is an open question. | S | Low | Not built |
+| V3 | VAT rate | "Tortë për evente" is at 8%. | *Unverified*: whether cakes for events fall under the reduced rate. A wrong rate in a demo will be spotted. | Ask the lecturer (open questions). | — | Low | Not built |
+
+Good, keep as is: VAT per line, a VAT summary per rate, and a live PDF preview on white paper in both themes.
+
+## 8. Partners: Partnerët (firm, single-company)
+
+| # | Area | Problem | Why it matters | Proposal | Effort | Priority | Status |
+|---|---|---|---|---|---|---|---|
+| P1 | Balance | Hotel Bjeshka's balance is 2 878,50 € with 2 open invoices, which is SH-0401 (1 960,50) **plus the draft SH-0413 (918,00)**. | A draft has no effect on the books. Only posted documents create a receivable. The owner page already shows Hotel Bjeshka at 1 960,50 €. | 1 960,50 € and 1 open invoice. | S | High | Not built |
+| P2 | Totals | The partner balances add up to 10 769,65 €, but account 2410 (customers) is 7 215,80 € and the owner page lists 7 215,80 €. Market Fusha is 4 995,85 € here and 2 480,00 € on the owner page, while SH-0412 (1 240,00 €) is unpaid in the invoice list. | Sub-ledger = general ledger is the first thing an accountant checks. | Make the sample data agree (partners = 2410 = owner list). Listed, not built, because it touches the invoice list too. | M | Med | Not built |
+| P3 | Missing NUI | Hysen Krasniqi, a person, is flagged "Mungon" (missing NUI) in orange. | *Unverified*: whether a sale to a private person needs a buyer NUI in the sales book. If not, the warning is noise. | Ask the lecturer. Maybe "Person fizik" instead of a warning. | S | Low | Not built |
+
+## 9. Bank and cash: Banka dhe arka (firm, single-company)
+
+| # | Area | Problem | Why it matters | Proposal | Effort | Priority | Status |
+|---|---|---|---|---|---|---|---|
+| B1 | Running balance | The statement has a running "Saldo" column. If a user sorts by amount later, the running balance no longer makes sense. | | Keep the running balance only in date order, and hide it when sorted otherwise. | S | Low | Not built |
+| B2 | Statement period | The table title says "ProCredit Bank, tetor 2026", but there's no way to pick another account or month. | | An account and period chip, as on Reports. | S | Low | Not built |
+
+Good, keep as is:
+
+- "Hyrje" and "Dalje" (in and out) instead of debit and credit on a bank statement. That's plain words for the right audience.
+- Blank cells instead of 0,00.
+- Masked account numbers.
+- "Arka: numëruar më 19.10".
+
+## 10. Bank reconciliation: Pajtimi bankar (firm, single-company)
+
+| # | Area | Problem | Why it matters | Proposal | Effort | Priority | Status |
+|---|---|---|---|---|---|---|---|
+| R1 | **Enter accepts twice** | The page-wide Enter handler accepts the *current* suggestion even when focus is on another button or link. Tabbing to "Gjej tjetër" or to a menu link and pressing Enter reconciles the current line, and the focused button then also fires. | An accidental reconciliation changes the books. It's the worst kind of keyboard bug. | Only accept with Enter when focus is on the page or on the reconciliation list itself, not on a button, link or field. | S | High | Not built |
+| R2 | Progress | "44 nga 58 të pajtuara" and the bar don't move after accepting. The toast says "Mbeten 3 rreshta" (visible rows), but 14 are unreconciled. | The meter is the reward for the work, and it should count. | Update the count and the bar on every accept. "Mbeten" = 58 − reconciled. | S | Med | Not built |
+| R3 | Empty state | After the last row only the header row is left. | The best moment of the day has no design. | "Të gjitha rreshtat e shfaqura u pajtuan" plus a link back to the bank. | S | Med | Not built |
+| R4 | Undo | Accepting can't be undone (research decision 11: undo by default). | Fast keyboard work means occasional mistakes. | "Zhbëj" in the toast for a few seconds, or `Ctrl Z`. | M | Med | Not built |
+| R5 | Phone | Three columns at 375 px (see G2). | | Stack bank line, suggestion and actions. | S | High | Not built |
+| R6 | Alignment | Amounts are left-aligned under the description, so bank and book amounts don't line up for a quick compare. | | Right-align both amounts in their column. | S | Low | Not built |
+
+Good, keep as is:
+
+- Bank line on the left, proposal on the right (the Xero pattern, see `design/ux-research.md`).
+- The "why" line under each suggestion.
+- "Prano pjesërisht" for a partial payment, "Krijo regjistrimin" for a bank fee.
+- J/K/Enter.
+
+Compared with others: Xero suggests matches from invoices, bills and payments for each statement line and lets you accept them, or create a new transaction when nothing matches (xero.com bank reconciliation page). Xero community posts say its suggestions are based mainly on equal amounts, and matching by invoice number is a *requested* feature (productideas.xero.com). The prototype's "Shuma dhe numri i faturës përputhen" goes one step further. Pennylane says 84% of its reconciliations come from AI suggestions (vendor claim, *unverified*).
