@@ -108,6 +108,14 @@ Genti's proposal (#28) already covers a lot: one source of truth for the numbers
 | 14 | Owner → Faturat | The owner's invoice view still shows "+ Shto artikull (Enter)" | Fixed |
 | 15 | Faturat, Regjistrimi | The tab title says "Faturë e re" / "Regjistrim i ri" while you look at an existing draft | Fixed (the tab shows the document number) |
 | 16 | Klientët | Clicking "14 rreshta" or "Përgatit" in the side panel opened the page for the previously open client | Fixed |
+| 17 | Partnerët | Hotel Bjeshka's balance (2 878,50 €) includes the **draft** invoice SH-2026-0413 (918,00 €). Drafts are not posted and must not count | Not fixed, see "Page by page" |
+| 18 | Partnerët | The listed customers alone owe 10 769,65 €, more than account 2410 Klientët (7 215,80 €) | Not fixed |
+| 19 | Banka, Pajtimi, Kartela | Ledger 2610 shows the POS line (BK-0316), Market Fusha (BK-0314) and the bank fee (BK-0309) as posted, while the bank page and reconciliation show the same lines as unreconciled with "Nuk ka dokument në libra" | Not fixed |
+| 20 | Puna e sotme | The last task is "Vulos periudhën e tetorit", but September is still open and months close in order | Not fixed |
+| 21 | Plani kontabël | The chart doesn't match the trial balance: it has 4410 and 4710 (not in the trial balance), lacks 4200 and 3400, and shows 5 090,10 for 4010 where the trial balance shows −5 090,10 | Not fixed |
+| 22 | Import dhe eksport | "44 të pajtuar automatikisht" contradicts the rule in this proposal that reconciliation is never automatic, only suggested | Not fixed |
+| 23 | Cilësimet | The sub-tabs (Kompania, TVSH, Gjuha) don't change the content, and Market Fusha's settings list Furra's owner, Besnik Krasniqi | Not fixed |
+| 24 | Pronar → Dërgo dokumente | KEDS-shtator.pdf shows as Furra's and "U regjistrua", but in Dokumente të reja it belongs to Kafe Ura and is still "Për shqyrtim" | Not fixed |
 
 ### Second pass (21 Oct): making the numbers agree
 
@@ -146,6 +154,97 @@ Sealing a month only protects the books if the journal entry form respects it. B
 - Small fix on the way: sealing September wrote "21.10.2026" in the periods table, though the prototype's today is 20.10.
 
 **Lesson for the real system:** every one of these came from numbers typed by hand into separate screens. In the product, every figure must be computed from posted entries, and we should have an automatic check (opening balances sum to 0, Debit = Credit, ledger closing = trial balance closing) that runs on every period close.
+
+## Page by page (Faqe pas faqeje)
+
+The sections above cover the pages I changed. These are the eight pages I reviewed but didn't change: what works, what's wrong, and what I would do. I opened each one in the modes where it appears, and checked its numbers against the other pages.
+
+One problem applies to all of them: after you open another client (for example Market Fusha), these pages still show Furra Dardania's data (bank balances, partners, settings, tasks). The real system needs one data set per client, as Genti's proposal already shows.
+
+### Puna e sotme (today's work)
+
+- **Works:** a short task list with a due date and one action per task. The "Gjendja sot" figures (bank, cash, receivables, payables) match the trial balance.
+- **Wrong:** the last task asks to seal October, but September is still open (#20). It should say "Vulos shtatorin", unlocked once the VAT is filed. "Hap pagat" goes nowhere, because there is no payroll page.
+- **Ideas:**
+  - Build the task list from the same deadline data as the firm time line, so the two can never disagree.
+  - Let a task be ticked off or assigned to a colleague.
+  - Under "Klientët ju detyrohen 7 215,80 €" show how much of it is overdue (SH-0398 and SH-0401: 4 440,50 €), linked to Partnerët filtered to "Me vonesë".
+
+### Partnerët (partners)
+
+- **Works:** separate tabs for customers and suppliers, and the filters an accountant needs ("Me borxh", "Me vonesë", "Pa NUI").
+- **Wrong:** the balance includes a draft invoice (#17), and the customer balances add up to more than account 2410 (#18). "Institucion publik" stands in the NUI column, but public institutions also have a fiscal number.
+- **Ideas:**
+  - **Aging columns** (0–30, 31–60, over 60 days), the standard aged-receivables view in Xero and QuickBooks.
+  - **A partner page** when you click a row: open invoices, payments, the partner ledger, and a **"Dërgo gjendjen e llogarisë"** (send statement of account) button.
+  - **NUI check:** in the prototype every NUI is 9 digits starting with 81. Confirm the real format with ATK, then warn on a wrong format right away. Later we could look the business up in the ARBK registry.
+  - **Natural persons** (Hysen Krasniqi) have no NUI. Mark them as "Person fizik" instead of "NUI mungon", so they don't show up as an error.
+
+### Banka dhe arka (bank and cash)
+
+- **Works:** one card per account, with the balance and how many lines are left to reconcile.
+- **Wrong:** the ledger and the bank page disagree on which lines are already in the books (#19). Rule for the real system: **a bank line reaches the books only through reconciliation**, so it is either reconciled or not in the ledger, never both.
+- **Ideas:**
+  - **Bank balance vs. book balance:** "Saldo sipas bankës … · sipas librave 18 420,35 € · diferenca = 14 rreshta pa pajtuar". This is the classic reconciliation statement, and it proves the month is done.
+  - **Cash count (numërimi i arkës)** by banknote type, with the difference posted on purpose. Cash must never go below 0: warn at posting time.
+  - **A saved import template per bank**, as long as we have no bank API for statements (to check which Kosovo banks offer one).
+
+### Plani kontabël (chart of accounts)
+
+- **Works:** the "Përdorimi" column explains which accounts the system fills automatically (VAT, bank).
+- **Wrong:** it doesn't match the trial balance (#21). Asset account 4710 sits under the heading "4 Detyrimet". Only classes 2, 4, 6 and 7 are shown, although the page says "134 konto aktive".
+- **Ideas:**
+  - **Group by class number** ("Klasa 4"), not by type.
+  - **Show all classes**, including fixed assets and equity.
+  - **One sign convention across all screens:** Debit/Credit columns, or a "D/K" suffix.
+  - **A used account can only be deactivated, never deleted.**
+  - **Chart templates per business type** (bakery, shop, services) when a new client is created.
+  - **VAT accounts are filled by the system:** in Regjistrimi you pick the VAT rate on a line and the 4710 line is created, instead of typing 90,00 into 4710 by hand.
+
+### Import dhe eksport
+
+- **Works:** "Ju tregojmë rreshtat para se të ruhet çdo gjë". A preview before saving is the right promise, and the history of recent imports is useful.
+- **Wrong:** "44 të pajtuar automatikisht" (#22). It should read "44 me përputhje të sigurta", pending your acceptance.
+- **Ideas:**
+  - **Catch double imports:** "Rreshtat 01–15.10 të ProCredit janë importuar më 08.10."
+  - **Undo a whole import** while none of its lines are reconciled or posted.
+  - **Remember the column mapping** per file type.
+  - **One place for the EDI export:** keep it in the VAT wizard, and here only show "Shkarkuar më 20.10 nga Genti V.".
+  - **Every export goes into the change history,** because who downloaded the books matters.
+  - **A full export of all of a client's data** (data portability), so leaving Kontix is never a hostage situation.
+
+### Historia e ndryshimeve (audit log)
+
+- **Works:** "Çdo veprim ruhet dhe nuk mund të fshihet", a hash per posted entry, and a chain check. This is a strong trust signal for accountants and inspectors.
+- **Wrong:** what you do in the prototype (post, file VAT, seal September, accept a bank line, ask the owner) never appears here, although the seal message says it was recorded. "7f3a…c219" means nothing to an accountant.
+- **Ideas:**
+  - **Filters** by user, client, action and date.
+  - **"Before → after"** for every change (for example 221,48 → 212,48).
+  - **Click an object to open it,** plus a "Historia" tab on every entry and invoice.
+  - **Explain the hash on hover:** "Gjurma provon që regjistrimi nuk është ndryshuar pas postimit".
+  - **Log sign-ins and exports too.**
+
+### Cilësimet (settings)
+
+- **Works:** roles are described by what they can do ("Regjistron dhe poston, nuk vulos periudha"), not by technical names. VAT rates have an effective date.
+- **Wrong:** the sub-tabs don't switch (#23). The firm's staff and the client's owner are mixed in one list, and the owner is Furra's for every client.
+- **Ideas:**
+  - **Split firm and client settings:** "Ekipi i zyrës" (firm level, all clients) and "Qasja e klientit" (owner and the client's own staff).
+  - **A role × permission table,** so you can see at a glance who can post, seal or export.
+  - **An "Fto përdorues" (invite user) button.**
+  - **Company data used on invoices:** NUI, VAT number, address, bank accounts, logo, and numbering series (SH-2026-…).
+  - **Notifications** (email or Viber for the owner's questions), two-factor sign-in, and the language switch.
+  - **A VAT rate change is a new row with a start date,** never an edit of the old one.
+
+### Dërgo dokumente (owner, send documents)
+
+- **Works:** a simple page with one job and a status per document the owner sent.
+- **Wrong:** there is no button or file field, only "Tërhiqni faturat këtu" (drag here). Most owners will use a phone, where dragging doesn't exist. The list mixes in another client's document (#24).
+- **Ideas:**
+  - **"Bëj foto" as the main button** (opens the camera on a phone), with several pages per document.
+  - **An email address per client** that documents can be forwarded to, the way receipt-capture apps like Dext work.
+  - **An optional note at upload: "Për çfarë është?"** (what is it for?). This answers the accountant's question before it is asked.
+  - **A third status, "Kontabilisti ka një pyetje",** linked to the questions on the owner's home page.
 
 ## Ideas I could not build (yet)
 
