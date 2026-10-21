@@ -1,0 +1,130 @@
+# UI/UX proposal: Arianiti (#30)
+
+Live after merge: https://vocadev.github.io/UMIB-Kontabiliteti-CashCode/proposals/arianiti/
+
+## Angle
+
+Genti's proposal (#28) already covers a lot: one source of truth for the numbers, tables, the account picker, accessibility and a visual restyle. I didn't want to rebuild the same things, so I started from the original `design/index.html` and focused on the **workflow around the screens**: the things that go wrong for a real accountant even when every single screen looks fine.
+
+1. **Posting to the wrong client.** This is the top complaint in our own research (Xero refused "several companies at once").
+2. **Not knowing which period you are in.**
+3. **Clicking "done" before the work is done** (VAT filing, sealing a month).
+4. **Slow bank reconciliation** when most lines are obvious.
+5. **Chasing the owner for missing documents** by phone and Viber, outside the system.
+
+## How I reviewed it
+
+- I used every page in all three modes (accounting firm, company accountant, owner) and both themes, at 1440 px and 800 px.
+- I read the prototype's code to find states the UI hides (for example, what the drawer shows for each client).
+- I compared the screens with how other products solve the same problem: Xero, QuickBooks Online Accountant, Odoo, Pennylane, SAP S/4HANA, Dext.
+
+## What I changed and why
+
+### Everywhere
+
+- **Every client has a fixed identity colour (a dot).**
+  - The dot sits next to the client name in the firm table, the top bar, the sidebar group ("Klienti i hapur: …") and the browser tab title.
+  - The colour is only for recognising the client and never means a status, and the name is always next to it, so colour is never the only signal.
+  - *Why:* when you switch between 18 clients all day, the eye should catch "wrong client" before the brain does. Xero HQ and Pennylane use client avatars for the same reason.
+- **The browser tab title names the client and page** ("Furra Dardania · Regjistrimet · Kontix"), so several tabs on different clients can't be confused. This is the cheap version of "several companies at once".
+- **A period chip in the top bar:** "Periudha **tetor 2026** · shtatori pa mbyllur". The open period is always visible inside a company, and a red hint shows while an older month is still open. Clicking it opens Periudhat. It is hidden on the firm home (which spans clients), and for the owner it shows without the warning and isn't clickable.
+- **Density toggle (Kompakt / Komod)** in the top bar, remembered per user. Decision 6 in `ux-research.md` promised it, but the prototype didn't have it. Compact rows are 32 px.
+- **The theme is remembered.** Light stays the default, as in the research.
+- **Undo instead of "are you sure".** The toast can carry a **Zhbëj** (undo) button, which stays 8 s, and `Ctrl Z` triggers it. Used in reconciliation (see below). This matches decision 11 in the research ("undo by default"), which the old toast couldn't do.
+- **Time is 24-hour.** The old "Ruajtur 10:36 PM" was wrong for Kosovo.
+
+### Klientët (firm home)
+
+- **The side panel now shows the client you clicked**, and its button says "Hap Market Fusha" instead of a generic "Hap klientin".
+- **Opening a client switches the whole workspace to it:** top bar, sidebar group, tab title, the "Postohet në" line and the post message. Before, every client opened Furra Dardania.
+- **A new panel section "Pret përgjigje nga klienti"** (waiting for the client) lists open questions to the owner and how many days they have waited. This is the firm-side view of the questions feature below.
+
+### Regjistrimi (journal entry)
+
+- **Next to the Post button: "Postohet në ● Furra Dardania · tetor 2026"** (posts to this client, this period). It answers "where does this go?" exactly at the moment it matters.
+- **The post message names the client and period:** "U postua RK-2026-0187 në Market Fusha, tetor 2026: 590,00 €".
+- **The AI draft is balanced now** (credit 590,00 instead of 575,00). The old one said "everything matches" and was still 15 € off. Rule for the real system: **AI must never propose an unbalanced draft.** If it can't balance it, it should say why instead.
+
+### Faturat (invoices)
+
+- The invoice draft header shows the client dot and name before "Posto faturën", and the message names the client.
+- **The owner no longer sees "Faturë e re", "Importo nga Excel", "Ruaj draftin" or "Posto faturën".** These buttons were visible in owner mode even though the owner is view-only. The owner sees "Vetëm për shikim" (view only) instead.
+
+### Pajtimi bankar (bank reconciliation)
+
+- **Lines are grouped by confidence:**
+  1. **Përputhje të sigurta** (safe matches): amount plus reference, or a rule, match exactly.
+  2. **Kërkojnë vendimin tuaj** (need your decision): there is a proposal, but something differs (a partial payment, a bank fee with no document).
+  3. **Pa asnjë gjurmë në libra** (no trace in the books): only the client knows what it is.
+- **"Prano të gjitha (2)" accepts all safe matches at once,** with Undo. In a normal month most lines are POS deposits and exact invoice payments. Accepting them one by one is the slow part (Xero's "OK" per line, QuickBooks' batch actions on bank feeds).
+- **Accepting is undoable, not confirmed.** The row returns exactly where it was. The meter updates live: "46 nga 58 të pajtuara, mbeten 12".
+- **"Krijo rregull" (create rule) right on a bank fee line:** "every ProCredit line with KOMISION → 6810". This is the moment you think "I'll see this every month" (Xero bank rules, Odoo reconciliation models).
+- **"Pyet pronarin" (ask the owner) on an unknown transfer.** The line stays open and shows "Pritet përgjigje" (waiting for a reply), and the button becomes "Kujtoje sërish" (remind again).
+- A group heading disappears when its last row is accepted.
+
+### TVSH dhe librat (VAT)
+
+- **Filing is a 4-step wizard** (the "Wizard" template from our six page templates):
+  1. **Kontrollo librat:** fix the 2 invoices without a NUI.
+  2. **Eksporto për EDI:** download the books.
+  3. **Dorëzo në EDI:** done in ATK's EDI, outside Kontix. The step says honestly that Kontix doesn't file for you.
+  4. **Paguaj dhe ruaj:** the EDI confirmation number is **required**, plus a payment reminder.
+- **Why:** the old page had "Shëno si të dorëzuar" (mark as filed) as the primary button while a blocking warning was on screen. Now the only primary button is the next step, so you can't mark it filed before the books are clean. The confirmation number is saved and shown on the period checklist.
+
+### Periudhat (month-end close)
+
+- **A close checklist for the oldest open month** (September): sales, purchases, payroll, bank, VAT filed in EDI, trial balance. Each open item links to the page that fixes it.
+- **"Vulos shtatorin" only unlocks when every item is done**, and the reason is written next to the button ("Mungon: TVSH dhe librat të dorëzuara në EDI"), not hidden in a tooltip.
+- **Months close in order.** The old prototype let you seal **October**, half done, while September was still open. Now October says "Mbyllet pasi të vuloset shtatori" (closes after September is sealed).
+- The seal dialog names the client ("Vulos shtatorin 2026 për Market Fusha?") and pre-fills the reason from the VAT confirmation. The reason is still required.
+- After sealing, the checklist disappears, September shows the seal, and the warning in the top bar goes away. Inspired by SAP's financial close cockpit and Odoo's lock dates, but as a short checklist instead of a cockpit.
+
+### Pronar (owner)
+
+- **"Kontabilisti ka 2 pyetje për ju"** (the accountant has 2 questions for you) at the top of the owner's summary. Each question has **Dërgo faturën** (send the invoice) or **Përgjigju** (reply), which opens a text box.
+  - *Why:* the owner's only real job in Kontix is to send documents and answer "what was this payment?". Today that happens on the phone and gets lost. Pennylane and Dext both make "missing receipt" requests part of the product.
+- **The loop is complete:**
+  - the accountant asks from the bank line;
+  - the firm home shows "Pret përgjigje nga klienti" with the days waited;
+  - the owner answers on their home page.
+
+## Bugs I found in the original prototype
+
+| # | Where | Problem | Status here |
+|---|---|---|---|
+| 1 | Owner → Faturat | Owner sees create, import and post buttons | Fixed |
+| 2 | Regjistrimi | "Ruajtur 10:36 PM" in 12-hour time | Fixed |
+| 3 | Regjistrimi | AI draft says "matches" but is 15 € unbalanced | Fixed |
+| 4 | Periudhat | October can be sealed while September is open | Fixed |
+| 5 | TVSH | "Mark as filed" is primary while a blocking warning shows | Fixed (wizard) |
+| 6 | Klientët | "Hap klientin" always opens Furra Dardania | Fixed |
+| 7 | Klientët | The drawer balances are Furra's for every client | **Not fixed** (data only; Genti's single data set solves it) |
+| 8 | Sidebar | "Klienti i hapur: Furra Dardania" is hard-coded | Fixed |
+| 9 | Klientët | Pension contributions shown due on the 10th; they are due with payroll tax on the 15th | Not fixed (Genti fixed it) |
+| 10 | Everywhere | No undo, although the research says "undo by default" | Fixed for reconciliation |
+| 11 | Everywhere | Density option from the research is missing | Fixed |
+| 12 | Raportet | The trial balance rows don't add up to the totals | Not fixed (Genti fixed it) |
+
+## Ideas I could not build (yet)
+
+1. **ATK calendar strip on the firm home.** A thin month timeline (1–31) with markers on the 15th, 20th and month end, today's line, and how many clients are done per marker. It would replace the four boxes, which don't show how much time is left.
+2. **Questions on any object, not just bank lines.** The same "ask the client" thread on an invoice, a document or an entry, with an email or Viber notification and a weekly reminder. The owner answers from the phone without logging in (a magic link).
+3. **EDI helper.** ATK's EDI has no public API that I know of. So instead of only exporting Excel, show "the values for each EDI box" with a copy button next to each. That's the fastest legal way to fill the form.
+4. **Close checklist per client on the firm home.** The "2 nga 5" in "Mbyllja e tetorit" should open that client's checklist directly.
+5. **A rule editor for reconciliation:** see every rule, how many lines it matched this month, and switch it off. A rule should never auto-post. It only moves lines into "Përputhje të sigurta".
+6. **Duplicate detection in Dokumente të reja:** "this looks like MD-7731, already posted on 18.10" before posting the same invoice twice.
+7. **Posting date guard.** Typing a date in a sealed month shows inline: "Shtatori është i vulosur. Përdorni 01.10.2026 ose bëni stornim." (September is sealed: use 01.10.2026 or reverse.)
+8. **Identity colour chosen at client creation** (6–8 colours that work in both themes), with a monogram for colour-blind users.
+9. **The owner's weekly email:** profit so far, who owes them, what they must pay this week, and open questions. Many owners will never open the app.
+
+## Questions for the team and for accountants
+
+- Should "Prano të gjitha" also cover **rule-based** matches, or only exact amount + reference matches?
+- Is a **required** EDI confirmation number realistic, or do accountants sometimes file without getting one right away?
+- Does the owner want to **see** the accountant's questions in the app, or only get them by Viber or email?
+- Are identity colours useful, or noise? Test with 2–3 accountants who handle 10+ clients.
+
+## Files
+
+- `design/proposals/arianiti/index.html`: my copy of the prototype with the changes above.
+- `design/proposals/arianiti/notes.md`: this file.
