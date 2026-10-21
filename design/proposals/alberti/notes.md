@@ -46,7 +46,7 @@ Why this one:
 | G11 | Dark theme | The dialog backdrop is `rgba(0,0,0,.28)` in both themes. On a near-black page it barely dims anything, and the dialog shadow is invisible. | The dialog doesn't stand out from the page behind it. | A stronger backdrop in dark (`.55`). | S | Low | Not built |
 | G12 | Dialogs | Opening a dialog doesn't move focus into it (only the palette does), and closing doesn't return focus. The shortcuts dialog has no close button. | Keyboard and screen-reader users are left "behind" the overlay. | Focus the first field on open, return focus to the trigger on close, and add a close button to the shortcuts dialog. A full focus trap is listed under ideas. | S | Med | Built |
 | G13 | Keyboard | Clickable table rows (client list) and reconciliation rows can't be reached with Tab. | Keyboard-first is a pillar, and the drawer is the only way to see a client's status. | `tabindex="0"` on client rows, and Enter or Space opens the drawer. | S | Med | Not built |
-| G14 | Context switch | The company button (with a ▾) opens the general palette, which lists only one client. In single-company and owner mode the ▾ suggests a switch that doesn't exist. | A firm accountant inside Furra Dardania can't jump to Market Fusha without going back to the client list. | In firm mode, list every client in the palette. Hide the ▾ when there is only one company. | S | Med | Not built |
+| G14 | Context switch | The company button (with a ▾) opens the general palette, which lists only one client. In single-company and owner mode the ▾ suggests a switch that doesn't exist. | A firm accountant inside Furra Dardania can't jump to Market Fusha without going back to the client list. | In firm mode, list every client in the palette. Hide the ▾ when there is only one company. | S | Med | Built |
 | G15 | Naming | "Klientët" means two different things: the firm's client companies (firm home) and the company's own customers (Partnerët → Klientët, "Klientët ju detyrohen"). | A firm accountant sees both on the same day. | Team decision, see open questions (e.g. "Kompanitë" for the firm's clients, or "Blerësit" for customers, which invoices already use). | S | Med | Not built (needs team decision) |
 | G16 | Naming | The glossary in `AGENTS.md` says *Bilanci vërtetues* for trial balance. The prototype says *Bilanci provues* (Reports, Import/Export). | One term per concept, and the glossary is the team's standard. | Use *Bilanci vërtetues*. | S | Med | Built |
 | G17 | Naming | "Konto" (Plani kontabël, Konto e re, 134 konto) and "Llogaria" (entry grid column, Kartela e llogarisë) are both used for *account*. | Both are correct Albanian. Mixing them in one screen flow is not. | See open questions. A suggestion: "Konto" for the number and code, "Llogaria" for the object. | S | Low | Not built (needs team decision) |
@@ -86,7 +86,7 @@ Compared with others: Xero HQ is Xero's practice home with a client list for adv
 
 | # | Area | Problem | Why it matters | Proposal | Effort | Priority | Status |
 |---|---|---|---|---|---|---|---|
-| D1 | Single-company mode | In single-company mode the page still lists documents from Market Fusha, Kafe Ura and Auto Servis Ibri, with a "Klienti" column. | A company's own accountant must never see other companies' documents. That's the multi-tenant rule (`company_id` + RLS) shown in the UI. | In single-company mode show only Furra Dardania's documents and hide the "Klienti" column. | S | High | Not built |
+| D1 | Single-company mode | In single-company mode the page still lists documents from Market Fusha, Kafe Ura and Auto Servis Ibri, with a "Klienti" column. | A company's own accountant must never see other companies' documents. That's the multi-tenant rule (`company_id` + RLS) shown in the UI. | In single-company mode show only Furra Dardania's documents and hide the "Klienti" column. | S | High | Built |
 | D2 | Tabs | The status tabs (Duke u lexuar, Për shqyrtim, …) don't filter. | Prototype limitation. | Filter by status when built. | S | Low | Not built |
 | D3 | Loading state | "Duke u lexuar 2" exists as a tab but there is no design for a document being read. | Documents read by the import agent take time, and the user needs to see progress. | A row with the file name, "Duke u lexuar…", and no actions until it's ready. | S | Med | Not built |
 | D4 | Actions | Only one "Shqyrto" button goes somewhere (QIRA-10.pdf → entry). | Prototype limitation. | — | — | Low | Not built |
@@ -140,7 +140,7 @@ Good, keep as is:
 | # | Area | Problem | Why it matters | Proposal | Effort | Priority | Status |
 |---|---|---|---|---|---|---|---|
 | I1 | Money format | "Pa TVSH" and "TVSH" have no €, but "Gjithsej" does, in the same row. | See G3. | Bare numbers in cells and "(€)" in the headers. | S | High | Not built |
-| I2 | Owner mode | The owner (read-only) sees "Importo nga Excel" and the primary "Faturë e re", and can open the draft SH-2026-0413 and click **Posto faturën**. | The owner role is "vetëm shikim" (Settings). A read-only user must never see a post button. | In owner mode, hide the create and import actions, show "Vetëm për shikim", and don't link the draft. | S | High | Not built |
+| I2 | Owner mode | The owner (read-only) sees "Importo nga Excel" and the primary "Faturë e re", and can open the draft SH-2026-0413 and click **Posto faturën**. | The owner role is "vetëm shikim" (Settings). A read-only user must never see a post button. | In owner mode, hide the create and import actions, show "Vetëm për shikim", and don't link the draft. | S | High | Built |
 | I3 | Order | The list isn't sorted (08.09 sits between 15.10 and 02.10). | | Sort by date, newest first. | S | Low | Not built |
 | I4 | Totals | No total for the filtered list ("Të papaguara: 11, 9 842,30 €"). | Owners and accountants both ask "how much is unpaid?". | A sticky totals row (research decision 5). | S | Low | Not built |
 
@@ -148,7 +148,7 @@ Good, keep as is:
 
 | # | Area | Problem | Why it matters | Proposal | Effort | Priority | Status |
 |---|---|---|---|---|---|---|---|
-| V1 | After posting | The same issue as E2: after "Posto faturën" the page stays a draft with both buttons active. | The immutability rule again. | Show "Postuar" and replace the actions. Corrections go through a correcting document, whose exact Kosovo name is an open question. | S | Med | Not built |
+| V1 | After posting | The same issue as E2: after "Posto faturën" the page stays a draft with both buttons active. | The immutability rule again. | Show "Postuar" and replace the actions. Corrections go through a correcting document, whose exact Kosovo name is an open question. | S | Med | Built |
 | V2 | PDF preview | The preview shows no due date, payment details (bank account) or buyer address, even though the form has the due date. | Customers pay from the PDF. | Add the due date and the bank account. What Kosovo law requires on an invoice is an open question. | S | Low | Not built |
 | V3 | VAT rate | "Tortë për evente" is at 8%. | *Unverified*: whether cakes for events fall under the reduced rate. A wrong rate in a demo will be spotted. | Ask the lecturer (open questions). | — | Low | Not built |
 
@@ -246,7 +246,7 @@ Good, keep as is: groups by class, "Përdorimi" (where each account is used), an
 | K3 | Reasons hidden | The reason a button is disabled is only in `title` (tooltip). | "Buttons greyed out with no reason" is on the research's hate list. | The reason as visible text in the row. Clicking the disabled button repeats it in a toast. | S | High | Built |
 | K4 | No result | After sealing, the table doesn't change (still "E hapur"), and nothing new appears in the audit log. | The user can't see that the action happened. | The row becomes "E vulosur" with who, when and the typed reason, and a new line appears in Historia e ndryshimeve. | S | Med | Built |
 | K5 | Dialog accessibility | The label "Arsyeja" isn't linked to the text area, and focus isn't moved into the dialog. | Screen readers read an unnamed text box, and keyboard users have to tab around the page behind it. | `<label for>`, focus the text area on open. | S | Med | Built |
-| K6 | Roles | In single-company mode Arta can seal periods, but the Users table says Arta "nuk vulos periudha". | The roles in Settings should match what the screens allow. | Decide who seals in single-company mode (open question). | S | Low | Not built |
+| K6 | Roles | In single-company mode Arta can seal periods, but the Users table says Arta "nuk vulos periudha". | The roles in Settings should match what the screens allow. | Decide who seals in single-company mode (open question). | S | Low | Built |
 
 Compared with others:
 
@@ -282,7 +282,7 @@ Good, keep as is: the hash-chain status line in plain words, shortened hashes, a
 
 | # | Area | Problem | Why it matters | Proposal | Effort | Priority | Status |
 |---|---|---|---|---|---|---|---|
-| S1 | Single-company mode | The Users tab shows the accounting firm's people (genti@zyra-voca.com, Blerta) in single-company mode, where there is no firm. | Each mode should show only that user's world. | In single-company mode: Arta (accountant) and Besnik (owner), with Furra Dardania email addresses. | S | Med | Not built |
+| S1 | Single-company mode | The Users tab shows the accounting firm's people (genti@zyra-voca.com, Blerta) in single-company mode, where there is no firm. | Each mode should show only that user's world. | In single-company mode: Arta (accountant) and Besnik (owner), with Furra Dardania email addresses. | S | Med | Built |
 | S2 | Tabs | Users and VAT rates show on the same page under the "Përdoruesit dhe rolet" tab. The tabs don't switch. | Prototype limitation. | — | S | Low | Not built |
 | S3 | Formats | "Gjuha dhe formatet" is where the thousands separator setting (space or dot) belongs. | See G3. | Add it when the tab exists. | S | Low | Not built |
 
@@ -292,9 +292,9 @@ Good, keep as is: VAT rates as a table of configuration with a "valid from" date
 
 | # | Area | Problem | Why it matters | Proposal | Effort | Priority | Status |
 |---|---|---|---|---|---|---|---|
-| O1 | **Cash missing** | The summary has income, expenses and profit, but not cash. | Tier 1 scope: "Owner dashboard: income, expenses, profit and cash for the month". "How much money do I have?" is the owner's first question. | A line "Paratë në bankë dhe arkë: 21 170,35 €" (ProCredit 18 420,35 + TEB 2 110,00 + Arka 640,00, the same figures as the accountant's pages). | S | High | Not built |
-| O2 | Plain language | The page starts with a table. An owner reads one sentence. | Research: "Charts belong on the business owner's dashboard", but a sentence comes first. | A first line: "Deri më 20 tetor keni fituar 4 820,00 €, 12,0% më shumë se në të njëjtën kohë në shtator." | S | Med | Not built |
-| O3 | Chart | October (only up to the 20th) is the **strongest-coloured bar** and is shorter than the full months, so it looks like a drop. The other bars are `--ink-3` at 40% opacity, about 1.7:1 in light and 1.9:1 in dark, below 3:1 for graphics. | The owner sees "profit fell" when it rose. | Full-colour bars for finished months. October as an outlined bar with the label "deri më 20". | S | Med | Not built |
+| O1 | **Cash missing** | The summary has income, expenses and profit, but not cash. | Tier 1 scope: "Owner dashboard: income, expenses, profit and cash for the month". "How much money do I have?" is the owner's first question. | A line "Paratë në bankë dhe arkë: 21 170,35 €" (ProCredit 18 420,35 + TEB 2 110,00 + Arka 640,00, the same figures as the accountant's pages). | S | High | Built |
+| O2 | Plain language | The page starts with a table. An owner reads one sentence. | Research: "Charts belong on the business owner's dashboard", but a sentence comes first. | A first line: "Deri më 20 tetor keni fituar 4 820,00 €, 12,0% më shumë se në të njëjtën kohë në shtator." | S | Med | Built |
+| O3 | Chart | October (only up to the 20th) is the **strongest-coloured bar** and is shorter than the full months, so it looks like a drop. The other bars are `--ink-3` at 40% opacity, about 1.7:1 in light and 1.9:1 in dark, below 3:1 for graphics. | The owner sees "profit fell" when it rose. | Full-colour bars for finished months. October as an outlined bar with the label "deri më 20". | S | Med | Built |
 | O4 | Wording | "Çka duhet të paguani": "çka" is common in Kosovo but informal. The research asks for a formal tone. | | "Çfarë duhet të paguani", if the team agrees (open questions). | S | Low | Not built |
 | O5 | Data | "Kush ju detyrohet" misses SH-0412 (Market Fusha, 1 240,00 €, unpaid). | See P2. | Part of the sample data cleanup. | S | Low | Not built |
 
