@@ -498,7 +498,7 @@ tbl(['Nr.','Data','Blerësi','Afati',['Pa TVSH','r'],['TVSH','r'],['Gjithsej','r
 ['SH-2026-0395','01.10.2026','Shkolla Fillore Dardania','05.11.2026','<span class="n">1 388,89</span>','<span class="n">111,11</span>','<span class="n">1 500,00 €</span>',st('E papaguar')],
 ['SH-2026-0390','28.09.2026','Restorant Liqeni','28.10.2026','<span class="n">640,00</span>','<span class="n">51,20</span>','<span class="n">691,20 €</span>',st('E paguar','ok')]]);
 
-V.invd=()=>ph('SH-2026-0413','Faturë shitjeje, draft',mode==='owner'?'<span class="mut">Vetëm për shikim</span>':`<span class="where">${dot(CO)}<b>${CO.replace(/ SH\.P\.K\./,'')}</b></span><button class="btn">Ruaj draftin</button><button class="btn pri" data-toast="Fatura SH-2026-0413 u postua në ${CO}. U krijua regjistrimi kontabël.">Posto faturën</button>`,`<a href="#" data-go="inv">Faturat</a> / Shitjet / SH-2026-0413`)+`
+V.invd=()=>ph('SH-2026-0413','Faturë shitjeje, draft',mode==='owner'?'<span class="mut">Vetëm për shikim</span>':`<span class="where">${dot(CO)}<b>${CO.replace(/ SH\.P\.K\./,'')}</b></span><button class="btn">Ruaj draftin</button><button class="btn pri" data-toast="Fatura SH-2026-0413 u postua në ${CO.replace(/\.$/,'')}. U krijua regjistrimi kontabël.">Posto faturën</button>`,`<a href="#" data-go="inv">Faturat</a> / Shitjet / SH-2026-0413`)+`
 <div class="cols half"><div>
 <div class="fields c2"><div class="f"><label>Blerësi</label><div class="i">Hotel Bjeshka SH.P.K.</div></div><div class="f"><label>NUI e blerësit</label><div class="i n">811902245</div></div>
 <div class="f"><label>Data e faturës</label><div class="i n">20.10.2026</div></div><div class="f"><label>Afati i pagesës</label><div class="i">30 ditë, 19.11.2026</div></div></div>
@@ -725,7 +725,7 @@ function bind(v){
   let pick=CO;
   $$('#clients tbody tr').forEach(r=>r.onclick=e=>{if(e.target.tagName==='INPUT')return;$$('#clients tbody tr').forEach(x=>x.classList.remove('on'));r.classList.add('on');pick=r.querySelector('.nm').textContent;$('#dName').innerHTML=dot(pick)+' '+pick;$('#dNui').textContent=r.querySelector('.sub2').textContent;$('#dOpen').textContent='Hap '+pick.replace(/ SH\.P\.K\./,'');$('#dBody').innerHTML=drawerBody(pick);$('#drawer').hidden=false;$('#wrap').classList.add('open')});
   // opening a client switches the whole workspace to it, so the top bar, the menu and the Post button all name it
-  $('#dOpen').onclick=e=>{e.stopPropagation();CO=pick;go('co');toast('Po punoni në '+CO+'. Çdo regjistrim postohet këtu.')};
+  $('#dOpen').onclick=e=>{e.stopPropagation();CO=pick;go('co');toast('Po punoni në '+CO.replace(/\.$/,'')+'. Çdo regjistrim postohet këtu.')};
   // a checklist link in the panel ("14 rreshta", "Përgatit") opens that page for the client in the panel, not the previous one
   $('#drawer').addEventListener('click',e=>{if(e.target.closest('[data-go]'))CO=pick},true);
   $('#dClose').onclick=()=>{$('#drawer').hidden=true;$('#wrap').classList.remove('open')};
@@ -738,6 +738,8 @@ function bind(v){
    post.setAttribute('aria-disabled',!(ok&&P));post.title=!P?'Data duhet të jetë në një periudhë të hapur':ok?'':'Debia dhe kredia duhet të jenë të barabarta';
    const s=$('#saved');if(s)s.textContent='Ruajtur '+new Date().toLocaleTimeString('sq',{hour:'2-digit',minute:'2-digit',hour12:false})};
   $$('.je .amt').forEach(i=>{i.oninput=bal;i.onkeydown=e=>{if(e.key==='='){e.preventDefault();const own=val(i.value),need=i.dataset.s==='d'?C-(D-own):D-(C-own);i.value=need>0?fmt(need):'';bal()}}});
+  // the cells have no visible label of their own, so screen readers get column and row
+  $$('.je tbody tr').forEach((tr,r)=>tr.querySelectorAll('.cell').forEach((c,k)=>c.setAttribute('aria-label',['Përshkrimi','Debi','Kredi'][k]+', rreshti '+(r+1))));
   $$('.je .cell').forEach((c,k,a)=>c.addEventListener('keydown',e=>{if(e.key==='Enter'&&!e.ctrlKey){e.preventDefault();(a[k+1]||a[0]).focus()}}));
   post.onclick=()=>post.getAttribute('aria-disabled')==='true'?toast(P?'Diferenca duhet të jetë 0,00 para postimit.':'Data e regjistrimit duhet të jetë në një periudhë të hapur.'):toast('U postua RK-2026-0187 në '+CO+', '+P+': '+fmt(D)+' €');
   /* posting date guard: the date decides the period, and a sealed period takes no new entries.
@@ -783,7 +785,7 @@ function bind(v){
   // accepting is undoable instead of confirmed: the row goes back exactly where it was
   const take=list=>{const kept=list.map(r=>[r,r.nextElementSibling]);list.forEach(r=>r.remove());done+=list.length;meter();set(i);
    toast(list.length===1?'U pajtua. Mbeten '+(ALL-done)+' rreshta.':list.length+' rreshta u pajtuan.',()=>{kept.reverse().forEach(([r,n])=>n?n.before(r):$('#rec').append(r));done-=list.length;meter();set(rows().indexOf(list[0]))})};
-  const ask=r=>{const w=r.querySelector('[data-why]');w.textContent='Pyetja iu dërgua Besnik Krasniqit më 21.10. Pritet përgjigje.';w.className='why warn';const b=r.querySelector('[data-ask]');b.textContent='Kujtoje sërish';b.removeAttribute('data-ask');b.dataset.toast='Kujtesa u dërgua.';toast('Pyetja u dërgua te pronari. E shihni te "Pret përgjigje nga klienti".')};
+  const ask=r=>{const w=r.querySelector('[data-why]');w.textContent='Pyetja iu dërgua Besnik Krasniqit më 20.10. Pritet përgjigje.';w.className='why warn';const b=r.querySelector('[data-ask]');b.textContent='Kujtoje sërish';b.removeAttribute('data-ask');b.dataset.toast='Kujtesa u dërgua.';toast('Pyetja u dërgua te pronari. E shihni te "Pret përgjigje nga klienti".')};
   const acc=()=>{const r=rows()[i];if(!r)return;const b=r.querySelector('[data-acc]');if(b.hasAttribute('data-ask'))return ask(r);if(b.dataset.toast)return;take([r])};
   $$('#rec [data-acc]').forEach(b=>b.onclick=e=>{e.stopPropagation();i=rows().indexOf(b.closest('.row'));acc()});
   $('#accSure').onclick=()=>take($$('#rec [data-sure]'));
@@ -811,7 +813,7 @@ const toast=(h,undo)=>{const t=$('#toast');t.innerHTML='';t.append(h);undoFn=und
  if(undo){const b=document.createElement('button');b.textContent='Zhbëj';b.onclick=()=>{const f=undoFn;undoFn=null;t.classList.remove('on');f&&f()};t.append(b)}
  t.classList.add('on');clearTimeout(t.t);t.t=setTimeout(()=>{t.classList.remove('on');undoFn=null},undo?8000:3400)};
 $('#lockOk').onclick=()=>{if(!$('#lockWhy').value.trim()){$('#lockWhy').focus();toast('Arsyeja është e detyrueshme.');return}
- closeAll();sepSealed=true;go('periods');toast('Shtatori u vulos për '+CO+'. Veprimi u shënua në historinë e ndryshimeve.')};
+ closeAll();sepSealed=true;go('periods');toast('Shtatori u vulos për '+CO.replace(/\.$/,'')+'. Veprimi u shënua në historinë e ndryshimeve.')};
 /* theme and density are per-user preferences and are remembered; light stays the default (ux-research.md) */
 const pref=(k,v)=>{try{if(v===undefined)return localStorage.getItem(k);localStorage.setItem(k,v)}catch(e){return null}};
 const setTheme=t=>{root.dataset.theme=t;$('#theme').textContent=t==='dark'?'E çelët':'E errët'};

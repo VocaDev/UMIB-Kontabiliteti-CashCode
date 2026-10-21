@@ -14,7 +14,8 @@ Genti's proposal (#28) already covers a lot: one source of truth for the numbers
 
 ## How I reviewed it
 
-- I used every page in all three modes (accounting firm, company accountant, owner) and both themes, at 1440 px and 800 px.
+- I used every page in all three modes (accounting firm, company accountant, owner) and both themes, at 1440 px, 800 px and 375 px (phone).
+- I checked the numbers on each page against the other pages (trial balance, ledger, bank, partners), the way an accountant would on day one.
 - I read the prototype's code to find states the UI hides (for example, what the drawer shows for each client).
 - I compared the screens with how other products solve the same problem: Xero, QuickBooks Online Accountant, Odoo, Pennylane, SAP S/4HANA, Dext.
 
@@ -110,9 +111,9 @@ Genti's proposal (#28) already covers a lot: one source of truth for the numbers
 | 16 | Klientët | Clicking "14 rreshta" or "Përgatit" in the side panel opened the page for the previously open client | Fixed |
 | 17 | Partnerët | Hotel Bjeshka's balance (2 878,50 €) includes the **draft** invoice SH-2026-0413 (918,00 €). Drafts are not posted and must not count | Not fixed, see "Page by page" |
 | 18 | Partnerët | The listed customers alone owe 10 769,65 €, more than account 2410 Klientët (7 215,80 €) | Not fixed |
-| 19 | Banka, Pajtimi, Kartela | Ledger 2610 shows the POS line (BK-0316), Market Fusha (BK-0314) and the bank fee (BK-0309) as posted, while the bank page and reconciliation show the same lines as unreconciled with "Nuk ka dokument në libra" | Not fixed |
+| 19 | Banka, Pajtimi, Kartela | Ledger 2610 shows the POS line (BK-0316), Market Fusha (BK-0314) and the bank fee (BK-0309) as posted, while the bank page and reconciliation show the same lines as unreconciled; for the fee, reconciliation even says "Nuk ka dokument në libra" | Not fixed |
 | 20 | Puna e sotme | The last task is "Vulos periudhën e tetorit", but September is still open and months close in order | Not fixed |
-| 21 | Plani kontabël | The chart doesn't match the trial balance: it has 4410 and 4710 (not in the trial balance), lacks 4200 and 3400, and shows 5 090,10 for 4010 where the trial balance shows −5 090,10 | Not fixed |
+| 21 | Plani kontabël | The chart doesn't match the trial balance: it has 4410 and 4710 (not in the trial balance), lacks 4200 and 3400, and shows 5 090,10 for 4010 where the trial balance shows −5 090,10. The trial balance also lacks 2620 Banka, TEB (2 110,00 €), which Puna e sotme, Banka dhe arka and Plani kontabël all show | Not fixed |
 | 22 | Import dhe eksport | "44 të pajtuar automatikisht" contradicts the rule in this proposal that reconciliation is never automatic, only suggested | Not fixed |
 | 23 | Cilësimet | The sub-tabs (Kompania, TVSH, Gjuha) don't change the content, and Market Fusha's settings list Furra's owner, Besnik Krasniqi | Not fixed |
 | 24 | Pronar → Dërgo dokumente | KEDS-shtator.pdf shows as Furra's and "U regjistrua", but in Dokumente të reja it belongs to Kafe Ura and is still "Për shqyrtim" | Not fixed |
@@ -122,9 +123,11 @@ Genti's proposal (#28) already covers a lot: one source of truth for the numbers
 I tested every page in all three modes with a script (46 page renders, no JavaScript errors) and then checked the numbers by hand, the way an accountant would on day one.
 
 - **Side panel per client (#7).** Each client now has one record: bank and balance, September VAT, whether September is sealed, the October close checklist, and the open questions. The table's "Mbyllja e tetorit" column is computed from the same checklist, so the table and the panel can't disagree. The checklist items are now named precisely ("Pagat e shtatorit, 15.10", "TVSH e shtatorit, 20.10", "Vulosja e tetorit"), because "Pagat" alone could mean October payroll, which isn't due yet. A client with no open questions says "Asnjë pyetje e hapur." Kafe Ura moved from "3 nga 5" to "2 nga 5", because its VAT is only a draft.
-- **Deadline strip (#9).** One box for "15 tetor: Tatimi në paga dhe kontributet", and the freed slot shows the next deadline, "15 nëntor: Paga dhe kontributet e tetorit, pas 26 ditësh".
+- **Deadline strip (#9).** One box for "15 tetor: Tatimi në paga dhe kontributet", and the freed slot shows the next deadline, October payroll (due 16 November, see the time line below).
 - **Trial balance (#12).** Opening balances summed to 15 514,00 € instead of 0, and credits were 2 585,15 € more than debits. I added the two accounts that were missing: **4200 Pagat për pagesë** (September gross 6 515,15 € paid on 15.10, October gross 3 930,00 € accrued) and **3400 Fitimi i mbajtur** (−8 998,85 €, same account code as in Genti's chart). Now opening = 0,00, Debit = Credit = 53 037,75 €, closing = 0,00.
 - **Ledger 2610 (#13).** I added the missing October lines (daily POS 1–13.10, Elkos on 14.10, payroll tax and contributions on 15.10). The running balance now matches the bank page line by line (for example 15 491,45 after payroll), and "Shpjego këtë shumë" explains 16 210,40 + 11 902,60 − 9 692,65 = 18 420,35.
+
+**Lesson for the real system:** every one of these came from numbers typed by hand into separate screens. In the product, every figure must be computed from posted entries, and we should have an automatic check (opening balances sum to 0, Debit = Credit, ledger closing = trial balance closing) that runs on every period close.
 
 ### Deadline time line on the firm home (idea 1, built on 21 Oct)
 
@@ -132,9 +135,10 @@ The four deadline boxes showed dates, but not how much time is left or how they 
 
 - **A 6-week window, 1 October to 16 November.** Past days are darker, weekends lighter, today is a red "Sot" line, and every deadline has a marker. You see at a glance that month end is 11 days away and November payroll comes right after it.
 - **Each card shows the weekday and the distance:** "e shtunë 31.10, pas 11 ditësh", "e enjte 15.10, para 5 ditësh". There is also a small progress bar "x nga 18" (red only for the deadline that is today and not done).
-- **Weekend rule.** 15 November 2026 is a Sunday, so the ATK deadline moves to Monday 16 November, and the card says why ("15.11 bie të dielën, afati kalon të hënën"). The prototype said "15.11" in four places; all now say 16.11. Month-end close is marked "Afat i zyrës, jo i ATK-së", so it is not shifted.
+- **Weekend rule.** 15 November 2026 is a Sunday, so the ATK deadline moves to Monday 16 November, and the card says why ("15.11 bie të dielën, afati kalon të hënën"). The prototype said "15.11" in five places; all now say 16.11. Month-end close is marked "Afat i zyrës, jo i ATK-së", so it is not shifted.
 - **The VAT card is a button:** clicking it filters the table to "Me afat sot", the 3 clients behind the red number.
 - **Deadlines are data, not text.** The strip computes the weekday, the days left and the weekend shift from dates. In the real system the same list must also know Kosovo's public holidays (for example 1 and 2 January, 17 February, 9 April, 9 May, Eid days).
+
 ### Posting date guard in Regjistrimi (idea 7, built on 21 Oct)
 
 Sealing a month only protects the books if the journal entry form respects it. Before, the date was plain text and the period was always "tetor 2026, e hapur", whatever the date said. Now the **date field is real and decides the period**:
@@ -153,7 +157,11 @@ Sealing a month only protects the books if the journal entry form respects it. B
 - **Why not just an error:** a bare "period closed" error tells you what's wrong but not what to do. Each message says why and offers the nearest date that works, and for a correction it points to reversal (stornim), which is how a sealed month must be fixed.
 - Small fix on the way: sealing September wrote "21.10.2026" in the periods table, though the prototype's today is 20.10.
 
-**Lesson for the real system:** every one of these came from numbers typed by hand into separate screens. In the product, every figure must be computed from posted entries, and we should have an automatic check (opening balances sum to 0, Debit = Credit, ledger closing = trial balance closing) that runs on every period close.
+### Final check (21 Oct)
+
+- **164 page renders** (every page in all three modes, both themes, both densities) with no JavaScript errors and no duplicate IDs.
+- **Every flow end to end:** accept all safe bank matches and undo with Ctrl Z, ask the owner, the VAT wizard (it won't finish without the confirmation number), seal September, the date guard after sealing, open Kafe Ura from the side panel and post there, the owner's reply, and the command palette (Ctrl K).
+- **Fixed on the way:** a double full stop after the company name in three messages ("…SH.P.K.. Veprimi"); "Pyetja iu dërgua … më 21.10" now says 20.10; the debit, credit and description cells in Regjistrimi have names for screen readers ("Debi, rreshti 1").
 
 ## Page by page (Faqe pas faqeje)
 
@@ -163,7 +171,7 @@ One problem applies to all of them: after you open another client (for example M
 
 ### Puna e sotme (today's work)
 
-- **Works:** a short task list with a due date and one action per task. The "Gjendja sot" figures (bank, cash, receivables, payables) match the trial balance.
+- **Works:** a short task list with a due date and one action per task. The "Gjendja sot" figures (ProCredit, cash, receivables, payables) match the trial balance; only TEB is missing there (#21).
 - **Wrong:** the last task asks to seal October, but September is still open (#20). It should say "Vulos shtatorin", unlocked once the VAT is filed. "Hap pagat" goes nowhere, because there is no payroll page.
 - **Ideas:**
   - Build the task list from the same deadline data as the firm time line, so the two can never disagree.
@@ -248,13 +256,13 @@ One problem applies to all of them: after you open another client (for example M
 
 ## Ideas I could not build (yet)
 
-1. ~~ATK calendar strip on the firm home.~~ Built on 21 Oct, see "Deadline time line" below.
+1. ~~ATK calendar strip on the firm home.~~ Built on 21 Oct, see "Deadline time line" above.
 2. **Questions on any object, not just bank lines.** The same "ask the client" thread on an invoice, a document or an entry, with an email or Viber notification and a weekly reminder. The owner answers from the phone without logging in (a magic link).
 3. **EDI helper.** ATK's EDI has no public API that I know of. So instead of only exporting Excel, show "the values for each EDI box" with a copy button next to each. That's the fastest legal way to fill the form.
 4. **Close checklist per client on the firm home.** The "2 nga 5" in "Mbyllja e tetorit" should open that client's checklist directly.
 5. **A rule editor for reconciliation:** see every rule, how many lines it matched this month, and switch it off. A rule should never auto-post. It only moves lines into "Përputhje të sigurta".
 6. **Duplicate detection in Dokumente të reja:** "this looks like MD-7731, already posted on 18.10" before posting the same invoice twice.
-7. ~~Posting date guard.~~ Built on 21 Oct, see "Posting date guard" below.
+7. ~~Posting date guard.~~ Built on 21 Oct, see "Posting date guard" above.
 8. **Identity colour chosen at client creation** (6–8 colours that work in both themes), with a monogram for colour-blind users.
 9. **The owner's weekly email:** profit so far, who owes them, what they must pay this week, and open questions. Many owners will never open the app.
 
