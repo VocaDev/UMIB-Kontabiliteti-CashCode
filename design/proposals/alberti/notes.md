@@ -194,3 +194,145 @@ Good, keep as is:
 - J/K/Enter.
 
 Compared with others: Xero suggests matches from invoices, bills and payments for each statement line and lets you accept them, or create a new transaction when nothing matches (xero.com bank reconciliation page). Xero community posts say its suggestions are based mainly on equal amounts, and matching by invoice number is a *requested* feature (productideas.xero.com). The prototype's "Shuma dhe numri i faturës përputhen" goes one step further. Pennylane says 84% of its reconciliations come from AI suggestions (vendor claim, *unverified*).
+
+## 11. VAT and books: TVSH dhe librat (firm, single-company)
+
+| # | Area | Problem | Why it matters | Proposal | Effort | Priority | Status |
+|---|---|---|---|---|---|---|---|
+| T1 | Filing | "Shëno si të dorëzuar" shows a toast that says "Shtojeni numrin e konfirmimit nga EDI", but there is nowhere to type it, and nothing on other pages changes (the period stays "TVSH-ja skadon sot"). | Marking a return as filed is the event that allows sealing the month. It should leave a trace. | Marking as filed changes state: the September period becomes "TVSH e dorëzuar" and can be sealed (see K2). A field for the EDI confirmation number goes under ideas. | S | High | Not built |
+| T2 | Order of steps | The primary button is the *last* step (mark as filed). The warning says "fill in the NUIs before exporting". | The page should guide: 1 fix the NUIs, 2 export the books, 3 submit in EDI, 4 mark as filed. | A small 4-step strip at the top. The primary button follows the current step. | M | Med | Not built |
+| T3 | Export with errors | "Eksporto librat (Excel)" is enabled while 2 invoices have no NUI. | | Keep it enabled (people export to check), but name the problem in the export toast. | S | Low | Not built |
+
+Good, keep as is:
+
+- The key figures add up exactly: 6 120,00 + 21 340,00 = 27 460,00 base; 1 101,60 + 1 707,20 = 2 808,80 VAT; 2 808,80 − 492,40 = 2 316,40 to pay.
+- The deadline is in the lede.
+- The blocking note says what EDI needs.
+
+## 12. Reports: Raportet → trial balance (firm, single-company, owner)
+
+| # | Area | Problem | Why it matters | Proposal | Effort | Priority | Status |
+|---|---|---|---|---|---|---|---|
+| RP1 | **Totals don't add up** | The total row says Debi 46 522,60 = Kredi 46 522,60, "Në balancë". The **credit column of the visible rows alone adds up to 49 107,75**. The opening and closing balance columns of the shown rows add up to 15 514,00 and 12 928,85, not 0. | The lecturer will add it up. A trial balance that visibly doesn't balance, labelled "Në balancë", is the worst possible demo. | Add the row "Konto të tjera (125)" with the remaining amounts (opening −15 514,00, debit 2 585,15, credit 0,00, closing −12 928,85), so every column adds up and both totals are 49 107,75. | S | High | Not built |
+| RP2 | Naming | Tab "Bilanci provues" (glossary: *Bilanci vërtetues*). | See G16. | Rename. | S | Med | Not built |
+| RP3 | Signs | Credit balances are shown with a minus sign (−5 090,10 for suppliers), but the chart of accounts shows the same account as +5 090,10. | Two sign conventions for the same number on two pages. | Opening and closing balance as separate **Debi / Kredi** columns, which is common in trial balance layouts (*unverified* for the official Kosovo layout, see open questions). Or at least the same convention on both pages. | M | Med | Not built |
+| RP4 | Owner mode | The owner lands on the trial balance, the most technical report there is. | The owner asked for "income, expenses, profit and cash" (`notes/project-idea.md`). | For the owner, open the income statement in plain words, and hide the trial balance and ledger card. Needs an income statement view. | M | Med | Not built |
+| RP5 | Currency | No currency anywhere on the report. | See G3. | "Shumat në euro" in the subtitle. | S | Low | Not built |
+
+## 13. Ledger card: Kartela e llogarisë 2610 (firm, single-company)
+
+| # | Area | Problem | Why it matters | Proposal | Effort | Priority | Status |
+|---|---|---|---|---|---|---|---|
+| L1 | **Contradicts the trial balance** | The card for 2610 ProCredit ends at **13 019,30**, with debits 4 772,40 and credits 7 963,50. The trial balance shows 2610 at **18 420,35** (debits 11 902,60, credits 9 692,65), and so do the bank page and today's work. The bank statement's own running balance shows 21 611,45 on 14.10, which is exactly 16 210,40 + 7 130,20 − 1 729,15. So movements from 1 to 14 October are missing from the card. | A ledger card and the trial balance for the same account and period must agree to the cent. | Add the missing 1–14 October movements (debits 7 130,20, credits 1 729,15), so the running balance matches the bank statement line by line and ends at 18 420,35. | S | High | Not built |
+| L2 | "Explain this number" | The explanation is shown in a toast that disappears after 3.4 seconds, and it uses the informal "Shtyp" (press). Everywhere else the copy uses the formal "ju" form. | Tier 2 feature. You can't read a formula in 3 seconds. | Show the explanation as a row under the total, opened and closed by the button, in the formal form. | S | Med | Not built |
+| L3 | Documents | Document numbers aren't links. | "Where does this come from?" is the reason to open a ledger card. | Link each document. | S | Low | Not built |
+
+## 14. Chart of accounts: Plani kontabël (firm, single-company)
+
+| # | Area | Problem | Why it matters | Proposal | Effort | Priority | Status |
+|---|---|---|---|---|---|---|---|
+| A1 | Balance sign | See RP3. Liability balances are positive here and negative in the trial balance. | | One convention, e.g. a D/K column. | S | Med | Not built |
+| A2 | Search | No search by code or name (134 accounts). | | The same search input as the lists (J2). | S | Med | Not built |
+
+Good, keep as is: groups by class, "Përdorimi" (where each account is used), and VAT accounts marked "automatikisht".
+
+## 15. Periods and the lock dialog: Periudhat (firm, single-company)
+
+| # | Area | Problem | Why it matters | Proposal | Effort | Priority | Status |
+|---|---|---|---|---|---|---|---|
+| K1 | **Reason not enforced** | The dialog says "Arsyeja (detyrueshme)", but "Vulos tetorin" works with an empty reason. | Research decision 3: "A period lock needs a reason, goes into the audit log, and can't be clicked through." | The button is blocked until a reason is typed, with the reason visible next to it. | S | High | Not built |
+| K2 | **Wrong period can be sealed** | On 20 October, **October** (not finished, 14 bank lines open, VAT due 20.11) can be sealed. **September** (VAT due today) can't, with the tooltip "Dorëzoni së pari TVSH-në e shtatorit". By the prototype's own rule (file VAT first, then seal), October can't be sealed either. | Sealing an unfinished month blocks all posting for the rest of the month. That's exactly the "warn but allow" mistake the research says accountants hate. | October: blocked with the visible reason "Tetori ende nuk ka mbaruar. TVSH-ja e tetorit dorëzohet deri më 20.11". September: blocked until the VAT is marked as filed (T1), then "Vulos shtatorin" opens the dialog for September. | M | High | Not built |
+| K3 | Reasons hidden | The reason a button is disabled is only in `title` (tooltip). | "Buttons greyed out with no reason" is on the research's hate list. | The reason as visible text in the row. Clicking the disabled button repeats it in a toast. | S | High | Not built |
+| K4 | No result | After sealing, the table doesn't change (still "E hapur"), and nothing new appears in the audit log. | The user can't see that the action happened. | The row becomes "E vulosur" with who, when and the typed reason, and a new line appears in Historia e ndryshimeve. | S | Med | Not built |
+| K5 | Dialog accessibility | The label "Arsyeja" isn't linked to the text area, and focus isn't moved into the dialog. | Screen readers read an unnamed text box, and keyboard users have to tab around the page behind it. | `<label for>`, focus the text area on open. | S | Med | Not built |
+| K6 | Roles | In single-company mode Arta can seal periods, but the Users table says Arta "nuk vulos periudha". | The roles in Settings should match what the screens allow. | Decide who seals in single-company mode (open question). | S | Low | Not built |
+
+Compared with others:
+
+| Product | How it locks periods |
+|---|---|
+| Xero | Two lock dates: one that stops everyone except advisers, and one that stops everyone, both set by advisers. Community posts report confusion about how the two interact (productideas.xero.com, third-party help pages; *no official Xero page was found in this research*). |
+| QuickBooks Online | A "closing date". Editing older transactions either only **warns** or asks for a password, and an "Exceptions to closing date" report lists edits made after closing (Intuit help). The warn-only option is the "warn but allow" pattern Kontix avoids. |
+| Odoo 18 | Several lock dates (sales, purchases, tax return, everything) and an irreversible **hard lock** date (Odoo documentation change on GitHub and the Cybrosys Odoo 18 book). |
+| SAP Business One | Each posting period has a status: Unlocked, Unlocked except sales, Closing period, Locked (SAP SDK reference for OFPR and partner docs). |
+
+Kontix's one-way seal with a required reason is closest to Odoo's hard lock and SAP's "Locked". The prototype should just make sure the right month is the one being sealed.
+
+## 16. Import and export: Import dhe eksport (firm, single-company)
+
+| # | Area | Problem | Why it matters | Proposal | Effort | Priority | Status |
+|---|---|---|---|---|---|---|---|
+| X1 | Keyboard | The drop zone isn't a control (no file input, no button inside), so it can't be used without a mouse. | | A "Zgjidhni skedarin" button inside the drop zone. | S | Med | Not built |
+| X2 | Mapping step | The page promises "Ju tregojmë rreshtat para se të ruhet çdo gjë", but there's no design for the preview and column-mapping step. | Clients' own Excel formats are the main reason for importing (`notes/project-idea.md`). | A wizard screen: detected columns → Kontix fields, the first 10 rows, rows with problems flagged. | L | Med | Not built |
+| X3 | Templates | No way to download a template. | Clients would fill a known format instead of their own. | "Shkarko shabllonin" next to each import type. | S | Low | Not built |
+| X4 | Naming | "Bilanci provues" in the export list (see G16). | | Rename. | S | Med | Not built |
+
+## 17. Audit trail: Historia e ndryshimeve (firm, single-company)
+
+| # | Area | Problem | Why it matters | Proposal | Effort | Priority | Status |
+|---|---|---|---|---|---|---|---|
+| H1 | Filters | No filter by user, object or date. | In an inspection, the question is "show me everything that happened to RK-0179". | Filter chips: user, object, date range. | M | Med | Not built |
+| H2 | Links | Objects (RK-2026-0179, Gusht 2026) aren't links. | | Link each object. | S | Low | Not built |
+| H3 | Live log | New actions (sealing a period, posting) don't appear. | The prototype should prove that "every action is logged". | Add new lines when the user seals a period (K4). | S | Med | Not built |
+
+Good, keep as is: the hash-chain status line in plain words, shortened hashes, and "Sistemi" as the actor for automatic imports.
+
+## 18. Settings: Cilësimet (firm, single-company)
+
+| # | Area | Problem | Why it matters | Proposal | Effort | Priority | Status |
+|---|---|---|---|---|---|---|---|
+| S1 | Single-company mode | The Users tab shows the accounting firm's people (genti@zyra-voca.com, Blerta) in single-company mode, where there is no firm. | Each mode should show only that user's world. | In single-company mode: Arta (accountant) and Besnik (owner), with Furra Dardania email addresses. | S | Med | Not built |
+| S2 | Tabs | Users and VAT rates show on the same page under the "Përdoruesit dhe rolet" tab. The tabs don't switch. | Prototype limitation. | — | S | Low | Not built |
+| S3 | Formats | "Gjuha dhe formatet" is where the thousands separator setting (space or dot) belongs. | See G3. | Add it when the tab exists. | S | Low | Not built |
+
+Good, keep as is: VAT rates as a table of configuration with a "valid from" date (invariant 6), and roles described as what they can and can't do.
+
+## 19. Owner summary: Përmbledhja (owner)
+
+| # | Area | Problem | Why it matters | Proposal | Effort | Priority | Status |
+|---|---|---|---|---|---|---|---|
+| O1 | **Cash missing** | The summary has income, expenses and profit, but not cash. | Tier 1 scope: "Owner dashboard: income, expenses, profit and cash for the month". "How much money do I have?" is the owner's first question. | A line "Paratë në bankë dhe arkë: 21 170,35 €" (ProCredit 18 420,35 + TEB 2 110,00 + Arka 640,00, the same figures as the accountant's pages). | S | High | Not built |
+| O2 | Plain language | The page starts with a table. An owner reads one sentence. | Research: "Charts belong on the business owner's dashboard", but a sentence comes first. | A first line: "Deri më 20 tetor keni fituar 4 820,00 €, 12,0% më shumë se në të njëjtën kohë në shtator." | S | Med | Not built |
+| O3 | Chart | October (only up to the 20th) is the **strongest-coloured bar** and is shorter than the full months, so it looks like a drop. The other bars are `--ink-3` at 40% opacity, about 1.7:1 in light and 1.9:1 in dark, below 3:1 for graphics. | The owner sees "profit fell" when it rose. | Full-colour bars for finished months. October as an outlined bar with the label "deri më 20". | S | Med | Not built |
+| O4 | Wording | "Çka duhet të paguani": "çka" is common in Kosovo but informal. The research asks for a formal tone. | | "Çfarë duhet të paguani", if the team agrees (open questions). | S | Low | Not built |
+| O5 | Data | "Kush ju detyrohet" misses SH-0412 (Market Fusha, 1 240,00 €, unpaid). | See P2. | Part of the sample data cleanup. | S | Low | Not built |
+
+Good, keep as is:
+
+- Comparing like with like ("Tetor, deri më 20" against "Shtator, deri më 20").
+- "Vetëm për shikim" in the header.
+- "Librat i mban Zyra Kontabël Voca": the owner knows whom to call.
+
+## 20. Send documents: Dërgo dokumente (owner)
+
+| # | Area | Problem | Why it matters | Proposal | Effort | Priority | Status |
+|---|---|---|---|---|---|---|---|
+| U1 | Phone camera | On a phone the owner wants to take a photo, but there is only a drop zone. | This is the one page owners will use on a phone. | A big "Bëj foto" button on phones (`<input type="file" accept="image/*" capture>`) and "Zgjidh skedarin" elsewhere. | S | Med | Not built |
+| U2 | Keyboard | Same as X1. | | | S | Med | Not built |
+
+## 21. Command palette (Ctrl+K, all modes)
+
+| # | Area | Problem | Why it matters | Proposal | Effort | Priority | Status |
+|---|---|---|---|---|---|---|---|
+| K-1 | English search | Only the Albanian labels are searched. | Research decision 7: "Ctrl K palette (searches Albanian and English)". Typing "journal" or "vat" finds nothing. | English keywords for every page. | S | Med | Not built |
+| K-2 | Clients | In firm mode only one client (Furra Dardania) is listed. | The palette is the fastest client switcher (see G14). | All clients, with NUI. | S | Med | Not built |
+| K-3 | Documents | The top bar promises "Kërko klient, faturë, konto…", but no invoice or entry number can be found. | | Add the visible invoice and entry numbers (SH-2026-0413, RK-2026-0187), and make the top bar and palette say the same thing. | S | Med | Not built |
+| K-4 | Accessibility | The input has no label (placeholder only), and the list has no `listbox` / `option` roles or `aria-activedescendant`. A screen reader doesn't announce the selected item. | | Add the ARIA combobox pattern. | S | Med | Not built |
+| K-5 | Learning shortcuts | Results don't show their shortcut (G J, G I…). | The palette is where people learn shortcuts. | Show the shortcut on the right. | S | Low | Not built |
+| K-6 | Commands | Only pages plus "Vulos periudhën". Theme and language can't be changed from the palette. | | Add "Ndrysho temën" and "Ndrysho gjuhën". | S | Low | Not built |
+
+Compared with others: Odoo opens a command palette with Ctrl+K, and typing a prefix (`/` menus, `@` users, `#` channels) narrows the search (Odoo 18 docs, keyboard shortcuts page). Prefixes would be a cheap later addition, e.g. `#` for documents. QuickBooks Online shows its shortcut list with Ctrl+Alt+? (Intuit help), which is the counterpart of Kontix's `?`.
+
+## 22. Shortcuts panel (`?`, all modes)
+
+| # | Area | Problem | Why it matters | Proposal | Effort | Priority | Status |
+|---|---|---|---|---|---|---|---|
+| SC1 | Closing | No close button. Only Esc or clicking outside closes it. | Not obvious for mouse and touch users. | A "Mbyll" button and "Esc" listed as a shortcut. | S | Med | Not built |
+| SC2 | Phone | Two columns at 375 px. | | One column on phones. | S | Low | Not built |
+
+## 23. Prototype mode bar (all modes)
+
+| # | Area | Problem | Why it matters | Proposal | Effort | Priority | Status |
+|---|---|---|---|---|---|---|---|
+| M1 | Phone | About 520 px wide and fixed, so it's cut off on a phone (see G2). | Reviewers can't switch to owner mode on a phone. | Let it wrap at ≤ 820 px. | S | High | Not built |
+| M2 | Covers content | It sits over the bottom-left of every page (tables, the entry footer). | | The page already has 80 px of bottom padding. Keep it, and make sure the bar stays inside that space. | S | Low | Not built |
