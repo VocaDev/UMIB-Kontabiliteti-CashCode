@@ -214,6 +214,10 @@ input.filter::placeholder{color:var(--ink-3)}
 tr.empty td{color:var(--ink-3);white-space:normal}
 .dlg li kbd{margin-left:8px}
 .rec .row.empty{display:block;padding:16px 14px;color:var(--ink-2)}
+.dropb{margin-top:12px;display:flex;gap:8px;justify-content:center;flex-wrap:wrap}
+.btn.phone{display:none}
+.st.busy::before{animation:pulse 1.2s ease-in-out infinite}
+@keyframes pulse{50%{opacity:.25}}
 .say{font-size:15px;margin:0 0 14px;max-width:720px}
 .cash{display:flex;align-items:flex-end;justify-content:space-between;gap:8px 24px;flex-wrap:wrap;border:1px solid var(--rule);border-radius:6px;padding:12px 14px;margin-bottom:20px}
 .cash .big{font-size:20px;font-weight:600}
@@ -302,7 +306,8 @@ kbd{font-family:var(--sans);font-size:12px;color:var(--ink-2)}
  .lt .right{margin-left:0;width:100%}.filter{min-width:0;flex:1}.meter{flex-wrap:wrap}
  .proto{left:8px;right:8px;flex-wrap:wrap;justify-content:center}.proto span{width:100%;text-align:center}
 }
-@media (prefers-reduced-motion:reduce){*{transition:none!important}}
+@media (max-width:820px){.btn.phone{display:inline-block}}
+@media (prefers-reduced-motion:reduce){*{transition:none!important;animation:none!important}}
 </style>
 </head>
 <body>
@@ -412,6 +417,8 @@ const EN={
  'Filtro sipas emrit ose NUI':'Filter by name or NUI','Kërko numër, përshkrim ose dokument':'Search number, description or document','Kërko numër ose blerës':'Search number or buyer','Kërko kod ose emër konte':'Search account code or name','Kërko në listë':'Search the list','Asnjë rresht nuk përputhet me "{q}".':'No rows match "{q}".',
  'Partner':'Partner','Ndrysho temën':'Change theme','Kalo në temën e errët':'Switch to the dark theme','Kalo në temën e çelët':'Switch to the light theme',
  'Furra Dardania SH.P.K. · shumat në euro':'Furra Dardania SH.P.K. · amounts in euro','Shumat në euro':'Amounts in euro',
+ 'Regjistrimet e fundit':'Recent entries','Po lexohen furnitori, data dhe shumat':'Reading the supplier, date and amounts','Filtro sipas përdoruesit, veprimit ose objektit':'Filter by user, action or object',
+ 'Zgjidhni skedarin':'Choose a file','Bëj foto':'Take a photo','{n} skedarë u zgjodhën. Në këtë prototip nuk ngarkohen.':'{n} files chosen. This prototype does not upload them.',
  '{a} nga 58 të pajtuara':'{a} of 58 reconciled','Enter pranon sugjerimin, J dhe K lëvizin':'Enter accepts the suggestion, J and K move','Nuk ka më sugjerime. Mbeten {n} rreshta pa dokument në libra.':'No more suggestions. {n} lines have no document in the books yet.','Kthehu te banka':'Back to the bank'
 };
 // a money column header "Shuma (€)" is translated through its label: "Amount (€)"
@@ -455,6 +462,8 @@ ${tbl([['<input type="checkbox" id="all" aria-label="Zgjidh të gjithë">','cb']
 V.docs=()=>{const one=mode==='single',drop=(a)=>one?a.filter((x,i)=>i!==1):a;return ph('Dokumente të reja',one?'Faturat dhe fletëpagesat e dërguara nga pronari dhe stafi. Asgjë nuk postohet pa miratimin tuaj.':'Faturat dhe fletëpagesat e dërguara nga klientët. Asgjë nuk postohet pa miratimin tuaj.',`<button class="btn pri">${tx('Ngarko dokumente')}</button>`)+
 tabs([['Duke u lexuar',2],['Për shqyrtim',one?2:7],['Gati për postim',3],['Postuar sot',9]],1)+
 tbl(drop(['Dokumenti','Klienti','Lloji','Partneri',['Shuma (€)','r'],'Shënimi','Statusi','']),[
+// a document still being read: no type, partner or amount yet, and no action until it is ready
+['<div class="two"><div class="nm">FAT-2291.pdf</div><div class="sub2">Email, 09:30</div></div>','Furra Dardania','<span class="mut">…</span>','<span class="mut">…</span>','',`<span class="mut">${tx('Po lexohen furnitori, data dhe shumat')}</span>`,`<span class="st mut busy" aria-busy="true">${tx('Duke u lexuar')}</span>`,''],
 ['<div class="two"><div class="nm">IMG_2041.jpg</div><div class="sub2">Dërguar nga pronari, 09:12</div></div>','Furra Dardania','Faturë blerjeje','Mulliri Drini SH.P.K.','<span class="n">1 840,00</span>','<span class="warn">NUI e furnitorit mungon</span>',st('Për shqyrtim','warn'),'<button class="linkbtn">Shqyrto</button>'],
 ['<div class="two"><div class="nm">QIRA-10.pdf</div><div class="sub2">Email, 08:40</div></div>','Furra Dardania','Faturë blerjeje','Pronat Gashi SH.P.K.','<span class="n">590,00</span>','Përputhet me qiranë e shtatorit',st('Për shqyrtim','warn'),'<button class="linkbtn" data-go="je">Shqyrto</button>'],
 ['<div class="two"><div class="nm">shitjet-tetor.xlsx</div><div class="sub2">43 rreshta</div></div>','Market Fusha','Fatura shitjeje','Të ndryshëm','<span class="n">12 405,60</span>','<span class="warn">2 rreshta pa NUI të blerësit</span>',st('Për shqyrtim','warn'),'<button class="linkbtn">Shqyrto</button>'],
@@ -469,7 +478,7 @@ ${STATE.sepFiled?`<li><div class="two"><div class="nm mut">Dorëzo TVSH-në dhe 
 <li><div class="two"><div class="nm">Përgatit pagat e tetorit</div><div class="sub2">12 punonjës. Tatimi dhe kontributet deri më 15.11.</div></div><div class="mut">15.11</div><button class="linkbtn r">Hap pagat</button></li>
 <li><div class="two"><div class="nm mut">Vulos periudhën e tetorit</div><div class="sub2">Pasi të pajtohet banka dhe të dorëzohet TVSH-ja.</div></div><div class="mut">31.10</div><span class="mut r">Jo ende</span></li></ul></div></div>
 <div><div class="h2">Gjendja sot</div><div class="box"><dl class="kv"><dt>Banka, ProCredit</dt><dd class="n">18 420,35 €</dd><dt>Banka, TEB</dt><dd class="n">2 110,00 €</dd><dt>Arka</dt><dd class="n">640,00 €</dd><dt>Klientët ju detyrohen</dt><dd class="n">7 215,80 €</dd><dt>U detyroheni furnitorëve</dt><dd class="n">5 090,10 €</dd></dl></div>
-<div class="h2">Regjistrimet e fundit</div><div class="box"><dl class="kv"><dt>RK-0187, qiraja</dt><dd class="mut">Draft</dd><dt>SH-0412, Market Fusha</dt><dd>Postuar</dd><dt>BL-0098, Mulliri Drini</dt><dd>Postuar</dd></dl></div></div></div>`;
+<div class="h2">${tx('Regjistrimet e fundit')}</div><div class="box"><dl class="kv"><dt><a href="#" class="linkbtn" data-go="je">RK-2026-0187</a>, qiraja</dt><dd>${STATE.je.posted?st('Postuar','ok'):st('Draft','warn')}</dd><dt>SH-2026-0412, Market Fusha</dt><dd>${st('Postuar','ok')}</dd><dt>BL-2026-0098, Mulliri Drini</dt><dd>${st('Postuar','ok')}</dd></dl></div></div></div>`;
 
 V.journal=()=>ph('Regjistrimet','Ditari i të gjitha regjistrimeve kontabël','<button class="btn">Eksporto</button><button class="btn pri" data-go="je">Regjistrim i ri</button>')+
 tabs([['Të gjitha',412],['Draft',3],['Postuar',405],['Stornuar',4]],0,qbox('Kërko numër, përshkrim ose dokument')+`<span class="sel-in">tetor 2026</span>`)+
@@ -631,7 +640,8 @@ S?['Shtator 2026',seal('E vulosur'),S.by,S.at,esc(S.why),'']:['Shtator 2026',F?s
 ['Qershor 2026',seal('E vulosur'),'Arta K.','18.07.2026','TVSH dhe librat u dorëzuan në EDI','']])};
 
 V.io=()=>ph('Import dhe eksport','','')+`<div class="cols half"><div>
-<div class="h2">Importo</div><div class="drop"><b>Tërhiqni një skedar këtu</b>Excel, CSV, PDF ose foto. Ju tregojmë rreshtat para se të ruhet çdo gjë.</div>
+<div class="h2">Importo</div><div class="drop"><b>Tërhiqni një skedar këtu</b>Excel, CSV, PDF ose foto. Ju tregojmë rreshtat para se të ruhet çdo gjë.
+<div class="dropb"><button class="btn sm" data-pick="fIo">${tx('Zgjidhni skedarin')}</button><input type="file" id="fIo" hidden multiple></div></div>
 <div class="tw sec">${''}<div class="list"><ul><li><span>Ekstrakt bankar (ProCredit, TEB, BKT, Raiffeisen)</span><button class="linkbtn">Zgjidh skedarin</button></li><li><span>Fatura shitjeje nga Excel</span><button class="linkbtn">Zgjidh skedarin</button></li><li><span>Partnerët</span><button class="linkbtn">Zgjidh skedarin</button></li><li><span>Plani kontabël</span><button class="linkbtn">Zgjidh skedarin</button></li></ul></div></div></div>
 <div><div class="h2">Eksporto</div><div class="tw"><div class="list"><ul><li><span>Librat e TVSH-së për EDI</span><span><button class="linkbtn">Excel</button></span></li><li><span>Bilanci vërtetues</span><span><button class="linkbtn">Excel</button>&nbsp;&nbsp;<button class="linkbtn">PDF</button></span></li><li><span>Pasqyrat financiare</span><button class="linkbtn">PDF</button></li><li><span>Të gjitha regjistrimet e vitit</span><button class="linkbtn">CSV</button></li></ul></div></div></div></div>
 <div class="h2 sec">Importet e fundit</div>`+tbl(['Skedari','Lloji','Data',['Rreshta','r'],'Rezultati'],[
@@ -640,7 +650,8 @@ V.io=()=>ph('Import dhe eksport','','')+`<div class="cols half"><div>
 ['partneret.xlsx','Partnerët','02.09.2026 10:30','<span class="n">38</span>','38 të shtuar']]);
 
 V.audit=()=>ph('Historia e ndryshimeve','Çdo veprim ruhet dhe nuk mund të fshihet.','<button class="btn">Eksporto</button>')+`
-<div class="note" style="border-left-color:var(--ink-3)"><span><b>Zinxhiri i regjistrimeve është i plotë.</b> 1 284 regjistrime të postuara, asnjë ndryshim i paautorizuar. Kontrolli i fundit: sot, 06:00.</span></div>`+
+<div class="note" style="border-left-color:var(--ink-3)"><span><b>Zinxhiri i regjistrimeve është i plotë.</b> 1 284 regjistrime të postuara, asnjë ndryshim i paautorizuar. Kontrolli i fundit: sot, 06:00.</span></div>
+<div class="lt"><div class="right" style="margin-left:0">${qbox('Filtro sipas përdoruesit, veprimit ose objektit')}</div></div>`+
 tbl(['Koha','Përdoruesi','Veprimi','Objekti','Gjurma'],[
 ...LOG.map(l=>[l[0],l[1],l[2],l[3],`<span class="hash">${l[4]}</span>`]),
 ['20.10.2026 12:04','Genti V.','Ruajti draftin','RK-2026-0187','<span class="hash">–</span>'],
@@ -670,7 +681,8 @@ tbl(['',['Tetor, deri më 20 (€)','r'],['Shtator, deri më 20 (€)','r'],['Nd
 <svg viewBox="0 0 600 150" role="img" aria-label="${tx('Fitimi nga maji deri në tetor. Tetori është vetëm deri më 20, prandaj shtylla e tij është e paplotë.')}"><line x1="0" y1="125" x2="600" y2="125" stroke="var(--rule-2)"/><g fill="var(--ink-3)"><rect x="30" y="60" width="44" height="65"/><rect x="130" y="52" width="44" height="73"/><rect x="230" y="44" width="44" height="81"/><rect x="330" y="58" width="44" height="67"/><rect x="430" y="40" width="44" height="85"/></g><rect x="530.75" y="62.75" width="42.5" height="61.5" fill="none" stroke="var(--ink)" stroke-width="1.5" stroke-dasharray="4 3"/><text x="552" y="54" font-family="IBM Plex Sans" font-size="11" fill="var(--ink-2)" text-anchor="middle">${tx('deri më 20')}</text><g font-family="IBM Plex Sans" font-size="11" fill="var(--ink-3)" text-anchor="middle"><text x="52" y="142">maj</text><text x="152" y="142">qershor</text><text x="252" y="142">korrik</text><text x="352" y="142">gusht</text><text x="452" y="142">shtator</text><text x="552" y="142" fill="var(--ink)">tetor</text></g></svg></div>
 <div class="cols half"><div><div class="h2">Kush ju detyrohet</div>${tbl(['Klienti','',['Shuma (€)','r']],[['Market Fusha','<span class="bad">42 ditë vonesë</span>','<span class="n">2 480,00</span>'],['Hotel Bjeshka','<span class="bad">18 ditë vonesë</span>','<span class="n">1 960,50</span>'],['Kafe Ura','<span class="mut">skadon 28.10</span>','<span class="n">1 275,30</span>'],['Shkolla Fillore Dardania','<span class="mut">skadon 05.11</span>','<span class="n">1 500,00</span>']])}</div>
 <div><div class="h2">Çka duhet të paguani</div>${tbl(['Detyrimi','Afati',['Shuma (€)','r']],[['TVSH e shtatorit','<span class="bad">sot</span>','<span class="n">2 316,40</span>'],['Mulliri Drini, mielli','<span class="mut">25.10</span>','<span class="n">1 840,00</span>'],['Pagat e tetorit','<span class="mut">31.10</span>','<span class="n">6 120,00</span>'],['Tatimi në paga dhe kontributet','<span class="mut">15.11</span>','<span class="n">1 105,60</span>']])}</div></div>`;
-V.upload=()=>ph('Dërgo dokumente','Fotografoni ose ngarkoni faturat. Kontabilisti juaj i sheh menjëherë.','')+`<div class="drop" style="padding:48px"><b>Tërhiqni faturat këtu ose zgjidhni nga kompjuteri</b>PDF, foto ose Excel</div>`+
+V.upload=()=>ph('Dërgo dokumente','Fotografoni ose ngarkoni faturat. Kontabilisti juaj i sheh menjëherë.','')+`<div class="drop" style="padding:48px"><b>Tërhiqni faturat këtu ose zgjidhni nga kompjuteri</b>PDF, foto ose Excel
+<div class="dropb"><button class="btn pri phone" data-pick="fCam">${tx('Bëj foto')}</button><input type="file" id="fCam" accept="image/*" capture="environment" hidden><button class="btn" data-pick="fUp">${tx('Zgjidhni skedarin')}</button><input type="file" id="fUp" hidden multiple accept=".pdf,.xlsx,.xls,.csv,image/*"></div></div>`+
 '<div class="h2 sec">Dërguar së fundi</div>'+tbl(['Dokumenti','Dërguar','Statusi'],[['IMG_2041.jpg','sot, 09:12',st('Te kontabilisti','warn')],['KEDS-shtator.pdf','dje',st('U regjistrua','ok')],['MD-7731.pdf','18.10.2026',st('U regjistrua','ok')]]);
 
 /* ======================= NAV / MODES ======================= */
@@ -695,8 +707,11 @@ $$('[data-mode]').forEach(b=>b.onclick=()=>setMode(b.dataset.mode));
 document.addEventListener('click',e=>{const t=e.target.closest('[data-go]');if(t){e.preventDefault();if(V[t.dataset.go])go(t.dataset.go);return}
   const ts=e.target.closest('[data-toast]');if(ts)toast(tx(ts.dataset.toast));
   const ex=e.target.closest('[data-explain]');if(ex){const r=$('#'+ex.dataset.explain);r.hidden=!r.hidden;ex.setAttribute('aria-expanded',!r.hidden)}
+  const pk=e.target.closest('[data-pick]');if(pk)$('#'+pk.dataset.pick).click(); // a real, focusable button for the hidden file input
   if(e.target.closest('[data-close]'))closeAll();
   const sb=e.target.closest('.stab button,.lt .tab');if(sb&&!sb.dataset.f){[...sb.parentElement.children].filter(x=>x.tagName==='BUTTON').forEach(x=>x.setAttribute('aria-pressed',x===sb))}});
+
+document.addEventListener('change',e=>{if(e.target.type==='file'&&e.target.files.length){toast(tx('{n} skedarë u zgjodhën. Në këtë prototip nuk ngarkohen.').replace('{n}',e.target.files.length));e.target.value=''}});
 
 /* ======================= BEHAVIOUR ======================= */
 // 1 234,56: no-break space for thousands (the sq locale standard), decimal comma, always 2 decimals, U+2212 minus

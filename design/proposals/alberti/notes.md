@@ -88,7 +88,7 @@ Compared with others: Xero HQ is Xero's practice home with a client list for adv
 |---|---|---|---|---|---|---|---|
 | D1 | Single-company mode | In single-company mode the page still lists documents from Market Fusha, Kafe Ura and Auto Servis Ibri, with a "Klienti" column. | A company's own accountant must never see other companies' documents. That's the multi-tenant rule (`company_id` + RLS) shown in the UI. | In single-company mode show only Furra Dardania's documents and hide the "Klienti" column. | S | High | Built |
 | D2 | Tabs | The status tabs (Duke u lexuar, Për shqyrtim, …) don't filter. | Prototype limitation. | Filter by status when built. | S | Low | Not built |
-| D3 | Loading state | "Duke u lexuar 2" exists as a tab but there is no design for a document being read. | Documents read by the import agent take time, and the user needs to see progress. | A row with the file name, "Duke u lexuar…", and no actions until it's ready. | S | Med | Not built |
+| D3 | Loading state | "Duke u lexuar 2" exists as a tab but there is no design for a document being read. | Documents read by the import agent take time, and the user needs to see progress. | A row with the file name, "Duke u lexuar…", and no actions until it's ready. | S | Med | Built |
 | D4 | Actions | Only one "Shqyrto" button goes somewhere (QIRA-10.pdf → entry). | Prototype limitation. | — | — | Low | Not built |
 
 Good, keep as is: "Asgjë nuk postohet pa miratimin tuaj" is said right in the lede, and the notes column says *why* a document needs attention ("NUI e furnitorit mungon").
@@ -97,7 +97,7 @@ Good, keep as is: "Asgjë nuk postohet pa miratimin tuaj" is said right in the l
 
 | # | Area | Problem | Why it matters | Proposal | Effort | Priority | Status |
 |---|---|---|---|---|---|---|---|
-| C1 | Recent entries | "Regjistrimet e fundit" are plain text. The draft can't be opened and the statuses have no badge. | The most likely next click (continue the draft) needs a trip through the menu. | Entry numbers as links (RK-0187 opens the draft) and statuses as the same badges used in lists. | S | Med | Not built |
+| C1 | Recent entries | "Regjistrimet e fundit" are plain text. The draft can't be opened and the statuses have no badge. | The most likely next click (continue the draft) needs a trip through the menu. | Entry numbers as links (RK-0187 opens the draft) and statuses as the same badges used in lists. | S | Med | Built |
 | C2 | Payroll | "Hap pagat" does nothing, and payroll is tier 3 in `notes/project-idea.md`. | A task with a dead button. | Keep the task (the deadline is real), but say where it's done today ("Pagat përgatiten jashtë Kontix-it për tani"). | S | Low | Not built |
 | C3 | Phone | The three-column task grid collapses to ~3 px for the text at 375 px (see G2). | | Stack the deadline and button under the text. | S | High | Built |
 
@@ -263,7 +263,7 @@ Kontix's one-way seal with a required reason is closest to Odoo's hard lock and 
 
 | # | Area | Problem | Why it matters | Proposal | Effort | Priority | Status |
 |---|---|---|---|---|---|---|---|
-| X1 | Keyboard | The drop zone isn't a control (no file input, no button inside), so it can't be used without a mouse. | | A "Zgjidhni skedarin" button inside the drop zone. | S | Med | Not built |
+| X1 | Keyboard | The drop zone isn't a control (no file input, no button inside), so it can't be used without a mouse. | | A "Zgjidhni skedarin" button inside the drop zone. | S | Med | Built |
 | X2 | Mapping step | The page promises "Ju tregojmë rreshtat para se të ruhet çdo gjë", but there's no design for the preview and column-mapping step. | Clients' own Excel formats are the main reason for importing (`notes/project-idea.md`). | A wizard screen: detected columns → Kontix fields, the first 10 rows, rows with problems flagged. | L | Med | Not built |
 | X3 | Templates | No way to download a template. | Clients would fill a known format instead of their own. | "Shkarko shabllonin" next to each import type. | S | Low | Not built |
 | X4 | Naming | "Bilanci provues" in the export list (see G16). | | Rename. | S | Med | Built |
@@ -272,7 +272,7 @@ Kontix's one-way seal with a required reason is closest to Odoo's hard lock and 
 
 | # | Area | Problem | Why it matters | Proposal | Effort | Priority | Status |
 |---|---|---|---|---|---|---|---|
-| H1 | Filters | No filter by user, object or date. | In an inspection, the question is "show me everything that happened to RK-0179". | Filter chips: user, object, date range. | M | Med | Not built |
+| H1 | Filters | No filter by user, object or date. | In an inspection, the question is "show me everything that happened to RK-0179". | Filter chips: user, object, date range. | M | Med | Built (text filter; chips not built) |
 | H2 | Links | Objects (RK-2026-0179, Gusht 2026) aren't links. | | Link each object. | S | Low | Not built |
 | H3 | Live log | New actions (sealing a period, posting) don't appear. | The prototype should prove that "every action is logged". | Add new lines when the user seals a period (K4). | S | Med | Built |
 
@@ -308,8 +308,8 @@ Good, keep as is:
 
 | # | Area | Problem | Why it matters | Proposal | Effort | Priority | Status |
 |---|---|---|---|---|---|---|---|
-| U1 | Phone camera | On a phone the owner wants to take a photo, but there is only a drop zone. | This is the one page owners will use on a phone. | A big "Bëj foto" button on phones (`<input type="file" accept="image/*" capture>`) and "Zgjidh skedarin" elsewhere. | S | Med | Not built |
-| U2 | Keyboard | Same as X1. | | | S | Med | Not built |
+| U1 | Phone camera | On a phone the owner wants to take a photo, but there is only a drop zone. | This is the one page owners will use on a phone. | A big "Bëj foto" button on phones (`<input type="file" accept="image/*" capture>`) and "Zgjidh skedarin" elsewhere. | S | Med | Built |
+| U2 | Keyboard | Same as X1. | | | S | Med | Built |
 
 ## 21. Command palette (Ctrl+K, all modes)
 
