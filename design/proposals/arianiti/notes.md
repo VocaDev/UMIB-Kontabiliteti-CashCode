@@ -98,12 +98,27 @@ Genti's proposal (#28) already covers a lot: one source of truth for the numbers
 | 4 | Periudhat | October can be sealed while September is open | Fixed |
 | 5 | TVSH | "Mark as filed" is primary while a blocking warning shows | Fixed (wizard) |
 | 6 | Klientët | "Hap klientin" always opens Furra Dardania | Fixed |
-| 7 | Klientët | The drawer balances are Furra's for every client | **Not fixed** (data only; Genti's single data set solves it) |
+| 7 | Klientët | The drawer balances are Furra's for every client | Fixed (one record per client, see below) |
 | 8 | Sidebar | "Klienti i hapur: Furra Dardania" is hard-coded | Fixed |
-| 9 | Klientët | Pension contributions shown due on the 10th; they are due with payroll tax on the 15th | Not fixed (Genti fixed it) |
+| 9 | Klientët | Pension contributions shown due on the 10th; they are due with payroll tax on the 15th | Fixed |
 | 10 | Everywhere | No undo, although the research says "undo by default" | Fixed for reconciliation |
 | 11 | Everywhere | Density option from the research is missing | Fixed |
-| 12 | Raportet | The trial balance rows don't add up to the totals | Not fixed (Genti fixed it) |
+| 12 | Raportet | The trial balance rows don't add up to the totals | Fixed |
+| 13 | Kartela e llogarisë | Account 2610 ends at 13 019,30 €, while the trial balance and the bank page say 18 420,35 € | Fixed |
+| 14 | Owner → Faturat | The owner's invoice view still shows "+ Shto artikull (Enter)" | Fixed |
+| 15 | Faturat, Regjistrimi | The tab title says "Faturë e re" / "Regjistrim i ri" while you look at an existing draft | Fixed (the tab shows the document number) |
+| 16 | Klientët | Clicking "14 rreshta" or "Përgatit" in the side panel opened the page for the previously open client | Fixed |
+
+### Second pass (21 Oct): making the numbers agree
+
+I tested every page in all three modes with a script (46 page renders, no JavaScript errors) and then checked the numbers by hand, the way an accountant would on day one.
+
+- **Side panel per client (#7).** Each client now has one record: bank and balance, September VAT, whether September is sealed, the October close checklist, and the open questions. The table's "Mbyllja e tetorit" column is computed from the same checklist, so the table and the panel can't disagree. The checklist items are now named precisely ("Pagat e shtatorit, 15.10", "TVSH e shtatorit, 20.10", "Vulosja e tetorit"), because "Pagat" alone could mean October payroll, which isn't due yet. A client with no open questions says "Asnjë pyetje e hapur." Kafe Ura moved from "3 nga 5" to "2 nga 5", because its VAT is only a draft.
+- **Deadline strip (#9).** One box for "15 tetor: Tatimi në paga dhe kontributet", and the freed slot shows the next deadline, "15 nëntor: Paga dhe kontributet e tetorit, pas 26 ditësh".
+- **Trial balance (#12).** Opening balances summed to 15 514,00 € instead of 0, and credits were 2 585,15 € more than debits. I added the two accounts that were missing: **4200 Pagat për pagesë** (September gross 6 515,15 € paid on 15.10, October gross 3 930,00 € accrued) and **3400 Fitimi i mbajtur** (−8 998,85 €, same account code as in Genti's chart). Now opening = 0,00, Debit = Credit = 53 037,75 €, closing = 0,00.
+- **Ledger 2610 (#13).** I added the missing October lines (daily POS 1–13.10, Elkos on 14.10, payroll tax and contributions on 15.10). The running balance now matches the bank page line by line (for example 15 491,45 after payroll), and "Shpjego këtë shumë" explains 16 210,40 + 11 902,60 − 9 692,65 = 18 420,35.
+
+**Lesson for the real system:** every one of these came from numbers typed by hand into separate screens. In the product, every figure must be computed from posted entries, and we should have an automatic check (opening balances sum to 0, Debit = Credit, ledger closing = trial balance closing) that runs on every period close.
 
 ## Ideas I could not build (yet)
 
