@@ -232,6 +232,7 @@ input[type=checkbox]{width:14px;height:14px;accent-color:#111214}
 .stab{display:flex;gap:2px;border-bottom:1px solid var(--rule);margin-bottom:16px}
 .stab button{height:36px;padding:0 12px;color:var(--ink-2);border-bottom:2px solid transparent;margin-bottom:-1px}
 .stab button[aria-pressed="true"]{color:var(--ink);font-weight:500;border-bottom-color:var(--ink)}
+td.explain{white-space:normal;height:auto;padding:10px 12px;color:var(--ink-2);background:var(--head)}
 .hash{color:var(--ink-3);font-variant-numeric:tabular-nums;letter-spacing:.02em}
 .ov{position:fixed;inset:0;background:rgba(0,0,0,.28);display:none;justify-content:center;align-items:flex-start;padding-top:14vh;z-index:20}
 .ov.on{display:flex}
@@ -342,7 +343,10 @@ const EN={
  'Hiqe fiksimin e menysë (Ctrl \\)':'Unpin the menu (Ctrl \\)','Fikso menynë (Ctrl \\)':'Pin the menu (Ctrl \\)','E errët':'Dark','E çelët':'Light','Ndrysho gjuhën':'Change language',
  'Në këtë prototip përkthehen menyja, titujt, kolonat, statuset dhe dialogët. Të dhënat mbeten në shqip.':'This prototype translates the menu, titles, columns, statuses and dialogs. The data stays in Albanian.',
  '1 klient i zgjedhur':'1 client selected','{n} klientë të zgjedhur':'{n} clients selected','Ruajtur':'Saved','Diferenca duhet të jetë 0,00 para postimit.':'The difference must be 0,00 before posting.','U pajtua. Mbeten {n} rreshta.':'Reconciled. {n} lines left.',
- 'Fatura SH-2026-0413 u postua. U krijua regjistrimi kontabël.':'Invoice SH-2026-0413 was posted. The journal entry was created.'
+ 'Fatura SH-2026-0413 u postua. U krijua regjistrimi kontabël.':'Invoice SH-2026-0413 was posted. The journal entry was created.',
+ // sample data fixes
+ 'Shpjego këtë shumë':'Explain this amount','Saldo më 20 tetor = 16 210,40 € në fillim + 11 902,60 € hyrje − 9 692,65 € dalje = 18 420,35 €. E njëjta shumë është në bilancin vërtetues dhe në ekstraktin e ProCredit.':'Balance on 20 October = 16 210,40 € at the start + 11 902,60 € in − 9 692,65 € out = 18 420,35 €. The same amount is in the trial balance and on the ProCredit statement.',
+ '125 konto të tjera':'125 other accounts','Në balancë':'Balanced','Tatimi në paga dhe kontributet e shtatorit':'Payroll tax and pension, September','Tatimi në paga dhe kontributet e tetorit':'Payroll tax and pension, October','Stornim':'Reversal'
 };
 const tx=s=>lang==='en'&&EN[s]||s;
 function applyLang(){root.lang=lang;$('#lang').textContent=lang.toUpperCase();$('#theme').textContent=tx(root.dataset.theme==='dark'?'E çelët':'E errët');
@@ -351,10 +355,10 @@ function applyLang(){root.lang=lang;$('#lang').textContent=lang.toUpperCase();$(
 /* ======================= VIEWS ======================= */
 const V={};
 V.firm=()=>ph('Klientët','E martë, 20 tetor 2026','<button class="btn">Importo dokumente</button><button class="btn pri">Klient i ri</button>')+`
-<div class="dl"><div><div class="d">10 tetor</div><div class="w">Kontributet pensionale</div><div class="s">18 nga 18 të dorëzuara</div></div>
-<div><div class="d">15 tetor</div><div class="w">Tatimi në paga</div><div class="s">18 nga 18 të dorëzuara</div></div>
+<div class="dl"><div><div class="d">15 tetor</div><div class="w">${tx('Tatimi në paga dhe kontributet e shtatorit')}</div><div class="s">18 nga 18 të dorëzuara</div></div>
 <div class="now"><div class="d">Sot, 20 tetor</div><div class="w">TVSH dhe librat e shtatorit</div><div class="s">3 klientë pa dorëzuar</div></div>
-<div><div class="d">31 tetor</div><div class="w">Mbyllja e tetorit</div><div class="s">0 nga 18 të mbyllura</div></div></div>
+<div><div class="d">31 tetor</div><div class="w">Mbyllja e tetorit</div><div class="s">0 nga 18 të mbyllura</div></div>
+<div><div class="d">15 nëntor</div><div class="w">${tx('Tatimi në paga dhe kontributet e tetorit')}</div><div class="s">0 nga 18 të dorëzuara</div></div></div>
 <div class="lt" id="ctabs"><button class="tab" aria-pressed="true" data-f="all">${tx('Të gjithë')}<span class="c">18</span></button><button class="tab" aria-pressed="false" data-f="due">${tx('Me afat sot')}<span class="c">3</span></button><button class="tab" aria-pressed="false" data-f="rec">${tx('Pa pajtuar')}<span class="c">5</span></button><button class="tab" aria-pressed="false" data-f="me">${tx('Të mitë')}<span class="c">7</span></button><div class="right"><span class="filter">Filtro sipas emrit ose NUI</span><button class="btn sm">Pamjet e ruajtura ▾</button></div></div>
 <div class="wrap" id="wrap"><div>
 <div class="bulk" id="bulk"><b id="bulkN"></b><button class="linkbtn">Përgatit TVSH-në</button><button class="linkbtn">Cakto përgjegjësin</button><button class="linkbtn">Eksporto librat</button><span class="esc">Esc për të anuluar</span></div>
@@ -398,8 +402,8 @@ tbl(['Nr.','Data','Përshkrimi','Dokumenti',['Shuma','r'],'Statusi','Krijuar nga
 ['BL-2026-0098','18.10.2026','Mielli, 40 thasë','MD-7731.pdf','<span class="n">1 840,00 €</span>',st('Postuar','ok'),'Arta K.'],
 ['BK-2026-0311','17.10.2026','Pagesë nga Hotel Bjeshka','Ekstrakt ProCredit','<span class="n">980,00 €</span>',st('Postuar','ok'),'Pajtimi bankar'],
 ['RK-2026-0182','15.10.2026','Pagat e shtatorit','Lista e pagave','<span class="n">6 120,00 €</span>',st('Postuar','ok'),'Genti V.'],
-['RK-2026-0179','12.10.2026','<span class="mut">Shuma e gabuar, u stornua me RK-0180</span>','KEDS-09.pdf','<span class="n mut" style="text-decoration:line-through">221,48 €</span>',st('Stornuar'),'Genti V.'],
-['RK-2026-0180','12.10.2026','Stornim i RK-0179','','<span class="n">−221,48 €</span>',st('Postuar','ok'),'Genti V.']]);
+['RK-2026-0180','12.10.2026','<div class="two"><div>Stornim i RK-2026-0179</div><div class="sub2">Shuma e gabuar në KEDS-09.pdf</div></div>','','<span class="n">221,48 €</span>',st('Postuar','ok')+` <span class="tag">${tx('Stornim')}</span>`,'Genti V.'],
+['RK-2026-0179','12.10.2026','<div class="two"><div>Rryma e shtatorit, KEDS</div><div class="sub2">Stornuar me RK-2026-0180</div></div>','KEDS-09.pdf','<span class="n">221,48 €</span>',st('Stornuar'),'Genti V.']]);
 
 V.je=()=>ph('RK-2026-0187','Draft, regjistrim kontabël','<span class="saved" id="saved">Ruajtur 12:04</span>',`<a href="#" data-go="journal">Regjistrimet</a> / RK-2026-0187`)+`
 <div class="fields"><div class="f"><label>Data</label><div class="i n">20.10.2026</div></div><div class="f"><label>Periudha</label><div class="i ro">tetor 2026, e hapur</div></div><div class="f"><label>Dokumenti</label><div class="i">QIRA-10.pdf</div></div><div class="f"><label>Përshkrimi</label><div class="i">Qiraja e lokalit për tetor</div></div></div>
@@ -441,7 +445,7 @@ V.partners=()=>ph('Partnerët','Klientët dhe furnitorët, me NUI','<button clas
 stabs(['Klientët','Furnitorët'])+tabs([['Të gjithë',38],['Me borxh',9],['Me vonesë',2],['Pa NUI',1]])+
 tbl(['Emri','NUI','Qyteti',['Faturat e hapura','r'],['Saldo','r'],'Vonesa'],[
 ['<span class="nm">Market Fusha</span>','811558907','Mitrovicë','<span class="n">3</span>','<span class="n">4 995,85 €</span>','<span class="bad">42 ditë</span>'],
-['<span class="nm">Hotel Bjeshka SH.P.K.</span>','811902245','Rugovë','<span class="n">2</span>','<span class="n">2 878,50 €</span>','<span class="bad">18 ditë</span>'],
+['<span class="nm">Hotel Bjeshka SH.P.K.</span>','811902245','Rugovë','<span class="n">1</span>','<span class="n">1 960,50 €</span>','<span class="bad">18 ditë</span>'],
 ['<span class="nm">Kafe Ura</span>','812015339','Mitrovicë','<span class="n">1</span>','<span class="n">1 275,30 €</span>','<span class="mut">–</span>'],
 ['<span class="nm">Shkolla Fillore Dardania</span>','<span class="mut">Institucion publik</span>','Mitrovicë','<span class="n">1</span>','<span class="n">1 500,00 €</span>','<span class="mut">–</span>'],
 ['<span class="nm">Restorant Liqeni</span>','810330981','Gazivodë','<span class="n">0</span>','<span class="n mut">0,00 €</span>','<span class="mut">–</span>'],
@@ -479,7 +483,7 @@ tbl(['Data','Nr. faturës','Blerësi','NUI',['Baza','r'],'Norma',['TVSH','r'],['
 '<tr class="tot"><td colspan="4">Gjithsej shtator, 64 fatura</td><td class="r n">27 460,00</td><td></td><td class="r n">2 808,80</td><td class="r n">30 268,80</td></tr>']);
 
 V.reports=()=>ph('Raportet','Furra Dardania SH.P.K.','<span class="sel-in">tetor 2026, deri më 20</span><button class="btn">PDF</button><button class="btn">Excel</button>')+
-stabs(['Bilanci provues','Bilanci i gjendjes','Pasqyra e të ardhurave','Kartela e llogarisë'])+
+stabs(['Bilanci vërtetues','Bilanci i gjendjes','Pasqyra e të ardhurave','Kartela e llogarisë'])+
 tbl(['Konto','Emri',['Saldo fillestare','r'],['Debi','r'],['Kredi','r'],['Saldo përfundimtare','r']],[
 '<tr class="grp"><td colspan="6">Mjetet qarkulluese</td></tr>',
 ['2410','Klientët vendorë','<span class="n">5 420,00</span>','<span class="n">14 230,00</span>','<span class="n">12 434,20</span>','<span class="n">7 215,80</span>'],
@@ -493,18 +497,27 @@ tbl(['Konto','Emri',['Saldo fillestare','r'],['Debi','r'],['Kredi','r'],['Saldo 
 ['6010','Lënda e parë','<span class="n">0,00</span>','<span class="n">4 980,00</span>','<span class="n">0,00</span>','<span class="n">4 980,00</span>'],
 ['6020','Shpenzime qiraje','<span class="n">0,00</span>','<span class="n">500,00</span>','<span class="n">0,00</span>','<span class="n">500,00</span>'],
 ['6100','Pagat bruto','<span class="n">0,00</span>','<span class="n">3 930,00</span>','<span class="n">0,00</span>','<span class="n">3 930,00</span>'],
-'<tr class="tot"><td colspan="3">Gjithsej</td><td class="r n">46 522,60</td><td class="r n">46 522,60</td><td class="r mut">Në balancë</td></tr>']);
+['<span class="mut">…</span>',`<span class="mut">${tx('125 konto të tjera')}</span>`,'<span class="n">−15 514,00</span>','<span class="n">2 585,15</span>','<span class="n">0,00</span>','<span class="n">−12 928,85</span>'],
+`<tr class="tot"><td colspan="3">${tx('Gjithsej')}</td><td class="r n">49 107,75</td><td class="r n">49 107,75</td><td class="r mut">${tx('Në balancë')}</td></tr>`]);
 
 V.ledger=()=>ph('Kartela e llogarisë','','<span class="sel-in">2610 Banka, ProCredit</span><span class="sel-in">tetor 2026</span><button class="btn">Excel</button>',`<a href="#" data-go="reports">Raportet</a> / Kartela`)+
 tbl(['Data','Dokumenti','Përshkrimi',['Debi','r'],['Kredi','r'],['Saldo','r']],[
 '<tr class="grp"><td colspan="5">Saldo më 1 tetor</td><td class="r n">16 210,40</td></tr>',
-['15.10.2026','RK-0182','Pagat e shtatorit','','<span class="n">6 120,00</span>','<span class="n">10 090,40</span>'],
-['16.10.2026','BK-0309','Komision mirëmbajtje','','<span class="n">3,50</span>','<span class="n">10 086,90</span>'],
-['17.10.2026','BK-0311','Pagesë nga Hotel Bjeshka','<span class="n">980,00</span>','','<span class="n">11 066,90</span>'],
-['18.10.2026','BL-0098','Mulliri Drini, mielli','','<span class="n">1 840,00</span>','<span class="n">9 226,90</span>'],
-['19.10.2026','BK-0314','Market Fusha, SH-0398','<span class="n">2 480,00</span>','','<span class="n">11 706,90</span>'],
-['20.10.2026','BK-0316','POS shitje 19.10','<span class="n">1 312,40</span>','','<span class="n">13 019,30</span>'],
-'<tr class="tot"><td colspan="3">Saldo më 20 tetor <button class="linkbtn" style="margin-left:10px;font-weight:500" data-toast="Saldo = 16 210,40 në fillim + 4 772,40 hyrje − 7 963,50 dalje. Shtyp mbi çdo shumë për të parë dokumentin.">Shpjego këtë shumë</button></td><td class="r n">4 772,40</td><td class="r n">7 963,50</td><td class="r n">13 019,30</td></tr>']);
+['03.10.2026','BK-0293','POS shitje 01–02.10','<span class="n">2 615,20</span>','','<span class="n">18 825,60</span>'],
+['06.10.2026','BK-0297','Restorant Liqeni, SH-0390','<span class="n">691,20</span>','','<span class="n">19 516,80</span>'],
+['08.10.2026','BK-0300','Pronat Gashi, qiraja e shtatorit','','<span class="n">590,00</span>','<span class="n">18 926,80</span>'],
+['09.10.2026','BK-0302','POS shitje 06–08.10','<span class="n">2 373,80</span>','','<span class="n">21 300,60</span>'],
+['13.10.2026','BK-0305','Mulliri Drini, fatura 7702','','<span class="n">1 105,60</span>','<span class="n">20 195,00</span>'],
+['13.10.2026','BK-0306','POS shitje 09–12.10','<span class="n">1 450,00</span>','','<span class="n">21 645,00</span>'],
+['14.10.2026','BK-0307','Ujësjellësi, uji i shtatorit','','<span class="n">33,55</span>','<span class="n">21 611,45</span>'],
+['15.10.2026','RK-0182','Pagat e shtatorit','','<span class="n">6 120,00</span>','<span class="n">15 491,45</span>'],
+['16.10.2026','BK-0309','Komision mirëmbajtje','','<span class="n">3,50</span>','<span class="n">15 487,95</span>'],
+['17.10.2026','BK-0311','Pagesë nga Hotel Bjeshka','<span class="n">980,00</span>','','<span class="n">16 467,95</span>'],
+['18.10.2026','BL-0098','Mulliri Drini, mielli','','<span class="n">1 840,00</span>','<span class="n">14 627,95</span>'],
+['19.10.2026','BK-0314','Market Fusha, SH-0398','<span class="n">2 480,00</span>','','<span class="n">17 107,95</span>'],
+['20.10.2026','BK-0316','POS shitje 19.10','<span class="n">1 312,40</span>','','<span class="n">18 420,35</span>'],
+`<tr class="tot"><td colspan="3">Saldo më 20 tetor <button class="linkbtn" style="margin-left:10px;font-weight:500" data-explain="explain" aria-expanded="false" aria-controls="explain">${tx('Shpjego këtë shumë')}</button></td><td class="r n">11 902,60</td><td class="r n">9 692,65</td><td class="r n">18 420,35</td></tr>`,
+`<tr id="explain" hidden><td colspan="6" class="explain">${tx('Saldo më 20 tetor = 16 210,40 € në fillim + 11 902,60 € hyrje − 9 692,65 € dalje = 18 420,35 €. E njëjta shumë është në bilancin vërtetues dhe në ekstraktin e ProCredit.')}</td></tr>`]);
 
 V.coa=()=>ph('Plani kontabël','134 konto aktive','<button class="btn">Importo</button><button class="btn pri">Konto e re</button>')+
 tabs([['Të gjitha',134],['Me lëvizje këtë muaj',41],['Të çaktivizuara',6]])+
@@ -537,7 +550,7 @@ tbl(['Periudha','Statusi','Vulosur nga','Data','Arsyeja',''],[
 V.io=()=>ph('Import dhe eksport','','')+`<div class="cols half"><div>
 <div class="h2">Importo</div><div class="drop"><b>Tërhiqni një skedar këtu</b>Excel, CSV, PDF ose foto. Ju tregojmë rreshtat para se të ruhet çdo gjë.</div>
 <div class="tw sec">${''}<div class="list"><ul><li><span>Ekstrakt bankar (ProCredit, TEB, BKT, Raiffeisen)</span><button class="linkbtn">Zgjidh skedarin</button></li><li><span>Fatura shitjeje nga Excel</span><button class="linkbtn">Zgjidh skedarin</button></li><li><span>Partnerët</span><button class="linkbtn">Zgjidh skedarin</button></li><li><span>Plani kontabël</span><button class="linkbtn">Zgjidh skedarin</button></li></ul></div></div></div>
-<div><div class="h2">Eksporto</div><div class="tw"><div class="list"><ul><li><span>Librat e TVSH-së për EDI</span><span><button class="linkbtn">Excel</button></span></li><li><span>Bilanci provues</span><span><button class="linkbtn">Excel</button>&nbsp;&nbsp;<button class="linkbtn">PDF</button></span></li><li><span>Pasqyrat financiare</span><button class="linkbtn">PDF</button></li><li><span>Të gjitha regjistrimet e vitit</span><button class="linkbtn">CSV</button></li></ul></div></div></div></div>
+<div><div class="h2">Eksporto</div><div class="tw"><div class="list"><ul><li><span>Librat e TVSH-së për EDI</span><span><button class="linkbtn">Excel</button></span></li><li><span>Bilanci vërtetues</span><span><button class="linkbtn">Excel</button>&nbsp;&nbsp;<button class="linkbtn">PDF</button></span></li><li><span>Pasqyrat financiare</span><button class="linkbtn">PDF</button></li><li><span>Të gjitha regjistrimet e vitit</span><button class="linkbtn">CSV</button></li></ul></div></div></div></div>
 <div class="h2 sec">Importet e fundit</div>`+tbl(['Skedari','Lloji','Data',['Rreshta','r'],'Rezultati'],[
 ['ekstrakt-procredit-tetor.csv','Ekstrakt bankar','20.10.2026 08:14','<span class="n">58</span>','58 të lexuar, 44 të pajtuar automatikisht'],
 ['shitjet-tetor.xlsx','Fatura shitjeje','19.10.2026 17:02','<span class="n">43</span>','<span class="warn">41 gati, 2 pa NUI të blerësit</span>'],
@@ -591,6 +604,7 @@ function setMode(m){mode=m;$$('[data-mode]').forEach(b=>b.setAttribute('aria-pre
 $$('[data-mode]').forEach(b=>b.onclick=()=>setMode(b.dataset.mode));
 document.addEventListener('click',e=>{const t=e.target.closest('[data-go]');if(t){e.preventDefault();if(V[t.dataset.go])go(t.dataset.go);return}
   const ts=e.target.closest('[data-toast]');if(ts)toast(tx(ts.dataset.toast));
+  const ex=e.target.closest('[data-explain]');if(ex){const r=$('#'+ex.dataset.explain);r.hidden=!r.hidden;ex.setAttribute('aria-expanded',!r.hidden)}
   if(e.target.closest('[data-close]'))closeAll();
   const sb=e.target.closest('.stab button,.lt .tab');if(sb&&!sb.dataset.f){[...sb.parentElement.children].filter(x=>x.tagName==='BUTTON').forEach(x=>x.setAttribute('aria-pressed',x===sb))}});
 
