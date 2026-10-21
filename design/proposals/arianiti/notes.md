@@ -118,11 +118,20 @@ I tested every page in all three modes with a script (46 page renders, no JavaSc
 - **Trial balance (#12).** Opening balances summed to 15 514,00 € instead of 0, and credits were 2 585,15 € more than debits. I added the two accounts that were missing: **4200 Pagat për pagesë** (September gross 6 515,15 € paid on 15.10, October gross 3 930,00 € accrued) and **3400 Fitimi i mbajtur** (−8 998,85 €, same account code as in Genti's chart). Now opening = 0,00, Debit = Credit = 53 037,75 €, closing = 0,00.
 - **Ledger 2610 (#13).** I added the missing October lines (daily POS 1–13.10, Elkos on 14.10, payroll tax and contributions on 15.10). The running balance now matches the bank page line by line (for example 15 491,45 after payroll), and "Shpjego këtë shumë" explains 16 210,40 + 11 902,60 − 9 692,65 = 18 420,35.
 
+### Deadline time line on the firm home (idea 1, built on 21 Oct)
+
+The four deadline boxes showed dates, but not how much time is left or how they relate. Now a thin time line sits above them:
+
+- **A 6-week window, 1 October to 16 November.** Past days are darker, weekends lighter, today is a red "Sot" line, and every deadline has a marker. You see at a glance that month end is 11 days away and November payroll comes right after it.
+- **Each card shows the weekday and the distance:** "e shtunë 31.10, pas 11 ditësh", "e enjte 15.10, para 5 ditësh". There is also a small progress bar "x nga 18" (red only for the deadline that is today and not done).
+- **Weekend rule.** 15 November 2026 is a Sunday, so the ATK deadline moves to Monday 16 November, and the card says why ("15.11 bie të dielën, afati kalon të hënën"). The prototype said "15.11" in four places; all now say 16.11. Month-end close is marked "Afat i zyrës, jo i ATK-së", so it is not shifted.
+- **The VAT card is a button:** clicking it filters the table to "Me afat sot", the 3 clients behind the red number.
+- **Deadlines are data, not text.** The strip computes the weekday, the days left and the weekend shift from dates. In the real system the same list must also know Kosovo's public holidays (for example 1 and 2 January, 17 February, 9 April, 9 May, Eid days).
 **Lesson for the real system:** every one of these came from numbers typed by hand into separate screens. In the product, every figure must be computed from posted entries, and we should have an automatic check (opening balances sum to 0, Debit = Credit, ledger closing = trial balance closing) that runs on every period close.
 
 ## Ideas I could not build (yet)
 
-1. **ATK calendar strip on the firm home.** A thin month timeline (1–31) with markers on the 15th, 20th and month end, today's line, and how many clients are done per marker. It would replace the four boxes, which don't show how much time is left.
+1. ~~ATK calendar strip on the firm home.~~ Built on 21 Oct, see "Deadline time line" below.
 2. **Questions on any object, not just bank lines.** The same "ask the client" thread on an invoice, a document or an entry, with an email or Viber notification and a weekly reminder. The owner answers from the phone without logging in (a magic link).
 3. **EDI helper.** ATK's EDI has no public API that I know of. So instead of only exporting Excel, show "the values for each EDI box" with a copy button next to each. That's the fastest legal way to fill the form.
 4. **Close checklist per client on the firm home.** The "2 nga 5" in "Mbyllja e tetorit" should open that client's checklist directly.
@@ -137,6 +146,7 @@ I tested every page in all three modes with a script (46 page renders, no JavaSc
 - Should "Prano të gjitha" also cover **rule-based** matches, or only exact amount + reference matches?
 - Is a **required** EDI confirmation number realistic, or do accountants sometimes file without getting one right away?
 - Does the owner want to **see** the accountant's questions in the app, or only get them by Viber or email?
+- Confirm with an accountant: an ATK deadline that falls on a weekend or public holiday moves to the next working day (the time line assumes this).
 - Are identity colours useful, or noise? Test with 2–3 accountants who handle 10+ clients.
 
 ## Files

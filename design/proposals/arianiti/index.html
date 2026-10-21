@@ -102,6 +102,24 @@ h1{font-size:20px;font-weight:600;letter-spacing:-.01em;display:flex;align-items
 .dl.c3{grid-template-columns:repeat(3,1fr)}
 .dl.c5{grid-template-columns:repeat(5,1fr)}
 .dl .big{font-size:17px;font-weight:600}
+/* deadline strip: a 6-week time line above the deadline cards, so time left is visible at a glance */
+.cal{border:1px solid var(--rule);border-radius:6px;margin-bottom:20px}
+.cal .dl{border:0;border-top:1px solid var(--rule);border-radius:0;margin:0}
+.dl>button{display:block;padding:10px 14px;border-right:1px solid var(--rule);text-align:left}
+.dl>button:hover{background:var(--hover)}
+.track{position:relative;margin:0 14px;padding:24px 0 18px}
+.track .bar{display:flex;gap:1px;height:8px}
+.track .bar i{flex:1;background:var(--sel)}
+.track .bar i.past{background:var(--rule-2)}
+.track .bar i.we{opacity:.45}
+.tpin{position:absolute;top:4px;height:32px;transform:translateX(-50%);display:flex;flex-direction:column;align-items:center;gap:3px;font-size:11.5px;line-height:1;color:var(--ink-2);font-variant-numeric:tabular-nums}
+.tpin::after{content:"";flex:1;width:2px;border-radius:1px;background:currentColor}
+.tpin.gone{color:var(--ink-3)}
+.tpin.now{color:var(--bad);font-weight:600}
+.mo{position:absolute;top:38px;padding-left:4px;border-left:1px solid var(--rule-2);font-size:11px;line-height:1.1;color:var(--ink-3)}
+.pg{display:block;height:3px;margin-top:6px;border-radius:2px;background:var(--sel);overflow:hidden}
+.pg i{display:block;height:100%;background:var(--ink-3)}
+.now .pg i{background:var(--bad)}
 .lt{display:flex;align-items:center;gap:4px;padding:0 0 10px;flex-wrap:wrap}
 .tab{height:28px;padding:0 10px;border-radius:5px;color:var(--ink-2)}
 .tab:hover{background:var(--hover)}
@@ -382,13 +400,32 @@ const drawerBody=n=>{const d=DR[n],open=[`<button class="linkbtn" data-go="inv">
 <section><h4>Mbyllja e tetorit, ${ckN(n)} nga 5</h4><ul class="ck">${CK.map((c,k)=>`<li${d.ck[k]?' class="ok"':''}><span class="b"></span>${c}${d.ck[k]?'<span></span>':open[k]}</li>`).join('')}</ul></section>
 <section><h4>Pret përgjigje nga klienti</h4>${d.q.length?`<dl class="kv">${d.q.map(x=>`<dt>${x[0]}</dt><dd class="mut">${x[1]}</dd>`).join('')}</dl>`:'<p class="mut">Asnjë pyetje e hapur.</p>'}</section>`};
 
+/* deadlines are dates, not text: the strip computes weekday, days left and the weekend shift. Today is fixed for the prototype */
+const TODAY=new Date(2026,9,20),DAY=864e5,FIRM_N=18;
+const WD=['e diel','e hënë','e martë','e mërkurë','e enjte','e premte','e shtunë'],WDA=['të dielën','të hënën','të martën','të mërkurën','të enjten','të premten','të shtunën'];
+const ddmm=d=>String(d.getDate()).padStart(2,'0')+'.'+String(d.getMonth()+1).padStart(2,'0');
+// an ATK deadline that falls on a weekend moves to the next working day
+const workday=d=>{d=new Date(d);while(d.getDay()%6===0)d.setDate(d.getDate()+1);return d};
+const DLS=[
+ {d:new Date(2026,9,15),w:'Tatimi në paga dhe kontributet',done:18,atk:1},
+ {d:new Date(2026,9,20),w:'TVSH dhe librat e shtatorit',done:15,atk:1,f:'due'},
+ {d:new Date(2026,9,31),w:'Mbyllja e tetorit',done:0,verb:'të mbyllura',note:'Afat i zyrës, jo i ATK-së'},
+ {d:new Date(2026,10,15),w:'Paga dhe kontributet e tetorit',done:0,atk:1}];
+const calHTML=()=>{const start=new Date(2026,9,1),N=47,at=d=>((Math.round((d-start)/DAY)+.5)/N*100).toFixed(2)+'%';
+ const L=DLS.map(o=>{const due=o.atk?workday(o.d):o.d;return {...o,due,moved:+due!==+o.d,n:Math.round((due-TODAY)/DAY)}});
+ const bar=[...Array(N)].map((_,k)=>{const d=new Date(2026,9,1+k);return `<i class="${d<TODAY?'past':''}${d.getDay()%6===0?' we':''}"></i>`}).join('');
+ const pins=L.map(o=>`<span class="tpin${o.n===0?' now':o.n<0?' gone':''}" style="left:${at(o.due)}">${o.n===0?'Sot':o.due.getDate()}</span>`).join('');
+ const cards=L.map(o=>{const left=FIRM_N-o.done,tag=o.f?'button':'div';
+  const when=o.n===0?`Sot, ${WD[o.due.getDay()]} ${ddmm(o.due)}`:`${WD[o.due.getDay()]} ${ddmm(o.due)}, ${o.n<0?'para '+(-o.n):'pas '+o.n} ditësh`;
+  const sub=o.moved?`${ddmm(o.d)} bie ${WDA[o.d.getDay()]}, afati kalon ${WDA[o.due.getDay()]}`:o.note||'';
+  return `<${tag} class="${o.n===0&&left?'now':''}"${o.f?` data-f="${o.f}"`:''}><div class="d">${when}</div><div class="w">${o.w}</div>
+<div class="s">${o.n<=0&&left?left+' klientë pa dorëzuar, ':''}${o.done} nga ${FIRM_N} ${o.verb||'të dorëzuara'}</div><span class="pg"><i style="width:${o.done/FIRM_N*100}%"></i></span>${sub?`<div class="s">${sub}</div>`:''}</${tag}>`}).join('');
+ return `<section class="cal" aria-label="Afatet, 1 tetor deri 16 nëntor 2026"><div class="track" aria-hidden="true"><div class="bar">${bar}</div>${pins}<span class="mo" style="left:0">tetor</span><span class="mo" style="left:${(31/N*100).toFixed(2)}%">nëntor</span></div><div class="dl">${cards}</div></section>`};
+
 /* ======================= VIEWS ======================= */
 const V={};
 V.firm=()=>ph('Klientët','E martë, 20 tetor 2026','<button class="btn">Importo dokumente</button><button class="btn pri">Klient i ri</button>')+`
-<div class="dl"><div><div class="d">15 tetor</div><div class="w">Tatimi në paga dhe kontributet</div><div class="s">18 nga 18 të dorëzuara</div></div>
-<div class="now"><div class="d">Sot, 20 tetor</div><div class="w">TVSH dhe librat e shtatorit</div><div class="s">3 klientë pa dorëzuar</div></div>
-<div><div class="d">31 tetor</div><div class="w">Mbyllja e tetorit</div><div class="s">0 nga 18 të mbyllura</div></div>
-<div><div class="d">15 nëntor</div><div class="w">Paga dhe kontributet e tetorit</div><div class="s">0 nga 18, pas 26 ditësh</div></div></div>
+${calHTML()}
 <div class="lt" id="ctabs"><button class="tab" aria-pressed="true" data-f="all">Të gjithë<span class="c">18</span></button><button class="tab" aria-pressed="false" data-f="due">Me afat sot<span class="c">3</span></button><button class="tab" aria-pressed="false" data-f="rec">Pa pajtuar<span class="c">5</span></button><button class="tab" aria-pressed="false" data-f="me">Të mitë<span class="c">7</span></button><div class="right"><span class="filter">Filtro sipas emrit ose NUI</span><button class="btn sm">Pamjet e ruajtura ▾</button></div></div>
 <div class="wrap" id="wrap"><div>
 <div class="bulk" id="bulk"><b id="bulkN"></b><button class="linkbtn">Përgatit TVSH-në</button><button class="linkbtn">Cakto përgjegjësin</button><button class="linkbtn">Eksporto librat</button><span class="esc">Esc për të anuluar</span></div>
@@ -397,8 +434,8 @@ ${tbl([['<input type="checkbox" id="all" aria-label="Zgjidh të gjithë">','cb']
 [['data-due data-rec'],'<input type="checkbox">','<div class="two"><div class="nm">Market Fusha</div><div class="sub2">NUI 811558907</div></div>','<span class="bad">Sot, TVSH</span>',st('Pa dorëzuar','bad'),'21','6',ckN('Market Fusha')+' nga 5','Arta K.'],
 [['data-due data-rec data-me'],'<input type="checkbox">','<div class="two"><div class="nm">Kafe Ura</div><div class="sub2">NUI 812015339</div></div>','<span class="bad">Sot, TVSH</span>',st('Draft, gati për dorëzim','warn'),'3','<span class="mut">–</span>',ckN('Kafe Ura')+' nga 5','Genti V.'],
 [['data-rec'],'<input type="checkbox">','<div class="two"><div class="nm">Auto Servis Ibri</div><div class="sub2">NUI 810977102</div></div>','31.10, mbyllja',st('E dorëzuar'),'9','2',ckN('Auto Servis Ibri')+' nga 5','Arta K.'],
-[['data-me'],'<input type="checkbox">','<div class="two"><div class="nm">Klinika Dentare Shëndeti</div><div class="sub2">NUI 812330418</div></div>','15.11, paga',st('E dorëzuar'),'<span class="mut">–</span>','<span class="mut">–</span>',ckN('Klinika Dentare Shëndeti')+' nga 5','Genti V.'],
-[[''],'<input type="checkbox">','<div class="two"><div class="nm">Studio Arkitektonike Kodra</div><div class="sub2">NUI 810412776</div></div>','15.11, paga',st('E dorëzuar'),'<span class="mut">–</span>','1',ckN('Studio Arkitektonike Kodra')+' nga 5','Blerta L.']
+[['data-me'],'<input type="checkbox">','<div class="two"><div class="nm">Klinika Dentare Shëndeti</div><div class="sub2">NUI 812330418</div></div>','16.11, paga',st('E dorëzuar'),'<span class="mut">–</span>','<span class="mut">–</span>',ckN('Klinika Dentare Shëndeti')+' nga 5','Genti V.'],
+[[''],'<input type="checkbox">','<div class="two"><div class="nm">Studio Arkitektonike Kodra</div><div class="sub2">NUI 810412776</div></div>','16.11, paga',st('E dorëzuar'),'<span class="mut">–</span>','1',ckN('Studio Arkitektonike Kodra')+' nga 5','Blerta L.']
 ],'n" id="clients')}</div>
 <aside class="panel drawer" id="drawer" hidden><header><div><h3 id="dName">${CO}</h3><div class="sub2" id="dNui">NUI 811204563</div></div><button class="x" id="dClose" aria-label="Mbyll">×</button></header>
 <div id="dBody">${drawerBody(CO)}</div>
@@ -418,7 +455,7 @@ V.co=()=>ph('Puna e sotme','Periudha e hapur: tetor 2026','<button class="btn">I
 <li><div class="two"><div class="nm">Dorëzo TVSH-në dhe librat e shtatorit</div><div class="sub2">Drafti është gati. Për pagesë: 2 316,40 €</div></div><div class="bad">Sot</div><button class="linkbtn r" data-go="vat">Shqyrto dhe dorëzo</button></li>
 <li><div class="two"><div class="nm">Pajto 14 rreshta bankarë</div><div class="sub2">ProCredit. Për 9 prej tyre ka sugjerim.</div></div><div class="warn">Deri më 31.10</div><button class="linkbtn r" data-go="rec">Fillo pajtimin</button></li>
 <li><div class="two"><div class="nm">Shqyrto 4 fatura të sjella nga dokumentet</div><div class="sub2">Të përgatitura si draft. Nuk postohen pa miratimin tuaj.</div></div><div class="mut">Pa afat</div><button class="linkbtn r" data-go="docs">Shqyrto</button></li>
-<li><div class="two"><div class="nm">Përgatit pagat e tetorit</div><div class="sub2">12 punonjës. Tatimi dhe kontributet deri më 15.11.</div></div><div class="mut">15.11</div><button class="linkbtn r">Hap pagat</button></li>
+<li><div class="two"><div class="nm">Përgatit pagat e tetorit</div><div class="sub2">12 punonjës. Tatimi dhe kontributet deri më 16.11 (15.11 bie të dielën).</div></div><div class="mut">16.11</div><button class="linkbtn r">Hap pagat</button></li>
 <li><div class="two"><div class="nm mut">Vulos periudhën e tetorit</div><div class="sub2">Pasi të pajtohet banka dhe të dorëzohet TVSH-ja.</div></div><div class="mut">31.10</div><span class="mut r">Jo ende</span></li></ul></div></div>
 <div><div class="h2">Gjendja sot</div><div class="box"><dl class="kv"><dt>Banka, ProCredit</dt><dd class="n">18 420,35 €</dd><dt>Banka, TEB</dt><dd class="n">2 110,00 €</dd><dt>Arka</dt><dd class="n">640,00 €</dd><dt>Klientët ju detyrohen</dt><dd class="n">7 215,80 €</dd><dt>U detyroheni furnitorëve</dt><dd class="n">5 090,10 €</dd></dl></div>
 <div class="h2">Regjistrimet e fundit</div><div class="box"><dl class="kv"><dt>RK-0187, qiraja</dt><dd class="mut">Draft</dd><dt>SH-0412, Market Fusha</dt><dd>Postuar</dd><dt>BL-0098, Mulliri Drini</dt><dd>Postuar</dd></dl></div></div></div>`;
@@ -635,7 +672,7 @@ tbl(['',['Tetor, deri më 20','r'],['Shtator, deri më 20','r'],['Ndryshimi','r'
 <div class="chartbox sec"><div class="h"><span class="h2" style="margin:0">Fitimi sipas muajve</span><span class="sub2">tetori deri më 20</span></div>
 <svg viewBox="0 0 600 150" role="img" aria-label="Fitimi nga maji deri në tetor"><line x1="0" y1="125" x2="600" y2="125" stroke="var(--rule-2)"/><g fill="var(--ink-3)" opacity=".4"><rect x="30" y="60" width="44" height="65"/><rect x="130" y="52" width="44" height="73"/><rect x="230" y="44" width="44" height="81"/><rect x="330" y="58" width="44" height="67"/><rect x="430" y="40" width="44" height="85"/></g><rect x="530" y="62" width="44" height="63" fill="var(--ink)"/><g font-family="IBM Plex Sans" font-size="11" fill="var(--ink-3)" text-anchor="middle"><text x="52" y="142">maj</text><text x="152" y="142">qershor</text><text x="252" y="142">korrik</text><text x="352" y="142">gusht</text><text x="452" y="142">shtator</text><text x="552" y="142" fill="var(--ink)">tetor</text></g></svg></div>
 <div class="cols half"><div><div class="h2">Kush ju detyrohet</div>${tbl(['Klienti','',['Shuma','r']],[['Market Fusha','<span class="bad">42 ditë vonesë</span>','<span class="n">2 480,00 €</span>'],['Hotel Bjeshka','<span class="bad">18 ditë vonesë</span>','<span class="n">1 960,50 €</span>'],['Kafe Ura','<span class="mut">skadon 28.10</span>','<span class="n">1 275,30 €</span>'],['Shkolla Fillore Dardania','<span class="mut">skadon 05.11</span>','<span class="n">1 500,00 €</span>']])}</div>
-<div><div class="h2">Çka duhet të paguani</div>${tbl(['Detyrimi','Afati',['Shuma','r']],[['TVSH e shtatorit','<span class="bad">sot</span>','<span class="n">2 316,40 €</span>'],['Mulliri Drini, mielli','<span class="mut">25.10</span>','<span class="n">1 840,00 €</span>'],['Pagat e tetorit','<span class="mut">31.10</span>','<span class="n">6 120,00 €</span>'],['Tatimi në paga dhe kontributet','<span class="mut">15.11</span>','<span class="n">1 105,60 €</span>']])}</div></div>`;
+<div><div class="h2">Çka duhet të paguani</div>${tbl(['Detyrimi','Afati',['Shuma','r']],[['TVSH e shtatorit','<span class="bad">sot</span>','<span class="n">2 316,40 €</span>'],['Mulliri Drini, mielli','<span class="mut">25.10</span>','<span class="n">1 840,00 €</span>'],['Pagat e tetorit','<span class="mut">31.10</span>','<span class="n">6 120,00 €</span>'],['Tatimi në paga dhe kontributet','<span class="mut">16.11</span>','<span class="n">1 105,60 €</span>']])}</div></div>`;
 V.upload=()=>ph('Dërgo dokumente','Fotografoni ose ngarkoni faturat. Kontabilisti juaj i sheh menjëherë.','')+`<div class="drop" style="padding:48px"><b>Tërhiqni faturat këtu ose zgjidhni nga kompjuteri</b>PDF, foto ose Excel</div>`+
 '<div class="h2 sec">Dërguar së fundi</div>'+tbl(['Dokumenti','Dërguar','Statusi'],[['IMG_2041.jpg','sot, 09:12',st('Te kontabilisti','warn')],['KEDS-shtator.pdf','dje',st('U regjistrua','ok')],['MD-7731.pdf','18.10.2026',st('U regjistrua','ok')]]);
 
@@ -678,6 +715,8 @@ function bind(v){
   $('#all').onchange=e=>{$$('#clients tbody tr:not([hidden]) input').forEach(i=>i.checked=e.target.checked);bulk()};
   $$('#ctabs .tab').forEach(t=>t.onclick=()=>{$$('#ctabs .tab').forEach(x=>x.setAttribute('aria-pressed',x===t));const f=t.dataset.f;$$('#clients tbody tr').forEach(r=>r.hidden=f!=='all'&&!r.hasAttribute('data-'+f))});
   $$('#clients .nm').forEach(n=>n.insertAdjacentHTML('afterbegin',dot(n.textContent)));
+  // a deadline card with a filter shows the clients behind it
+  $$('.cal [data-f]').forEach(b=>b.onclick=()=>$(`#ctabs [data-f="${b.dataset.f}"]`).click());
   let pick=CO;
   $$('#clients tbody tr').forEach(r=>r.onclick=e=>{if(e.target.tagName==='INPUT')return;$$('#clients tbody tr').forEach(x=>x.classList.remove('on'));r.classList.add('on');pick=r.querySelector('.nm').textContent;$('#dName').innerHTML=dot(pick)+' '+pick;$('#dNui').textContent=r.querySelector('.sub2').textContent;$('#dOpen').textContent='Hap '+pick.replace(/ SH\.P\.K\./,'');$('#dBody').innerHTML=drawerBody(pick);$('#drawer').hidden=false;$('#wrap').classList.add('open')});
   // opening a client switches the whole workspace to it, so the top bar, the menu and the Post button all name it
