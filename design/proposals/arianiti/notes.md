@@ -14,6 +14,41 @@ Genti's proposal (#28) already covers a lot: one source of truth for the numbers
 
 Alberti's proposal (#29) covers the language switch (SQ/EN), the phone layout, one money format, WCAG contrast and freezing a posted entry. I didn't rebuild those either; our proposals agree on the number fixes and the sealed-period guard, which were found independently.
 
+## Answers to the four questions
+
+### 1. What would slow an accountant down on these screens?
+
+- **Accepting bank lines one by one**, when most of them are POS deposits and exact invoice payments. Built: confidence groups and "Prano të gjitha" with undo.
+- **Finding problems at the deadline instead of at entry.** The VAT page shows "2 fatura blerjeje pa NUI" on the 20th; the missing NUI should have been flagged the day each invoice was entered.
+- **Typing VAT lines by hand.** In Regjistrimi you type 90,00 into 4710 yourself. Pick the VAT rate on the line and let the system add the VAT line.
+- **Chasing the owner by phone and Viber** for a missing invoice or an unknown transfer. Built: "Pyet pronarin" on the bank line, answered on the owner's home page.
+- **Retyping what is already on paper:** the owner can only drag files on a computer, there is no "Bëj foto" on the phone, and there is no email address to forward documents to.
+
+### 2. What is confusing, missing or in the wrong place?
+
+- **Confusing:** the same bank line is posted in ledger 2610 but "pa pajtuar" in reconciliation (#19); "Pagat" in a checklist could mean last month's or this month's payroll; the period you post into was never visible (fixed here: the period chip and "Postohet në").
+- **Missing:** a payroll page ("Hap pagat" goes nowhere), a partner page with aging and a statement of account, the bank balance vs. book balance, a camera button for the owner, and the sub-tabs of Cilësimet.
+- **In the wrong place:** the EDI export exists both in the VAT page and in Import dhe eksport; the firm's staff and the client's owner share one list in Cilësimet; asset account 4710 sits under the heading "Detyrimet".
+
+All of them are in "Page by page" below, with what I would do.
+
+### 3. What would make it look and feel more professional?
+
+- **Numbers that agree on every screen.** An accountant checks the trial balance first; if it doesn't balance, nothing else on the page is trusted. This mattered more than any visual change (#12, #13, #18, #21).
+- **Follow our own number rule** (decision 5 in `ux-research.md`): the trial balance shows 0,00 in 11 empty cells, two of them in a row I added. Empty cells should stay blank, so the real amounts stand out.
+- **One money format** everywhere: 38 amounts carry "€" and 109 don't. Put the currency in the column header (Alberti's proposal does this).
+- **The VAT summary as the EDI form, not as 5 KPI tiles.** Our own "anti-AI-slop" rules forbid a row of identical KPI cards; the accountant thinks in the boxes of the ATK form, so show those boxes with their numbers.
+- **Designed empty and finished states:** "Asnjë pyetje e hapur", "Të gjitha rreshtat janë pajtuar", instead of an empty table.
+- **Printed reports with a proper header:** company, NUI, period, "Përgatitur nga" and page numbers. Accountants hand these to banks and inspectors.
+
+What already works and should stay: IBM Plex Sans with tabular figures, one primary button per screen (I checked every page), the calm black-and-white palette, and light as the default.
+
+### 4. If I could change only one thing, what would it be?
+
+**"Postohet në ● Furra Dardania · tetor 2026" next to the Post button, with the date deciding the period and a sealed month refusing the entry.**
+
+The top complaint in our research is posting to the wrong client, and the worst mistake in accounting is posting into a closed period. Both happen at the same moment: when you press Post. One line in the place you look at that moment answers "which client, which month?", and the guard stops the mistake instead of warning about it. It is cheap to build, and every other screen (VAT, close, reports) depends on entries landing in the right place.
+
 ## How I reviewed it
 
 - I used every page in all three modes (accounting firm, company accountant, owner) and both themes, at 1440 px, 800 px and 375 px (phone).
