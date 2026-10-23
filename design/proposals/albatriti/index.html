@@ -98,7 +98,7 @@ h1{font-size:20px;font-weight:600;letter-spacing:-.01em;display:flex;align-items
 .dl .d{font-size:12px;color:var(--ink-3)}
 .dl .w{font-weight:500}
 .dl .s{font-size:12.5px;color:var(--ink-3)}
-.dl .now .d,.dl .now .s{color:var(--bad)}.dl .now{order:-1}.dl .done{opacity:.65}[data-dens="comfort"]{--rh:40px}.st.ok::before{background:transparent;box-shadow:inset 0 0 0 1.5px currentColor}#fMsg{font-size:12.5px}
+.dl .now .d,.dl .now .s{color:var(--bad)}.dl .now{order:-1}.dl .done{opacity:.65}[data-dens="comfort"]{--rh:40px}.skel td{background:linear-gradient(90deg,var(--head) 25%,var(--sel) 50%,var(--head) 75%);background-size:200% 100%;animation:skm 1s linear infinite;color:transparent}.skel td *{visibility:hidden}@keyframes skm{to{background-position:-200% 0}}.st.ok::before{background:transparent;box-shadow:inset 0 0 0 1.5px currentColor}#fMsg{font-size:12.5px}
 .dl.c3{grid-template-columns:repeat(3,1fr)}
 .dl.c5{grid-template-columns:repeat(5,1fr)}
 .dl .big{font-size:17px;font-weight:600}
@@ -373,15 +373,15 @@ tbl(['Nr.','Data','Përshkrimi','Dokumenti',['Shuma','r'],'Statusi','Krijuar nga
 ['RK-2026-0180','12.10.2026','Stornim i RK-0179','','<span class="n">−221,48 €</span>',st('Postuar','ok'),'Genti V.']]);
 
 V.je=()=>ph('RK-2026-0187','Draft, regjistrim kontabël','<span class="saved" id="saved">Ruajtur 12:04</span>',`<a href="#" data-go="journal">Regjistrimet</a> / RK-2026-0187`)+`
-<div class="fields"><div class="f"><label>Data</label><div class="i n">20.10.2026</div></div><div class="f"><label>Periudha</label><div class="i ro">tetor 2026, e hapur</div></div><div class="f"><label>Dokumenti</label><div class="i">QIRA-10.pdf</div></div><div class="f"><label>Përshkrimi</label><div class="i">Qiraja e lokalit për tetor</div></div></div>
+<div class="fields"><div class="f"><label>Data</label><div class="i"><input class="cell" style="padding:0;border:0" value="20.10.2026"></div></div><div class="f"><label>Periudha</label><div class="i ro">tetor 2026, e hapur</div></div><div class="f"><label>Dokumenti</label><div class="i"><input class="cell" style="padding:0;border:0" value="QIRA-10.pdf"></div></div><div class="f"><label>Përshkrimi</label><div class="i"><input class="cell" style="padding:0;border:0" value="Qiraja e lokalit për tetor"></div></div></div>
 <div class="ai"><span class="tag aitag">AI</span><span>Propozuar nga QIRA-10.pdf: furnitori, shuma dhe muaji përputhen me qiranë e shtatorit.</span><span class="acts"><button class="linkbtn">Shiko dokumentin</button><button class="linkbtn">Hiqe</button></span></div>
-<div class="tw"><table class="je"><thead><tr><th>#</th><th>Llogaria</th><th>Partneri</th><th>Përshkrimi</th><th class="r" style="width:140px">Debi</th><th class="r" style="width:140px">Kredi</th></tr></thead><tbody>
-<tr><td class="idx">1</td><td><span class="code">6020</span>Shpenzime qiraje</td><td>Pronat Gashi SH.P.K.</td><td><input class="cell" value="Qiraja tetor"></td><td><input class="cell amt" data-s="d" value="500,00"></td><td><input class="cell amt" data-s="c" value=""></td></tr>
-<tr><td class="idx">2</td><td><span class="code">4710</span>TVSH e zbritshme 18%</td><td>Pronat Gashi SH.P.K.</td><td><input class="cell" value="TVSH 18%"></td><td><input class="cell amt" data-s="d" value="90,00"></td><td><input class="cell amt" data-s="c" value=""></td></tr>
-<tr><td class="idx">3</td><td><span class="code">4010</span>Furnitorët vendorë</td><td>Pronat Gashi SH.P.K.</td><td><input class="cell" value="Detyrimi ndaj qiradhënësit"></td><td><input class="cell amt" data-s="d" value=""></td><td><input class="cell amt" data-s="c" value="575,00"></td></tr>
-</tbody><tfoot><tr class="tot"><td></td><td colspan="3">Gjithsej</td><td class="r n" id="tD"></td><td class="r n" id="tC"></td></tr></tfoot></table>
-<div class="newline">Enter kalon te fusha tjetër. Shkruani = te shuma për ta mbushur diferencën.</div></div>
-<div class="foot"><div class="tot2"><div><span>Debi</span><b class="n" id="fD"></b></div><div><span>Kredi</span><b class="n" id="fC"></b></div><div><span>Diferenca</span><b class="n" id="fX"></b></div><span id="fMsg" role="status"></span></div><div class="actions"><button class="btn">Ruaj draftin</button><button class="btn pri" id="post">Posto</button></div></div>`;
+<div class="tw"><table class="je"><thead><tr><th>#</th><th>Llogaria</th><th>Partneri</th><th>Përshkrimi</th><th class="r" style="width:140px">Debi</th><th class="r" style="width:140px">Kredi</th><th style="width:34px"></th></tr></thead><tbody>
+<tr><td class="idx">1</td><td><input class="cell acc" list="dlAcc" value="6020 Shpenzime qiraje"></td><td><input class="cell" list="dlPar" value="Pronat Gashi SH.P.K."></td><td><input class="cell" value="Qiraja tetor"></td><td><input class="cell amt" data-s="d" value="500,00"></td><td><input class="cell amt" data-s="c" value=""></td><td><button class="x" aria-label="Fshi rreshtin" data-del>×</button></td></tr>
+<tr><td class="idx">2</td><td><input class="cell acc" list="dlAcc" value="4710 TVSH e zbritshme 18%"></td><td><input class="cell" list="dlPar" value="Pronat Gashi SH.P.K."></td><td><input class="cell" value="TVSH 18%"></td><td><input class="cell amt" data-s="d" value="90,00"></td><td><input class="cell amt" data-s="c" value=""></td><td><button class="x" aria-label="Fshi rreshtin" data-del>×</button></td></tr>
+<tr><td class="idx">3</td><td><input class="cell acc" list="dlAcc" value="4010 Furnitorët vendorë"></td><td><input class="cell" list="dlPar" value="Pronat Gashi SH.P.K."></td><td><input class="cell" value="Detyrimi ndaj qiradhënësit"></td><td><input class="cell amt" data-s="d" value=""></td><td><input class="cell amt" data-s="c" value="575,00"></td><td><button class="x" aria-label="Fshi rreshtin" data-del>×</button></td></tr>
+</tbody><tfoot><tr class="tot"><td></td><td colspan="3">Gjithsej</td><td class="r n" id="tD"></td><td class="r n" id="tC"></td><td></td></tr></tfoot></table>
+<div class="newline"><button class="linkbtn" id="addLine">+ Shto rresht (F2)</button> Enter kalon te fusha tjetër. Shkruani = te shuma për ta mbushur diferencën.</div></div>
+<div class="foot"><div class="tot2"><div><span>Debi</span><b class="n" id="fD"></b></div><div><span>Kredi</span><b class="n" id="fC"></b></div><div><span>Diferenca</span><b class="n" id="fX"></b></div><span id="fMsg" role="status"></span></div><div class="actions"><button class="btn">Ruaj draftin</button><button class="btn pri" id="post">Posto</button></div></div>${DL()}`;
 
 V.inv=()=>ph('Faturat','','<button class="btn">Importo nga Excel</button><button class="btn pri" data-go="invd">Faturë e re</button>')+
 stabs(['Shitjet','Blerjet'])+tabs([['Të gjitha',86],['Draft',2],['Të papaguara',11],['Me vonesë',3]])+
@@ -583,13 +583,13 @@ function bind(v){
   let D=0,C=0;const post=$('#post');
   const bal=()=>{D=0;C=0;$$('.je .amt').forEach(i=>i.dataset.s==='d'?D+=val(i.value):C+=val(i.value));
    $('#tD').textContent=$('#fD').textContent=fmt(D);$('#tC').textContent=$('#fC').textContent=fmt(C);
-   const x=Math.abs(D-C),ok=x<.005&&D>0;$('#fX').textContent=fmt(x);$('#fX').className='n '+(ok?'':'bad');$('#fMsg').textContent=ok?'Gati për postim':'Posto është e bllokuar: '+(D>C?'mungon '+fmt(D-C)+' € në kredi':'mungon '+fmt(C-D)+' € në debi');$('#fMsg').className=ok?'saved':'bad';
+   const bad=chkAcc(),x=Math.abs(D-C),ok=x<.005&&D>0&&!bad;$('#fX').textContent=fmt(x);$('#fX').className='n '+(ok?'':'bad');$('#fMsg').textContent=ok?'Gati për postim':'Posto është e bllokuar: '+(D>C?'mungon '+fmt(D-C)+' € në kredi':'mungon '+fmt(C-D)+' € në debi');if(bad&&x<.005)$('#fMsg').textContent='Posto është e bllokuar: një llogari nuk është në planin kontabël';$('#fMsg').className=ok?'saved':'bad';
    post.setAttribute('aria-disabled',!ok);post.title=ok?'Shkurtorja: Ctrl Enter':'Debia dhe kredia duhet të jenë të barabarta';
    const s=$('#saved');if(s)s.textContent='Ruajtur '+new Date().toLocaleTimeString('sq',{hour:'2-digit',minute:'2-digit'})};
   $$('.je .amt').forEach(i=>{i.oninput=bal;i.onkeydown=e=>{if(e.key==='='){e.preventDefault();const own=val(i.value),need=i.dataset.s==='d'?C-(D-own):D-(C-own);i.value=need>0?fmt(need):'';bal()}}});
   $$('.je .cell').forEach((c,k,a)=>c.addEventListener('keydown',e=>{if(e.key==='Enter'&&!e.ctrlKey){e.preventDefault();(a[k+1]||a[0]).focus()}}));
   post.onclick=()=>post.getAttribute('aria-disabled')==='true'?toast('Diferenca duhet të jetë 0,00 para postimit.'):toast('U postua RK-2026-0187, '+fmt(D)+' €');
-  bal();window._post=()=>post.click();
+  bal();window._bal=bal;window._post=()=>post.click();
  }
  if(v==='rec'){
   const rows=()=>$$('#rec .row:not(.head)');let i=0,done=0;const meter=()=>{const t=44+done;$('.meter span').textContent=t+' nga 58 të pajtuara';$('.meter .bar i').style.width=(t/58*100)+'%'};
@@ -694,6 +694,27 @@ async function initVerify(){
     if(bad<0){$('#vRes').textContent='Zinxhiri i plotë';$('#vSub').textContent='Asnjë ndryshim pas postimit, kontrolluar tani.'}
     else{$('#vRes').textContent='Zinxhiri i prishur';$('#vRes').className='big bad';$('#vSub').textContent='Hash-i i llogaritur te '+ST[bad].e[0]+' nuk përputhet me atë të ruajtur. 145 regjistrime pasuese nuk mund të besohen.';$$('#vrows tbody tr').forEach((r,k)=>{if(k>=bad)r.cells[3].innerHTML=st(k===bad?'Hash-i nuk përputhet':'Zinxhiri i prishur','bad')});det(bad)}}},60)}}
 const _go2=go;go=function(v){_go2(v);if(v==='verify')initVerify()};
+
+const CHART={'1210':'Pajisje dhe makineri','2410':'Klientët vendorë','2610':'Banka, ProCredit','2620':'Banka, TEB','2650':'Arka','4010':'Furnitorët vendorë','4410':'Tatimi në paga','4710':'TVSH e zbritshme','4720':'TVSH e pagueshme','6010':'Lënda e parë','6020':'Shpenzime qiraje','6100':'Pagat bruto','6810':'Shpenzime bankare','7010':'Shitja e produkteve'};
+const PARTN=['Pronat Gashi SH.P.K.','Mulliri Drini SH.P.K.','Market Fusha','Hotel Bjeshka SH.P.K.','Kafe Ura','KEDS','IPKO Telecommunications'];
+const DL=()=>'<datalist id="dlAcc">'+Object.entries(CHART).map(([k,v])=>`<option value="${k} ${v}">`).join('')+'</datalist><datalist id="dlPar">'+PARTN.map(p=>`<option value="${p}">`).join('')+'</datalist>';
+function chkAcc(){let n=0;$$('.je .acc').forEach(i=>{const ok=!!CHART[i.value.slice(0,4)];i.style.borderColor=ok?'':'var(--bad)';if(!ok)n++});return n}
+function addLine(){const tb=$('.je tbody');const n=tb.rows.length+1;tb.insertAdjacentHTML('beforeend',`<tr data-nr><td class="idx">${n}</td><td><input class="cell acc" list="dlAcc" placeholder="Kodi ose emri i llogarisë"></td><td><input class="cell" list="dlPar" placeholder="Partneri"></td><td><input class="cell" placeholder="Përshkrimi"></td><td><input class="cell amt" data-s="d" data-new></td><td><input class="cell amt" data-s="c" data-new></td><td><button class="x" aria-label="Fshi rreshtin" data-del>×</button></td></tr>`);tb.rows[n-1].querySelector('.acc').focus();window._bal()}
+document.addEventListener('click',e=>{if(view!=='je')return;if(e.target.closest('#addLine')){addLine();return}const d=e.target.closest('[data-del]');if(d){const tb=$('.je tbody');if(tb.rows.length<=2){toast('Regjistrimi ka nevojë për të paktën 2 rreshta.');return}d.closest('tr').remove();[...tb.rows].forEach((r,k)=>r.cells[0].textContent=k+1);window._bal()}});
+document.addEventListener('input',e=>{if(view==='je'&&e.target.closest('.je .cell'))window._bal()});
+document.addEventListener('keydown',e=>{if(view!=='je')return;if(e.key==='F2'){e.preventDefault();addLine();return}const c=e.target.closest&&e.target.closest('.je .cell');if(!c)return;
+ if(e.key==='Enter'&&!e.ctrlKey){e.preventDefault();e.stopPropagation();const all=$$('.je .cell'),k=all.indexOf(c);if(k===all.length-1)addLine();else all[k+1].focus()}
+ else if(e.key==='='&&c.dataset.new!==undefined){e.preventDefault();e.stopPropagation();const D=$$('.je .amt[data-s="d"]').reduce((a,i)=>a+val(i.value),0),C=$$('.je .amt[data-s="c"]').reduce((a,i)=>a+val(i.value),0),own=val(c.value),need=c.dataset.s==='d'?C-(D-own):D-(C-own);c.value=need>0?fmt(need):'';window._bal()}},true);
+const TF={journal:{Draft:/Draft/,Postuar:/Postuar/,Stornuar:/Stornuar/},inv:{Draft:/Draft/,'Të papaguara':/papaguar|vonesë/,'Me vonesë':/vonesë/},bank:{'Pa pajtuar':/Pa pajtuar/,'Të pajtuara':/E pajtuar/}};
+document.addEventListener('click',e=>{const t=e.target.closest('.lt .tab');if(!t||t.dataset.f||!TF[view])return;const re=TF[view][t.childNodes[0].textContent.trim()];$$('#page .tw tbody tr').forEach(r=>r.hidden=!!re&&!re.test(r.textContent))});
+
+document.addEventListener('click',e=>{const t=e.target.closest('.lt .tab');if(!t||t.dataset.f||!TF[view])return;const tb=$('#page .tw tbody');if(!tb)return;tb.querySelectorAll('tr.empty').forEach(r=>r.remove());if(![...tb.rows].some(r=>!r.hidden)){const n=tb.rows[0].cells.length;tb.insertAdjacentHTML('beforeend',`<tr class="empty"><td colspan="${n}" style="text-align:center;padding:36px;color:var(--ink-3)"><b style="display:block;color:var(--ink)">Asnjë rresht në këtë pamje</b>Provoni një tab tjetër ose hiqni filtrin.</td></tr>`)}});
+const _go3=go;go=function(v){_go3(v);if(['reports','ledger','inv','journal'].includes(v)&&!matchMedia('(prefers-reduced-motion: reduce)').matches){const rs=$$('#page tbody tr');rs.forEach(r=>r.classList.add('skel'));setTimeout(()=>rs.forEach(r=>r.classList.remove('skel')),420)}};
+document.addEventListener('change',e=>{const i=e.target;if(!i.matches||!i.matches('input[capture]'))return;const f=i.files[0],lab=i.closest('label');lab.parentNode.querySelectorAll('.upmsg').forEach(x=>x.remove());if(!f)return;const bad=!/^image\//.test(f.type)?'Skedari nuk është foto. Zgjidhni JPG ose PNG.':f.size>10*1048576?'Fotoja është mbi 10 MB. Provoni një më të vogël.':'';lab.insertAdjacentHTML('afterend',`<div class="upmsg ${bad?'bad':'saved'}" role="${bad?'alert':'status'}" style="margin-bottom:12px">${bad?bad+' <button class="linkbtn" data-retry>Provo përsëri</button>':'U dërgua për shqyrtim: '+f.name}</div>`);i.value=''});
+document.addEventListener('click',e=>{if(e.target.matches&&e.target.matches('[data-retry]')){const i=$('input[capture]');if(i)i.click()}});
+let opener=null;const mo=new MutationObserver(ms=>ms.forEach(m=>{const o=m.target;if(o.classList.contains('on')){opener=document.activeElement;const f=o.querySelector('input,textarea,button,[href]');setTimeout(()=>f&&f.focus(),30)}else if(opener){opener.focus&&opener.focus();opener=null}}));
+$$('[id^="ov"]').forEach(o=>mo.observe(o,{attributes:true,attributeFilter:['class']}));
+document.addEventListener('keydown',e=>{if(e.key!=='Tab')return;const o=$('[id^="ov"].on');if(!o)return;const f=[...o.querySelectorAll('input,textarea,button,[href],[tabindex]:not([tabindex="-1"])')].filter(x=>!x.disabled&&x.offsetParent);if(!f.length)return;const a=f[0],z=f[f.length-1];if(e.shiftKey&&document.activeElement===a){e.preventDefault();z.focus()}else if(!e.shiftKey&&document.activeElement===z){e.preventDefault();a.focus()}},true);
 setMode('firm');
 </script>
 </body>
