@@ -1,29 +1,27 @@
-Përmbledhje e punës
+Work Summary
+This proposal improves the UI/UX prototype of the accounting firm based on a direct comparison with modern SaaS standards (such as Linear, Stripe, and Mercury). The main focus has been data accuracy, ease of navigation, and a professional visual style.
 
-Ky propozim përmirëson ndërfaqen e prototipit të zyrës kontabël duke u bazuar në krahasimin e drejtpërdrejtë me standardet moderne SaaS (si Linear, Stripe dhe Mercury). Fokus kryesor ka qenë saktësia e të dhënave, lehtësia e navigimit dhe një stil vizual profesional.
+Key Changes by Page and Function
+Clients (Firm Home)
 
-Ndryshimet kryesore sipas faqeve dhe funksioneve
+Synchronized Summary Cards: Simplified into 3 interactive cards reflecting the exact status of the 18 clients:
 
-Klientët (Paneli Kryesor)
+Submitted / Ready: 16 out of 18 clients.
 
-Kartonët përmbledhës të sinkronizuar: U thjeshtuan në 3 karta ndërvepruese që pasqyrojnë saktë gjendjen e 18 klientëve:
+In Review / Not Submitted: 2 out of 18 clients requiring action.
 
-Të dorëzuara / Gati: 16 nga 18 klientë.
+Closed: 0 out of 18 periods (October).
 
-Në shqyrtim / Pa dorëzuar: 2 nga 18 klientë me veprim të kërkuar.
+Full Table: Displays all 18 businesses with their NUI, respective statuses, and assigned responsible personnel.
 
-Të mbyllura: 0 nga 18 periudha (muaji tetor).
+Navigation & Action Buttons
 
-Tabela e plotë: Shfaq të 18 bizneset me NUI, statuset përkatëse dhe personat përgjegjës.
+New Documents: The primary top button is now named "New Documents" and directs the user straight to the review view of documents sent by clients.
 
-Navigimi & Butonat e Veprimit
+Search & Shortcuts: The interface supports quick search via Ctrl + K and keyboard navigation.
 
-Dokumentet e reja: Butoni kryesor në lartësi tani quhet "Dokumentet e reja" dhe dërgon përdoruesin direkt te pamja e rishikimit të shkresave të dërguara nga klientët.
+Visual & UI/UX Changes
 
-Search & Shkurtesat: Ndërfaqja mbështet kërkimin e shpejtë me Ctrl + K dhe navigimin me tastierë.
+Visual Indicators: Clear file badges (PDF, JPG, XLSX), progress bars for statuses, and initials avatars for responsible staff were implemented.
 
-Ndryshimet Vizuale dhe UI/UX
-
-Indikatorët vizualë: U vendosën bexhe të qarta për skedarët (PDF, JPG, XLSX), shirita progresi për statuset dhe avatarë me iniciale për stafin përgjegjës.
-
-Përshtatshmëria: Optimizim i plotë i hapësirave, ngjyrave dhe tabelave për shfletim fluent si në desktop ashtu edhe në telefon mobil.
+Responsiveness: Full optimization of spaces, colors, and tables for a fluent browsing experience on both desktop and mobile devices.
