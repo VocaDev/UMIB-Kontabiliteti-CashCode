@@ -605,7 +605,7 @@ const NAV={
  single:[['grp','Furra Dardania'],['co','Puna e sotme'],['docs','Dokumente të reja','4'],['journal','Regjistrimet'],['inv','Faturat'],['partners','Partnerët'],['bank','Banka dhe arka'],['rec','Pajtimi bankar','14'],['vat','TVSH dhe librat'],['reports','Raportet'],['coa','Plani kontabël'],['periods','Periudhat'],['io','Import dhe eksport'],['audit','Historia e ndryshimeve'],['settings','Cilësimet']],
  owner:[['grp','Furra Dardania'],['own','Përmbledhja'],['inv','Faturat'],['reports','Raportet'],['upload','Dërgo dokumente']]};
 const PARENT={je:'journal',invd:'inv',ledger:'reports'};
-const ME={firm:['Leart Hyseni','Kontabilist, Skllavopronar','LH'],single:['Arta Krasniqi','Kontabiliste, Furra Dardania','AK'],owner:['Besnik Krasniqi','Pronar, vetëm shikim','BK']};
+const ME={firm:['Leart Hyseni','Kontabilist, Administrator','LH'],single:['Arta Krasniqi','Kontabiliste, Furra Dardania','AK'],owner:['Besnik Krasniqi','Pronar, vetëm shikim','BK']};
 let mode='firm',view='firm';
 function renderNav(){$('#nav').innerHTML=NAV[mode].map(i=>i[0]==='grp'?`<div class="grp">${i[1]}</div>`:`<a href="#" data-go="${i[0]}" ${i[0]===(PARENT[view]||view)?'aria-current="page"':''}>${i[1]}${i[2]?`<span class="c">${i[2]}</span>`:''}</a>`).join('');
   $('#meName').textContent=ME[mode][0];$('#meRole').textContent=ME[mode][1];$('#meAvatar').textContent=ME[mode][2];}
