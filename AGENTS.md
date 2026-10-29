@@ -16,7 +16,7 @@ CashCode is an accounting system built by a 6-person student team for the course
 - Slow work (imports, AI drafts, PDF exports, bank matching) runs as background jobs, not inside a request.
 - The Python service only returns drafts. It never writes to the ledger.
 
-The `design/` folder holds the UI prototype (`design/index.html`, published at https://vocadev.github.io/UMIB-Kontabiliteti-CashCode/) and the UX research behind it (`design/ux-research.md`). It is a design reference, not production code: follow its look and patterns when building screens, but don't import from it. Its theme is still in development. During the UI/UX review (#27) each member works only in their own copy, `design/proposals/{name}/index.html` plus `notes.md`, on a branch `design/<issue>-review-<name>`; never edit `design/index.html` or another member's proposal. Merged proposals are live at https://vocadev.github.io/UMIB-Kontabiliteti-CashCode/proposals/{name}/.
+The `design/` folder holds the UI prototype (`design/index.html`, published at https://vocadev.github.io/UMIB-Kontabiliteti-CashCode/) and the UX research behind it (`design/ux-research.md`). It is a design reference, not production code: follow its look and patterns when building screens, but don't import from it. Its theme is still in development. The UI/UX review (#27) is closed; its proposals are in `design/proposals/{name}/` (read-only reference, don't edit them). They are live at https://vocadev.github.io/UMIB-Kontabiliteti-CashCode/proposals/{name}/.
 
 ## Project notes — read first
 
