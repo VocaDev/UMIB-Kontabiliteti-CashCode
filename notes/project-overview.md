@@ -39,14 +39,15 @@ Non-negotiables so far:
 - GitHub Project board: Backlog → Todo → In Progress → In Review → Done
 - Ideas collected in `ideas/` (Genti, Alberti, Arianiti, Albatriti) and the chosen idea written up in `notes/project-idea.md`
 - Tech stack decided: Next.js + TypeScript, Supabase (PostgreSQL), small Python (FastAPI) service (see `notes/project-idea.md`)
+- #50: project setup done. The app is live at https://kontix.onrender.com
 - #27: UI/UX review closed on 29 Oct 2026. Proposals merged for Genti, Alberti, Arianiti and Albatriti in `design/proposals/{name}/`
 
 **In progress**
 - #3: idea tasks are done. All six idea cards (#4–#9) were closed on 20 Oct 2026.
 - Product name: **Kontix** proposed on 20 Oct, waiting for the team to confirm
 - #49: foundation week, due Sunday 8 Nov, 18:00. Everyone has their own issue (#50–#56):
-  - **Backend and database:** Genti (#50 project setup, due Tuesday 3 Nov; #51 architecture) and Arianiti (#52 database schema)
-  - **Frontend:** Alberti (#53 app shell and SQ/EN) and Albatriti (#54 shared UI components). Both start when #50 is merged
+  - **Backend and database:** Genti (#51 architecture) and Arianiti (#52 database schema)
+  - **Frontend:** Alberti (#53 app shell and SQ/EN) and Albatriti (#54 shared UI components). Both can start now
   - **Data:** Edoniki (#55 chart of accounts and Kosovo rules sheet) and Learti (#56 demo data)
 
 **Not decided yet**
@@ -86,3 +87,4 @@ Append new decisions at the bottom. Never delete old ones.
 - **2026-10-29:** UI/UX review (#27) closed. The proposals of Genti, Alberti, Arianiti and Albatriti are merged into `design/proposals/`. Genti and Arianiti design the backend and database architecture.
 - **2026-10-31:** We work in pairs: Genti and Arianiti on backend and database, Alberti and Albatriti on frontend, Edoniki and Learti on data (#49).
 - **2026-10-31:** No merged prototype. We build the real app directly: the look comes from `design/proposals/genti/`, the logic from the other proposals. `design/index.html` stays as it is.
+- **2026-10-31:** The app is hosted on Render, and the database is a separate Supabase project in Frankfurt. Render deploys `main` automatically.

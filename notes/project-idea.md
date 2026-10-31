@@ -81,6 +81,7 @@ The same as in `AGENTS.md`: double-entry (debit = credit), money is never a floa
 | Database, auth, files | **Supabase (PostgreSQL)** | Transactions, constraints and exact decimals are what accounting needs. Odoo runs on PostgreSQL too. Supabase is plain PostgreSQL, so we can move to any PostgreSQL host later without rewriting code |
 | AI and import | **Python (FastAPI)**, small service | Best tools for AI and messy Excel/CSV. It only returns drafts and never writes to the ledger |
 | App type | Web app, installable as a PWA | Works on any laptop or phone |
+| Hosting | **Render** | Deploys from `main` automatically, and works with commits from every team member on a private repo |
 
 ### Architecture rules
 
