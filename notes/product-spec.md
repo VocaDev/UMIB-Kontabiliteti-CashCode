@@ -185,6 +185,7 @@ The prototype has a real SHA-256 chain with a demo checkbox that changes an amou
 | Element | What it does |
 |---|---|
 | **Sidebar** | Pinned at 232 px, or a 52 px icon rail that opens on hover. Pin button or `Ctrl \`. The choice is remembered |
+| **Your name** | Bottom of the sidebar, with your initials. For accountants it opens Cilësimet, which has no menu item, to keep the menu short |
 | **Client switcher** | Shows the open client with its colour dot. `Ctrl Shift K` opens search and recent clients |
 | **Search** | `Ctrl K` finds pages, clients, accounts and actions |
 | **Period chip** | "Periudha tetor 2026 · shtatori pa mbyllur". Shows the open period, warns about an older open month, and opens a month grid with sealed months |
@@ -203,7 +204,7 @@ The prototype has a real SHA-256 chain with a demo checkbox that changes an amou
 
 ### Sidebar by mode
 
-- **Firm:** Zyra (Klientët, Dokumentet e reja), then the open client (Puna e sotme, Regjistrimet, Faturat, Partnerët, Banka dhe arka, Pajtimi bankar, TVSH dhe librat, Raportet, Plani kontabël, Periudhat, Import dhe eksport, Historia e ndryshimeve, Verifikimi i librave, Cilësimet).
+- **Firm:** Zyra (Klientët, Dokumentet e reja), then the open client (Puna e sotme, Regjistrimet, Faturat, Partnerët, Banka dhe arka, Pajtimi bankar, TVSH dhe librat, Raportet, Plani kontabël, Periudhat, Import dhe eksport, Historia e ndryshimeve, Verifikimi i librave).
 - **Company accountant:** the same company pages, with no firm level.
 - **Owner:** Përmbledhja, Faturat, Raportet, Dërgo dokumente.
 - **Auditor:** Verifikimi i librave, Regjistrimet, Raportet, Historia e ndryshimeve.
@@ -285,6 +286,7 @@ Every action by every user, with time and object. It can't be deleted.
 The hash chain check, the data behind each hash, signals to review, and the export of a proof pack.
 
 **Cilësimet (settings).** Tier 1, Prototype: Yes.
+Opened by clicking your name at the bottom of the sidebar, or with `Ctrl K`.
 Tabs: users and roles, company, VAT rates, language and formats. A VAT rate change is a new row with a start date.
 
 ### Owner

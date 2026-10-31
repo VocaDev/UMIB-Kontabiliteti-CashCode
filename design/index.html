@@ -694,6 +694,11 @@ td.wrap{white-space:normal;min-width:220px;max-width:360px;line-height:1.35}
 tr.emp td{color:var(--ink-3);text-align:center;height:72px}
 @media (max-width:1180px){.dls,.wiz{grid-template-columns:1fr 1fr}.dls>*{border-bottom:1px solid var(--rule)}}
 @media (max-width:820px){.dls,.wiz{grid-template-columns:1fr}.dls>*{border-right:0}.tool.period{display:none}.where{white-space:normal}}
+.me{color:inherit;margin:6px 10px 10px;padding:8px;border-radius:var(--r)}
+.me:hover{background:var(--soft)}
+.me[aria-current]{background:var(--bg);box-shadow:0 0 0 1px var(--rule),0 1px 2px rgba(16,24,40,.04)}
+.me.static{cursor:default;background:none;box-shadow:none}
+.app.rail .side:not(.peek) .me{margin:6px;padding:6px;justify-content:center}
 </style>
 </head>
 <body>
@@ -705,7 +710,7 @@ tr.emp td{color:var(--ink-3);text-align:center;height:72px}
       <button class="pin" id="pin" aria-pressed="true" title="Hiqe fiksimin e menysë (Ctrl \)"><svg class="i" viewBox="0 0 24 24"><path d="M9 4h6l-1 6 3 3v2H7v-2l3-3z"/><path d="M12 15v5"/></svg><span class="sr">Fikso menynë</span></button>
     </div>
     <nav class="nav" id="nav" aria-label="Faqet"></nav>
-    <div class="me"><span class="av" id="meAv">GV</span><div><b id="meName"></b><span id="meRole"></span></div></div>
+    <a href="#" class="me" id="meBtn"><span class="av" id="meAv">GV</span><div><b id="meName"></b><span id="meRole"></span></div></a>
   </aside>
   <main id="main">
     <div class="top">
@@ -1006,15 +1011,15 @@ V.upload=()=>ph('Dërgo dokumente','Fotografoni ose ngarkoni faturat. Kontabilis
    4. Navigation, roles, modes
    ===================================================================== */
 const NAV={
- firm:[['g','Zyra'],['firm','Klientët','clients','18'],['docs','Dokumentet e reja','inbox','10'],['g','Klienti i hapur: Furra Dardania'],['co','Puna e sotme','today'],['journal','Regjistrimet','journal'],['inv','Faturat','inv'],['partners','Partnerët','partners'],['bank','Banka dhe arka','bank'],['rec','Pajtimi bankar','rec','5'],['vat','TVSH dhe librat','vat','sot'],['reports','Raportet','reports'],['coa','Plani kontabël','coa'],['periods','Periudhat','periods'],['io','Import dhe eksport','io'],['audit','Historia e ndryshimeve','audit'],['settings','Cilësimet','settings']],
- single:[['g','Furra Dardania'],['co','Puna e sotme','today'],['docs','Dokumentet e reja','inbox','3'],['journal','Regjistrimet','journal'],['inv','Faturat','inv'],['partners','Partnerët','partners'],['bank','Banka dhe arka','bank'],['rec','Pajtimi bankar','rec','5'],['vat','TVSH dhe librat','vat','sot'],['reports','Raportet','reports'],['coa','Plani kontabël','coa'],['periods','Periudhat','periods'],['io','Import dhe eksport','io'],['audit','Historia e ndryshimeve','audit'],['settings','Cilësimet','settings']],
+ firm:[['g','Zyra'],['firm','Klientët','clients','18'],['docs','Dokumentet e reja','inbox','10'],['g','Klienti i hapur: Furra Dardania'],['co','Puna e sotme','today'],['journal','Regjistrimet','journal'],['inv','Faturat','inv'],['partners','Partnerët','partners'],['bank','Banka dhe arka','bank'],['rec','Pajtimi bankar','rec','5'],['vat','TVSH dhe librat','vat','sot'],['reports','Raportet','reports'],['coa','Plani kontabël','coa'],['periods','Periudhat','periods'],['io','Import dhe eksport','io'],['audit','Historia e ndryshimeve','audit']],
+ single:[['g','Furra Dardania'],['co','Puna e sotme','today'],['docs','Dokumentet e reja','inbox','3'],['journal','Regjistrimet','journal'],['inv','Faturat','inv'],['partners','Partnerët','partners'],['bank','Banka dhe arka','bank'],['rec','Pajtimi bankar','rec','5'],['vat','TVSH dhe librat','vat','sot'],['reports','Raportet','reports'],['coa','Plani kontabël','coa'],['periods','Periudhat','periods'],['io','Import dhe eksport','io'],['audit','Historia e ndryshimeve','audit']],
  owner:[['g','Furra Dardania'],['own','Përmbledhja','own'],['inv','Faturat','inv'],['reports','Raportet','reports'],['upload','Dërgo dokumente','upload']]};
 const PARENT={je:'journal',invd:'inv',ledger:'reports',docr:'docs',setup:'firm'};
 const ME={firm:['Genti Voca','Kontabilist, administrator','GV'],single:['Arta Krasniqi','Kontabiliste, Furra Dardania','AK'],owner:['Besnik Krasniqi','Pronar, vetëm shikim','BK']};
 const MODE_LBL={firm:'Zyrë kontabiliteti',single:'Kontabilist i kompanisë',owner:'Pronar'};
 let mode='firm',view='firm';
 function renderNav(){$('#nav').innerHTML=NAV[mode].map(i=>i[0]==='g'?`<div class="grp">${grpLabel(i[1])}</div>`:`<a href="#" data-go="${i[0]}" title="${i[1]}" ${i[0]===(PARENT[view]||view)?'aria-current="page"':''}>${I(i[2])}<span class="lbl">${i[1]}</span>${i[3]?(i[0]==='vat'&&vatStep===4?'':`<span class="c ${i[3]==='sot'?'bad':''}">${i[3]}</span>`):''}</a>`).join('');
- const m=ME[mode];$('#meName').textContent=m[0];$('#meRole').textContent=m[1];$('#meAv').textContent=m[2]}
+ const m=ME[mode],mb=$('#meBtn'),canSet=mode==='firm'||mode==='single';if(canSet)mb.dataset.go='settings';else delete mb.dataset.go;mb.classList.toggle('static',!canSet);mb.title=canSet?'Cilësimet':'';view==='settings'?mb.setAttribute('aria-current','page'):mb.removeAttribute('aria-current');$('#meName').textContent=m[0];$('#meRole').textContent=m[1];$('#meAv').textContent=m[2]}
 function go(v){if(v.startsWith('co:')){curId=v.slice(3);v='co'}if(!V[v])return;
  const only={owner:['own','inv','reports','ledger','upload'],auditor:['verify','journal','reports','ledger','audit']}[mode];if(only&&!only.includes(v))v=only[0];view=v;root.dataset.view=v;closePops();
  const firmLevel=v==='firm'||v==='setup'||(v==='docs'&&mode==='firm')||(v==='docr'&&mode==='firm');
@@ -1127,7 +1132,7 @@ $$('.ov').forEach(o=>{o.addEventListener('click',e=>{if(e.target===o||e.target.c
 /* command palette */
 const LABEL={firm:'Klientët',docs:'Dokumentet e reja',docr:'Shqyrto dokumentet',co:'Puna e sotme',journal:'Regjistrimet',je:'Regjistrim i ri',inv:'Faturat',invd:'Faturë e re',partners:'Partnerët',bank:'Banka dhe arka',rec:'Pajtimi bankar',vat:'TVSH dhe librat',reports:'Raportet',ledger:'Kartela e llogarisë',coa:'Plani kontabël',periods:'Periudhat',io:'Import dhe eksport',audit:'Historia e ndryshimeve',settings:'Cilësimet',own:'Përmbledhja',upload:'Dërgo dokumente',setup:'Klient i ri'};
 let cmdItems=[],cmdSel=0;
-const allowed=()=>NAV[mode].filter(i=>i[0]!=='g').map(i=>i[0]);
+const allowed=()=>NAV[mode].filter(i=>i[0]!=='g').map(i=>i[0]).concat(mode==='firm'||mode==='single'?['settings']:[]);
 function cmdRender(){const q=$('#q').value.toLowerCase().trim();const G=[['Shko te',allowed().map(k=>[LABEL[k],'',k])],['Krijo',RO()?[]:[['Regjistrim i ri','N','je'],['Faturë shitjeje e re','','invd'],['Klient i ri','','setup']]],['Klientët',mode==='firm'?CLIENTS.map(c=>[c.name,c.nui,'co:'+c.id]):[]],['Kontot',RO()?[]:Object.keys(ACC).map(k=>[k+' '+ACC[k][0],'Kartela','ledger'])]];
  cmdItems=[];let h='';G.forEach(([g,its])=>{const f=its.filter(i=>(i[0]+' '+i[1]).toLowerCase().includes(q.replace(/^[#>@]/,'')));if(!f.length)return;h+=`<div class="g">${g}</div>`;f.slice(0,q?20:6).forEach(i=>{h+=`<div class="it" role="option" data-n="${cmdItems.length}" aria-selected="${cmdItems.length===cmdSel}">${i[0]}<small>${i[1]}</small></div>`;cmdItems.push(i)})});
  $('#cmdRes').innerHTML=h||'<div class="g">Asnjë rezultat. Provoni emrin, NUI-n ose numrin e kontos.</div>'}
