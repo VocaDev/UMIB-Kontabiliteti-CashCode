@@ -39,6 +39,7 @@ Non-negotiables so far:
 - GitHub Project board: Backlog → Todo → In Progress → In Review → Done
 - Ideas collected in `ideas/` (Genti, Alberti, Arianiti, Albatriti) and the chosen idea written up in `notes/project-idea.md`
 - Tech stack decided: Next.js + TypeScript, Supabase (PostgreSQL), small Python (FastAPI) service (see `notes/project-idea.md`)
+- `notes/product-spec.md`: the complete description of the product
 - #50: project setup done. The app is live at https://kontix.onrender.com
 - #27: UI/UX review closed on 29 Oct 2026. Proposals merged for Genti, Alberti, Arianiti and Albatriti in `design/proposals/{name}/`
 
@@ -89,3 +90,4 @@ Append new decisions at the bottom. Never delete old ones.
 - **2026-10-31:** No merged prototype. We build the real app directly: the look comes from `design/proposals/genti/`, the logic from the other proposals. `design/index.html` stays as it is.
 - **2026-10-31:** The app is hosted on Render, and the database is a separate Supabase project in Frankfurt. Render deploys `main` automatically.
 - **2026-10-31:** Change to the decision above: `design/index.html` is now the one prototype. It combines the proposals of Genti, Alberti, Arianiti and Albatriti, plus two ideas from Edoniki, and it is the one reference for the frontend. The review copies stay in `design/proposals/`.
+- **2026-10-31:** `notes/product-spec.md` added as the complete description of the product. New features from the proposals were placed into the tiers there.
