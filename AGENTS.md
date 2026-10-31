@@ -8,6 +8,15 @@ This file is for AI coding agents (Claude Code, GitHub Copilot, Cursor, Codex, G
 
 CashCode is an accounting system built by a 6-person student team for the course "Kontabiliteti në IT & ERP" at UMIB (Kosovo). The **project idea is chosen**: read `notes/project-idea.md` (scope in three tiers; build tier 1 first). The **product name is Kontix** (proposed, see `notes/project-idea.md`). The **tech stack is decided**: Next.js + TypeScript (UI and server), Supabase (PostgreSQL, auth, file storage), and a small Python (FastAPI) service for AI and import only. Details and reasons are in `notes/project-idea.md` (section "Tech stack").
 
+**Folders:**
+- `src/app/`: pages and server code (Next.js App Router)
+- `src/components/shell/`: the app frame (sidebar, top bar)
+- `src/components/ui/`: shared components (tables, forms, tags)
+- `src/lib/`: shared code. `src/lib/supabase/` has the Supabase clients
+- `supabase/migrations/`: database migrations
+- `data/seed/`: seed data
+- Copy `.env.example` to `.env.local` to run the app. `npm run dev` starts it
+
 **Architecture rules (never break):**
 - All accounting logic runs **on the server**. The browser never reads or writes ledger tables directly.
 - Posting an entry is **one database transaction**: check debit = credit, write the lines, update the hash chain and the account balances. All of it succeeds or none of it does.

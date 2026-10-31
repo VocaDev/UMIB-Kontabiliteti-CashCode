@@ -1,4 +1,5 @@
 # Secrets
+*.pem
 .env
 .env.*
 !.env.example
@@ -8,6 +9,10 @@ node_modules/
 .next/
 dist/
 build/
+out/
+coverage/
+next-env.d.ts
+*.tsbuildinfo
 __pycache__/
 .venv/
 
