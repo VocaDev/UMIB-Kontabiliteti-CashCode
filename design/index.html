@@ -714,7 +714,7 @@ tr.emp td{color:var(--ink-3);text-align:center;height:72px}
       <button class="search" id="openCmd" aria-label="Kërko ose shkruaj një komandë"><svg class="i" viewBox="0 0 24 24"><circle cx="11" cy="11" r="7"/><path d="M20 20l-3.5-3.5"/></svg><span>Kërko klient, faturë, konto ose komandë</span><kbd>Ctrl K</kbd></button>
       <div class="tools">
         <button class="tool period" id="period" aria-haspopup="dialog"><svg class="i" viewBox="0 0 24 24"><rect x="4" y="5" width="16" height="15" rx="2"/><path d="M4 10h16M9 3v4M15 3v4"/></svg><span class="lbl" id="periodLbl">Tetor 2026</span></button>
-        <button class="tool" id="theme" title="Ndrysho temën"><svg class="i" viewBox="0 0 24 24"><path d="M20 14.5A8 8 0 019.5 4a8 8 0 1010.5 10.5z"/></svg><span class="lbl" id="themeLbl">Tema e errët</span></button>
+        <button class="tool" id="theme" title="Tema e errët" aria-label="Tema e errët"><svg class="i" id="themeIcon" viewBox="0 0 24 24"><path d="M20 14.5A8 8 0 019.5 4a8 8 0 1010.5 10.5z"/></svg></button>
         <button class="tool" id="lang" title="Gjuha"><span>SQ</span></button>
         <button class="tool" id="openKeys" title="Shkurtoret e tastierës (?)"><span>?</span></button>
       </div>
@@ -1139,7 +1139,7 @@ $('#openCmd').onclick=openCmd;$('#openKeys').onclick=()=>openOv('#ovKeys');
 /* toast with optional action; pauses on hover */
 let tt,undoFn=null,lang=(()=>{try{return localStorage.getItem('kontix-lang')==='en'?'en':'sq'}catch(e){return 'sq'}})();function toast(msg,act,fn){msg=tx(msg);act=act&&tx(act);undoFn=fn||null;const t=$('#toast');t.innerHTML=`<span>${msg}</span>${act?`<button>${act}</button>`:''}`;t.classList.add('on');if(act)$('button',t).onclick=()=>{fn();t.classList.remove('on')};clearTimeout(tt);const hide=()=>{tt=setTimeout(()=>t.classList.remove('on'),act?10000:4000)};hide();t.onmouseenter=()=>clearTimeout(tt);t.onmouseleave=hide}
 
-$('#theme').onclick=()=>{const d=root.dataset.theme==='dark';root.dataset.theme=d?'light':'dark';$('#themeLbl').textContent=tx(d?'Tema e errët':'Tema e çelët');try{localStorage.setItem('kontix-theme',root.dataset.theme)}catch(e){}};
+$('#theme').onclick=()=>{const d=root.dataset.theme==='dark';root.dataset.theme=d?'light':'dark';themeIcon();try{localStorage.setItem('kontix-theme',root.dataset.theme)}catch(e){}};
 document.addEventListener('click',e=>{const g=e.target.closest('[data-go]');if(g&&!e.target.closest('input')){e.preventDefault();go(g.dataset.go);return}const t=e.target.closest('[data-toast]');if(t)toast(t.dataset.toast)});
 
 let gk=0;
@@ -1419,9 +1419,11 @@ Object.assign(EN,{'Dokumentet e reja':'New documents','Dokumenti':'Document','P�
 const tx=s=>{if(lang!=='en')return s;const k=s.trim();if(EN[k])return s.replace(k,EN[k]);const m=/^(.*) \(€\)$/.exec(k);return m&&EN[m[1]]?EN[m[1]]+' (€)':s};
 function translate(rootEl){const w=document.createTreeWalker(rootEl,NodeFilter.SHOW_TEXT);const ns=[];while(w.nextNode())ns.push(w.currentNode);ns.forEach(n=>{if(n.parentElement.closest('script,style'))return;if(n.__sq===undefined){if(lang==='sq')return;n.__sq=n.nodeValue}const t=lang==='en'?tx(n.__sq):n.__sq;if(t!==n.nodeValue)n.nodeValue=t});
  $$('[placeholder]',rootEl).forEach(e=>{if(e.dataset.sq===undefined)e.dataset.sq=e.placeholder;e.placeholder=lang==='en'?tx(e.dataset.sq):e.dataset.sq})}
-$('#lang').onclick=()=>{lang=lang==='en'?'sq':'en';try{localStorage.setItem('kontix-lang',lang)}catch(e){}root.lang=lang;$('#lang span').textContent=lang.toUpperCase();go(view);translate(document.body);if(lang==='en')toast('This prototype translates the menu, titles, columns, statuses and dialogs. The data stays in Albanian.')};
+$('#lang').onclick=()=>{lang=lang==='en'?'sq':'en';try{localStorage.setItem('kontix-lang',lang)}catch(e){}root.lang=lang;$('#lang span').textContent=lang.toUpperCase();themeIcon();go(view);translate(document.body);if(lang==='en')toast('This prototype translates the menu, titles, columns, statuses and dialogs. The data stays in Albanian.')};
+function themeIcon(){const d=root.dataset.theme==='dark',b=$('#theme'),t=tx(d?'Tema e çelët':'Tema e errët');$('#themeIcon').innerHTML=d?'<circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4"/>':'<path d="M20 14.5A8 8 0 019.5 4a8 8 0 1010.5 10.5z"/>';b.title=t;b.setAttribute('aria-label',t)}
 const saved=k=>{try{return localStorage.getItem(k)}catch(e){return null}};
-if(saved('kontix-theme')==='dark'){root.dataset.theme='dark';$('#themeLbl').textContent='Tema e çelët'}
+if(saved('kontix-theme')==='dark')root.dataset.theme='dark';
+themeIcon();
 if(saved('kontix-density'))root.dataset.density=saved('kontix-density');
 $('#lang span').textContent=lang.toUpperCase();root.lang=lang;
 setMode('firm');
