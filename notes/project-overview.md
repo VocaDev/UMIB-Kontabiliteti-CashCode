@@ -1,6 +1,6 @@
 # CashCode — Project Overview
 
-> **Last updated:** 2026-10-29
+> **Last updated:** 2026-10-31
 > This is the project's memory. Humans and AI agents read it before starting work, and update it when something changes.
 
 ## What this is
@@ -44,22 +44,23 @@ Non-negotiables so far:
 **In progress**
 - #3: idea tasks are done. All six idea cards (#4–#9) were closed on 20 Oct 2026.
 - Product name: **Kontix** proposed on 20 Oct, waiting for the team to confirm
-- UI prototype and theme: a clickable prototype of every tier 1 page in `design/index.html`, live at https://vocadev.github.io/UMIB-Kontabiliteti-CashCode/ (still in development)
-- Backend and database architecture (Genti and Arianiti)
-- Merging the best ideas from the proposals into `design/index.html`
+- #49: foundation week, due Sunday 8 Nov, 18:00. Everyone has their own issue (#50–#56):
+  - **Backend and database:** Genti (#50 project setup, due Tuesday 3 Nov; #51 architecture) and Arianiti (#52 database schema)
+  - **Frontend:** Alberti (#53 app shell and SQ/EN) and Albatriti (#54 shared UI components). Both start when #50 is merged
+  - **Data:** Edoniki (#55 chart of accounts and Kosovo rules sheet) and Learti (#56 demo data)
 
 **Not decided yet**
 - Product name (Kontix proposed, team confirms)
-- Module split (who builds what)
+- Module split after foundation week (who owns which module)
 - Sprint length and dates
 - Project deadline and grading criteria (to ask Lorent)
 
 ## Next steps
 
 1. Confirm the product name (Kontix)
-2. Merge the best ideas from the proposals into `design/index.html`
-3. Ask the lecturer and Lorent what the system must do and how it's graded
-4. Split modules between people and plan the sprints
+2. Ask the lecturer and Lorent what the system must do and how it's graded
+3. Finish foundation week (#49)
+4. Split the modules between people and plan the sprints
 
 ## Decision log
 
@@ -83,3 +84,5 @@ Append new decisions at the bottom. Never delete old ones.
 - **2026-10-20:** #27 deadline moved to Sunday 25 Oct, 16:00. The review is a week-long task: research other systems and think through every detail. Members move their own card to In Progress when they start (the board does not do it automatically).
 - **2026-10-20:** Tech stack decided: Next.js + TypeScript, Supabase (PostgreSQL), and a small Python (FastAPI) service for AI and import. Architecture rules (server-side accounting logic, one-transaction posting, `company_id` + Row Level Security from day one, precomputed balances, background jobs) are in `notes/project-idea.md` and `AGENTS.md`.
 - **2026-10-29:** UI/UX review (#27) closed. The proposals of Genti, Alberti, Arianiti and Albatriti are merged into `design/proposals/`. Genti and Arianiti design the backend and database architecture.
+- **2026-10-31:** We work in pairs: Genti and Arianiti on backend and database, Alberti and Albatriti on frontend, Edoniki and Learti on data (#49).
+- **2026-10-31:** No merged prototype. We build the real app directly: the look comes from `design/proposals/genti/`, the logic from the other proposals. `design/index.html` stays as it is.
