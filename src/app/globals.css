@@ -1,0 +1,117 @@
+@import "tailwindcss";
+
+/* Kontix design tokens, copied from design/proposals/genti/index.html.
+   Light is the default. Set data-theme="dark" on <html> for dark.
+   Gold is only for the brand and sealed periods. */
+:root {
+  --bg: #ffffff;
+  --side: #f7f7f9;
+  --head: #fafafb;
+  --hover: #f3f4f7;
+  --sel: #eceef3;
+  --field: #ffffff;
+  --soft: #f1f2f5;
+  --soft-2: #e7e9ee;
+  --rule: #ecedf1;
+  --rule-2: #dcdfe5;
+  --input: #ced2d9;
+  --ink: #16191f;
+  --ink-2: #464b55;
+  --ink-3: #6b707a;
+  --primary: #13254a;
+  --primary-ink: #ffffff;
+  --link: #1f3a70;
+  --bad: #b42318;
+  --bad-bg: #fdf0ef;
+  --warn: #8a5300;
+  --warn-bg: #fcf4e4;
+  --ok: #1e7a4d;
+  --ok-bg: #eaf6ef;
+  --info-bg: #eef2f9;
+  --gold: #b8891c;
+  --gold-ink: #7a5a10;
+  --focus: #7a5a10;
+  --r: 8px;
+  --r-lg: 12px;
+  --row: 44px;
+  color-scheme: light;
+}
+
+[data-density="compact"] {
+  --row: 36px;
+}
+
+[data-theme="dark"] {
+  --bg: #111214;
+  --side: #0d0e10;
+  --head: #141518;
+  --hover: #1a1c20;
+  --sel: #23262c;
+  --field: #16171a;
+  --soft: #1c1e23;
+  --soft-2: #262930;
+  --rule: #24262b;
+  --rule-2: #34373e;
+  --input: #4a4e57;
+  --ink: #e9eaec;
+  --ink-2: #b9bbc0;
+  --ink-3: #9295a0;
+  --primary: #e2b13c;
+  --primary-ink: #111214;
+  --link: #a9bee6;
+  --bad: #f28b80;
+  --bad-bg: #2a1715;
+  --warn: #e5b062;
+  --warn-bg: #2a2111;
+  --ok: #6ccb98;
+  --ok-bg: #12261b;
+  --info-bg: #162033;
+  --gold-ink: #e2b13c;
+  --focus: #e2b13c;
+  color-scheme: dark;
+}
+
+@theme inline {
+  --color-bg: var(--bg);
+  --color-side: var(--side);
+  --color-head: var(--head);
+  --color-hover: var(--hover);
+  --color-sel: var(--sel);
+  --color-field: var(--field);
+  --color-soft: var(--soft);
+  --color-soft-2: var(--soft-2);
+  --color-rule: var(--rule);
+  --color-rule-2: var(--rule-2);
+  --color-input: var(--input);
+  --color-ink: var(--ink);
+  --color-ink-2: var(--ink-2);
+  --color-ink-3: var(--ink-3);
+  --color-primary: var(--primary);
+  --color-primary-ink: var(--primary-ink);
+  --color-link: var(--link);
+  --color-bad: var(--bad);
+  --color-bad-bg: var(--bad-bg);
+  --color-warn: var(--warn);
+  --color-warn-bg: var(--warn-bg);
+  --color-ok: var(--ok);
+  --color-ok-bg: var(--ok-bg);
+  --color-info-bg: var(--info-bg);
+  --color-gold: var(--gold);
+  --color-gold-ink: var(--gold-ink);
+  --radius-r: var(--r);
+  --radius-r-lg: var(--r-lg);
+  --font-sans: var(--font-plex-sans);
+}
+
+body {
+  background: var(--bg);
+  color: var(--ink);
+  font-family: var(--font-plex-sans), system-ui, sans-serif;
+  font-size: 14px;
+  line-height: 1.5;
+}
+
+:focus-visible {
+  outline: 2px solid var(--focus);
+  outline-offset: 1px;
+}
