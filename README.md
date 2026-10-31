@@ -6,9 +6,8 @@ Group project for the course **Accounting in IT & ERP** (*Kontabiliteti në IT &
 >
 > **Live app:** https://kontix.onrender.com (the free server sleeps, so the first visit can take a minute)
 >
-> **Current work:** foundation week, [#49](https://github.com/VocaDev/UMIB-Kontabiliteti-CashCode/issues/49). **Look of the app:** [`design/proposals/genti/`](design/proposals/genti/).
+> **Current work:** foundation week, [#49](https://github.com/VocaDev/UMIB-Kontabiliteti-CashCode/issues/49). **Prototype:** https://vocadev.github.io/UMIB-Kontabiliteti-CashCode/ It combines the best of all proposals and is the one reference for the look and logic of the app. It updates by itself a minute after every change to `design/` lands on `main`. The research behind it is in [`design/ux-research.md`](design/ux-research.md).
 >
-> **First UI prototype (reference, not final):** https://vocadev.github.io/UMIB-Kontabiliteti-CashCode/ It updates by itself a minute after every change to `design/` lands on `main`. The research behind it is in [`design/ux-research.md`](design/ux-research.md). The UI/UX review proposals (#27, closed) are in `design/proposals/{name}/`, live at `https://vocadev.github.io/UMIB-Kontabiliteti-CashCode/proposals/{name}/`.
 
 ## Team
 
