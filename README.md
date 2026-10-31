@@ -4,6 +4,8 @@ Group project for the course **Accounting in IT & ERP** (*Kontabiliteti në IT &
 
 > **Project idea:** an accounting system for accountants who manage many companies, see [`notes/project-idea.md`](notes/project-idea.md). **Product name:** Kontix (proposed, the team confirms). **Tech stack:** Next.js + TypeScript, Supabase (PostgreSQL), and a small Python (FastAPI) service, see [`notes/project-idea.md`](notes/project-idea.md#tech-stack). See [`notes/project-overview.md`](notes/project-overview.md) for where we stand.
 >
+> **Live app:** https://kontix.onrender.com (the free server sleeps, so the first visit can take a minute)
+>
 > **Current work:** foundation week, [#49](https://github.com/VocaDev/UMIB-Kontabiliteti-CashCode/issues/49). **Look of the app:** [`design/proposals/genti/`](design/proposals/genti/).
 >
 > **First UI prototype (reference, not final):** https://vocadev.github.io/UMIB-Kontabiliteti-CashCode/ It updates by itself a minute after every change to `design/` lands on `main`. The research behind it is in [`design/ux-research.md`](design/ux-research.md). The UI/UX review proposals (#27, closed) are in `design/proposals/{name}/`, live at `https://vocadev.github.io/UMIB-Kontabiliteti-CashCode/proposals/{name}/`.
