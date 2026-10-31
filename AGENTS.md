@@ -31,7 +31,7 @@ The `design/` folder holds the UI prototype (`design/index.html`, published at h
 
 The `notes/` folder is the project's memory: where we stand, the end goal, the chosen idea, and all decisions.
 
-- **Before any task**, read `notes/project-overview.md` and any other note relevant to the task.
+- **Before any task**, read `notes/project-overview.md`, and read the part of `notes/product-spec.md` that covers your feature.
 - **Only edit `notes/` when your issue asks for it.** The TeamLead keeps `notes/project-overview.md` up to date, so parallel PRs don't collide on the same file. If your work changes the status or a decision, say so in the PR description instead. When you do edit a note, append to the decision log and never delete old entries.
 - If a note contradicts the code or the issue, stop and tell the user.
 

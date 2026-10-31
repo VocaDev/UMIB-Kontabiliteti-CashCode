@@ -3,6 +3,8 @@
 > **Status:** chosen on 2026-10-20. Built from the ideas in `ideas/` (Genti, Alberti, Arianiti, Albatriti).
 > **Product name:** **Kontix**, proposed by the TeamLead on 2026-10-20; the team confirms it (see [Product name](#product-name)). "CashCode" is the team name.
 
+> **Full detail:** `notes/product-spec.md` describes every feature, menu and decision.
+
 ## In one sentence
 
 A fast, clean, enterprise-grade accounting system for the **accountant or accounting office that keeps the books for many companies**, which also works in **single-company mode** as the internal system of one business.
