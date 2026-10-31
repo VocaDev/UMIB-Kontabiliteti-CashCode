@@ -88,3 +88,4 @@ Append new decisions at the bottom. Never delete old ones.
 - **2026-10-31:** We work in pairs: Genti and Arianiti on backend and database, Alberti and Albatriti on frontend, Edoniki and Learti on data (#49).
 - **2026-10-31:** No merged prototype. We build the real app directly: the look comes from `design/proposals/genti/`, the logic from the other proposals. `design/index.html` stays as it is.
 - **2026-10-31:** The app is hosted on Render, and the database is a separate Supabase project in Frankfurt. Render deploys `main` automatically.
+- **2026-10-31:** Change to the decision above: `design/index.html` is now the one prototype. It combines the proposals of Genti, Alberti, Arianiti and Albatriti, plus two ideas from Edoniki, and it is the one reference for the frontend. The review copies stay in `design/proposals/`.
