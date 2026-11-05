@@ -6,14 +6,16 @@ This file is for AI coding agents (Claude Code, GitHub Copilot, Cursor, Codex, G
 
 ## Project
 
-CashCode is an accounting system built by a 6-person student team for the course "Kontabiliteti në IT & ERP" at UMIB (Kosovo). The **project idea is chosen**: read `notes/project-idea.md` (scope in three tiers; build tier 1 first). The **product name is Kontix** (proposed, see `notes/project-idea.md`). The **tech stack is decided**: Next.js + TypeScript (UI and server), Supabase (PostgreSQL, auth, file storage), and a small Python (FastAPI) service for AI and import only. Details and reasons are in `notes/project-idea.md` (section "Tech stack").
+CashCode is an accounting system built by a 6-person student team for the course "Kontabiliteti në IT & ERP" at UMIB (Kosovo). The **project idea is chosen**: read `notes/project-idea.md` (scope in three tiers; build tier 1 first). The **product name is Kontix** (proposed, see `notes/project-idea.md`). The **tech stack is decided**: Next.js + TypeScript (UI and server), Supabase (PostgreSQL, auth, file storage), and a small Python (FastAPI) service for AI and import only. Details and reasons are in `notes/project-idea.md` (section "Tech stack"). **Before writing server or database code, read `notes/architecture.md`** (modules, the posting function, roles, where your code goes) and `notes/database.md` (the tables).
 
 **Folders:**
 - `src/app/`: pages and server code (Next.js App Router)
 - `src/components/shell/`: the app frame (sidebar, top bar)
 - `src/components/ui/`: shared components (tables, forms, tags)
+- `src/modules/<module>/`: the server code of each module (`actions.ts`, `queries.ts`, `schema.ts`, `index.ts`)
 - `src/lib/`: shared code. `src/lib/supabase/` has the Supabase clients
-- `supabase/migrations/`: database migrations
+- `supabase/migrations/`: database migrations. `supabase/tests/`: SQL tests
+- `services/ai/`: the Python service (drafts only)
 - `data/seed/`: seed data
 - Copy `.env.example` to `.env.local` to run the app. `npm run dev` starts it
 
