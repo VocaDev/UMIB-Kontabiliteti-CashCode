@@ -60,7 +60,7 @@ On the website, a new user picks one of two buttons. The choice decides their sc
 
 | | **Freelance** ("Jam kontabilist") | **Own business** ("E mbaj vetë biznesin tim") |
 |---|---|---|
-| Who | A professional accountant | A business owner, not an accountant |
+| Who | A professional accountant | A business owner, not an accountant. Any size, VAT-registered or not |
 | Companies | Many clients | One company |
 | Language on screen | Accounting: accounts, entries, debit and credit | Plain words: money in, money out, who owes me, what I owe |
 | What the AI does | Prepares the routine work for every client. He approves in bulk | Does the accounting. The owner answers short questions |
@@ -74,7 +74,7 @@ On the website, a new user picks one of two buttons. The choice decides their sc
 | **CEO dashboard** ("Përmbledhja") | The owner of a company. In freelance mode, the freelancer's client. In own-business mode, the user himself | Sees income, expenses, profit, cash, who owes him and what he owes. Sends documents and answers questions. Read only for the books |
 | **Platform admin** | Us, the Kontix team | Manages users and companies and watches the system. **Can't see anyone's books** |
 
-**The auditor mode is removed.** The whole point is that one person plus the AI does both the accounting and the checking. The hash chain, "Verifiko tani" and the automatic checks stay, and they are available to the accountant and the owner themselves. If someone outside ever has to look (a bank, ATK, an external auditor), the tier 3 **inspector link** gives them time-limited, read-only access without an account.
+**The auditor mode is removed.** The whole point is that one person plus the AI does both the accounting and the checking. The hash chain, "Verifiko tani" and the automatic checks stay, and they are available to the accountant and the owner themselves. If someone outside ever has to look (a bank, ATK, an external auditor), the tier 2 **inspector link** gives them time-limited, read-only access without an account. Large companies need it, because the law requires them to have an external audit.
 
 ### How the two modes meet
 
@@ -219,10 +219,10 @@ After sealing, nothing can be posted into that month. Reopening is only for `adm
 ### Platform admin
 
 1. Lists of users and companies, with sign-up date, mode and last activity.
-2. Block or unblock a user, resend an invitation.
+2. Change things on a user's account when needed: block or unblock, resend an invitation. Which other changes the admin may make is decided later.
 3. Background jobs: queued, running, failed, with the error.
 4. AI usage per company: documents read, cost.
-5. **No access to anyone's books.** Support with the books (tier 2) needs time-limited permission from the user, and it is logged.
+5. **No access to anyone's books or other confidential data.** Support with the books (tier 2) needs time-limited permission from the user, and it is logged.
 
 ## 4. The rules that are never broken
 
@@ -460,7 +460,7 @@ A switch in the settings. It adds the accountant pages (journal, chart of accoun
 | Full landing page | For the presentation | 2 | No |
 | Time machine | See the books exactly as they were on any past date | 3 | No |
 | Notes on everything | Comments on any entry, invoice or period | 3 | No |
-| Inspector link | Time-limited read-only link with an access log, for a bank, ATK or an auditor | 3 | No |
+| Inspector link | Time-limited read-only link with an access log, for a bank, ATK or an external auditor. Large companies need it for their legal audit | 2 | No |
 | Firm with employees | Several accountants and assistants in one office | 3 | No |
 | Moving a company to another accountant | The owner takes his books to a new freelancer | 3 | No |
 | What-if sandbox | Try entries in a draft copy of the books | 3 | No |
@@ -546,6 +546,8 @@ The architecture is in `notes/architecture.md`, and the tables in `notes/databas
 | **Three roles: `admin`, `accountant`, `owner`** | Enough for one person per company. A firm with employees is tier 3 |
 | **The style of the screens comes from the sign-up choice, not the role** | The same books, two languages |
 | **The platform admin can't see the books** | Client data belongs to the client. Support access is given by the user and logged |
+| **Own business is for every company: small and large, VAT-registered or not** | The TeamLead's decision. The menus and the month checklist adapt to the company's VAT registration and size |
+| **The inspector link moves to tier 2** | Large companies must have an external audit, so the auditor needs read-only access without the removed auditor role |
 | **Same app for the website and the product** | One deploy, one login, no second project |
 | Web app, not a desktop program | Works anywhere, no installation, one version for everyone |
 | PostgreSQL through Supabase | Accounting needs transactions and exact numbers. No lock-in |
@@ -571,7 +573,7 @@ The architecture is in `notes/architecture.md`, and the tables in `notes/databas
 
 | Idea | Why |
 |---|---|
-| Auditor mode and the `auditor` role | The accountant and the AI's checks replace it. External access is the tier 3 inspector link |
+| Auditor mode and the `auditor` role | The accountant and the AI's checks replace it. External access is the tier 2 inspector link |
 | "Company accountant" mode | Replaced by own business. An accountant with one company uses freelance mode |
 | `assistant` role in tier 1 | One person per company is the goal. It comes back with the tier 3 firm with employees |
 
@@ -615,7 +617,7 @@ The architecture is in `notes/architecture.md`, and the tables in `notes/databas
 ### For the professor and Lorent
 
 1. Which modules are the minimum for the project to be complete, and how is it graded? What is the final deadline?
-2. **The tax rules for small businesses that keep their own books:** which ones are not VAT-registered, and do they pay a simplified tax on turnover instead of keeping full books? This decides how much the own-business mode must show.
+2. **The rules for a company that keeps its own books, by size:** which small businesses are not VAT-registered or pay a simplified tax on turnover, and does a medium or large company legally need a certified accountant to sign its financial statements? Own business is for every size, so this decides what the mode shows and when it should tell the owner to invite an accountant.
 3. Which reports and VAT books must match the official ATK format exactly?
 4. Which trial balance layout is expected: separate debit and credit balances, or signed balances?
 5. Does a sale to a private person need a buyer NUI in the sales book?

@@ -14,9 +14,9 @@ A web accounting system where **AI does most of the routine work**, so that **on
 ## Who it is for
 
 1. **The freelance accountant** (mode "Jam kontabilist"). One person who keeps the books for many client companies, without a team of assistants. The AI prepares the routine work for every client, and he approves it in bulk.
-2. **The business owner who keeps his own books** (mode "E mbaj vetë biznesin tim"). Not an accountant. He photographs his invoices and answers short questions in plain words, and the AI does the accounting underneath.
+2. **The business owner who keeps his own books** (mode "E mbaj vetë biznesin tim"). Not an accountant. Any company size, VAT-registered or not. He photographs his invoices and answers short questions in plain words, and the AI does the accounting underneath.
 3. **The CEO of a company** (both modes). A dashboard with income, expenses, profit, cash, who owes him and what he owes. He sends documents and answers questions there, so the freelancer doesn't report by hand.
-4. **The platform admin** (us). Users, companies and the system's health, without access to anyone's books.
+4. **The platform admin** (us). Users, companies and the system's health, and changes on a user's account when needed, without access to anyone's books or other confidential data.
 
 The two modes meet: an owner can invite an accountant to check his month, and a freelancer invites his clients' CEOs.
 
@@ -64,12 +64,12 @@ We build tier by tier, so there is always a working system. The full list with t
 - **Explain this number** and the **monthly summary for the owner**, in Albanian.
 - **Recurring rules:** a rule the user made prepares a known monthly expense by itself.
 - **Month readiness score** across all clients.
+- **Inspector link:** read-only, time-limited access for a bank, ATK or an external auditor, with an access log. Large companies need it for their legal audit.
 - Full landing page, and support access for the platform admin.
 
 ### Tier 3: if there is time
 
 - Time machine, notes on everything
-- Inspector link: read-only, time-limited access for a bank, ATK or an auditor, with an access log
 - A firm with employees, and moving a company to another accountant
 - What-if sandbox *(Genti's and Albatriti's ideas)*
 - NUI check against the business registry (ARBK), if ARBK allows it
@@ -132,4 +132,4 @@ Why it works: two syllables, easy to say in Albanian, English and German, sounds
 2. Which reports and VAT books must match the official ATK format exactly?
 3. Is our tech stack fine, or is a specific one required?
 4. How is the project graded, and what is the final deadline?
-5. The tax rules for small businesses that keep their own books: VAT registration, and whether a simplified tax on turnover applies.
+5. The rules for a company that keeps its own books, by size: VAT registration and a simplified tax for small businesses, and whether a medium or large company needs a certified accountant to sign its financial statements.
