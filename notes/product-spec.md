@@ -2,7 +2,7 @@
 
 > **Last updated:** 2026-11-05 (version 2, after the professor's feedback)
 > The complete description of what we are building: every user, flow, menu and decision, what we left out and why, and the build plan.
-> The prototype is live at https://vocadev.github.io/UMIB-Kontabiliteti-CashCode/ (`design/index.html`). It shows the look and the accountant screens. It was made before version 2, so it still has the old modes (see section 13).
+> The prototype is live at https://vocadev.github.io/UMIB-Kontabiliteti-CashCode/ (`design/index.html`). It shows version 2: switch between Freelance, Biznesi im, CEO i klientit and Admin i platformës with the **Prototip** button (bottom right).
 
 **How to read the status of a feature**
 
@@ -299,7 +299,7 @@ Answers "which client needs me today?".
 - **Filters:** all, due today, with drafts to approve, unreconciled, waiting for the client, and search by name or NUI.
 - **Client panel:** clicking a row shows the client's balances, open questions and close checklist, with a button to open that client.
 
-**Për miratim (to approve).** Tier 1, Prototype: Part.
+**Për miratim (to approve).** Tier 1, Prototype: Yes.
 **The page that makes one person enough for many companies.** Everything the AI prepared, from documents, bank lines and imports, for all clients:
 - Grouped by client, then by safe, need your decision, ask the owner.
 - **Mirato të sigurtat** approves all safe items of a client, or of every client, with one click and undo.
@@ -368,31 +368,31 @@ Opened from your name. Tabs: users and invitations, company (with VAT registrati
 
 ### Own business
 
-**Përmbledhja (summary).** Tier 1, Prototype: Part (the owner summary).
+**Përmbledhja (summary).** Tier 1, Prototype: Yes.
 The home page. First **"Kërkon vëmendjen tuaj"**: the AI's short questions about documents and bank lines, each with **Po** and **Ndrysho**, and the next deadline in plain words ("Deri më 20 nëntor: TVSH-ja e tetorit"). Then the CEO dashboard (section 3).
 
-**Dokumentet (documents).** Tier 1, Prototype: Part.
+**Dokumentet (documents).** Tier 1, Prototype: Yes.
 A big **Fotografo** button for phones, file upload, and every document with its status: being read, waiting for you, recorded.
 
-**Shitjet (sales).** Tier 1, Prototype: No.
+**Shitjet (sales).** Tier 1, Prototype: Yes.
 "Lësho faturë", the list of issued invoices, and **Kush më ka borxh** (who owes me), with a reminder button for overdue ones.
 
-**Shpenzimet (expenses).** Tier 1, Prototype: No.
+**Shpenzimet (expenses).** Tier 1, Prototype: Yes.
 Every expense by category (Qiraja, Rryma, Furnitorët, Pagat, Tjera), and **Çka kam për të paguar** (what I owe), with due dates.
 
-**Banka (bank).** Tier 1, Prototype: No.
+**Banka (bank).** Tier 1, Prototype: Yes.
 Import the statement. The AI matches what it can, and the rest become questions on the summary page. The bank balance and the books' balance side by side.
 
-**Muaji (the month).** Tier 1, Prototype: No.
+**Muaji (the month).** Tier 1, Prototype: Yes.
 The close checklist in plain words, the automatic checks, the VAT steps with explanations (if VAT-registered), and **Mbyll muajin**.
 
-**Raportet (reports).** Tier 1, Prototype: Part.
+**Raportet (reports).** Tier 1, Prototype: Yes.
 A plain profit and loss ("Të ardhurat, Shpenzimet, Fitimi") and a plain balance ("Çka kam, Çka kam borxh"), with **Shpjego** on every number. The official statements are one click away for the accountant or ATK.
 
-**Kontabilisti (your accountant).** Tier 1, Prototype: No.
+**Kontabilisti (your accountant).** Tier 1, Prototype: Yes.
 "Fto kontabilistin", and if one is invited: what they checked, what they fixed, and their questions.
 
-**Pamja e kontabilistit (accountant view).** Tier 1, Prototype: No.
+**Pamja e kontabilistit (accountant view).** Tier 1, Prototype: Part (always shown as a menu group).
 A switch in the settings. It adds the accountant pages (journal, chart of accounts, account card) for someone who wants to see or learn the real books.
 
 ### CEO of a freelancer's client
@@ -401,7 +401,7 @@ A switch in the settings. It adds the accountant pages (journal, chart of accoun
 
 ### Platform admin
 
-**Përdoruesit, Kompanitë, Punët në sfond, Përdorimi i AI-së.** Tier 1 for users, companies and jobs. Tier 2 for AI usage and support access. Prototype: No.
+**Përdoruesit, Kompanitë, Punët në sfond, Përdorimi i AI-së.** Tier 1 for users, companies and jobs. Tier 2 for AI usage and support access. Prototype: Yes.
 
 ## 6. All features and their status
 
@@ -411,7 +411,7 @@ A switch in the settings. It adds the accountant pages (journal, chart of accoun
 |---|---|---|
 | Website with the mode choice, sign-up, sign-in, invitations | 1 | No |
 | Freelance mode: many clients, firm home, client switcher | 1 | Yes |
-| Own-business mode: plain screens over the same books | 1 | Part |
+| Own-business mode: plain screens over the same books | 1 | Yes |
 | CEO dashboard (in both modes) | 1 | Yes |
 | Roles and permissions (`admin`, `accountant`, `owner`) | 1 | Part |
 | Inviting the owner, inviting the accountant | 1 | Part |
@@ -429,7 +429,7 @@ A switch in the settings. It adds the accountant pages (journal, chart of accoun
 | Excel/CSV import, Excel/CSV/PDF export | 1 | Part |
 | Audit trail | 1 | Yes |
 | Deadline bar with the weekend rule | 1 | Yes |
-| Platform admin: users, companies, jobs | 1 | No |
+| Platform admin: users, companies, jobs | 1 | Yes |
 | Search, keyboard shortcuts | 1 | Yes |
 | SQ/EN, light and dark theme | 1 | Yes |
 
@@ -438,9 +438,9 @@ A switch in the settings. It adds the accountant pages (journal, chart of accoun
 | Feature | What it does | Tier | Prototype |
 |---|---|---|---|
 | Document reading | A photo or PDF becomes a balanced draft with the account and VAT picked | 1 | Part |
-| Three groups for every draft | Safe, need your decision, ask the owner | 1 | Part |
-| Bulk approval | Approve all safe items of a client, or of all clients | 1 | Part |
-| Plain-language questions | In own-business mode, each draft is one yes or change question | 1 | No |
+| Three groups for every draft | Safe, need your decision, ask the owner | 1 | Yes |
+| Bulk approval | Approve all safe items of a client, or of all clients | 1 | Yes |
+| Plain-language questions | In own-business mode, each draft is one yes or change question | 1 | Yes |
 | Automatic checks before sealing | Duplicates, wrong VAT, missing NUI, odd hours, round amounts | 1 | Yes |
 | AI bank matching | Matches the lines the rules can't | 2 | Part |
 | Learns from corrections | A corrected draft becomes a rule for next time | 2 | No |
@@ -683,4 +683,4 @@ Each step is a working slice, from the database to the screen. Every slice ships
 
 ### The prototype
 
-`design/index.html` stays the reference for the look and the freelance screens. The own-business screens are designed directly in the app, starting from the owner summary that already exists in the prototype.
+`design/index.html` shows version 2 and is the reference for the look and the logic of all four views: Freelance (with **Për miratim**), Biznesi im, CEO i klientit and Admin i platformës. The auditor mode is gone. The logo in it is still the CashCode mark until the Kontix logo is chosen.
