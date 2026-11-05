@@ -699,6 +699,31 @@ tr.emp td{color:var(--ink-3);text-align:center;height:72px}
 .me[aria-current]{background:var(--bg);box-shadow:0 0 0 1px var(--rule),0 1px 2px rgba(16,24,40,.04)}
 .me.static{cursor:default;background:none;box-shadow:none}
 .app.rail .side:not(.peek) .me{margin:6px;padding:6px;justify-content:center}
+
+/* version 2: own business, approval queue, platform admin */
+.chk{display:flex;flex-wrap:wrap;gap:8px 20px;margin:-6px 0 20px;font-size:13.5px}
+.chk .st{white-space:normal}
+.chl{border:1px solid var(--rule);border-radius:var(--r-lg);margin-bottom:24px}
+.chl>div{display:flex;align-items:center;gap:12px;padding:12px 18px;border-bottom:1px solid var(--rule)}
+.chl>div:last-child{border-bottom:0}
+.chl .ic{width:22px;height:22px;border-radius:50%;display:grid;place-items:center;font-size:12px;font-weight:600;flex:none}
+.chl .y .ic{background:color-mix(in srgb,var(--ok) 15%,transparent);color:var(--ok)}
+.chl .n .ic{background:color-mix(in srgb,var(--bad) 12%,transparent);color:var(--bad)}
+.chl small{display:block;color:var(--ink-3);font-size:12.5px}
+.chl .go{margin-left:auto}
+.chips{display:flex;gap:6px;flex-wrap:wrap}
+.chip{height:30px;padding:0 12px;border:1px solid var(--input);border-radius:999px;background:var(--field);color:var(--ink);font:inherit;font-size:13px;cursor:pointer}
+.chip:hover{background:var(--hover)}
+.plain{display:grid;grid-template-columns:1fr auto auto;gap:10px 16px;align-items:center;border:1px solid var(--rule);border-radius:var(--r-lg);padding:16px 18px;margin:0}
+.plain dt{color:var(--ink-2)} .plain dd{margin:0;text-align:right;font-variant-numeric:tabular-nums;font-weight:500}
+.plain .tot{font-weight:600;border-top:1px solid var(--rule);padding-top:10px}
+.note{display:flex;align-items:center;gap:10px;border:1px solid var(--rule);border-radius:var(--r-lg);padding:12px 18px;color:var(--ink-2);margin-bottom:20px}
+.note .i{flex:none}
+.form4{display:grid;grid-template-columns:2fr 2fr 1fr 1fr;gap:12px;align-items:end;border:1px solid var(--rule);border-radius:var(--r-lg);padding:16px 18px;margin-bottom:20px}
+.form4 .tots{grid-column:1/-1;display:flex;flex-wrap:wrap;gap:8px 20px;align-items:center}
+.form4 .tots .actions{margin-left:auto}
+ol.steps{margin:0;padding-left:20px;line-height:1.7;color:var(--ink-2)}
+@media(max-width:820px){.form4{grid-template-columns:1fr 1fr}.plain{grid-template-columns:1fr auto}.plain .x{display:none}}
 </style>
 </head>
 <body>
@@ -998,7 +1023,7 @@ ${[['Të dhënat e kompanisë','Emri, NUI, adresa, viti financiar','Plotëso',0]
 <div class="box"><b>Nga sistemi i vjetër?</b><p class="mut" style="margin-top:4px">Importoni planin kontabël, partnerët dhe saldot nga Excel. Para ruajtjes i shihni të gjitha rreshtat.</p></div></div>`;
 
 V.own=()=>{const sept=[19640,9357.60];const sp=r2(sept[0]-sept[1]);const ch=(a,b)=>((a-b)/b*100).toFixed(1).replace('.',',');const cash=r2(BANK_BOOK+BOOK.bal('2620')+BOOK.bal('2650'));
-  return ph('Përmbledhja e tetorit','Deri më 20.10.2026, krahasuar me të njëjtat ditë të shtatorit. Librat i mban Zyra Kontabël Voca.','')+ownQs()+`
+  return ph('Përmbledhja e tetorit','Deri më 20.10.2026, krahasuar me të njëjtat ditë të shtatorit. Librat i mban Zyra Kontabël Voca.','')+ownQs()+checkNote()+`
 <div class="strip"><div><div class="k">Të ardhurat</div><div class="v">${fmtN(REVENUE)} €</div><div class="s">Shtatori: ${fmtN(sept[0])} €, ${ch(REVENUE,sept[0])}%</div></div><div><div class="k">Shpenzimet</div><div class="v">${fmtN(EXP)} €</div><div class="s">Shtatori: ${fmtN(sept[1])} €, ${ch(EXP,sept[1])}%</div></div><div><div class="k">Fitimi</div><div class="v">${fmtN(PROFIT)} €</div><div class="s">Shtatori: ${fmtN(sp)} €, ${ch(PROFIT,sp)}%</div></div><div><div class="k">Para në bankë dhe arkë</div><div class="v">${fmtN(cash)} €</div><div class="s">Sipas librave, sot</div></div></div>
 <div class="chart" id="ownChart">${ownChart('p')}</div>
 <div class="cols half sec"><div><div class="h2">Kush ju detyrohet <small>${fmtN(BOOK.bal('2410'))} € gjithsej</small></div>${table(['Klienti','<span class="sr">Statusi</span>',{t:'(€)',cls:'r'}],[tr(['Hotel Bjeshka SH.P.K.','<span class="bad">980,00 me 4 ditë vonesë</span>',R(5840.50)]),tr(['Market Fusha SH.P.K.','<span class="bad">2 480,00 me 42 ditë vonesë</span>',R(3720)]),tr(['Restorant Liqeni','<span class="mut">afati 11.11.2026</span>',R(3024)]),tr(['Shkolla Fillore Dardania','<span class="mut">afati 05.11.2026</span>',R(1500)]),tr(['Kafe Ura','<span class="mut">afati 28.10.2026</span>',R(1275.30)]),tr(['Të tjerë (13)','',R(2940)])])}</div>
@@ -1011,28 +1036,29 @@ V.upload=()=>ph('Dërgo dokumente','Fotografoni ose ngarkoni faturat. Kontabilis
    4. Navigation, roles, modes
    ===================================================================== */
 const NAV={
- firm:[['g','Zyra'],['firm','Klientët','clients','18'],['docs','Dokumentet e reja','inbox','10'],['g','Klienti i hapur: Furra Dardania'],['co','Puna e sotme','today'],['journal','Regjistrimet','journal'],['inv','Faturat','inv'],['partners','Partnerët','partners'],['bank','Banka dhe arka','bank'],['rec','Pajtimi bankar','rec','5'],['vat','TVSH dhe librat','vat','sot'],['reports','Raportet','reports'],['coa','Plani kontabël','coa'],['periods','Periudhat','periods'],['io','Import dhe eksport','io'],['audit','Historia e ndryshimeve','audit']],
- single:[['g','Furra Dardania'],['co','Puna e sotme','today'],['docs','Dokumentet e reja','inbox','3'],['journal','Regjistrimet','journal'],['inv','Faturat','inv'],['partners','Partnerët','partners'],['bank','Banka dhe arka','bank'],['rec','Pajtimi bankar','rec','5'],['vat','TVSH dhe librat','vat','sot'],['reports','Raportet','reports'],['coa','Plani kontabël','coa'],['periods','Periudhat','periods'],['io','Import dhe eksport','io'],['audit','Historia e ndryshimeve','audit']],
- owner:[['g','Furra Dardania'],['own','Përmbledhja','own'],['inv','Faturat','inv'],['reports','Raportet','reports'],['upload','Dërgo dokumente','upload']]};
+ firm:[['g','Zyra'],['firm','Klientët','clients','18'],['approve','Për miratim','approve','12'],['docs','Dokumentet e reja','inbox','10'],['g','Klienti i hapur: Furra Dardania'],['co','Puna e sotme','today'],['journal','Regjistrimet','journal'],['inv','Faturat','inv'],['partners','Partnerët','partners'],['bank','Banka dhe arka','bank'],['rec','Pajtimi bankar','rec','5'],['vat','TVSH dhe librat','vat','sot'],['reports','Raportet','reports'],['coa','Plani kontabël','coa'],['periods','Periudhat','periods'],['io','Import dhe eksport','io'],['audit','Historia e ndryshimeve','audit']],
+ biz:[['g','Furra Dardania'],['bhome','Përmbledhja','own','4'],['bdocs','Dokumentet','upload'],['bsales','Shitjet','inv'],['bexp','Shpenzimet','exp'],['bbank','Banka','bank','2'],['bmonth','Muaji','cal'],['breports','Raportet','reports'],['bacc','Kontabilisti','team'],['g','Pamja e kontabilistit'],['journal','Regjistrimet','journal'],['coa','Plani kontabël','coa'],['verify','Verifikimi i librave','verify']],
+ owner:[['g','Furra Dardania'],['own','Përmbledhja','own'],['inv','Faturat','inv'],['reports','Raportet','reports'],['upload','Dërgo dokumente','upload'],['verify','Verifikimi i librave','verify']],
+ admin:[['g','Platforma Kontix'],['ausers','Përdoruesit','team'],['acos','Kompanitë','clients'],['ajobs','Punët në sfond','today'],['aai','Përdorimi i AI-së','reports']]};
 const PARENT={je:'journal',invd:'inv',ledger:'reports',docr:'docs',setup:'firm'};
-const ME={firm:['Genti Voca','Kontabilist, administrator','GV'],single:['Arta Krasniqi','Kontabiliste, Furra Dardania','AK'],owner:['Besnik Krasniqi','Pronar, vetëm shikim','BK']};
-const MODE_LBL={firm:'Zyrë kontabiliteti',single:'Kontabilist i kompanisë',owner:'Pronar'};
+const ME={firm:['Genti Voca','Kontabilist freelance','GV'],biz:['Besnik Krasniqi','Pronar, i mban vetë librat','BK'],owner:['Besnik Krasniqi','Pronar, vetëm shikim','BK'],admin:['Genti Voca','Admin i platformës','GV']};
+const MODE_LBL={firm:'Freelance (kontabilisti)',biz:'Biznesi im (pronari)',owner:'CEO i klientit',admin:'Admin i platformës'};
 let mode='firm',view='firm';
 function renderNav(){$('#nav').innerHTML=NAV[mode].map(i=>i[0]==='g'?`<div class="grp">${grpLabel(i[1])}</div>`:`<a href="#" data-go="${i[0]}" title="${i[1]}" ${i[0]===(PARENT[view]||view)?'aria-current="page"':''}>${I(i[2])}<span class="lbl">${i[1]}</span>${i[3]?(i[0]==='vat'&&vatStep===4?'':`<span class="c ${i[3]==='sot'?'bad':''}">${i[3]}</span>`):''}</a>`).join('');
- const m=ME[mode],mb=$('#meBtn'),canSet=mode==='firm'||mode==='single';if(canSet)mb.dataset.go='settings';else delete mb.dataset.go;mb.classList.toggle('static',!canSet);mb.title=canSet?'Cilësimet':'';view==='settings'?mb.setAttribute('aria-current','page'):mb.removeAttribute('aria-current');$('#meName').textContent=m[0];$('#meRole').textContent=m[1];$('#meAv').textContent=m[2]}
+ const m=ME[mode],mb=$('#meBtn'),canSet=mode==='firm'||mode==='biz';if(canSet)mb.dataset.go='settings';else delete mb.dataset.go;mb.classList.toggle('static',!canSet);mb.title=canSet?'Cilësimet':'';view==='settings'?mb.setAttribute('aria-current','page'):mb.removeAttribute('aria-current');$('#meName').textContent=m[0];$('#meRole').textContent=m[1];$('#meAv').textContent=m[2]}
 function go(v){if(v.startsWith('co:')){curId=v.slice(3);v='co'}if(!V[v])return;
- const only={owner:['own','inv','reports','ledger','upload'],auditor:['verify','journal','reports','ledger','audit']}[mode];if(only&&!only.includes(v))v=only[0];view=v;root.dataset.view=v;closePops();
- const firmLevel=v==='firm'||v==='setup'||(v==='docs'&&mode==='firm')||(v==='docr'&&mode==='firm');
+ const only={owner:['own','inv','reports','ledger','upload','verify'],admin:['ausers','acos','ajobs','aai']}[mode];if(only&&!only.includes(v))v=only[0];if(mode==='biz'&&['firm','approve','setup','docs','docr','co'].includes(v))v='bhome';if(mode!=='biz'&&v[0]==='b'&&V[v]&&v!=='bank')v=mode==='admin'?'ausers':mode==='owner'?'own':'firm';if(mode!=='admin'&&['ausers','acos','ajobs','aai'].includes(v))v={firm:'firm',biz:'bhome',owner:'own'}[mode];view=v;root.dataset.view=v;closePops();
+ const firmLevel=v==='firm'||v==='setup'||v==='approve'||mode==='admin'||(v==='docs'&&mode==='firm')||(v==='docr'&&mode==='firm');
  let html=V[v]();if(RO()&&v!=='upload'&&v!=='verify')html=html.replace(/<button class="btn pri"[^>]*>[^<]*(<kbd>[^<]*<\/kbd>)?<\/button>/g,'').replace(/<button class="btn"[^>]*>Importo[^<]*<\/button>/g,'').replace(/ data-go="(je|invd|docr)"/g,'');
  if(!firmLevel&&curId!=='fd')html=html.replaceAll('Furra Dardania SH.P.K.',CUR().name).replaceAll('Furra Dardania',CUR().short);
  $('#page').innerHTML=html;renderNav();
- $('#ctxName').innerHTML=firmLevel?'Zyra Kontabël Voca':dot(CUR().c)+CUR().name;$('#ctxSub').textContent=firmLevel?'18 klientë':'NUI '+CUR().nui;
+ $('#ctxName').innerHTML=firmLevel?(mode==='admin'?'Platforma Kontix':'Zyra Kontabël Voca'):dot(CUR().c)+CUR().name;$('#ctxSub').textContent=firmLevel?(mode==='admin'?'38 përdorues, 64 kompani':'18 klientë'):'NUI '+CUR().nui;
  $('#ctx').classList.toggle('company',!firmLevel&&mode==='firm');$('#ctxRo').hidden=!RO();
- $('#period').hidden=firmLevel;$('#periodLbl').innerHTML=`Periudha <b>tetor 2026</b>${sepSealed||mode==='owner'||mode==='auditor'?'':' <span class="bad">· shtatori pa mbyllur</span>'}`;
- document.title=`${firmLevel?'Zyra':CUR().short} · ${LABEL[v]||'Kontix'} · Kontix`;
+ $('#period').hidden=firmLevel;$('#periodLbl').innerHTML=`Periudha <b>tetor 2026</b>${sepSealed||mode==='owner'||mode==='admin'?'':' <span class="bad">· shtatori pa mbyllur</span>'}`;
+ document.title=`${firmLevel?(mode==='admin'?'Admin':'Zyra'):CUR().short} · ${LABEL[v]||'Kontix'} · Kontix`;
  $$('#page .f').forEach((f,i)=>{const l=$('label',f),c=$('input,select,textarea',f);if(l&&c&&!c.id){c.id='f'+i+'-'+v;l.htmlFor=c.id}});
  bind(v);$('#side').classList.remove('peek');scrollTo(0,0);const h=$('#page h1');if(h&&v!=='rec'){h.tabIndex=-1;h.focus({preventScroll:true})}}
-function setMode(m){mode=m;document.documentElement.dataset.mode=m;$('#protoLbl').textContent=MODE_LBL[m];curId='fd';go({firm:'firm',single:'co',owner:'own',auditor:'verify'}[m])}
+function setMode(m){mode=m;document.documentElement.dataset.mode=m;$('#protoLbl').textContent=MODE_LBL[m];curId='fd';go({firm:'firm',biz:'bhome',owner:'own',admin:'ausers'}[m])}
 
 /* =====================================================================
    5. Behaviour per view
@@ -1116,7 +1142,7 @@ function closePops(){if(POP){POP.remove();POP=null;popOwner&&popOwner.setAttribu
 function pop(owner,html,{w=260,align='left'}={}){closePops();const r=owner.getBoundingClientRect();POP=document.createElement('div');POP.className='pop';POP.style.width=w+'px';POP.innerHTML=html;document.body.appendChild(POP);const left=align==='right'?Math.max(8,r.right-w):r.left;POP.style.left=Math.min(left,innerWidth-w-8)+'px';POP.style.top=(r.bottom+4)+'px';popOwner=owner;owner.setAttribute('aria-expanded','true');const f=POP.querySelector('input,button');f&&f.focus();return POP}
 document.addEventListener('mousedown',e=>{if(POP&&!POP.contains(e.target)&&e.target.closest('button')!==popOwner)closePops()});
 function rowMenu(b){const p=pop(b,`<button class="mi">Hap</button><button class="mi">Cakto përgjegjësin</button><button class="mi">Eksporto librat</button><div class="sep"></div><button class="mi">Arkivo</button>`,{w:200,align:'right'});p.setAttribute('role','menu');$$('.mi',p).forEach(m=>{m.setAttribute('role','menuitem');m.onclick=()=>{closePops();toast(m.textContent+' (prototip)')}})}
-$('#ctx').onclick=()=>{if(mode!=='firm'){toast(mode==='owner'?'Si pronar e shihni vetëm kompaninë tuaj.':mode==='auditor'?'Si auditues e shihni vetëm kompaninë e caktuar.':'Ju punoni vetëm për Furra Dardania.');return}
+$('#ctx').onclick=()=>{if(mode!=='firm'){toast(mode==='owner'?'Si pronar e shihni vetëm kompaninë tuaj.':mode==='admin'?'Admini nuk hap kompani dhe nuk i sheh librat.':'Ju e mbani vetëm biznesin tuaj.');return}
  const p=pop($('#ctx'),`<input placeholder="Kërko klient ose NUI" aria-label="Kërko klient"><div class="ph2">Zyra</div><button class="mi" data-c="firm">Të gjithë klientët<small>18</small></button><div class="ph2">Të fundit</div>${CLIENTS.slice(0,5).map(c=>`<button class="mi" data-c="co:${c.id}">${dot(c.c)}${c.name}<small>${c.nui}</small></button>`).join('')}<div class="sep"></div><button class="mi" data-c="setup">+ Klient i ri</button>`,{w:320});
  $$('.mi',p).forEach(m=>m.onclick=()=>{closePops();go(m.dataset.c)});$('input',p).oninput=e=>{const q=e.target.value.toLowerCase();$$('.mi',p).forEach(m=>m.hidden=!m.textContent.toLowerCase().includes(q))}};
 $('#period').onclick=()=>{const M=['jan','shk','mar','pri','maj','qer','kor','gus','sht','tet','nën','dhj'];const p=pop($('#period'),`<div class="ph2">Periudha, 2026</div><div class="months">${M.map((m,i)=>`<button ${i>9?'disabled':''} class="${i===9?'cur':''}" data-m="${i}">${m}<small class="${i<(sepSealed?9:8)?'lk':i===8?'bad':''}">${i<(sepSealed?9:8)?'e vulosur':i<=9?'e hapur':''}</small></button>`).join('')}</div><div class="sep"></div><button class="mi">Tremujori III 2026</button><button class="mi">Viti 2026</button>`,{w:300,align:'right'});
@@ -1132,7 +1158,7 @@ $$('.ov').forEach(o=>{o.addEventListener('click',e=>{if(e.target===o||e.target.c
 /* command palette */
 const LABEL={firm:'Klientët',docs:'Dokumentet e reja',docr:'Shqyrto dokumentet',co:'Puna e sotme',journal:'Regjistrimet',je:'Regjistrim i ri',inv:'Faturat',invd:'Faturë e re',partners:'Partnerët',bank:'Banka dhe arka',rec:'Pajtimi bankar',vat:'TVSH dhe librat',reports:'Raportet',ledger:'Kartela e llogarisë',coa:'Plani kontabël',periods:'Periudhat',io:'Import dhe eksport',audit:'Historia e ndryshimeve',settings:'Cilësimet',own:'Përmbledhja',upload:'Dërgo dokumente',setup:'Klient i ri'};
 let cmdItems=[],cmdSel=0;
-const allowed=()=>NAV[mode].filter(i=>i[0]!=='g').map(i=>i[0]).concat(mode==='firm'||mode==='single'?['settings']:[]);
+const allowed=()=>NAV[mode].filter(i=>i[0]!=='g').map(i=>i[0]).concat(mode==='firm'||mode==='biz'?['settings']:[]);
 function cmdRender(){const q=$('#q').value.toLowerCase().trim();const G=[['Shko te',allowed().map(k=>[LABEL[k],'',k])],['Krijo',RO()?[]:[['Regjistrim i ri','N','je'],['Faturë shitjeje e re','','invd'],['Klient i ri','','setup']]],['Klientët',mode==='firm'?CLIENTS.map(c=>[c.name,c.nui,'co:'+c.id]):[]],['Kontot',RO()?[]:Object.keys(ACC).map(k=>[k+' '+ACC[k][0],'Kartela','ledger'])]];
  cmdItems=[];let h='';G.forEach(([g,its])=>{const f=its.filter(i=>(i[0]+' '+i[1]).toLowerCase().includes(q.replace(/^[#>@]/,'')));if(!f.length)return;h+=`<div class="g">${g}</div>`;f.slice(0,q?20:6).forEach(i=>{h+=`<div class="it" role="option" data-n="${cmdItems.length}" aria-selected="${cmdItems.length===cmdSel}">${i[0]}<small>${i[1]}</small></div>`;cmdItems.push(i)})});
  $('#cmdRes').innerHTML=h||'<div class="g">Asnjë rezultat. Provoni emrin, NUI-n ose numrin e kontos.</div>'}
@@ -1158,7 +1184,7 @@ document.addEventListener('keydown',e=>{const typing=/INPUT|TEXTAREA|SELECT/.tes
  if(typing)return;
  if(e.key==='?'){openOv('#ovKeys');return}
  if(e.key==='/'){const f=$('.fin');if(f){e.preventDefault();f.focus()}return}
- if(gk){gk=0;const m={h:{firm:'firm',single:'co',owner:'own'}[mode],j:'journal',i:'inv',b:'rec',t:'vat',r:'reports'}[e.key];if(m&&(allowed().includes(m)))go(m);return}
+ if(gk){gk=0;const m={h:{firm:'firm',biz:'bhome',owner:'own',admin:'ausers'}[mode],a:'approve',j:'journal',i:'inv',b:'rec',t:'vat',r:'reports'}[e.key];if(m&&(allowed().includes(m)))go(m);return}
  if(e.key==='g'){gk=1;setTimeout(()=>gk=0,900);return}
  if(e.key==='n'&&mode!=='owner'){go('je');return}
  if((e.key==='j'||e.key==='k')&&view!=='rec'){const rows=$$('tbody tr.row:not([hidden])');if(!rows.length)return;const i=rows.indexOf(document.activeElement);const n=rows[Math.max(0,Math.min(rows.length-1,i+(e.key==='j'?1:-1)))]||rows[0];n.focus();return}
@@ -1196,7 +1222,7 @@ function decorate(root){
  // long free text may wrap instead of pushing the table wider
  root.querySelectorAll('td').forEach(td=>{if(td.dataset.wr)return;td.dataset.wr=1;if(!td.querySelector('input,button,.tag')&&td.textContent.trim().length>48)td.classList.add('wrap')});
  // a personal greeting on the start pages
- if((view==='firm'||view==='co'||view==='own')&&!root.querySelector('.hello')){const h=root.querySelector('.ph>div');const n=document.querySelector('#meName')?.textContent.split(' ')[0]||'';const d=new Date(2026,9,20);const D=['E diel','E hënë','E martë','E mërkurë','E enjte','E premte','E shtunë'];const M=['janar','shkurt','mars','prill','maj','qershor','korrik','gusht','shtator','tetor','nëntor','dhjetor'];
+ if((view==='firm'||view==='co'||view==='own'||view==='bhome'||view==='approve'||view==='ausers')&&!root.querySelector('.hello')){const h=root.querySelector('.ph>div');const n=document.querySelector('#meName')?.textContent.split(' ')[0]||'';const d=new Date(2026,9,20);const D=['E diel','E hënë','E martë','E mërkurë','E enjte','E premte','E shtunë'];const M=['janar','shkurt','mars','prill','maj','qershor','korrik','gusht','shtator','tetor','nëntor','dhjetor'];
   if(h)h.insertAdjacentHTML('afterbegin',`<div class="hello">${D[d.getDay()]}, ${d.getDate()} ${M[d.getMonth()]} · <b>Mirëmëngjes, ${n}</b></div>`)}
  // smaller cents in amounts (text only, never inside inputs)
  const walker=document.createTreeWalker(root,NodeFilter.SHOW_TEXT,{acceptNode:n=>{const p=n.parentElement;if(!p||p.closest('input,textarea,select,.ct,svg,script,.cell'))return NodeFilter.FILTER_REJECT;return /\d,\d{2}/.test(n.nodeValue)&&p.closest('.n,td.r,.v,.amt,.kv dd,.totals,.eq b,.dock .tots')?NodeFilter.FILTER_ACCEPT:NodeFilter.FILTER_REJECT}});
@@ -1209,14 +1235,14 @@ let decoBusy=false;new MutationObserver(()=>{if(decoBusy)return;decoBusy=true;re
    7. The best of the team's proposals
    Arianiti: deadline line, client identity, date guard, filing steps, close, questions.
    Alberti: language switch, read-only modes, one money format.
-   Albatriti: auditor mode and hash chain verification.
+   Albatriti: hash chain verification.
    ===================================================================== */
 const CC={fd:'#B4532A',mf:'#2E7D4F',ku:'#2B5FA8',ai:'#1F7A78',kd:'#8A6B1F',sk:'#B0355F'};
 CLIENTS.forEach(c=>{c.c=CC[c.id];c.short=c.name.replace(/ SH\.P\.K\.$/,'')});
 let curId='fd';
 const CUR=()=>CLIENTS.find(c=>c.id===curId);
 const dot=c=>`<span class="dot" style="--c:${c}" aria-hidden="true"></span>`;
-const RO=()=>mode==='owner'||mode==='auditor';
+const RO=()=>mode==='owner';
 const grpLabel=t=>t.startsWith('Klienti i hapur')?`${dot(CUR().c)}Klienti i hapur: ${CUR().short}`:t;
 let sepSealed=null,vatStep=0,vatRef='',jePeriod='tetor 2026';
 
@@ -1243,7 +1269,7 @@ function calHTML(){const start=new Date(2026,9,1),N=47,at=d=>((Math.round((d-sta
 /* questions to the owner travel from the bank line to the owner's home and back */
 let QS=[{id:1,t:'IMG_2041.jpg, Ambalazhi Pro: cili është NUI i furnitorit?',d:'para 1 dite'}];
 const OWNER='Besnik Krasniqi';
-function ownQs(){if(!QS.length)return '';return `<section class="qs"><header>Kontabilisti ka ${QS.length} ${QS.length===1?'pyetje':'pyetje'} për ju</header>${QS.map(q=>`<div class="q" data-q="${q.id}"><div>${q.t}<small>Dërguar ${q.d}</small></div><div class="acts"><button class="btn sm pri-q" data-reply>Përgjigju</button></div></div>`).join('')}</section>`}
+function ownQs(){if(!QS.length||mode==='biz')return '';return `<section class="qs"><header>Kontabilisti ka ${QS.length} ${QS.length===1?'pyetje':'pyetje'} për ju</header>${QS.map(q=>`<div class="q" data-q="${q.id}"><div>${q.t}<small>Dërguar ${q.d}</small></div><div class="acts"><button class="btn sm pri-q" data-reply>Përgjigju</button></div></div>`).join('')}</section>`}
 
 /* the posting date decides the period, and a sealed month takes no new entries */
 function dateGuard(calc){const di=$('#jd'),MON=['janar','shkurt','mars','prill','maj','qershor','korrik','gusht','shtator','tetor','nëntor','dhjetor'],MOND=['Janari','Shkurti','Marsi','Prilli','Maji','Qershori','Korriku','Gushti','Shtatori','Tetori','Nëntori','Dhjetori'],NOW=2026*12+9;
@@ -1341,10 +1367,10 @@ async function initVerify(){let ST;try{ST=await chain(false)}catch(e){$('#vSub')
    if(bad<0){$('#vRes').textContent='Zinxhiri i plotë';$('#vSub').textContent='Asnjë ndryshim pas postimit, kontrolluar tani.'}
    else{card.className='bad';$('#vRes').textContent='Zinxhiri i prishur';$('#vRes').className='bigt bad';$('#vSub').textContent=`Hash-i te ${ST[bad].e.nr} nuk përputhet. ${E.length-bad-1} regjistrime pasuese nuk mund të besohen.`;rows.forEach((r,k)=>{if(k>=bad){r.cells[1].innerHTML=`<span class="hash">${sh(cur[k].h)}</span>`;r.cells[3].innerHTML=st(k===bad?'Hash-i nuk përputhet':'Zinxhiri i prishur','bad')}});det(bad,cur)}},70)}}
 
-/* modes: the external auditor reads and verifies, nothing else */
-MODE_LBL.auditor='Audituesi';ME.auditor=['Driton Gashi','Auditues i jashtëm, vetëm lexim','DG'];LABEL.verify='Verifikimi i librave';
-NAV.auditor=[['g','Furra Dardania, vetëm lexim'],['verify','Verifikimi i librave','verify'],['journal','Regjistrimet','journal'],['reports','Raportet','reports'],['audit','Historia e ndryshimeve','audit']];
-[NAV.firm,NAV.single].forEach(n=>n.splice(n.findIndex(i=>i[0]==='audit')+1,0,['verify','Verifikimi i librave','verify']));
+/* version 2: no auditor mode. The accountant and the owner verify the books themselves */
+LABEL.verify='Verifikimi i librave';
+/* the external auditor is replaced by the accountant, the AI's checks and the inspector link (tier 2) */
+NAV.firm.splice(NAV.firm.findIndex(i=>i[0]==='audit')+1,0,['verify','Verifikimi i librave','verify']);
 
 /* per-view behaviour added by the merge */
 function bindX(v){
@@ -1420,12 +1446,123 @@ const EN={
  'Zgjidhni skedarin':'Choose a file','Bëj foto':'Take a photo','{n} skedarë u zgjodhën. Në këtë prototip nuk ngarkohen.':'{n} files chosen. This prototype does not upload them.',
  '{a} nga 58 të pajtuara':'{a} of 58 reconciled','Enter pranon sugjerimin, J dhe K lëvizin':'Enter accepts the suggestion, J and K move','Nuk ka më sugjerime. Mbeten {n} rreshta pa dokument në libra.':'No more suggestions. {n} lines have no document in the books yet.','Kthehu te banka':'Back to the bank'
 };
-Object.assign(EN,{'Dokumentet e reja':'New documents','Dokumenti':'Document','Përmbledhja':'Summary','Dërgo dokumente':'Send documents','Verifikimi i librave':'Books verification','Historia e ndryshimeve':'Audit trail','Cilësimet':'Settings','Prano të gjitha':'Accept all','Tema e errët':'Dark theme','Tema e çelët':'Light theme','Audituesi':'Auditor','Mbyllja e shtatorit':'September close','Regjistrim i ri':'New entry','Faturë e re':'New invoice','Klient i ri':'New client','Eksporto':'Export','Përgjigju':'Reply','Dërgo':'Send','Verifiko tani':'Verify now','Kontrollo librat':'Check the books','Eksporto për EDI':'Export for EDI','Dorëzo në EDI':'File in EDI','Paguaj dhe ruaj':'Pay and save','Përputhje të sigurta':'Safe matches','Kërkojnë vendimin tuaj':'Need your decision','Pa asnjë gjurmë në libra':'No trace in the books','Pyet pronarin':'Ask the owner','Krijo rregull':'Create rule','Gjej tjetër':'Find another','Prano':'Accept','Lëvizja në bankë':'Bank movement','Në libra':'In the books','Sipas librave':'Per the books','Sipas bankës':'Per the bank','Pa pajtuar':'Unreconciled','Bilanci provues':'Trial balance','Bilanci i gjendjes':'Balance sheet','Pasqyra e të ardhurave':'Income statement','Kartela e llogarisë':'Account card','Periudha':'Period','Vulosur nga':'Sealed by','Arsyeja':'Reason','Hash i kontrollit':'Checkpoint hash','Sot':'Today','Fitimi':'Profit','Të ardhurat':'Income','Shpenzimet':'Expenses','Kush ju detyrohet':'Who owes you','Çfarë duhet të paguani':'What you have to pay','Regjistrime të postuara':'Posted entries','Kontrolli i fundit':'Last check','Rezultati':'Result','Sinjale për shqyrtim':'Signals to review','Si funksionon':'How it works','Të gjithë përgjegjësit':'All assignees','Vetëm shikim':'View only','Periudha ':'Period ','Postohet në':'Posts to'});
+Object.assign(EN,{'Dokumentet e reja':'New documents','Dokumenti':'Document','Përmbledhja':'Summary','Dërgo dokumente':'Send documents','Verifikimi i librave':'Books verification','Historia e ndryshimeve':'Audit trail','Cilësimet':'Settings','Prano të gjitha':'Accept all','Tema e errët':'Dark theme','Tema e çelët':'Light theme','Mbyllja e shtatorit':'September close','Regjistrim i ri':'New entry','Faturë e re':'New invoice','Klient i ri':'New client','Eksporto':'Export','Përgjigju':'Reply','Dërgo':'Send','Verifiko tani':'Verify now','Kontrollo librat':'Check the books','Eksporto për EDI':'Export for EDI','Dorëzo në EDI':'File in EDI','Paguaj dhe ruaj':'Pay and save','Përputhje të sigurta':'Safe matches','Kërkojnë vendimin tuaj':'Need your decision','Pa asnjë gjurmë në libra':'No trace in the books','Pyet pronarin':'Ask the owner','Krijo rregull':'Create rule','Gjej tjetër':'Find another','Prano':'Accept','Lëvizja në bankë':'Bank movement','Në libra':'In the books','Sipas librave':'Per the books','Sipas bankës':'Per the bank','Pa pajtuar':'Unreconciled','Bilanci provues':'Trial balance','Bilanci i gjendjes':'Balance sheet','Pasqyra e të ardhurave':'Income statement','Kartela e llogarisë':'Account card','Periudha':'Period','Vulosur nga':'Sealed by','Arsyeja':'Reason','Hash i kontrollit':'Checkpoint hash','Sot':'Today','Fitimi':'Profit','Të ardhurat':'Income','Shpenzimet':'Expenses','Kush ju detyrohet':'Who owes you','Çfarë duhet të paguani':'What you have to pay','Regjistrime të postuara':'Posted entries','Kontrolli i fundit':'Last check','Rezultati':'Result','Sinjale për shqyrtim':'Signals to review','Si funksionon':'How it works','Të gjithë përgjegjësit':'All assignees','Vetëm shikim':'View only','Periudha ':'Period ','Postohet në':'Posts to'});
 const tx=s=>{if(lang!=='en')return s;const k=s.trim();if(EN[k])return s.replace(k,EN[k]);const m=/^(.*) \(€\)$/.exec(k);return m&&EN[m[1]]?EN[m[1]]+' (€)':s};
 function translate(rootEl){const w=document.createTreeWalker(rootEl,NodeFilter.SHOW_TEXT);const ns=[];while(w.nextNode())ns.push(w.currentNode);ns.forEach(n=>{if(n.parentElement.closest('script,style'))return;if(n.__sq===undefined){if(lang==='sq')return;n.__sq=n.nodeValue}const t=lang==='en'?tx(n.__sq):n.__sq;if(t!==n.nodeValue)n.nodeValue=t});
  $$('[placeholder]',rootEl).forEach(e=>{if(e.dataset.sq===undefined)e.dataset.sq=e.placeholder;e.placeholder=lang==='en'?tx(e.dataset.sq):e.dataset.sq})}
 $('#lang').onclick=()=>{lang=lang==='en'?'sq':'en';try{localStorage.setItem('kontix-lang',lang)}catch(e){}root.lang=lang;$('#lang span').textContent=lang.toUpperCase();themeIcon();go(view);translate(document.body);if(lang==='en')toast('This prototype translates the menu, titles, columns, statuses and dialogs. The data stays in Albanian.')};
 function themeIcon(){const d=root.dataset.theme==='dark',b=$('#theme'),t=tx(d?'Tema e çelët':'Tema e errët');$('#themeIcon').innerHTML=d?'<circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4"/>':'<path d="M20 14.5A8 8 0 019.5 4a8 8 0 1010.5 10.5z"/>';b.title=t;b.setAttribute('aria-label',t)}
+
+/* =====================================================================
+   8. Version 2 (5 Nov 2026): freelance, own business, CEO, platform admin
+   ===================================================================== */
+Object.assign(ICON,{approve:'<path d="M2.5 12.5l4 4 8-8"/><path d="M10.5 16.5l1 1 9-9"/>',exp:'<rect x="3" y="6" width="18" height="13" rx="2"/><path d="M3 10h18M7 15h4"/>'});
+Object.assign(LABEL,{approve:'Për miratim',bhome:'Përmbledhja',bdocs:'Dokumentet',bsales:'Shitjet',bexp:'Shpenzimet',bbank:'Banka',bmonth:'Muaji',breports:'Raportet',bacc:'Kontabilisti',ausers:'Përdoruesit',acos:'Kompanitë',ajobs:'Punët në sfond',aai:'Përdorimi i AI-së'});
+function checkNote(){return mode==='biz'?`<div class="chk">${st('Tetori është i hapur: shifrat ndryshojnë derisa ta mbyllni muajin','warn')}<span>${seal('Gushti dhe muajt para tij: të mbyllur')}</span></div>`:`<div class="chk">${st('Tetori: ende pa u kontrolluar nga kontabilisti, shifrat mund të ndryshojnë','warn')}<span>${seal('Gushti dhe muajt para tij: të kontrolluar nga kontabilisti')}</span></div>`}
+
+/* Freelance: everything the AI prepared, for all clients */
+let APV=[
+ {id:1,c:'fd',d:'KEDS-10.pdf',p:'KEDS',w:'Rryma, 6110, TVSH 8%',r:'E njëjta kategori si 9 faturat e fundit nga KEDS',a:212.48,g:'safe'},
+ {id:2,c:'fd',d:'MD-7811.pdf',p:'Mulliri Drini',w:'Mielli, 4450 Mallra, TVSH 8%',r:'Furnitor i njohur, shuma dhe numri përputhen',a:3391.20,g:'safe'},
+ {id:3,c:'fd',d:'Banka 14.10, dalje',p:'Prona SH.P.K.',w:'Qiraja, 6130',r:'Rregull: "PRONA QIRA", çdo muaj',a:120,g:'safe'},
+ {id:4,c:'fd',d:'IMG_2041.jpg',p:'Ambalazhi Pro',w:'Ambalazh, 4450, TVSH 18%',r:'Furnitor i ri, NUI nuk u lexua nga fotoja',a:486.70,g:'decide'},
+ {id:5,c:'fd',d:'Banka 12.10, dalje',p:'Pa emër',w:'Pa propozim',r:'Asnjë dokument në libra, vetëm pronari e di',a:450,g:'ask'},
+ {id:6,c:'mf',d:'Fatura 2026-0412',p:'Viva Fresh Distribution',w:'Mallra, 4450, TVSH 18%',r:'E njëjta kategori si 14 faturat e fundit',a:5840,g:'safe'},
+ {id:7,c:'mf',d:'Fatura 2026-0413',p:'Viva Fresh Distribution',w:'Mallra, 4450, TVSH 18%',r:'Shuma dhe numri përputhen',a:1210.40,g:'safe'},
+ {id:8,c:'mf',d:'Telekomi-10.pdf',p:'Telekomi i Kosovës',w:'Telefoni, 6150, TVSH 18%',r:'Faturë mujore e njohur',a:38.50,g:'safe'},
+ {id:9,c:'mf',d:'IMG_3307.jpg',p:'Agro Llapi',w:'Mallra, 4450',r:'Totali nuk përputhet me rreshtat, diferencë 12,00 €',a:944,g:'decide'},
+ {id:10,c:'ku',d:'Banka 09.10, hyrje',p:'Hotel Bjeshka',w:'Pagesë e faturës 2026-118',r:'Shuma dhe numri i faturës përputhen',a:1450,g:'safe'},
+ {id:11,c:'ku',d:'Kafeja-10.pdf',p:'Kafe Import',w:'Kafe, 4450, TVSH 18%',r:'Furnitor i njohur, e njëjta kategori',a:612,g:'safe'},
+ {id:12,c:'ku',d:'Banka 15.10, dalje',p:'Pa emër',w:'Pa propozim',r:'Tërheqje me para në dorë, pa dokument',a:80,g:'ask'}];
+const GRP={safe:['E sigurt','ok'],decide:['Kërkon vendimin tuaj','warn'],ask:['Pyet pronarin','bad'],wait:['Pret përgjigje nga klienti','warn']};
+function apvBadge(){const n=NAV.firm.find(i=>i[0]==='approve');if(n)n[3]=APV.length?String(APV.length):''}
+function apvDone(list,msg){const before=APV.slice();APV=APV.filter(x=>!list.includes(x));apvBadge();go('approve');toast(msg,'Zhbëj',()=>{APV=before;apvBadge();go('approve')})}
+V.approve=()=>{const n=g=>APV.filter(x=>x.g===g).length;const cl=[...new Set(APV.map(x=>x.c))];
+ return ph('Për miratim','Gjithçka që AI-ja përgatiti për të gjithë klientët. Asgjë nuk postohet pa miratimin tuaj.',n('safe')?`<button class="btn pri" id="apvAll">Mirato të gjitha të sigurtat (${n('safe')})</button>`:'')+
+ `<div class="strip"><div><div class="k">Të sigurta</div><div class="v">${n('safe')}</div><div class="s">Miratohen me një klikim</div></div><div><div class="k">Kërkojnë vendimin tuaj</div><div class="v">${n('decide')}</div><div class="s">Diçka nuk është e sigurt</div></div><div><div class="k">Për pronarin</div><div class="v">${n('ask')+n('wait')}</div><div class="s">Vetëm klienti e di</div></div><div><div class="k">Klientë</div><div class="v">${cl.length}</div><div class="s">nga 18</div></div></div>`+
+ (APV.length?cl.map(id=>{const c=CLIENTS.find(x=>x.id===id),rows=APV.filter(x=>x.c===id),safe=rows.filter(x=>x.g==='safe').length;
+  return `<div class="h2 sec"><span>${dot(c.c)}${c.name} <small>${rows.length} për miratim</small></span>${safe?`<button class="btn sm" data-apvc="${id}">Mirato ${safe} të sigurtat</button>`:''}</div>`+
+  table(['Dokumenti','Propozimi i AI-së','Pse',{t:'Shuma (€)',cls:'r'},'Grupi',''],rows.map(x=>tr([two(x.d,x.p),x.w,`<span class="mut">${x.r}</span>`,R(x.a),st(...GRP[x.g]),x.g==='safe'?`<button class="btn sm" data-apv="${x.id}">Mirato</button>`:x.g==='decide'?`<button class="btn sm" data-toast="Dokumenti hapet pranë draftit, me fushat e AI-së të shënuara.">Hap</button>`:x.g==='ask'?`<button class="btn sm" data-askq="${x.id}">Pyet pronarin</button>`:''])))}).join(''):'<div class="note">Nuk ka asgjë për miratim. AI-ja ju njofton kur vijnë dokumente të reja.</div>')};
+
+/* Own business: plain words over the same books */
+let BQ=[
+ {id:1,t:'Fatura e qirasë për tetor, 120,00 € nga Prona SH.P.K.?',s:'E njëjta si çdo muaj. Regjistrohet si: Qiraja.'},
+ {id:2,t:'Fatura e KEDS-it, 212,48 €: rryma e tetorit?',s:'Lexuar nga KEDS-10.pdf. Regjistrohet si: Rryma.'},
+ {id:3,t:'450,00 € dalje nga banka më 12.10: për çfarë ishte?',s:'Nuk ka asnjë faturë për këtë shumë.',opts:1,bank:1},
+ {id:4,t:'Ambalazhi Pro, 486,70 €: ambalazh për furrën?',s:'Furnitor i ri. NUI nuk u lexua nga fotoja, shkruajeni ju.',nui:1}];
+const CATS=['Qiraja','Rryma','Mallra','Pagë','Tërheqje cash','Tjetër'];
+const bq=q=>`<div class="q" data-bq="${q.id}"><div>${q.t}<small>${q.s}</small></div><div class="acts">${q.opts?`<div class="chips">${CATS.map(c=>`<button class="chip" data-cat="${c}">${c}</button>`).join('')}</div>`:q.nui?`<input placeholder="NUI e furnitorit" aria-label="NUI e furnitorit"><button class="btn sm pri" data-yes>Ruaj</button>`:`<button class="btn sm pri" data-yes>Po</button><button class="btn sm" data-change>Ndrysho</button>`}</div></div>`;
+const bqList=(list,title)=>list.length?`<section class="qs"><header>${title} · ${list.length}</header>${list.map(bq).join('')}</section>`:'';
+function bqDone(id,msg){const before=BQ.slice();BQ=BQ.filter(x=>x.id!==id);const n=NAV.biz.find(i=>i[0]==='bhome');n[3]=BQ.length?String(BQ.length):'';const b=NAV.biz.find(i=>i[0]==='bbank');b[3]=String(BQ.filter(x=>x.bank).length||'');go(view);toast(msg,'Zhbëj',()=>{BQ=before;n[3]=String(BQ.length);b[3]=String(BQ.filter(x=>x.bank).length||'');go(view)})}
+V.bhome=()=>{const o=V.own();return ph('Përmbledhja','Furra Dardania, tetor 2026. Ju i mbani librat vetë, AI-ja bën kontabilitetin.','<button class="btn pri" data-go="bdocs">Fotografo faturën</button>')+
+ bqList(BQ,'Kërkon vëmendjen tuaj')+`<div class="note">${I('cal')}<span>Deri më 20 nëntor: TVSH-ja e tetorit. <a href="#" data-go="bmonth">Shiko çka mbetet këtë muaj</a></span></div>`+checkNote()+o.slice(o.indexOf('<div class="strip">'))};
+V.bdocs=()=>ph('Dokumentet','Fotografoni ose ngarkoni faturat. AI-ja i lexon dhe ju pyet vetëm kur nuk është e sigurt.','')+`<div class="drop" style="padding:40px"><b>Fotografoni faturën ose zgjidhni një skedar</b>PDF, foto ose Excel<div class="actions" style="justify-content:center;margin-top:12px"><button class="btn pri">Fotografo</button><button class="btn">Zgjidhni skedarin</button></div></div>`+
+ '<div class="h2 sec">Të dërguara së fundi</div>'+table(['Dokumenti','Dërguar','Çka lexoi AI-ja','Statusi'],[tr(['IMG_2055.jpg','20.10.2026 09:40','<span class="mut">Duke u lexuar</span>',st('Duke u lexuar')]),tr(['IMG_2041.jpg','20.10.2026 09:12','Ambalazhi Pro, 486,70 €',st('Pret përgjigjen tuaj','warn')]),tr(['KEDS-10.pdf','19.10.2026','KEDS, 212,48 €',st('Pret konfirmimin tuaj','warn')]),tr(['MD-7790.pdf','05.10.2026','Mulliri Drini, 3 391,20 €',st('U regjistrua','ok')])]);
+const DEBT=[['Hotel Bjeshka SH.P.K.','980,00 me 4 ditë vonesë',5840.50,1],['Market Fusha SH.P.K.','2 480,00 me 42 ditë vonesë',3720,1],['Restorant Liqeni','afati 11.11.2026',3024],['Shkolla Fillore Dardania','afati 05.11.2026',1500]];
+V.bsales=()=>ph('Shitjet','Faturat që u lëshoni klientëve dhe kush ju ka borxh.','<button class="btn pri" id="newSale">Lësho faturë</button>')+
+ `<div class="form4" id="saleForm" hidden><div class="f"><label>Klienti</label><input id="sC" value="Restorant Liqeni"></div><div class="f"><label>Çka shitët</label><input id="sW" value="Bukë dhe pastë, tetor"></div><div class="f"><label>Sasia</label><input id="sQ" value="40" inputmode="decimal"></div><div class="f"><label>Çmimi (€)</label><input id="sP" value="12,50" inputmode="decimal"></div><div class="tots" id="sT"></div></div>`+
+ `<div class="strip"><div><div class="k">Shitjet e tetorit</div><div class="v">${fmtN(REVENUE)} €</div><div class="s">Deri më 20.10.2026</div></div><div><div class="k">Kush më ka borxh</div><div class="v">${fmtN(DEBT.reduce((s,d)=>s+d[2],0))} €</div><div class="s">${DEBT.length} klientë</div></div><div class="bad"><div class="k">Me vonesë</div><div class="v">3 460,00 €</div><div class="s">2 klientë</div></div></div>`+
+ '<div class="h2">Kush më ka borxh</div>'+table(['Klienti','Statusi',{t:'Shuma (€)',cls:'r'},''],DEBT.map(d=>tr([d[0],d[3]?`<span class="bad">${d[1]}</span>`:`<span class="mut">${d[1]}</span>`,R(d[2]),d[3]?`<button class="btn sm" data-toast="Kujtesa iu dërgua klientit me email.">Kujto</button>`:''])));
+const salesTot=()=>{const q=parseAmt($('#sQ').value),pr=parseAmt($('#sP').value);if(isNaN(q)||isNaN(pr))return $('#sT').innerHTML='<span class="bad">Shkruani sasinë dhe çmimin si numra.</span>';const net=r2(q*pr),vat=r2(net*.18);$('#sT').innerHTML=`<span>Pa TVSH <b>${fmtN(net)} €</b></span><span>TVSH 18% shtohet vetë <b>${fmtN(vat)} €</b></span><span>Gjithsej <b>${fmtN(r2(net+vat))} €</b></span><span class="actions"><button class="btn" id="sX">Anulo</button><button class="btn pri" data-toast="Fatura u lëshua dhe u regjistrua në libra. PDF-ja u shkarkua.">Lësho dhe shkarko PDF</button></span>`;$('#sX').onclick=()=>{$('#saleForm').hidden=true}};
+V.bexp=()=>{const parts=[['Mielli dhe lëndët e para',.46],['Pagat',.32],['Rryma dhe uji',.06],['Qiraja',.05],['Tjera']];const split=t=>{let left=t;return parts.map((p,i)=>{const v=i<parts.length-1?r2(t*p[1]):r2(left);left=r2(left-v);return v})};const now=split(EXP),sep=split(9357.60);
+ return ph('Shpenzimet','Ku shkuan paratë këtë muaj, sipas kategorive.','<button class="btn" data-go="bdocs">Shto faturë</button>')+
+ '<div class="cols half"><div><div class="h2">Sipas kategorive <small>tetori, krahasuar me shtatorin</small></div>'+table(['Kategoria',{t:'Tetori (€)',cls:'r'},{t:'Shtatori (€)',cls:'r'}],parts.map((p,i)=>tr([p[0],R(now[i]),R(sep[i])])),{foot:tr(['<b>Gjithsej</b>',R(EXP),R(9357.60)])})+'</div>'+
+ '<div><div class="h2">Çka kam për të paguar <small>30 ditët e ardhshme</small></div>'+table(['Detyrimi','Afati',{t:'(€)',cls:'r'}],[tr(['TVSH e shtatorit, ATK','<span class="bad">sot</span>',R(2316.40)]),tr(['KEDS, rryma','30.10.2026',R(212.48)]),tr(['Pagat e tetorit (vlerësim)','31.10.2026',R(6120)]),tr(['Mulliri Drini, mielli','04.11.2026',R(3391.20)])])+'</div></div>'};
+V.bbank=()=>ph('Banka','Lëvizjet e llogarisë bankare. AI-ja i lidh vetë ato që i njeh, për të tjerat ju pyet.','<button class="btn">Importo ekstraktin</button>')+
+ `<div class="strip"><div><div class="k">Në llogarinë bankare, sipas librave</div><div class="v">${fmtN(BANK_BOOK)} €</div><div class="s">ProCredit Bank</div></div><div><div class="k">Të lidhura vetë nga AI-ja</div><div class="v">53</div><div class="s">nga 58 lëvizje të tetorit</div></div><div class="${BQ.filter(x=>x.bank).length?'bad':''}"><div class="k">Presin përgjigjen tuaj</div><div class="v">${BQ.filter(x=>x.bank).length}</div><div class="s">lëvizje</div></div></div>`+
+ bqList(BQ.filter(x=>x.bank),'AI-ja ju pyet për këto lëvizje')+
+ '<div class="h2 sec">Të lidhura vetë sot</div>'+table(['Data','Lëvizja',{t:'Shuma (€)',cls:'r'},'U lidh me'],[tr(['14.10.2026','Prona SH.P.K., qira',R(-120),st('Qiraja, sipas rregullit tuaj','ok')]),tr(['09.10.2026','Hotel Bjeshka',R(1450),st('Fatura 2026-118','ok')]),tr(['08.10.2026','KEDS',R(-198.30),st('Fatura e shtatorit','ok')])]);
+V.bmonth=()=>{const left=BQ.length,bank=BQ.filter(x=>x.bank).length;const it=(ok,t,sm,goTo,lbl)=>`<div class="${ok?'y':'n'}"><span class="ic">${ok?'✓':'!'}</span><div>${t}<small>${sm}</small></div>${!ok&&goTo?`<button class="btn sm go" data-go="${goTo}">${lbl}</button>`:''}</div>`;
+ return ph('Muaji','Tetori 2026. Çka mbetet para se ta mbyllni muajin.','<button class="btn pri" aria-disabled="true" data-toast="Mbyllja hapet kur të gjitha pikat janë në rregull.">Mbyll muajin</button>')+'<p class="mut" style="margin:-8px 0 16px">Mbyllja hapet kur të gjitha pikat më poshtë janë në rregull.</p>'+
+ '<div class="chl">'+it(1,'Faturat e shitjes janë regjistruar','14 fatura këtë muaj')+it(!left,left?`AI-ja ka ${left} pyetje për ju`:'Nuk ka pyetje të hapura','Përgjigjuni te Përmbledhja','bhome','Përgjigju')+it(!bank,bank?`Banka: ${bank} lëvizje pa u lidhur`:'Banka përputhet me librat','Çdo lëvizje duhet të ketë një shpjegim','bbank','Hap bankën')+it(sepSealed,'TVSH-ja e shtatorit',sepSealed?'U dorëzua dhe u pagua':'Nuk është dorëzuar. Afati: sot, 20 tetor. Çdo hap ka shpjegimin e vet.','vat','Hapat e TVSH-së')+'</div>'+
+ '<div class="h2">Kontrollet automatike <small>AI-ja i bën para mbylljes</small></div><div class="chl">'+it(1,'Asnjë faturë e dyfishtë','58 fatura të kontrolluara')+it(1,'Normat e TVSH-së përputhen me produktet','Buka 8%, pastat 18%')+it(0,'Ambalazhi Pro nuk ka NUI','Pa NUI, fatura nuk mund të hyjë në librin e blerjeve','bhome','Shkruaj NUI-në')+it(1,'Asnjë regjistrim jashtë orarit të punës','')+'</div>'+
+ '<div class="note">Doni që një kontabilist ta kontrollojë muajin para mbylljes? <a href="#" data-go="bacc">Ftoni kontabilistin</a></div>'};
+V.breports=()=>{const cash=r2(BANK_BOOK+BOOK.bal('2620')+BOOK.bal('2650'));const sh=t=>`<button class="btn sm x" data-toast="${t}">Shpjego</button>`;
+ return ph('Raportet','Fitimi dhe gjendja e biznesit, me fjalë të thjeshta.','<button class="btn" data-go="reports">Pasqyrat zyrtare</button>')+
+ '<div class="cols half"><div><div class="h2">Fitimi i tetorit <small>deri më 20.10.2026</small></div><dl class="plain">'+
+ `<dt>Të ardhurat</dt><dd>${fmtN(REVENUE)} €</dd>${sh('Të ardhurat: të gjitha faturat e shitjes të tetorit, pa TVSH. Lista është te Shitjet.')}<dt>Shpenzimet</dt><dd>${fmtN(EXP)} €</dd>${sh('Shpenzimet: mielli, pagat, rryma, qiraja dhe të tjerat. Ndarja është te Shpenzimet.')}<dt class="tot">Fitimi</dt><dd class="tot">${fmtN(PROFIT)} €</dd><span class="tot x"></span></dl></div>`+
+ '<div><div class="h2">Çka keni dhe çka keni borxh <small>sot</small></div><dl class="plain">'+
+ `<dt>Para në bankë dhe arkë</dt><dd>${fmtN(cash)} €</dd>${sh('Bilanci i bankës dhe i arkës sipas librave.')}<dt>Ju detyrohen klientët</dt><dd>${fmtN(BOOK.bal('2410'))} €</dd>${sh('Faturat e shitjes që klientët nuk i kanë paguar ende.')}<dt>TVSH për t'u paguar</dt><dd>2 316,40 €</dd>${sh('TVSH-ja e shtatorit, me afat sot.')}</dl></div></div>`};
+V.bacc=()=>ph('Kontabilisti','Ftoni një kontabilist që t\'jua kontrollojë muajin. Ju vazhdoni punën si më parë.','')+
+ '<div class="cols half"><div><div class="h2">Ftoni kontabilistin</div><div class="f"><label>Email-i i kontabilistit</label><input id="accMail" type="email" placeholder="emri@zyra.com"></div><div class="actions" style="margin-top:12px"><button class="btn pri" id="accInv">Dërgo ftesën</button></div><p class="mut" id="accSt">Asnjë kontabilist i ftuar ende.</p></div>'+
+ '<div><div class="h2">Si funksionon</div><ol class="steps"><li>Kontabilisti merr ftesën dhe e sheh biznesin tuaj në llogarinë e tij Kontix.</li><li>Në fund të muajit i kontrollon librat, rregullon atë që duhet dhe e mbyll muajin.</li><li>Ju vazhdoni t\'i dërgoni faturat dhe t\'u përgjigjeni pyetjeve si më parë.</li></ol></div></div>';
+
+/* Platform admin: users, companies, jobs. Never the books */
+const adminNote=()=>`<div class="note">${I('lock')}<span>Admini sheh përdoruesit, kompanitë dhe punët në sfond, por jo librat, faturat ose dokumentet e tyre.</span></div>`;
+let USERS=[['Genti Voca','g•••@gmail.com','Freelance','18','12.10.2026','sot','Aktiv'],['Besnik Krasniqi','b•••@furradardania.com','Biznesi im','1','15.10.2026','sot','Aktiv'],['Arta Krasniqi','a•••@gmail.com','Freelance','6','16.10.2026','dje','Aktiv'],['Driton Hoxha','d•••@marketfusha.com','CEO i klientit','1','18.10.2026','para 3 ditësh','Aktiv'],['Lirie Berisha','l•••@gmail.com','Biznesi im','1','19.10.2026','Pa hyrë ende','Ftesë pa pranuar'],['Agron Shala','a•••@elektroshala.com','Biznesi im','2','02.10.2026','para 14 ditësh','I bllokuar']];
+const ust=s=>st(s,s==='Aktiv'?'ok':s==='I bllokuar'?'bad':'warn');
+V.ausers=()=>ph('Përdoruesit','Të gjithë përdoruesit e Kontix dhe mënyra që zgjodhën në regjistrim.','')+adminNote()+
+ '<div class="strip"><div><div class="k">Përdorues</div><div class="v">38</div><div class="s">+6 këtë javë</div></div><div><div class="k">Freelance</div><div class="v">9</div><div class="s">kontabilistë</div></div><div><div class="k">Biznesi im</div><div class="v">21</div><div class="s">pronarë</div></div><div><div class="k">CEO të klientëve</div><div class="v">8</div><div class="s">vetëm shikim</div></div></div>'+
+ table(['Përdoruesi','Mënyra',{t:'Kompani',cls:'r'},'Regjistruar','Aktiviteti i fundit','Statusi',''],USERS.map((u,i)=>tr([two(u[0],u[1]),u[2],{c:'r n',v:u[3]},u[4],u[5],ust(u[6]),u[6]==='Ftesë pa pranuar'?`<button class="btn sm" data-toast="Ftesa u ridërgua te ${u[1]}.">Ridërgo ftesën</button>`:`<button class="btn sm" data-blk="${i}">${u[6]==='I bllokuar'?'Zhblloko':'Blloko'}</button>`])));
+V.acos=()=>ph('Kompanitë','Të gjitha kompanitë në Kontix dhe kush i mban librat e tyre.','')+adminNote()+
+ '<div class="strip"><div><div class="k">Kompani</div><div class="v">64</div><div class="s">gjithsej</div></div><div><div class="k">Me kontabilist freelance</div><div class="v">41</div><div class="s">te 9 kontabilistë</div></div><div><div class="k">Biznesi im</div><div class="v">23</div><div class="s">5 kanë ftuar kontabilist</div></div><div><div class="k">Pa TVSH</div><div class="v">17</div><div class="s">jo të regjistruara</div></div></div>'+
+ table(['Kompania','Librat i mban','TVSH',{t:'Anëtarë',cls:'r'},'Krijuar'],[tr([two('Furra Dardania SH.P.K.','NUI 811204563'),'Freelance: Zyra Kontabël Voca','Po',{c:'r n',v:'3'},'01.09.2026']),tr([two('Market Fusha SH.P.K.','NUI 811558907'),'Freelance: Zyra Kontabël Voca','Po',{c:'r n',v:'2'},'01.09.2026']),tr([two('Pastiçeri Lira','NUI 810555120'),'Biznesi im','Jo',{c:'r n',v:'1'},'19.10.2026']),tr([two('Elektro Shala SH.P.K.','NUI 811900233'),'Biznesi im, me kontabilist të ftuar','Po',{c:'r n',v:'2'},'02.10.2026']),tr([two('Kafe Ura','NUI 812015339'),'Freelance: Zyra Kontabël Voca','Po',{c:'r n',v:'2'},'03.09.2026'])]);
+V.ajobs=()=>{const js=[['Leximi i dokumentit','Furra Dardania','IMG_2055.jpg','Duke u kryer','09:41',''],['Leximi i dokumentit','Elektro Shala','fatura-7781.pdf','Në radhë','09:42',''],['Leximi i dokumentit','Pastiçeri Lira','foto-0193.jpg','Dështoi','09:12','Fotoja është shumë e errët'],['Importi i bankës','Market Fusha','ekstrakt-tetor.csv','Përfundoi','09:30',''],['Përputhja e bankës','Furra Dardania','58 lëvizje','Përfundoi','08:40',''],['Eksport PDF','Kafe Ura','Bilanci, shtator','Përfundoi','08:55','']];const c={'Përfundoi':'ok','Dështoi':'bad','Në radhë':'warn','Duke u kryer':''};
+ return ph('Punët në sfond','Leximi i dokumenteve, importet dhe eksportet që punojnë pa e mbajtur ekranin.','')+adminNote()+
+ '<div class="strip"><div><div class="k">Në radhë</div><div class="v">1</div></div><div><div class="k">Duke u kryer</div><div class="v">1</div></div><div class="bad"><div class="k">Dështuan sot</div><div class="v">1</div></div><div><div class="k">Përfunduan sot</div><div class="v">47</div></div></div>'+
+ table(['Puna','Kompania','Skedari','Statusi','Ora','Gabimi',''],js.map(j=>tr([j[0],j[1],j[2],st(j[3],c[j[3]]),j[4],j[5]?`<span class="bad">${j[5]}</span>`:'<span class="mut">Asnjë</span>',j[3]==='Dështoi'?'<button class="btn sm" data-toast="Puna u fut përsëri në radhë.">Provo përsëri</button>':''])))};
+V.aai=()=>ph('Përdorimi i AI-së','Sa punë bën AI-ja për secilën kompani, dhe sa shpesh njerëzit e ndryshojnë propozimin. Të dhëna shembull.','')+adminNote()+
+ '<div class="strip"><div><div class="k">Dokumente të lexuara në tetor</div><div class="v">1 284</div></div><div><div class="k">Miratuar pa ndryshim</div><div class="v">86%</div><div class="s">qëllimi: mbi 90%</div></div><div><div class="k">Kosto e AI-së në tetor</div><div class="v">18,40 €</div></div></div>'+
+ table(['Kompania',{t:'Dokumente',cls:'r'},{t:'Të sigurta',cls:'r'},{t:'Me ndryshim',cls:'r'},{t:'Kosto (€)',cls:'r'}],[tr(['Furra Dardania SH.P.K.',{c:'r n',v:'212'},{c:'r n',v:'184'},{c:'r n',v:'28'},R(3.05)]),tr(['Market Fusha SH.P.K.',{c:'r n',v:'340'},{c:'r n',v:'301'},{c:'r n',v:'39'},R(4.87)]),tr(['Pastiçeri Lira',{c:'r n',v:'41'},{c:'r n',v:'30'},{c:'r n',v:'11'},R(0.59)]),tr(['Elektro Shala SH.P.K.',{c:'r n',v:'96'},{c:'r n',v:'85'},{c:'r n',v:'11'},R(1.38)])]);
+
+/* behaviour of the version 2 pages */
+const bindX1=bindX;
+bindX=function(v){bindX1(v);
+ if(v==='approve'){const a=$('#apvAll');if(a)a.onclick=()=>{const l=APV.filter(x=>x.g==='safe');apvDone(l,`U postuan ${l.length} regjistrime për të gjithë klientët.`)};
+  $$('[data-apvc]').forEach(b=>b.onclick=()=>{const c=CLIENTS.find(x=>x.id===b.dataset.apvc),l=APV.filter(x=>x.c===c.id&&x.g==='safe');apvDone(l,`U postuan ${l.length} regjistrime për ${c.short}.`)});
+  $$('[data-apv]').forEach(b=>b.onclick=()=>{const x=APV.find(k=>k.id===+b.dataset.apv);apvDone([x],`U postua: ${x.d}.`)});
+  $$('[data-askq]').forEach(b=>b.onclick=()=>{const x=APV.find(k=>k.id===+b.dataset.askq);x.g='wait';go('approve');toast('Pyetja iu dërgua pronarit. E sheh te Përmbledhja e tij.')})}
+ if(v==='bhome'){const c=$('#ownChart');if(c)c.onclick=e=>{const b=e.target.closest('[data-ch]');if(b)c.innerHTML=ownChart(b.dataset.ch)}}
+ if(v==='bhome'||v==='bbank'){$$('[data-bq]').forEach(q=>{const id=+q.dataset.bq,acts=$('.acts',q);
+  q.onclick=e=>{const y=e.target.closest('[data-yes]'),ch=e.target.closest('[data-change]'),cat=e.target.closest('[data-cat]');
+   if(y){const inp=$('input',acts);if(inp&&!/^\d{9}$/.test(inp.value.trim())){toast('NUI ka 9 shifra.');inp.focus();return}bqDone(id,inp?'NUI u ruajt dhe fatura u regjistrua.':'U regjistrua në libra.')}
+   if(ch)acts.innerHTML=`<div class="chips">${CATS.map(c=>`<button class="chip" data-cat="${c}">${c}</button>`).join('')}</div>`;
+   if(cat)bqDone(id,`U regjistrua si: ${cat.dataset.cat}.`)}})}
+ if(v==='bsales'){$('#newSale').onclick=()=>{const f=$('#saleForm');f.hidden=false;salesTot();$('#sC').focus()};$$('#saleForm input').forEach(i=>i.oninput=salesTot)}
+ if(v==='bacc'){$('#accInv').onclick=()=>{const m=$('#accMail').value.trim();if(!/^\S+@\S+\.\S+$/.test(m)){toast('Shkruani një email të saktë.');$('#accMail').focus();return}$('#accSt').textContent=`Ftesa iu dërgua ${m}. Pret pranimin.`;toast('Ftesa u dërgua.')}}
+ if(v==='ausers')$$('[data-blk]').forEach(b=>b.onclick=()=>{const u=USERS[+b.dataset.blk];u[6]=u[6]==='I bllokuar'?'Aktiv':'I bllokuar';go('ausers');toast(u[6]==='I bllokuar'?`${u[0]} u bllokua. Nuk mund të hyjë më.`:`${u[0]} u zhbllokua.`)})
+};
+Object.assign(EN,{'Për miratim':'To approve','Shitjet':'Sales','Shpenzimet':'Expenses','Banka':'Bank','Muaji':'The month','Kontabilisti':'Your accountant','Dokumentet':'Documents','Pamja e kontabilistit':"Accountant view",'Platforma Kontix':'Kontix platform','Përdoruesit':'Users','Kompanitë':'Companies','Punët në sfond':'Background jobs','Përdorimi i AI-së':'AI usage','Freelance (kontabilisti)':'Freelance (accountant)','Biznesi im (pronari)':'My business (owner)','CEO i klientit':"Client's CEO",'Admin i platformës':'Platform admin','Kontabilist freelance':'Freelance accountant','Pronar, i mban vetë librat':'Owner, keeps own books','Kërkon vëmendjen tuaj':'Needs your attention','Po':'Yes','Ndrysho':'Change','Ruaj':'Save','Lësho faturë':'Issue an invoice','Mbyll muajin':'Close the month','Kontrollet automatike':'Automatic checks','Ftoni kontabilistin':'Invite an accountant','Dërgo ftesën':'Send the invitation','Si funksionon':'How it works','Mirato':'Approve','Hap':'Open','Pyet pronarin':'Ask the owner','E sigurt':'Safe','Kërkon vendimin tuaj':'Needs your decision','Pret përgjigje nga klienti':'Waiting for the client','Të sigurta':'Safe','Kërkojnë vendimin tuaj':'Need your decision','Për pronarin':'For the owner','Klientë':'Clients','Propozimi i AI-së':'AI proposal','Pse':'Why','Grupi':'Group','Shpjego':'Explain','Pasqyrat zyrtare':'Official statements','Fitimi':'Profit','Të ardhurat':'Revenue','Mënyra':'Mode','Statusi':'Status','Aktiv':'Active','I bllokuar':'Blocked','Blloko':'Block','Zhblloko':'Unblock','Ridërgo ftesën':'Resend the invitation','Provo përsëri':'Try again','Kujto':'Remind','Fotografo faturën':'Photograph an invoice','Kush më ka borxh':'Who owes me','Çka kam për të paguar':'What I have to pay','Sipas kategorive':'By category','Kategoria':'Category','Gjithsej':'Total','Importo ekstraktin':'Import the statement','Të lidhura vetë sot':'Matched automatically today','Hap bankën':'Open the bank','Përgjigju':'Answer','Hapat e TVSH-së':'VAT steps','Shkruaj NUI-në':'Type the NUI'});
 const saved=k=>{try{return localStorage.getItem(k)}catch(e){return null}};
 if(saved('kontix-theme')==='dark')root.dataset.theme='dark';
 themeIcon();
