@@ -673,13 +673,13 @@ Each step is a working slice, from the database to the screen. Every slice ships
 | 9 | Platform admin | |
 | 10 | Tier 2, starting with AI bank matching, learning from corrections and the monthly summary | |
 
-### Who does what after foundation week (proposed)
+### Who does what after foundation week
 
 | Pair | Work |
 |---|---|
-| Genti and Arianiti | Database functions, server actions, roles and invitations, the Python AI service |
+| Genti and Arianiti | Database functions, server actions, roles and invitations, the Python AI service. Genti starts with sign-up, sign-in and sign-out (#66) |
 | Alberti and Albatriti | Alberti: the freelance screens. Albatriti: the own-business and CEO screens. Both use the same components |
-| Edoniki and Learti | The AI test set: 50 sample invoices (photos and PDFs) with the correct answers, so we can measure how often the AI is right. Demo data, categories, and testing every slice |
+| Edoniki and Learti | First the public website (#67), after their foundation tasks. Then the AI test set: 50 sample invoices (photos and PDFs) with the correct answers, so we can measure how often the AI is right. Demo data, categories, and testing every slice |
 
 ### The prototype
 
