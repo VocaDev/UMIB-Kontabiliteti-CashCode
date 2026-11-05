@@ -2,7 +2,7 @@
 
 > **Owner:** Genti (#51). **Agreed with:** Arianiti, who owns the database (#52, [`database.md`](database.md)).
 > Read this before you write any server code. It says where your code goes, who may call what, and how posting works.
-> What the product does is in [`product-spec.md`](product-spec.md). The rules in [`../AGENTS.md`](../AGENTS.md) always win.
+> What the product does is in [`product-spec.md`](product-spec.md) (version 2: freelance and own-business modes). The rules in [`../AGENTS.md`](../AGENTS.md) always win.
 
 ## Contents
 
@@ -29,9 +29,10 @@
 ```mermaid
 flowchart LR
     subgraph People
-        ACC[Accountant]
-        OWN[Owner]
-        AUD[Auditor]
+        ACC["Freelance accountant"]
+        OWN["Business owner<br/>own business"]
+        CEO["CEO of a client"]
+        ADM["Platform admin"]
     end
 
     subgraph Render
@@ -50,7 +51,8 @@ flowchart LR
 
     ACC --> WEB
     OWN --> WEB
-    AUD --> WEB
+    CEO --> WEB
+    ADM --> WEB
     WEB -->|user session| AUTH
     WEB -->|"queries + rpc, as the user"| DB
     WEB -->|signed upload URL| ST
@@ -59,6 +61,7 @@ flowchart LR
     PY --> ST
     PY --> LLM
     ACC -.->|files VAT by hand| EDI
+    OWN -.->|files VAT by hand| EDI
 ```
 
 Three things to remember:
@@ -89,8 +92,10 @@ TypeScript repeats the simple checks (balanced, date in an open month) only so t
 
 | Module | What it owns | Folder |
 |---|---|---|
-| **tenancy** | Firms, companies, users, roles, sign-in | `src/modules/tenancy/` |
-| **ledger** | Chart of accounts, journal entries, drafts, balances, hash chain | `src/modules/ledger/` |
+| **tenancy** | Sign-up with the mode choice, sign-in, profiles, companies, roles, invitations | `src/modules/tenancy/` |
+| **site** | The public website: the home page with the two buttons | `src/app/(site)/` |
+| **admin** | The platform admin pages: users, companies, jobs, AI usage | `src/modules/admin/` |
+| **ledger** | Chart of accounts, categories, journal entries, drafts, approval, balances, hash chain | `src/modules/ledger/` |
 | **periods** | Accounting periods, close checklist, sealing | `src/modules/periods/` |
 | **partners** | Customers and suppliers with NUI | `src/modules/partners/` |
 | **invoices** | Sales and purchase invoices, VAT rates, VAT books, VAT filing steps | `src/modules/invoices/` |
@@ -98,8 +103,10 @@ TypeScript repeats the simple checks (balanced, date in an open month) only so t
 | **documents** | Uploaded photos and PDFs, the "new documents" inbox | `src/modules/documents/` |
 | **reports** | Trial balance, balance sheet, income statement, account card. Read only | `src/modules/reports/` |
 | **io** | Import and export, the jobs table | `src/modules/io/` |
-| **audit** | Audit log, chain verification, auditor mode | `src/modules/audit/` |
-| **ai** | Document reading, import agent, matching agent | `services/ai/` (Python) |
+| **audit** | Audit log, chain verification, the automatic checks before sealing | `src/modules/audit/` |
+| **ai** | Document reading, account and VAT suggestion, grouping, plain questions, matching agent | `services/ai/` (Python) |
+
+**Both modes use the same modules.** Freelance and own business differ only in their pages and words. A page for the owner ("Shpenzimet") and a page for the accountant ("Regjistrimet") call the same server actions and the same database functions.
 
 Who calls whom. An arrow means "calls" or "creates drafts for".
 
@@ -136,10 +143,16 @@ flowchart TD
 ```text
 src/
   app/                          routes only: pages, layouts, loading and error files
-    (auth)/login/
-    firm/                       firm home: all clients
-    c/[companyId]/              one company's workspace
-      journal/  invoices/  partners/  bank/  reports/  vat/  periods/  audit/  settings/
+    (site)/                     the public website: home page with the two buttons
+    (auth)/                     sign-up, sign-in, invitations
+    (app)/                      everything behind sign-in, inside the shell (#53)
+      firm/                     freelance: all clients, to approve, new documents
+      c/[companyId]/            one company
+        journal/ invoices/ partners/ bank-accounts/ reconciliation/ vat/
+        reports/ accounts/ periods/ import-export/ history/ verify/     accountant pages
+        summary/ documents/ sales/ expenses/ bank/ month/ accountant/    own-business and CEO pages
+        settings/
+      admin/                    platform admin
     api/                        route handlers: exports and downloads only
   components/
     shell/                      sidebar, top bar, company switcher (#53)
@@ -155,8 +168,8 @@ src/
     supabase/                   server.ts, client.ts, admin.ts
     money.ts                    amounts as integer cents, formatting
     dates.ts                    dd.mm.yyyy, Kosovo time
-    i18n/                       sq.json, en.json
-  proxy.ts                      refreshes the session, sends signed-out users to /login
+  messages/                     sq.json, en.json: every text on screen (#53)
+  proxy.ts                      refreshes the session, sends signed-out users to sign-in
 supabase/
   migrations/                   the only way the schema changes (#52)
   tests/                        SQL tests: posting, RLS, immutability
@@ -274,6 +287,7 @@ sequenceDiagram
 - `post_invoice(invoice_id)` builds the lines from the invoice (receivable or payable, revenue or expense per line, VAT per rate), calls `post_entry`, and marks the invoice as posted with its `entry_id`. One transaction. The accounts it uses come from `posting_accounts`, the company's mapping of roles such as `receivables` or `vat_output` to account codes.
 - `reverse_entry(entry_id, entry_date, reason)` posts a new entry with debit and credit swapped and `reversal_of` set. The original never changes. The new date must be in an open period.
 - `post_draft(draft_id)` posts an approved draft (from the AI, an import or a saved manual entry) and deletes the draft. One transaction.
+- `approve_drafts(draft_ids)` is the bulk approval: it calls `post_draft` for each draft in one transaction, and only accepts drafts in the `safe` group. In own-business mode, the owner's **Po** calls `post_draft` for that one draft.
 
 **Why posted entries can't change**
 
@@ -291,7 +305,7 @@ Every company has its own chain. Each posted entry stores `prev_hash` and `hash`
 hash = sha256_hex( canonical_text(entry) )
 ```
 
-The canonical text is plain UTF-8, one row per line, so an auditor can rebuild it with any tool:
+The canonical text is plain UTF-8, one row per line, so anyone can rebuild it with any tool:
 
 ```text
 v1|<company_id>|<seq>|<entry_no>|<entry_date>|<description>|<reversal_of or ->|<prev_hash>
@@ -304,9 +318,9 @@ L|<line_no>|<account_code>|<debit>|<credit>|<partner_id or ->
 - In text fields, `\` becomes `\\`, `|` becomes `\|`, and a new line becomes `\n`.
 - The first entry of a company uses 64 zeros as `prev_hash`.
 
-**Verifying.** `verify_chain(company_id)` recomputes every hash in order and returns the first `seq` that doesn't match, or nothing. If one cent in the past was changed, that entry and every later one show as broken. The auditor page calls it; the proof pack export (tier 2) gives the same text files, so it can be checked offline.
+**Verifying.** `verify_chain(company_id)` recomputes every hash in order and returns the first `seq` that doesn't match, or nothing. If one cent in the past was changed, that entry and every later one show as broken. The verification page calls it, for the accountant and the owner; the proof pack export (tier 2) gives the same text files, so it can be checked offline.
 
-**Checkpoints.** Sealing a period stores the hash of its last entry as the period's `checkpoint_hash`. An auditor can verify one month on its own.
+**Checkpoints.** Sealing a period stores the hash of its last entry as the period's `checkpoint_hash`. One month can be verified on its own.
 
 ## 8. Periods and sealing
 
@@ -404,7 +418,7 @@ sequenceDiagram
 **The contract with the Python service**
 
 - It connects with its own database role, `kontix_worker`. It may read the chart of accounts, partners, documents and jobs, and write drafts, match suggestions and job results. **It has no rights on journal entries, balances or periods.** The rule "AI never posts" is enforced by the database, not by trust.
-- Every draft it writes has: balanced lines, or `unbalanced_reason` and no lines; a `reason` in Albanian ("Shuma dhe numri i faturës përputhen"); `confidence` per field; and which fields came from the AI, so the screen can mark them.
+- Every draft it writes has: balanced lines, or `unbalanced_reason` and no lines; a `reason` in Albanian ("Shuma dhe numri i faturës përputhen"); `confidence` per field; and which fields came from the AI, so the screen can mark them. It also has a `grp` (`safe`, `decide`, `ask_owner`) and, for own-business companies, a `question` in plain Albanian ("Fatura e qirasë për tetor, 120,00 €?").
 - HTTP endpoints: `GET /health`, and `POST /wake` with a shared token. The Render free plan sleeps after 15 minutes, so the Next.js server wakes it when it adds a job. The first job after a sleep can take about a minute.
 - The AI model key lives only in the Python service.
 - The screen checks the job every 2 seconds until it is `done` or `failed`. Supabase Realtime can replace this later.
@@ -413,34 +427,49 @@ Small exports (one month to CSV or Excel) run directly in a route handler. PDFs 
 
 ## 11. Users, roles and permissions
 
-Roles come from two places:
+**Three things decide what a user sees and may do:**
 
-- **Firm members** (`firm_members`): `admin`, `accountant`, `assistant`. They have that role in **every company of the firm**.
-- **Company members** (`company_members`): `admin`, `accountant`, `assistant`, `owner`, `auditor`, for one company.
+| What | Where it is stored | Decides |
+|---|---|---|
+| **Account type**, chosen at sign-up: `accountant` or `business` | `profiles.account_type` | Which screens and words: freelance or own business |
+| **Role in a company**: `admin`, `accountant` or `owner` | `company_members.role` | What the user may do in that company |
+| **Platform admin** | `profiles.is_platform_admin` | Access to the admin pages, never to the books |
 
-One database function, `company_role(company_id)`, returns the user's role in a company, or nothing. Every RLS policy and every ledger function uses it. The mode in the prototype is not stored; it follows from the roles:
+How the roles are given:
 
-| The user has | Mode |
+| Situation | Role |
 |---|---|
-| A firm membership | Accounting firm: firm home, then a company |
-| `admin` or `accountant` in a company without a firm | Single company |
-| `owner` | Owner |
-| `auditor` | Auditor, read only |
+| A freelancer creates a client | The freelancer is `admin` |
+| The freelancer invites the client's CEO | The CEO is `owner` |
+| A business owner signs up and creates his company | He is `admin` |
+| The owner invites an accountant | The accountant is `accountant` |
+
+One database function, `company_role(company_id)`, returns the user's role in a company, or nothing. Every RLS policy and every ledger function uses it. The shell picks the menu from the account type and the role:
+
+| Account type | Role in the open company | Menu |
+|---|---|---|
+| `accountant` | `admin` or `accountant` | Freelance: firm level and the accountant pages |
+| `business` | `admin` | Own business. With the accountant view on, the accountant pages too |
+| any | `owner` | CEO dashboard |
 
 **Permissions and where they are enforced**
 
 | Action | Roles | Enforced in |
 |---|---|---|
-| View books and reports | all roles of the company | RLS `SELECT` policies |
-| Create and edit drafts | admin, accountant, assistant | RLS on draft tables |
-| Post, reverse, post invoices, reconcile | admin, accountant | `post_entry` and the functions above |
+| See the books and reports | admin, accountant, owner | RLS `SELECT` policies |
+| Send documents | admin, accountant, owner | Storage and `documents` policies |
+| Create and edit drafts | admin, accountant | RLS on draft tables |
+| Approve and post, reverse, post invoices, reconcile | admin, accountant | `post_entry` and the functions above |
 | VAT filing steps | admin, accountant | `vat_returns` policies |
-| Seal or reopen a period | admin | `seal_period`, `reopen_period` |
-| Send documents, answer questions | owner | Storage and `questions` policies |
-| Verify the books | admin, accountant, auditor | `verify_chain` |
-| Manage users | admin | `tenancy` actions |
+| Seal a period | admin, accountant | `seal_period` |
+| Reopen a period | admin | `reopen_period`, which also notifies an invited accountant |
+| Answer questions | admin, owner | `questions` policies |
+| Invite users | admin | `invite_user`, `accept_invitation` |
+| Verify the books | admin, accountant, owner | `verify_chain` |
 
-In single-company mode, the company's accountant is created as `admin`, so they can seal. This answers question 6 in `product-spec.md` section 12, unless the team decides otherwise.
+**Invitations.** `invite_user(company_id, email, role)` stores an invitation with a hashed token and an expiry of 7 days. A new user gets the Supabase invitation email (this is the only use of the secret key); an existing user gets a link to `/ftesa/{token}`. `accept_invitation(token)` checks the token and adds the `company_members` row. Both are logged.
+
+**The platform admin can't see the books.** `is_platform_admin()` appears only in the policies of `profiles`, `companies`, `company_members`, `invitations` and `jobs`. No ledger, invoice, bank or document table has a policy for it, so the database itself keeps it out. Support access to the books (tier 2) will be a time-limited row the user creates, checked by `company_role`.
 
 **The RLS pattern, the same on every business table**
 
@@ -451,8 +480,8 @@ create policy "read own companies" on partners
 
 create policy "edit as accountant" on partners
   for all to authenticated
-  using (company_role(company_id) in ('admin', 'accountant', 'assistant'))
-  with check (company_role(company_id) in ('admin', 'accountant', 'assistant'));
+  using (company_role(company_id) in ('admin', 'accountant'))
+  with check (company_role(company_id) in ('admin', 'accountant'));
 ```
 
 ## 12. Money, dates and numbers
@@ -521,12 +550,13 @@ New dependencies this needs, each to be added in its own PR: `zod` (input valida
 
 | You build | Your code goes in | You call |
 |---|---|---|
-| A new page | `src/app/c/[companyId]/<page>/` | your module's `queries.ts` |
+| A new page | `src/app/(app)/c/[companyId]/<page>/` | your module's `queries.ts` |
+| The same feature for the owner | a second page with plain words | the **same** server actions |
 | A form that saves something | `src/modules/<module>/actions.ts` | your own tables, or a ledger function through `rpc` |
 | Anything that creates journal lines | nowhere new | `post_entry`, `post_invoice`, `post_draft`, `reconcile_bank_line` |
 | A new table or function | a new file in `supabase/migrations/` | ask Arianiti first |
 | A shared button, table or amount cell | `src/components/ui/` | |
-| A text on screen | `src/lib/i18n/sq.json` and `en.json` | |
+| A text on screen | `src/messages/sq.json` and `en.json` | |
 | A slow task | a new `jobs.type` | the Python worker or a route handler |
 | AI or file parsing | `services/ai/` | it returns drafts only |
 
@@ -544,4 +574,7 @@ New dependencies this needs, each to be added in its own PR: `zod` (input valida
 | 8 | The Python service has its own database role without ledger rights | "AI never posts" is enforced, not promised |
 | 9 | Amounts travel as text and become integer cents in TypeScript | No floats anywhere |
 | 10 | Undo in reconciliation is a 5-second delay | No reversing entries just for a misclick |
-| 11 | In single-company mode the accountant is `admin` | Somebody must be able to seal |
+| 11 | Three roles: `admin`, `accountant`, `owner`. No auditor, no assistant in tier 1 | One person per company is the goal (spec version 2) |
+| 12 | The screens follow the account type chosen at sign-up, the rights follow the role | The same books, two ways of working |
+| 13 | Both modes share the modules, server actions and database functions | We build the logic once and add a second set of pages |
+| 14 | The platform admin has no policy on business tables | It can't read anyone's books, even by mistake |
