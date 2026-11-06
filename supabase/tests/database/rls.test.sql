@@ -2,7 +2,7 @@
 -- Run with: npx supabase test db
 begin;
 create extension if not exists pgtap with schema extensions;
-select plan(28);
+select plan(30);
 
 -- Fixture, as the migration owner. Two companies with one row in every business table.
 -- User A is admin of Furra, user B is admin of Market, O is the owner (CEO) of Furra,
@@ -95,6 +95,15 @@ select throws_ok(
   $$insert into public.journal_entries (company_id, period_id, seq, entry_no, entry_date, description, source, prev_hash, hash)
     select company_id, id, 2, 'X', '2026-10-21', 'X', 'manual', repeat('0', 64), repeat('0', 64) from public.periods limit 1$$,
   '42501', null, 'A can''t write the journal directly, only through the ledger functions');
+select lives_ok(
+  $$insert into public.invoices (company_id, kind, partner_id, number, issue_date)
+    select company_id, 'sales', id, 'SH-2026-0002', '2026-10-22' from public.partners limit 1$$,
+  'A can still create a draft invoice');
+select throws_ok(
+  $$update public.invoices
+    set status = 'posted', entry_id = (select id from public.journal_entries limit 1)
+    where number = 'SH-2026-0002'$$,
+  '42501', null, 'A can''t mark a draft invoice posted by hand, only post_invoice can');
 select throws_ok(
   $$update public.profiles set is_platform_admin = true where id = auth.uid()$$,
   '42501', null, 'A can''t make himself platform admin');

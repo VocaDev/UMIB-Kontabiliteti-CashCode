@@ -8,7 +8,7 @@
 
 - **The schema changes only through a new file in `supabase/migrations/`.** Nobody edits tables in the Supabase dashboard. A migration that is on `main` is never edited; a fix is a new migration.
 - **Tests** are pgTAP files in [`../supabase/tests/database/`](../supabase/tests/database/):
-  - `rls.test.sql`: a user of one company can't read or change anything of another company (28 tests).
+  - `rls.test.sql`: a user of one company can't read or change anything of another company, and nobody marks an invoice posted by hand (30 tests).
   - `immutability.test.sql`: posted entries, posted invoices and the audit log never change, and the rules below hold for every table (18 tests).
 - **Run them** with `npx supabase@2.121.0 test db` (needs Docker), or without Docker: paste a test file into the SQL Editor of a **test project** and replace its last two lines (`select * from finish(); rollback;`) with `do $$ begin raise exception 'TAP RESULT: % failed', num_failed(); end $$;`. The answer `TAP RESULT: 0 failed` means every test passed, and the error rolls everything back.
 - **Tested on 6 Nov 2026** on an empty Supabase project (PostgreSQL 17.11): the four migrations ran, and both test files reported 0 failed. Breaking a protection on purpose (RLS off, the append-only trigger dropped, a too-wide policy) made the tests fail, so they really check what they say.
@@ -63,7 +63,7 @@ erDiagram
     COMPANIES {
         uuid id PK
         text name
-        text nui UK
+        text nui "indexed for search, not unique"
         text business_kind
         boolean vat_registered
         text vat_number "only if VAT-registered"
@@ -81,7 +81,8 @@ erDiagram
 ```
 
 - **`company_role(company_id)`** returns the user's role in a company, or null. Every policy uses it. **`is_platform_admin()`** appears only in the policies of `profiles`, `companies`, `company_members` and platform rows of `audit_log`. Both are `SECURITY DEFINER`, so they don't go through RLS again.
-- A user can create his own profile (sign-up, #66, can do it as the user) and edit his name, account type, accountant view and language. He can never set `is_platform_admin`: the column isn't in his rights.
+- The profile is created by a trigger on `auth.users`, added with sign-up in #66: with email confirmation on, the user has no session yet when he signs up. A user edits his own name, account type, accountant view and language. He can never set `is_platform_admin`: the column isn't in his rights.
+- `companies.nui` is **not unique** across the platform. If it were, whoever typed a real company's NUI first would block everyone else from adding that company. It has a normal index for search.
 - Members read their companies and see who else is a member. Only the company `admin` changes the company settings. Creating a company and adding members go through `create_company`, `invite_user` and `accept_invitation` (next issue), so there is no insert right on these tables yet.
 - The platform admin reads profiles, companies and memberships, never the books.
 
@@ -257,6 +258,7 @@ erDiagram
 
 - **VAT rates are data.** Four rows since 1 September 2015 (law 05/L-037): standard 18%, reduced 8%, zero 0% (with input VAT credit) and exempt (no credit). A rate change is a new row with its own `valid_from`, never an edit. Everyone signed in reads them; nobody changes them from the app.
 - Members read partners, invoices, invoice lines and bank accounts; the admin and the accountant edit them. A posted invoice and its lines are frozen (`KX010`).
+- **On invoices, users type only some columns:** company, kind, partner, number, dates, document and the corrected invoice. `status`, `entry_id` and the three totals are set only by the ledger functions, so nobody can mark an invoice posted by hand and skip `post_invoice`.
 - **Bank lines are facts from the statement.** Users only read them. The import job (`kontix_worker`) adds them with status `imported`; `reconcile_bank_line` (`ledger_owner`) changes the status. A bank line reaches the books only through reconciliation.
 - `line_hash` skips a statement line imported twice. The import must build it from something that tells two equal lines apart, such as the running balance after the line, not only date, amount and text: two 2,00 € coffees on the same day are two lines.
 
@@ -330,11 +332,13 @@ erDiagram
 - `partners.default_category_id` and `invoice_lines.category_id` come with the `categories` table, and the foreign keys of `document_id` and `job_id` with `documents` and `jobs`.
 - Two-column foreign keys everywhere, so rows of two companies can't be linked.
 
-## Questions for Genti
+## Answered by Genti (PR #69)
 
-1. **Who seals a period?** `product-spec.md` section 2 says admin and accountant; `architecture.md` section 8 says only admin. I followed the spec in the function table above. Should section 8 change?
-2. Add `KX011` and `KX012` to `architecture.md` section 13.
-3. `companies.nui` is unique across the platform, as in the sketch: a company exists once, and an accountant joins it through an invitation. Is that right, also for the demo data?
+1. **Who seals a period:** the admin and the accountant seal a month; only the admin reopens it. Genti aligns `product-spec.md` and `architecture.md`.
+2. `KX011` and `KX012` go into `architecture.md` section 13 (Genti).
+3. `companies.nui` is not unique across the platform; it has a search index. The demo data uses made-up NUIs.
+4. Invoices: users write only the columns they may type; `status`, `entry_id` and the totals are for the ledger functions. Tested in `rls.test.sql`.
+5. The profile trigger on `auth.users` comes with sign-up in #66.
 
 ## Next: tables still to build
 

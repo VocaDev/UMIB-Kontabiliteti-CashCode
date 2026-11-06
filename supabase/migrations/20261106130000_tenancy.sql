@@ -41,7 +41,7 @@ comment on column public.profiles.is_platform_admin is
 create table public.companies (
   id             uuid primary key default gen_random_uuid(),
   name           text not null check (btrim(name) <> ''),
-  nui            text unique,
+  nui            text,
   business_kind  text,
   vat_registered boolean not null default false,
   vat_number     text,
@@ -51,6 +51,10 @@ create table public.companies (
   created_at     timestamptz not null default now(),
   check (vat_registered or vat_number is null)
 );
+
+-- The NUI is not unique across the platform: if it were, whoever typed a real company's NUI first
+-- would block everyone else from adding that company. The index is only for search.
+create index companies_nui_idx on public.companies (nui);
 
 -- ---------------------------------------------------------------------------
 -- company_members: which user can access which company, with what role

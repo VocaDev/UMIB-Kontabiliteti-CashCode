@@ -195,8 +195,16 @@ create policy "everyone reads vat rates" on public.vat_rates
   for select to authenticated, ledger_owner, kontix_worker using (true);
 
 -- partners, invoices, invoice lines, bank accounts: members read, admin and accountant edit.
-grant select, insert, update, delete on public.partners, public.invoices,
+grant select, insert, update, delete on public.partners,
   public.invoice_lines, public.bank_accounts to authenticated;
+
+-- invoices: users type only these columns. status, entry_id and the three totals are set
+-- only by the ledger functions, so an invoice can't be marked posted by hand, skipping post_invoice.
+grant select, delete on public.invoices to authenticated;
+grant insert (company_id, kind, partner_id, number, issue_date, due_date, document_id, corrects_invoice_id)
+  on public.invoices to authenticated;
+grant update (partner_id, number, issue_date, due_date, document_id, corrects_invoice_id)
+  on public.invoices to authenticated;
 
 create policy "read own companies" on public.partners
   for select to authenticated using (public.company_role(company_id) is not null);
