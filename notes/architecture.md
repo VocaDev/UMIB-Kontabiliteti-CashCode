@@ -329,7 +329,7 @@ Periods are months. They are created a year at a time when a company is created 
 ```mermaid
 stateDiagram-v2
     [*] --> Open
-    Open --> Sealed: seal_period, admin, reason, checklist done
+    Open --> Sealed: seal_period, admin or accountant, reason, checklist done
     Sealed --> Open: reopen_period, admin, reason, logged
     note right of Sealed
         Nothing can be posted.
@@ -344,7 +344,7 @@ stateDiagram-v2
 
 **`seal_period(period_id, reason)`**
 
-1. Only `admin`.
+1. Only `admin` or `accountant`. The owner can't seal.
 2. All earlier periods are sealed. Months close in order (`KX008`).
 3. The close checklist is complete (`KX009`): VAT filed with an EDI number, the bank equation at zero, no drafts dated in the period. The checklist is a function, `period_checklist(period_id)`, so the screen and the seal use the same rules.
 4. Store the reason, who, when and the checkpoint hash. Write the audit log.
@@ -508,6 +508,8 @@ The database raises errors with a code as the message. The server action turns t
 | `KX008` | Earlier periods must be sealed first |
 | `KX009` | The close checklist is not complete |
 | `KX010` | Already posted |
+| `KX011` | Append-only table: a posted entry or an audit row is never updated or deleted. Correct it with a reversing entry |
+| `KX012` | An account's code can't change once the account has posted lines (the code is part of the hash) |
 
 New codes are added here first, then in the code.
 
