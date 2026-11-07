@@ -1,0 +1,17 @@
+﻿code,name_sq,name_en,type
+1200,Pajisjet,Equipment,asset
+2410,Klientët vendorë,Domestic customers,asset
+2610,"Banka, ProCredit",Bank - ProCredit,asset
+2620,"Banka, TEB",Bank - TEB,asset
+2650,Arka,Cash on hand,asset
+3010,Kapitali aksionar,Share capital,equity
+3400,Fitimi i mbajtur,Retained earnings,equity
+4010,Furnitorët vendorë,Domestic suppliers,liability
+4710,TVSH e zbritshme,Deductible input VAT,asset
+4720,TVSH e pagueshme,VAT payable,liability
+6010,Lënda e parë,Raw materials,expense
+6020,Shpenzime qiraje,Rent expense,expense
+6100,Pagat bruto,Gross salaries,expense
+6200,Energjia elektrike,Electricity expense,expense
+6810,Shpenzime bankare,Bank charges,expense
+7010,Shitja e produkteve,Product sales,revenue
