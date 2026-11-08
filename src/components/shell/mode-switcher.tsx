@@ -4,7 +4,7 @@ import { usePopover } from "./hooks";
 import { useT } from "./i18n";
 import { MODE_LABELS, MODES, type Mode } from "./nav-config";
 
-// Temporary: switches between the three user modes so every menu can be checked.
+// Temporary: switches between the four user modes so every menu can be checked.
 // It goes away when sign-in decides the mode.
 export function ModeSwitcher({ mode, onChange }: { mode: Mode; onChange: (mode: Mode) => void }) {
   const t = useT();

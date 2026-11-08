@@ -5,7 +5,7 @@ import { useState } from "react";
 import { usePopover } from "./hooks";
 import { useT } from "./i18n";
 import { Icon } from "./icons";
-import { CLIENTS, FIRM, type Client } from "./mock-data";
+import { CLIENTS, FIRM, PLATFORM, type Client } from "./mock-data";
 import type { Mode } from "./nav-config";
 
 type Props = {
@@ -16,13 +16,25 @@ type Props = {
   onChange: (clientId: string) => void;
 };
 
-// Shows which company is open, so nobody posts to the wrong client. Only an
-// accounting firm has several clients, so only firm mode can switch.
+// Shows which company is open, so nobody posts to the wrong client. Only a
+// freelance accountant has several clients, so only firm mode can switch.
 export function ClientSwitcher({ mode, client, firmLevel, onChange }: Props) {
   const t = useT();
   const router = useRouter();
   const { open, toggle, close, buttonRef, panelRef } = usePopover<HTMLDivElement>();
   const [query, setQuery] = useState("");
+
+  // The platform admin works on the platform, not inside a company.
+  if (mode === "admin") {
+    return (
+      <div className="shell-context">
+        <span className="shell-context-name">{t("nav.group.platform")}</span>
+        <span className="shell-context-sub">
+          {t("platform.count", { users: PLATFORM.userCount, companies: PLATFORM.companyCount })}
+        </span>
+      </div>
+    );
+  }
 
   const current = (
     <>

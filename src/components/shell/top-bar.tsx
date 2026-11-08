@@ -41,7 +41,8 @@ export function TopBar({ mode, client, onClientChange, drawerOpen, onOpenMenu, m
       <ClientSwitcher mode={mode} client={client} firmLevel={firmLevel} onChange={onClientChange} />
       <SearchBox />
       <div className="shell-tools">
-        {!firmLevel && <PeriodPicker showWarning={mode !== "owner"} />}
+        {/* The platform admin can't see anyone's books, so there is no period to pick. */}
+        {!firmLevel && mode !== "admin" && <PeriodPicker showWarning={mode !== "owner"} />}
         <ThemeButton />
         <LanguageButton />
       </div>

@@ -3,6 +3,15 @@ import type { ReactNode } from "react";
 // Line icons ported from design/index.html (24 × 24, drawn with the text colour).
 const PATHS = {
   clients: <path d="M3 21V8l9-5 9 5v13M9 21v-6h6v6" />,
+  approve: <path d="M2.5 12.5l4 4 8-8M10.5 16.5l1 1 9-9" />,
+  verify: <path d="M12 3l7 3v6c0 4.5-3 7.5-7 9-4-1.5-7-4.5-7-9V6zM9 12l2 2 4-4" />,
+  expenses: <path d="M5 6h14a2 2 0 012 2v9a2 2 0 01-2 2H5a2 2 0 01-2-2V8a2 2 0 012-2zM3 10h18M7 15h4" />,
+  team: (
+    <>
+      <circle cx="9" cy="8" r="3" />
+      <path d="M3 20c0-3 3-5 6-5s6 2 6 5M16 5a3 3 0 010 6M21 20c0-2-1-4-3-4.5" />
+    </>
+  ),
   inbox: <path d="M4 13l3-8h10l3 8v6H4zM4 13h5l1 2h4l1-2h5" />,
   today: <path d="M6 4h12a2 2 0 012 2v12a2 2 0 01-2 2H6a2 2 0 01-2-2V6a2 2 0 012-2zM8 12l3 3 5-6" />,
   journal: <path d="M5 4h11a3 3 0 013 3v13H8a3 3 0 01-3-3zM5 17a3 3 0 013-3h11" />,

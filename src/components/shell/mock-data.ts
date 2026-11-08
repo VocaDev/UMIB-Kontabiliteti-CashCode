@@ -18,13 +18,17 @@ export const CLIENTS: Client[] = [
   { id: "sk", name: "Studio Arkitektonike Kodra", short: "Studio Arkitektonike Kodra", nui: "810412776", color: "#B0355F" },
 ];
 
-// The one company of a company accountant or an owner.
+// The one company of a business owner or a client's CEO.
 export const COMPANY = CLIENTS[0];
 
+// What the platform admin sees in the top bar.
+export const PLATFORM = { userCount: 38, companyCount: 64 };
+
 export const USERS: Record<Mode, { name: string; initials: string; role: MessageKey }> = {
-  firm: { name: "Genti Voca", initials: "GV", role: "user.firmAdmin" },
-  company: { name: "Arta Krasniqi", initials: "AK", role: "user.companyAccountant" },
+  firm: { name: "Genti Voca", initials: "GV", role: "user.freelance" },
+  business: { name: "Besnik Krasniqi", initials: "BK", role: "user.businessOwner" },
   owner: { name: "Besnik Krasniqi", initials: "BK", role: "user.owner" },
+  admin: { name: "Genti Voca", initials: "GV", role: "user.platformAdmin" },
 };
 
 // January to August are sealed, September is still open, October is the current month.

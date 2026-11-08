@@ -7,7 +7,7 @@ import { useSidebar } from "./hooks";
 import { useT } from "./i18n";
 import { Icon, LogoMark } from "./icons";
 import { USERS, type Client } from "./mock-data";
-import { MENUS, SECTIONS, type MenuGroup, type Mode } from "./nav-config";
+import { HAS_SETTINGS, MENUS, SECTIONS, type MenuGroup, type Mode } from "./nav-config";
 import { toggleSidebar } from "./preferences";
 
 type Props = {
@@ -23,15 +23,9 @@ export function Sidebar({ mode, client, open, onNavigate }: Props) {
   // In the rail only icons show, so the links carry their label as aria-label.
   const rail = useSidebar() === "rail";
 
-  const heading = (group: MenuGroup) => {
-    if (group.heading === "office") return <span className="shell-group-text">{t("nav.group.office")}</span>;
-    if (mode !== "firm") return <span className="shell-group-text">{client.short}</span>;
-    return (
-      <>
-        <span className="shell-dot" style={{ backgroundColor: client.color }} />
-        <span className="shell-group-text">{t("nav.group.openClient", { client: client.short })}</span>
-      </>
-    );
+  const groupTitle = (group: MenuGroup) => {
+    if (group.title !== "client") return t(group.title);
+    return mode === "firm" ? t("nav.group.openClient", { client: client.short }) : client.short;
   };
 
   return (
@@ -53,8 +47,11 @@ export function Sidebar({ mode, client, open, onNavigate }: Props) {
 
       <nav className="shell-nav" aria-label={t("shell.pages")}>
         {MENUS[mode].map((group) => (
-          <Fragment key={group.heading}>
-            <div className="shell-group">{heading(group)}</div>
+          <Fragment key={group.title}>
+            <div className="shell-group">
+              {mode === "firm" && group.title === "client" && <span className="shell-dot" style={{ backgroundColor: client.color }} />}
+              <span className="shell-group-text">{groupTitle(group)}</span>
+            </div>
             {group.items.map((section) => {
               const label = t(SECTIONS[section].label);
               return (
@@ -75,13 +72,13 @@ export function Sidebar({ mode, client, open, onNavigate }: Props) {
         ))}
       </nav>
 
-      <UserButton mode={mode} client={client} rail={rail} onNavigate={onNavigate} />
+      <UserButton mode={mode} rail={rail} onNavigate={onNavigate} />
     </aside>
   );
 }
 
-// The signed-in user. For accountants it opens Cilësimet, which has no menu item.
-function UserButton({ mode, client, rail, onNavigate }: Omit<Props, "open"> & { rail: boolean }) {
+// The signed-in user. In firm and business mode it opens Cilësimet, which has no menu item.
+function UserButton({ mode, rail, onNavigate }: { mode: Mode; rail: boolean; onNavigate: () => void }) {
   const t = useT();
   const pathname = usePathname();
   const user = USERS[mode];
@@ -92,12 +89,12 @@ function UserButton({ mode, client, rail, onNavigate }: Omit<Props, "open"> & { 
       </span>
       <span className="shell-me-text">
         <span className="shell-me-name">{user.name}</span>
-        <span className="shell-me-role">{t(user.role, { company: client.short })}</span>
+        <span className="shell-me-role">{t(user.role)}</span>
       </span>
     </>
   );
 
-  if (mode === "owner") return <div className="shell-me">{content}</div>;
+  if (!HAS_SETTINGS.includes(mode)) return <div className="shell-me">{content}</div>;
   return (
     <Link
       href="/settings"
