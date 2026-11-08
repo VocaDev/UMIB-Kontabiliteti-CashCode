@@ -11,8 +11,8 @@ import { Sidebar } from "./sidebar";
 import { TopBar } from "./top-bar";
 import "./shell.css";
 
-// The app frame: sidebar, top bar and the page. `initialMode` comes from the mode
-// cookie; for now a mock switcher changes it, later the signed-in user's role will.
+// The app frame: sidebar, top bar and the page. `initialMode` comes from readMode()
+// in server.ts; the components below get the mode as a prop and never read it.
 export function AppShell({ initialMode, children }: { initialMode: Mode; children: ReactNode }) {
   const router = useRouter();
   const [mode, setMode] = useState(initialMode);
@@ -68,6 +68,8 @@ export function AppShell({ initialMode, children }: { initialMode: Mode; childre
     return () => document.removeEventListener("keydown", onKeyDown);
   }, [drawerOpen, closeDrawer]);
 
+  // Only the mock mode switcher changes the mode.
+  // TODO(#66): remove after auth. The mode will come from profiles.account_type and the user's role.
   const changeMode = (next: Mode) => {
     setMode(next);
     writeCookie(MODE_COOKIE, next);

@@ -5,7 +5,7 @@ import { useT } from "./i18n";
 import { MODE_LABELS, MODES, type Mode } from "./nav-config";
 
 // Temporary: switches between the four user modes so every menu can be checked.
-// It goes away when sign-in decides the mode.
+// TODO(#66): remove after auth. The mode will come from profiles.account_type and the user's role.
 export function ModeSwitcher({ mode, onChange }: { mode: Mode; onChange: (mode: Mode) => void }) {
   const t = useT();
   const { open, toggle, close, buttonRef, panelRef } = usePopover<HTMLDivElement>();
@@ -21,7 +21,8 @@ export function ModeSwitcher({ mode, onChange }: { mode: Mode; onChange: (mode: 
           aria-expanded={open}
           onClick={toggle}
         >
-          {t("mode.viewAs", { mode: t(MODE_LABELS[mode]) })}
+          <span className="shell-temporary">{t("mode.temporary")}</span>
+          <span className="shell-mode-text">{t("mode.viewAs", { mode: t(MODE_LABELS[mode]) })}</span>
         </button>
         {open && (
           <div ref={panelRef} className="shell-pop shell-pop-up" role="dialog" aria-label={t("mode.heading")}>

@@ -88,6 +88,7 @@
   "lang.code": "EN",
   "lang.change": "Change language ({lang})",
 
+  "mode.temporary": "Temporary",
   "mode.viewAs": "View as: {mode}",
   "mode.heading": "View the app as",
   "mode.note": "For testing only. Removed when sign-in arrives.",

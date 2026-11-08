@@ -6,6 +6,10 @@ export async function readLang() {
   return parseLang((await cookies()).get(LANG_COOKIE)?.value);
 }
 
+// The one place that reads the current mode. Everything else gets it from here,
+// through AppShell's props. An unknown or old value (such as "company") falls back
+// to the default mode.
+// TODO(#66): remove after auth. The mode will come from profiles.account_type and the user's role.
 export async function readMode() {
   return parseMode((await cookies()).get(MODE_COOKIE)?.value);
 }

@@ -88,6 +88,7 @@
   "lang.code": "SQ",
   "lang.change": "Ndrysho gjuhën ({lang})",
 
+  "mode.temporary": "E përkohshme",
   "mode.viewAs": "Shiko si: {mode}",
   "mode.heading": "Shikoni aplikacionin si",
   "mode.note": "Vetëm për testim. Hiqet kur të vijë hyrja me llogari.",
