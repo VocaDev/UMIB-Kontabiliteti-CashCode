@@ -27,6 +27,20 @@ export function useSidebar(): SidebarState {
   );
 }
 
+// The pinned sidebar and the icon rail only exist from 821 px. Below that the
+// sidebar is a drawer that always shows its labels.
+const WIDE = "(min-width: 821px)";
+
+function subscribeToWidth(onChange: () => void) {
+  const media = matchMedia(WIDE);
+  media.addEventListener("change", onChange);
+  return () => media.removeEventListener("change", onChange);
+}
+
+export function useIsWide(): boolean {
+  return useSyncExternalStore(subscribeToWidth, () => matchMedia(WIDE).matches, () => true);
+}
+
 // A button that opens a panel. Opening focuses the panel's first control. Escape,
 // a click outside or focus moving away closes it; Escape also returns focus to the button.
 export function usePopover<T extends HTMLElement>() {

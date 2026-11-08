@@ -611,7 +611,25 @@ html[data-theme="dark"] .shell-moon {
     box-shadow: 0 0 0 1px var(--rule-2);
   }
 
-  html[data-sidebar="rail"] .shell-side:not(:hover, :has(:focus-visible)) :is(.shell-brand-name, .shell-pin, .shell-group, .shell-label, .shell-me-text) {
+  html[data-sidebar="rail"] .shell-side:not(:hover, :has(:focus-visible)) :is(.shell-brand-name, .shell-pin, .shell-group > *, .shell-label, .shell-me-text) {
+    display: none;
+  }
+
+  /* In the collapsed rail a group title becomes a thin divider. The first group
+     has nothing above it to divide from, so it doesn't get one. */
+  html[data-sidebar="rail"] .shell-side:not(:hover, :has(:focus-visible)) .shell-group {
+    height: 17px;
+    padding: 8px 4px;
+  }
+
+  html[data-sidebar="rail"] .shell-side:not(:hover, :has(:focus-visible)) .shell-group::before {
+    content: "";
+    flex: 1;
+    height: 1px;
+    background: var(--rule-2);
+  }
+
+  html[data-sidebar="rail"] .shell-side:not(:hover, :has(:focus-visible)) .shell-group:first-child {
     display: none;
   }
 }

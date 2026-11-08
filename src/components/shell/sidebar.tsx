@@ -3,7 +3,7 @@
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { Fragment } from "react";
-import { useSidebar } from "./hooks";
+import { useIsWide, useSidebar } from "./hooks";
 import { useT } from "./i18n";
 import { Icon, LogoMark } from "./icons";
 import { USERS, type Client } from "./mock-data";
@@ -20,8 +20,11 @@ type Props = {
 export function Sidebar({ mode, client, open, onNavigate }: Props) {
   const t = useT();
   const pathname = usePathname();
-  // In the rail only icons show, so the links carry their label as aria-label.
   const rail = useSidebar() === "rail";
+  const wide = useIsWide();
+  // In the collapsed rail only icons show, so links carry their label as aria-label
+  // and a group title becomes a divider with the title as tooltip and aria-label.
+  const collapsed = rail && wide;
 
   const groupTitle = (group: MenuGroup) => {
     if (group.title !== "client") return t(group.title);
@@ -46,39 +49,47 @@ export function Sidebar({ mode, client, open, onNavigate }: Props) {
       </div>
 
       <nav className="shell-nav" aria-label={t("shell.pages")}>
-        {MENUS[mode].map((group) => (
-          <Fragment key={group.title}>
-            <div className="shell-group">
-              {mode === "firm" && group.title === "client" && <span className="shell-dot" style={{ backgroundColor: client.color }} />}
-              <span className="shell-group-text">{groupTitle(group)}</span>
-            </div>
-            {group.items.map((section) => {
-              const label = t(SECTIONS[section].label);
-              return (
-                <Link
-                  key={section}
-                  href={`/${section}`}
-                  className="shell-link"
-                  aria-current={pathname === `/${section}` ? "page" : undefined}
-                  aria-label={rail ? label : undefined}
-                  onClick={onNavigate}
-                >
-                  <Icon name={SECTIONS[section].icon} />
-                  <span className="shell-label">{label}</span>
-                </Link>
-              );
-            })}
-          </Fragment>
-        ))}
+        {MENUS[mode].map((group) => {
+          const title = groupTitle(group);
+          return (
+            <Fragment key={group.title}>
+              <div
+                className="shell-group"
+                role={collapsed ? "separator" : undefined}
+                aria-label={collapsed ? title : undefined}
+                title={collapsed ? title : undefined}
+              >
+                {mode === "firm" && group.title === "client" && <span className="shell-dot" style={{ backgroundColor: client.color }} />}
+                <span className="shell-group-text">{title}</span>
+              </div>
+              {group.items.map((section) => {
+                const label = t(SECTIONS[section].label);
+                return (
+                  <Link
+                    key={section}
+                    href={`/${section}`}
+                    className="shell-link"
+                    aria-current={pathname === `/${section}` ? "page" : undefined}
+                    aria-label={collapsed ? label : undefined}
+                    onClick={onNavigate}
+                  >
+                    <Icon name={SECTIONS[section].icon} />
+                    <span className="shell-label">{label}</span>
+                  </Link>
+                );
+              })}
+            </Fragment>
+          );
+        })}
       </nav>
 
-      <UserButton mode={mode} rail={rail} onNavigate={onNavigate} />
+      <UserButton mode={mode} collapsed={collapsed} onNavigate={onNavigate} />
     </aside>
   );
 }
 
 // The signed-in user. In firm and business mode it opens Cilësimet, which has no menu item.
-function UserButton({ mode, rail, onNavigate }: { mode: Mode; rail: boolean; onNavigate: () => void }) {
+function UserButton({ mode, collapsed, onNavigate }: { mode: Mode; collapsed: boolean; onNavigate: () => void }) {
   const t = useT();
   const pathname = usePathname();
   const user = USERS[mode];
@@ -100,7 +111,7 @@ function UserButton({ mode, rail, onNavigate }: { mode: Mode; rail: boolean; onN
       href="/settings"
       className="shell-me"
       aria-current={pathname === "/settings" ? "page" : undefined}
-      aria-label={rail ? t("user.openSettings", { name: user.name }) : undefined}
+      aria-label={collapsed ? t("user.openSettings", { name: user.name }) : undefined}
       title={t("nav.settings")}
       onClick={onNavigate}
     >
