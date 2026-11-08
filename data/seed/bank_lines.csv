@@ -1,0 +1,6 @@
+bank_line_id,company_id,date,description,amount,matched_invoice_id
+BNK-001,COMP_01,2026-10-06,Payment received - Liria Retailers,1180.00,INV-2026-001
+BNK-002,COMP_01,2026-10-11,Payment sent - Metro Office,-590.00,INV-2026-002
+BNK-003,COMP_01,2026-10-20,Monthly Bank Fee,-15.00,
+BNK-004,COMP_02,2026-10-13,Payment received - Albanian Transport,2360.00,INV-2026-003
+BNK-005,COMP_02,2026-10-28,Direct cash withdrawal,-100.00,
