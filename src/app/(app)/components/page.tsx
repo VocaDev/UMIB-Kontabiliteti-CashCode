@@ -85,7 +85,7 @@ export default function ComponentsPage() {
   };
 
   return (
-    <main className="mx-auto flex max-w-5xl flex-col gap-10 p-8">
+    <main className="mx-auto flex w-full max-w-5xl flex-col gap-10 p-8">
       <header className="flex flex-wrap items-center justify-between gap-3">
         <h1 className="text-2xl font-semibold">Kontix UI components</h1>
         <div className="flex gap-2">

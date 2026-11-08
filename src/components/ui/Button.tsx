@@ -30,7 +30,7 @@ export function Button({
       type={type}
       disabled={disabled || !!disabledReason}
       aria-describedby={disabledReason ? reasonId : undefined}
-      className={`inline-flex h-9 items-center justify-center gap-2 whitespace-nowrap rounded-r px-3.5 text-sm font-medium transition-colors disabled:cursor-not-allowed disabled:border disabled:border-dashed disabled:border-input disabled:bg-head disabled:text-ink-3 disabled:hover:opacity-100 ${VARIANTS[variant]} ${className}`}
+      className={`inline-flex h-9 items-center justify-center gap-2 whitespace-nowrap rounded-(--r) px-3.5 text-sm font-medium transition-colors disabled:cursor-not-allowed disabled:border disabled:border-dashed disabled:border-input disabled:bg-head disabled:text-ink-3 disabled:hover:opacity-100 ${VARIANTS[variant]} ${className}`}
       {...rest}
     >
       {children}

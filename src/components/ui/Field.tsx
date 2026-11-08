@@ -3,7 +3,7 @@ import { useId, type InputHTMLAttributes, type SelectHTMLAttributes } from "reac
 type FieldText = { label: string; hint?: string; error?: string };
 
 const CONTROL =
-  "h-9 w-full rounded-r border bg-field px-3 text-ink placeholder:text-ink-3 disabled:bg-head disabled:text-ink-3";
+  "h-9 w-full rounded-(--r) border bg-field px-3 text-ink placeholder:text-ink-3 disabled:bg-head disabled:text-ink-3";
 
 function Wrapper({
   id,
