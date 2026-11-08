@@ -2,11 +2,13 @@
 
 Group project for the course **Accounting in IT & ERP** (*Kontabiliteti në IT & ERP*), UMIB, Semester 5 (2026/27).
 
-> **Project idea:** an accounting system for accountants who manage many companies, see [`notes/project-idea.md`](notes/project-idea.md). **Product name:** Kontix (proposed, the team confirms). **Tech stack:** Next.js + TypeScript, Supabase (PostgreSQL), and a small Python (FastAPI) service, see [`notes/project-idea.md`](notes/project-idea.md#tech-stack). See [`notes/project-overview.md`](notes/project-overview.md) for where we stand.
+> **Project idea:** an accounting system where AI does the routine work, so one freelance accountant can keep the books of many companies, and a business owner who isn't an accountant can keep his own. See [`notes/project-idea.md`](notes/project-idea.md). **Product name:** Kontix (proposed, the team confirms). **Tech stack:** Next.js + TypeScript, Supabase (PostgreSQL), and a small Python (FastAPI) service, see [`notes/project-idea.md`](notes/project-idea.md#tech-stack). See [`notes/project-overview.md`](notes/project-overview.md) for where we stand.
 >
 > **Live app:** https://kontix.onrender.com (the free server sleeps, so the first visit can take a minute)
 >
 > **Everything we are building:** [`notes/product-spec.md`](notes/product-spec.md) explains every feature, menu and decision, and what we left out and why.
+>
+> **How it is built:** [`notes/architecture.md`](notes/architecture.md) (modules, posting, roles, diagrams) and [`notes/database.md`](notes/database.md) (the tables and the ER diagram).
 >
 > **Current work:** foundation week, [#49](https://github.com/VocaDev/UMIB-Kontabiliteti-CashCode/issues/49). **Prototype:** https://vocadev.github.io/UMIB-Kontabiliteti-CashCode/ It combines the best of all proposals and is the one reference for the look and logic of the app. It updates by itself a minute after every change to `design/` lands on `main`. The research behind it is in [`design/ux-research.md`](design/ux-research.md).
 >

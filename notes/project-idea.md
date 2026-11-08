@@ -7,67 +7,76 @@
 
 ## In one sentence
 
-A fast, clean, enterprise-grade accounting system for the **accountant or accounting office that keeps the books for many companies**, which also works in **single-company mode** as the internal system of one business.
+A web accounting system where **AI does most of the routine work**, so that **one freelance accountant can keep the books of many companies alone**, and **a business owner who is not an accountant can keep the books of his own business**.
+
+> **Version 2 (2026-11-05), after the professor's feedback.** The professor liked the idea and gave it its direction: a website where the user chooses freelance or own business, and AI that minimises manual work so the books need as few people as possible, close to one. The full detail is in `notes/product-spec.md`.
 
 ## Who it is for
 
-1. **The accountant / accounting office** (main user). Keeps the books for 5 to 30 client companies: posts invoices, reconciles banks, closes months, files VAT and payroll at ATK, answers the owners' questions.
-2. **A single business** with its own accountant. Same system with one company. Single-company mode is a setting, not a different product.
-3. **The business owner** (read-only). Sees a simple dashboard and the reports for their own company.
+1. **The freelance accountant** (mode "Jam kontabilist"). One person who keeps the books for many client companies, without a team of assistants. The AI prepares the routine work for every client, and he approves it in bulk.
+2. **The business owner who keeps his own books** (mode "E mbaj vetë biznesin tim"). Not an accountant. Any company size, VAT-registered or not. He photographs his invoices and answers short questions in plain words, and the AI does the accounting underneath.
+3. **The CEO of a company** (both modes). A dashboard with income, expenses, profit, cash, who owes him and what he owes. He sends documents and answers questions there, so the freelancer doesn't report by hand.
+4. **The platform admin** (us). Users, companies and the system's health, and changes on a user's account when needed, without access to anyone's books or other confidential data.
+
+The two modes meet: an owner can invite an accountant to check his month, and a freelancer invites his clients' CEOs.
 
 ## The problem
 
-- The desktop ERPs most offices in Kosovo use today are slow, cluttered and hard to learn.
-- The newer cloud tools are built for the business owner, not for an accountant who switches between many companies every day.
-- Clients send data in their own Excel formats, so the accountant retypes it by hand.
+- The desktop ERPs most offices in Kosovo use today are slow, cluttered and hard to learn, and need an accountant for every step.
+- Most of an accountant's time goes into retyping documents and matching bank lines.
+- Small business owners pay an accountant for routine work, or keep no proper books at all.
 - Errors (duplicate invoices, wrong VAT rate, missing NUI) are found late, sometimes after filing.
-- Six months later, nobody remembers why an entry was booked that way.
+- Owners only see their numbers when the accountant sends them a report.
 
 ## Pillars
 
-1. **Fast.** Screens open instantly. Keyboard first (Ctrl+K for any action).
-2. **Excellent UI/UX.** Clean and calm. Someone who knows accounting is productive on day one.
-3. **No AI slop.** AI prepares drafts in the background. It is never a chatbot and **never posts on its own**: an accountant always approves.
-4. **Enterprise grade.** Correct double-entry, immutable posted entries, audit log, roles.
+1. **AI does the routine work.** It reads documents, picks the account and VAT, matches the bank and checks the month. A person only approves, and **AI never posts on its own**.
+2. **Excellent UI/UX.** An accountant is productive on day one, and an owner never sees a debit or a credit unless he wants to.
+3. **No AI slop.** AI works inside the screens. It is never a chatbot and always says why.
+4. **Enterprise grade.** Correct double-entry, immutable posted entries, a tamper-evident hash chain, an audit log, roles.
 
 ## Scope in three tiers
 
-We build tier by tier, so there is always a working system.
+We build tier by tier, so there is always a working system. The full list with the prototype status is in `notes/product-spec.md`, section 6.
 
 ### Tier 1: must ship (the core)
 
-- Companies, users and roles (accountant, owner read-only; multi-company and single-company mode)
-- Chart of accounts, journal, general ledger (posted entries are immutable, audit log)
+- Website with the mode choice, sign-up, sign-in and invitations
+- Freelance mode (many clients) and own-business mode (plain screens over the same books)
+- CEO dashboard in both modes
+- Roles `admin`, `accountant`, `owner`; platform admin
+- Chart of accounts with plain-language categories, journal, general ledger (posted entries are immutable, audit log)
 - Customers and suppliers (with NUI)
-- Sales and purchase invoices with VAT (18% / 8%, rates as configuration), with a photo or PDF of the invoice attached *(from Alberti's idea)*
-- Bank and cash
-- **Bank reconciliation:** import a bank statement (Excel/CSV) and match each line to an invoice, with simple rule-based suggestions (same amount, invoice number in the description)
-- Reports: trial balance, balance sheet, income statement, ledger cards, sales and purchase VAT books
-- Accounting periods that can be locked after filing
+- Sales and purchase invoices with VAT (rates as configuration), and companies that are not VAT-registered
+- **AI document reading:** a photo or PDF becomes a balanced draft, sorted into safe, need your decision, ask the owner; bulk approval for the freelancer, one plain question per draft for the owner
+- Bank and cash, and bank reconciliation with rule-based matching
+- Reports: trial balance, balance sheet, income statement, account card, plain P&L
+- VAT books and the 4-step filing; month close with the automatic checks and sealing
 - Import/Export: Excel and CSV in; Excel, CSV and PDF out
-- Owner dashboard: income, expenses, profit and cash for the month *(from Alberti's idea)*
 - UI in Albanian (default) and English
 
 ### Tier 2: what makes it stand out
 
-- **Time machine.** Pick any past date and see the books exactly as they were then.
-- **Explain this number.** Click any figure in a report and get a plain-language breakdown of where it comes from.
-- **Tamper-evident ledger** *(Albatriti's idea)*. Every posted entry stores a hash that includes the previous entry's hash. Changing anything in the past breaks the chain, and the system shows it.
-- **Notes on everything.** Comments on any entry, invoice or period.
-- **Month readiness score.** One screen across all companies: "Company A: 92% ready for ATK, 2 invoices missing NUI."
-- **Import agent.** A messy Excel/CSV or an invoice photo becomes draft invoices or entries; rows it is unsure about are flagged.
-- **Reconciliation agent.** AI matches the hard bank lines (partial payments, one payment for several invoices) and puts them in an approval inbox.
+- **Tamper-evident ledger** *(Albatriti's idea)*: every posted entry stores a hash that includes the previous entry's hash, and anyone can verify it.
+- **AI bank matching** for the lines the rules can't match.
+- **Learns from corrections:** a corrected draft becomes a rule.
+- **Import agent:** a messy Excel becomes drafts, with unsure rows flagged.
+- **Explain this number** and the **monthly summary for the owner**, in Albanian.
+- **Recurring rules:** a rule the user made prepares a known monthly expense by itself.
+- **Month readiness score** across all clients.
+- **Inspector link:** read-only, time-limited access for a bank, ATK or an external auditor, with an access log. Large companies need it for their legal audit.
+- Full landing page, and support access for the platform admin.
 
 ### Tier 3: if there is time
 
-- Month-close agent (finds errors and proposes fixing entries)
-- What-if sandbox / branching ledger *(Genti's and Albatriti's ideas)*: try entries in a draft copy of the books and see the effect before posting
-- Inspector link: read-only, time-limited access for an auditor or ATK inspector, with an access log
+- Time machine, notes on everything
+- A firm with employees, and moving a company to another accountant
+- What-if sandbox *(Genti's and Albatriti's ideas)*
 - NUI check against the business registry (ARBK), if ARBK allows it
-- Learns from corrections: the accountant's corrections to AI drafts become rules
-- Report writer: a one-page monthly summary for the owner, in Albanian
 - Import from legacy desktop ERPs
 - Payroll (accounting side), inventory (value side), fixed assets with depreciation
+
+**Removed in version 2:** the auditor mode (the accountant plus the AI's checks replace it) and the "company accountant" mode (replaced by own business).
 
 ## Accounting rules (never broken)
 
@@ -92,7 +101,7 @@ The same as in `AGENTS.md`: double-entry (debit = credit), money is never a floa
 3. **Multi-tenant from day one.** Every business table has a `company_id`, protected by PostgreSQL Row Level Security. Adding this later is very painful, so it is in the first sprint.
 4. **Precomputed balances.** A balance per account per period, updated on posting. Reports read these instead of summing every line. Sealed periods never change, so their totals can be cached forever (this also makes the time machine cheap).
 5. **Background jobs** for imports, AI drafts, PDF exports and bank matching.
-6. **Money is never a float** (`NUMERIC(18,2)` in the database, a decimal library in TypeScript).
+6. **Money is never a float** (`NUMERIC(18,2)` in the database, integer cents in TypeScript).
 
 ### How it scales (10,000 users, thousands of companies)
 
@@ -115,7 +124,7 @@ Accountants mostly read; they don't write thousands of rows per second. As an es
 
 Why it works: two syllables, easy to say in Albanian, English and German, sounds like a real ERP, and doesn't clash with the systems accountants in Kosovo already use. The earlier candidates (Vula, Pasqyra, Libri) are dropped.
 
-> **Pitch line:** *Kontix: from "konto", the heart of every set of books, built as a modern system for accountants who manage many companies.*
+> **Pitch line:** *Kontix: from "konto", the heart of every set of books. The AI does the routine work, so one person is enough.*
 
 ## Open questions for the lecturer and the assistant
 
@@ -123,3 +132,4 @@ Why it works: two syllables, easy to say in Albanian, English and German, sounds
 2. Which reports and VAT books must match the official ATK format exactly?
 3. Is our tech stack fine, or is a specific one required?
 4. How is the project graded, and what is the final deadline?
+5. The rules for a company that keeps its own books, by size: VAT registration and a simplified tax for small businesses, and whether a medium or large company needs a certified accountant to sign its financial statements.

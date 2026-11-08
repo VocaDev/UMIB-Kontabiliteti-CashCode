@@ -1,6 +1,6 @@
 # CashCode — Project Overview
 
-> **Last updated:** 2026-10-31
+> **Last updated:** 2026-11-05
 > This is the project's memory. Humans and AI agents read it before starting work, and update it when something changes.
 
 ## What this is
@@ -18,6 +18,7 @@ Non-negotiables so far:
 - **Fast and clean:** the opposite of slow, cluttered legacy ERPs.
 - **Import/Export is a must:** Excel and CSV import, plus Excel, CSV and PDF export.
 - **AI that does real work, not a chatbot.** AI agents prepare drafts (entries, matches, checks) and an accountant approves them. AI never posts on its own.
+- **As few people as possible, close to one** (the professor's direction, 5 Nov 2026): one freelance accountant runs many companies, and an owner who isn't an accountant runs his own. Both choose their mode on the website.
 
 ## Team
 
@@ -39,7 +40,8 @@ Non-negotiables so far:
 - GitHub Project board: Backlog → Todo → In Progress → In Review → Done
 - Ideas collected in `ideas/` (Genti, Alberti, Arianiti, Albatriti) and the chosen idea written up in `notes/project-idea.md`
 - Tech stack decided: Next.js + TypeScript, Supabase (PostgreSQL), small Python (FastAPI) service (see `notes/project-idea.md`)
-- `notes/product-spec.md`: the complete description of the product
+- `notes/product-spec.md`: the complete description of the product, version 2 since 5 Nov 2026
+- The professor reviewed the idea on 5 Nov 2026, liked it, and gave the direction for version 2
 - #50: project setup done. The app is live at https://kontix.onrender.com
 - #27: UI/UX review closed on 29 Oct 2026. Proposals merged for Genti, Alberti, Arianiti and Albatriti in `design/proposals/{name}/`
 
@@ -59,10 +61,10 @@ Non-negotiables so far:
 
 ## Next steps
 
-1. Confirm the product name (Kontix)
-2. Ask the lecturer and Lorent what the system must do and how it's graded
-3. Finish foundation week (#49)
-4. Split the modules between people and plan the sprints
+1. Finish foundation week (#49), due Sunday 8 Nov, 18:00, with the version 2 changes in `notes/product-spec.md` section 13
+2. Ask the professor the tax rules for small businesses that keep their own books (spec section 12)
+3. Confirm the product name (Kontix)
+4. Start the build order in spec section 13, with the pairs proposed there
 
 ## Decision log
 
@@ -91,3 +93,7 @@ Append new decisions at the bottom. Never delete old ones.
 - **2026-10-31:** The app is hosted on Render, and the database is a separate Supabase project in Frankfurt. Render deploys `main` automatically.
 - **2026-10-31:** Change to the decision above: `design/index.html` is now the one prototype. It combines the proposals of Genti, Alberti, Arianiti and Albatriti, plus two ideas from Edoniki, and it is the one reference for the frontend. The review copies stay in `design/proposals/`.
 - **2026-10-31:** `notes/product-spec.md` added as the complete description of the product. New features from the proposals were placed into the tiers there.
+- **2026-11-02:** Architecture written in `notes/architecture.md` (#51), with a first sketch of the tables in `notes/database.md` for Arianiti (#52). The ledger rules live in PostgreSQL functions (`post_entry` is the only way into the journal), the server talks to the database as the signed-in user, the company is in the URL, slow work goes through a `jobs` table worked by the Python service, and that service has a database role without ledger rights.
+- **2026-11-05:** The professor reviewed the idea and liked it. Version 2 of the product, following his direction: a website where the user picks **freelance** (one accountant, many companies) or **own business** (an owner who isn't an accountant runs his own books), and AI that minimises manual work so the books need as few people as possible. AI document reading, the three groups (safe, need your decision, ask the owner), bulk approval and plain questions move into tier 1. The CEO dashboard stays in both modes, and the current month is shown live but marked as not yet checked. The platform admin stays and can't see the books. **Removed:** the auditor mode and role (the accountant and the AI's checks replace it, and the tier 3 inspector link covers outside access) and the "company accountant" mode (replaced by own business). Roles are now `admin`, `accountant` and `owner`. Updated: `product-spec.md`, `project-idea.md`, `architecture.md`, `database.md`.
+- **2026-11-05:** Two answers from the TeamLead. **Own business is for every company:** small and large, VAT-registered or not; the menus adapt. Large companies must have an external audit by law, so the **inspector link moves from tier 3 to tier 2**. **The admin is the platform admin:** users, companies and changes on a user's account when needed, never the books or other confidential data. Which account changes the admin may make is decided later.
+- **2026-11-05:** After foundation week, Genti, Arianiti, Alberti and Albatriti build the system. Edoniki and Learti build the public website (#67) once #55 and #56 are done. Genti starts step 1 with sign-up, sign-in and sign-out (#66). Both are due Sunday 15 Nov, 18:00.

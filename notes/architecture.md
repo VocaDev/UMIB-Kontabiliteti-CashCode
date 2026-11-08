@@ -1,0 +1,580 @@
+# Kontix: Architecture
+
+> **Owner:** Genti (#51). **Agreed with:** Arianiti, who owns the database (#52, [`database.md`](database.md)).
+> Read this before you write any server code. It says where your code goes, who may call what, and how posting works.
+> What the product does is in [`product-spec.md`](product-spec.md) (version 2: freelance and own-business modes). The rules in [`../AGENTS.md`](../AGENTS.md) always win.
+
+## Contents
+
+1. [The big picture](#1-the-big-picture)
+2. [Where the logic lives](#2-where-the-logic-lives)
+3. [Modules](#3-modules)
+4. [Folders](#4-folders)
+5. [How the UI talks to the server](#5-how-the-ui-talks-to-the-server)
+6. [The posting function](#6-the-posting-function)
+7. [The hash chain](#7-the-hash-chain)
+8. [Periods and sealing](#8-periods-and-sealing)
+9. [Bank reconciliation](#9-bank-reconciliation)
+10. [Background jobs and the Python service](#10-background-jobs-and-the-python-service)
+11. [Users, roles and permissions](#11-users-roles-and-permissions)
+12. [Money, dates and numbers](#12-money-dates-and-numbers)
+13. [Errors](#13-errors)
+14. [Testing](#14-testing)
+15. [Environments and secrets](#15-environments-and-secrets)
+16. [Where your code goes](#16-where-your-code-goes)
+17. [Decisions in this file](#17-decisions-in-this-file)
+
+## 1. The big picture
+
+```mermaid
+flowchart LR
+    subgraph People
+        ACC["Freelance accountant"]
+        OWN["Business owner<br/>own business"]
+        CEO["CEO of a client"]
+        ADM["Platform admin"]
+    end
+
+    subgraph Render
+        WEB["Next.js app<br/>pages, server actions,<br/>route handlers"]
+        PY["Python service<br/>FastAPI + job worker"]
+    end
+
+    subgraph Supabase["Supabase, Frankfurt"]
+        AUTH[Auth]
+        DB[("PostgreSQL<br/>tables, RLS,<br/>ledger functions")]
+        ST[("Storage<br/>documents")]
+    end
+
+    LLM["AI model API"]
+    EDI["ATK EDI<br/>outside Kontix"]
+
+    ACC --> WEB
+    OWN --> WEB
+    CEO --> WEB
+    ADM --> WEB
+    WEB -->|user session| AUTH
+    WEB -->|"queries + rpc, as the user"| DB
+    WEB -->|signed upload URL| ST
+    WEB -.->|wake up| PY
+    PY -->|"jobs in, drafts out<br/>worker role, no ledger rights"| DB
+    PY --> ST
+    PY --> LLM
+    ACC -.->|files VAT by hand| EDI
+    OWN -.->|files VAT by hand| EDI
+```
+
+Three things to remember:
+
+1. **The browser never touches tables.** It talks to the Next.js server. The server talks to the database **as the signed-in user**, so Row Level Security (RLS) applies to every query.
+2. **The database guards the books.** Posting, reversing, sealing and reconciling are PostgreSQL functions. They run in one transaction, and nobody can go around them.
+3. **The Python service only makes drafts.** Its database role has no rights on the journal tables, so it *can't* post, even by mistake.
+
+## 2. Where the logic lives
+
+| Layer | Does | Never does |
+|---|---|---|
+| **Browser** (React client components) | Shows data, keyboard work, live totals while typing, date guard warnings | Reads or writes tables, decides what gets posted |
+| **Next.js server** (server components, server actions) | Reads data as the user, validates input, calls the ledger functions, turns error codes into messages | Writes journal tables, does the final debit = credit check |
+| **PostgreSQL functions** | Posting, reversing, invoice posting, reconciling, sealing, the hash chain, balances, the audit log | Trust anything the caller says without checking it |
+| **Python service** | Reads documents and messy files, proposes drafts and bank matches | Writes journal entries, balances or periods |
+
+**Decision: the ledger rules live in the database**, as PL/pgSQL functions. Reasons:
+
+- Posting is one transaction by nature. All of it happens in one place, or none of it.
+- It works the same for every caller: a screen, an import, the seed script, a test.
+- It can't be bypassed. Even someone with a stolen session can only call the function, and the function checks everything.
+- It is easy to test with SQL tests.
+
+TypeScript repeats the simple checks (balanced, date in an open month) only so the user sees the problem while typing. The database check is the one that counts.
+
+## 3. Modules
+
+| Module | What it owns | Folder |
+|---|---|---|
+| **tenancy** | Sign-up with the mode choice, sign-in, profiles, companies, roles, invitations | `src/modules/tenancy/` |
+| **site** | The public website: the home page with the two buttons | `src/app/(site)/` |
+| **admin** | The platform admin pages: users, companies, jobs, AI usage | `src/modules/admin/` |
+| **ledger** | Chart of accounts, categories, journal entries, drafts, approval, balances, hash chain | `src/modules/ledger/` |
+| **periods** | Accounting periods, close checklist, sealing | `src/modules/periods/` |
+| **partners** | Customers and suppliers with NUI | `src/modules/partners/` |
+| **invoices** | Sales and purchase invoices, VAT rates, VAT books, VAT filing steps | `src/modules/invoices/` |
+| **bank** | Bank accounts, statement lines, matches, rules, questions to the owner | `src/modules/bank/` |
+| **documents** | Uploaded photos and PDFs, the "new documents" inbox | `src/modules/documents/` |
+| **reports** | Trial balance, balance sheet, income statement, account card. Read only | `src/modules/reports/` |
+| **io** | Import and export, the jobs table | `src/modules/io/` |
+| **audit** | Audit log, chain verification, the automatic checks before sealing | `src/modules/audit/` |
+| **ai** | Document reading, account and VAT suggestion, grouping, plain questions, matching agent | `services/ai/` (Python) |
+
+**Both modes use the same modules.** Freelance and own business differ only in their pages and words. A page for the owner ("Shpenzimet") and a page for the accountant ("Regjistrimet") call the same server actions and the same database functions.
+
+Who calls whom. An arrow means "calls" or "creates drafts for".
+
+```mermaid
+flowchart TD
+    INV[invoices] -->|post_invoice| LED[ledger]
+    BANK[bank] -->|reconcile_bank_line| LED
+    BANK --> INV
+    PER[periods] -->|seal_period| LED
+    REP[reports] -.->|reads balances| LED
+    AUD[audit] -.->|verify_chain| LED
+    DOC[documents] -->|read_document job| IO[io / jobs]
+    IO --> AI[ai, Python]
+    AI -.->|drafts only| LED
+    AI -.->|match suggestions| BANK
+    PART[partners]
+    INV --> PART
+    TEN[tenancy]
+    LED --> TEN
+    INV --> TEN
+    BANK --> TEN
+    PER --> TEN
+```
+
+**Rules between modules**
+
+1. A module writes only its own tables.
+2. **Only the ledger writes journal entries.** Inside the database, every path ends in `post_entry`. `post_invoice` and `reconcile_bank_line` call it; they never insert into `journal_entries` themselves.
+3. In TypeScript, a module uses another module only through its `index.ts`. No deep imports such as `@/modules/ledger/queries`.
+4. Reports never read `journal_lines` for totals. They read `account_balances`. Only the account card lists lines, and only for one account and one period range.
+
+## 4. Folders
+
+```text
+src/
+  app/                          routes only: pages, layouts, loading and error files
+    (site)/                     the public website: home page with the two buttons
+    (auth)/                     sign-up, sign-in, invitations
+    (app)/                      everything behind sign-in, inside the shell (#53)
+      firm/                     freelance: all clients, to approve, new documents
+      c/[companyId]/            one company
+        journal/ invoices/ partners/ bank-accounts/ reconciliation/ vat/
+        reports/ accounts/ periods/ import-export/ history/ verify/     accountant pages
+        summary/ documents/ sales/ expenses/ bank/ month/ accountant/    own-business and CEO pages
+        settings/
+      admin/                    platform admin
+    api/                        route handlers: exports and downloads only
+  components/
+    shell/                      sidebar, top bar, company switcher (#53)
+    ui/                         tables, forms, tags, amount cells (#54)
+  modules/
+    <module>/
+      index.ts                  the public API of the module
+      actions.ts                server actions ("use server")
+      queries.ts                reads, as the signed-in user
+      schema.ts                 input validation
+      *.test.ts                 tests next to the code
+  lib/
+    supabase/                   server.ts, client.ts, admin.ts
+    money.ts                    amounts as integer cents, formatting
+    dates.ts                    dd.mm.yyyy, Kosovo time
+  messages/                     sq.json, en.json: every text on screen (#53)
+  proxy.ts                      refreshes the session, sends signed-out users to sign-in
+supabase/
+  migrations/                   the only way the schema changes (#52)
+  tests/                        SQL tests: posting, RLS, immutability
+  seed.sql                      loads data/seed/
+services/
+  ai/                           Python FastAPI service and job worker
+data/
+  seed/                         chart of accounts, demo companies (#55, #56)
+```
+
+**The company is in the URL** (`/c/{companyId}/journal`). The back button works, two tabs can show two clients, and a link always opens the right company. The top bar reads the company from the URL, never from memory.
+
+## 5. How the UI talks to the server
+
+**Reading.** A page is a server component. It calls `queries.ts` of its module, which uses `createClient()` from `src/lib/supabase/server.ts`. That client carries the user's session, so RLS filters every row.
+
+**Writing.** A form calls a server action in `actions.ts`. Every action does the same five steps:
+
+1. Get the user. No user, no action.
+2. Validate the input with the module's `schema.ts`.
+3. Do the work: insert into the module's own draft table, or call a database function with `supabase.rpc(...)`.
+4. Return a result: `{ ok: true, data }` or `{ ok: false, code, fields }`.
+5. Refresh the affected page with `revalidatePath`.
+
+```ts
+// src/modules/ledger/actions.ts
+"use server";
+
+export async function postEntry(input: PostEntryInput): Promise<ActionResult<{ entryId: string }>> {
+  const parsed = postEntrySchema.safeParse(input);
+  if (!parsed.success) return invalid(parsed.error);
+
+  const supabase = await createClient();
+  const { data, error } = await supabase.rpc("post_entry", toDbArgs(parsed.data));
+  if (error) return fromDbError(error); // "KX004" becomes errors.KX004 in the user's language
+
+  revalidatePath(`/c/${input.companyId}/journal`);
+  return { ok: true, data: { entryId: data } };
+}
+```
+
+**Route handlers** (`src/app/api/`) only for things a server action can't do well: file downloads (CSV, Excel, PDF exports) and, later, webhooks.
+
+**Uploads** go straight from the browser to Supabase Storage. A server action checks the user's rights and returns a signed upload URL for `documents/{companyId}/{documentId}`. The file never passes through Render. Storage policies use the same company check as the tables.
+
+**The browser Supabase client** (`src/lib/supabase/client.ts`) is used for sign-in and the signed upload only. It never queries tables.
+
+## 6. The posting function
+
+Every journal entry in Kontix is written by one function:
+
+```sql
+post_entry(
+  p_company_id  uuid,
+  p_entry_date  date,
+  p_description text,
+  p_lines       jsonb,   -- [{ "account_id", "partner_id", "debit": "120.00", "credit": "0.00", "description" }]
+  p_source      text,    -- 'manual' | 'invoice' | 'bank' | 'import' | 'reversal' | 'opening'
+  p_source_id   uuid    default null,
+  p_reversal_of uuid    default null,
+  p_document_id uuid    default null
+) returns uuid           -- the new entry id
+```
+
+It runs **in one transaction** and does these steps in this order. If any step fails, nothing is written.
+
+| # | Step | Error if it fails |
+|---|---|---|
+| 1 | The caller has the role `admin` or `accountant` in the company | `KX006` |
+| 2 | At least 2 lines | `KX002` |
+| 3 | Each line has either a debit or a credit above zero, never both, with at most 2 decimals | `KX007` |
+| 4 | Each account belongs to the company, is active, and is a posting account (not a group) | `KX003` |
+| 5 | Total debit = total credit | `KX001` |
+| 6 | The period of the date exists and is open | `KX005`, `KX004` |
+| 7 | Lock the company's chain head (`SELECT … FOR UPDATE`) | waits |
+| 8 | Next sequence number and entry number, such as `RK-2026-0182`, without gaps | |
+| 9 | Insert the entry and its lines | |
+| 10 | Hash = SHA-256 of the entry plus the previous hash. Store it, move the chain head | |
+| 11 | Add the amounts to `account_balances` for each account and period | |
+| 12 | Write one row in `audit_log` | |
+
+```mermaid
+sequenceDiagram
+    autonumber
+    actor A as Accountant
+    participant UI as Browser
+    participant SA as Server action
+    participant PE as post_entry, PostgreSQL
+    participant T as Tables
+
+    A->>UI: Ctrl+Enter, Posto
+    UI->>UI: Live check, debit = credit, date guard
+    UI->>SA: postEntry(input)
+    SA->>SA: Signed in? Input valid?
+    SA->>PE: rpc post_entry as the user
+    PE->>PE: Role, lines, accounts, balance, open period
+    alt A check fails
+        PE-->>SA: Error KX001 to KX007, nothing written
+        SA-->>UI: ok false, code
+        UI-->>A: Message in Albanian or English
+    else All checks pass
+        PE->>T: Lock the company chain head
+        PE->>T: Insert entry and lines
+        PE->>T: Hash, update chain head
+        PE->>T: Update account balances
+        PE->>T: Write audit log
+        PE-->>SA: entry id
+        SA-->>UI: ok true
+        UI-->>A: Posted, read only, with hash
+    end
+```
+
+**Built on top of it**
+
+- `post_invoice(invoice_id)` builds the lines from the invoice (receivable or payable, revenue or expense per line, VAT per rate), calls `post_entry`, and marks the invoice as posted with its `entry_id`. One transaction. The accounts it uses come from `posting_accounts`, the company's mapping of roles such as `receivables` or `vat_output` to account codes.
+- `reverse_entry(entry_id, entry_date, reason)` posts a new entry with debit and credit swapped and `reversal_of` set. The original never changes. The new date must be in an open period.
+- `post_draft(draft_id)` posts an approved draft (from the AI, an import or a saved manual entry) and deletes the draft. One transaction.
+- `approve_drafts(draft_ids)` is the bulk approval: it calls `post_draft` for each draft in one transaction, and only accepts drafts in the `safe` group. In own-business mode, the owner's **Po** calls `post_draft` for that one draft.
+
+**Why posted entries can't change**
+
+- The `authenticated` role has only `SELECT` on `journal_entries`, `journal_lines` and `account_balances`. No insert, update or delete.
+- A trigger rejects every `UPDATE` and `DELETE` on the journal tables, for every role.
+- The ledger functions are `SECURITY DEFINER`, owned by a separate role, with `set search_path = ''`. They are the only door in.
+
+**Speed and safety.** The lock in step 7 is per company, so two accountants posting for two companies never wait for each other. Posting one entry takes milliseconds, so waiting inside one company is not noticeable. Balance rows are updated in account order, so two postings can't deadlock.
+
+## 7. The hash chain
+
+Every company has its own chain. Each posted entry stores `prev_hash` and `hash`:
+
+```text
+hash = sha256_hex( canonical_text(entry) )
+```
+
+The canonical text is plain UTF-8, one row per line, so anyone can rebuild it with any tool:
+
+```text
+v1|<company_id>|<seq>|<entry_no>|<entry_date>|<description>|<reversal_of or ->|<prev_hash>
+L|<line_no>|<account_code>|<debit>|<credit>|<partner_id or ->
+L|<line_no>|<account_code>|<debit>|<credit>|<partner_id or ->
+```
+
+- Dates as `2026-10-20`. Amounts with a dot and two decimals: `6120.00`, `0.00`.
+- Lines in `line_no` order, joined with `\n`, no newline at the end.
+- In text fields, `\` becomes `\\`, `|` becomes `\|`, and a new line becomes `\n`.
+- The first entry of a company uses 64 zeros as `prev_hash`.
+
+**Verifying.** `verify_chain(company_id)` recomputes every hash in order and returns the first `seq` that doesn't match, or nothing. If one cent in the past was changed, that entry and every later one show as broken. The verification page calls it, for the accountant and the owner; the proof pack export (tier 2) gives the same text files, so it can be checked offline.
+
+**Checkpoints.** Sealing a period stores the hash of its last entry as the period's `checkpoint_hash`. One month can be verified on its own.
+
+## 8. Periods and sealing
+
+Periods are months. They are created a year at a time when a company is created and at each new year.
+
+```mermaid
+stateDiagram-v2
+    [*] --> Open
+    Open --> Sealed: seal_period, admin, reason, checklist done
+    Sealed --> Open: reopen_period, admin, reason, logged
+    note right of Sealed
+        Nothing can be posted.
+        checkpoint_hash is stored.
+    end note
+```
+
+**The date guard has two halves.**
+
+- **Hard rules, in `post_entry`:** no period for the date, or a sealed period, is rejected.
+- **Warnings, in TypeScript** (`src/modules/ledger/date-guard.ts`, used by the screen and the server action): previous open month, next month, wrong year. The table is in `product-spec.md`, section 3.
+
+**`seal_period(period_id, reason)`**
+
+1. Only `admin`.
+2. All earlier periods are sealed. Months close in order (`KX008`).
+3. The close checklist is complete (`KX009`): VAT filed with an EDI number, the bank equation at zero, no drafts dated in the period. The checklist is a function, `period_checklist(period_id)`, so the screen and the seal use the same rules.
+4. Store the reason, who, when and the checkpoint hash. Write the audit log.
+
+**`reopen_period(period_id, reason)`** works only on the latest sealed period, only for `admin`, and is always logged.
+
+## 9. Bank reconciliation
+
+```mermaid
+stateDiagram-v2
+    [*] --> Imported: statement import job
+    Imported --> Suggested: matching job
+    Suggested --> Reconciled: accept
+    Imported --> Reconciled: manual match
+    Suggested --> WaitingOwner: Pyet pronarin
+    Imported --> WaitingOwner: Pyet pronarin
+    WaitingOwner --> Suggested: owner answers
+    Reconciled --> [*]
+```
+
+1. **Import** (a job) reads the Excel or CSV into `bank_lines`. The same line imported twice is skipped.
+2. **Matching** (a job) writes suggestions with a group (`safe`, `decide`, `unknown`) and a reason. Rules first; the AI only for what the rules can't match.
+3. **Accept** calls `reconcile_bank_line(bank_line_id, matches)`. Depending on the match it posts a payment entry (bank against receivable or payable) through `post_entry`, or links the line to an entry that already exists. One transaction.
+4. **Undo** is a short delay: the screen waits 5 seconds before it sends the accept, and the toast's Undo cancels it. If the page closes first, it is sent then. So Undo never needs a reversing entry.
+5. **Pyet pronarin** inserts a row in `questions`. The owner's answer goes back onto the line.
+
+The equation at the top, **books + unreconciled = bank**, is one view per bank account.
+
+## 10. Background jobs and the Python service
+
+Slow work goes through one table, `jobs`.
+
+| Field | Meaning |
+|---|---|
+| `type` | `import_bank`, `import_excel`, `read_document`, `match_bank`, `export_pdf` |
+| `status` | `queued`, `running`, `done`, `failed` |
+| `input`, `result` | JSON |
+| `company_id`, `created_by` | for RLS and the log |
+| `attempts`, `error` | retried up to 3 times |
+
+```mermaid
+sequenceDiagram
+    autonumber
+    actor O as Owner
+    participant UI as Browser
+    participant SA as Server action
+    participant DB as PostgreSQL
+    participant ST as Storage
+    participant PY as Python worker
+    participant M as AI model
+    actor A as Accountant
+
+    O->>UI: Photograph an invoice
+    UI->>SA: Ask for an upload URL
+    SA-->>UI: Signed URL
+    UI->>ST: Upload the photo
+    UI->>SA: Upload done
+    SA->>DB: Insert document, insert job read_document
+    SA-->>PY: Wake up
+    PY->>DB: Take the next job, FOR UPDATE SKIP LOCKED
+    PY->>ST: Download the photo
+    PY->>M: Read supplier, date, amounts, VAT
+    M-->>PY: Fields
+    PY->>PY: Build a balanced draft with a reason
+    PY->>DB: Insert draft, job done
+    A->>UI: Opens Dokumentet e reja
+    UI->>SA: Approve and post the draft
+    SA->>DB: post_draft, then post_entry
+```
+
+**The contract with the Python service**
+
+- It connects with its own database role, `kontix_worker`. It may read the chart of accounts, partners, documents and jobs, and write drafts, match suggestions and job results. **It has no rights on journal entries, balances or periods.** The rule "AI never posts" is enforced by the database, not by trust.
+- Every draft it writes has: balanced lines, or `unbalanced_reason` and no lines; a `reason` in Albanian ("Shuma dhe numri i faturës përputhen"); `confidence` per field; and which fields came from the AI, so the screen can mark them. It also has a `grp` (`safe`, `decide`, `ask_owner`) and, for own-business companies, a `question` in plain Albanian ("Fatura e qirasë për tetor, 120,00 €?").
+- HTTP endpoints: `GET /health`, and `POST /wake` with a shared token. The Render free plan sleeps after 15 minutes, so the Next.js server wakes it when it adds a job. The first job after a sleep can take about a minute.
+- The AI model key lives only in the Python service.
+- The screen checks the job every 2 seconds until it is `done` or `failed`. Supabase Realtime can replace this later.
+
+Small exports (one month to CSV or Excel) run directly in a route handler. PDFs and anything that takes more than a few seconds become a job.
+
+## 11. Users, roles and permissions
+
+**Three things decide what a user sees and may do:**
+
+| What | Where it is stored | Decides |
+|---|---|---|
+| **Account type**, chosen at sign-up: `accountant` or `business` | `profiles.account_type` | Which screens and words: freelance or own business |
+| **Role in a company**: `admin`, `accountant` or `owner` | `company_members.role` | What the user may do in that company |
+| **Platform admin** | `profiles.is_platform_admin` | Access to the admin pages, never to the books |
+
+How the roles are given:
+
+| Situation | Role |
+|---|---|
+| A freelancer creates a client | The freelancer is `admin` |
+| The freelancer invites the client's CEO | The CEO is `owner` |
+| A business owner signs up and creates his company | He is `admin` |
+| The owner invites an accountant | The accountant is `accountant` |
+
+One database function, `company_role(company_id)`, returns the user's role in a company, or nothing. Every RLS policy and every ledger function uses it. The shell picks the menu from the account type and the role:
+
+| Account type | Role in the open company | Menu |
+|---|---|---|
+| `accountant` | `admin` or `accountant` | Freelance: firm level and the accountant pages |
+| `business` | `admin` | Own business. With the accountant view on, the accountant pages too |
+| any | `owner` | CEO dashboard |
+
+**Permissions and where they are enforced**
+
+| Action | Roles | Enforced in |
+|---|---|---|
+| See the books and reports | admin, accountant, owner | RLS `SELECT` policies |
+| Send documents | admin, accountant, owner | Storage and `documents` policies |
+| Create and edit drafts | admin, accountant | RLS on draft tables |
+| Approve and post, reverse, post invoices, reconcile | admin, accountant | `post_entry` and the functions above |
+| VAT filing steps | admin, accountant | `vat_returns` policies |
+| Seal a period | admin, accountant | `seal_period` |
+| Reopen a period | admin | `reopen_period`, which also notifies an invited accountant |
+| Answer questions | admin, owner | `questions` policies |
+| Invite users | admin | `invite_user`, `accept_invitation` |
+| Verify the books | admin, accountant, owner | `verify_chain` |
+
+**Invitations.** `invite_user(company_id, email, role)` stores an invitation with a hashed token and an expiry of 7 days. A new user gets the Supabase invitation email (this is the only use of the secret key); an existing user gets a link to `/ftesa/{token}`. `accept_invitation(token)` checks the token and adds the `company_members` row. Both are logged.
+
+**The platform admin can't see the books.** `is_platform_admin()` appears only in the policies of `profiles`, `companies`, `company_members`, `invitations` and `jobs`. No ledger, invoice, bank or document table has a policy for it, so the database itself keeps it out. Support access to the books (tier 2) will be a time-limited row the user creates, checked by `company_role`.
+
+**The RLS pattern, the same on every business table**
+
+```sql
+create policy "read own companies" on partners
+  for select to authenticated
+  using (company_role(company_id) is not null);
+
+create policy "edit as accountant" on partners
+  for all to authenticated
+  using (company_role(company_id) in ('admin', 'accountant'))
+  with check (company_role(company_id) in ('admin', 'accountant'));
+```
+
+## 12. Money, dates and numbers
+
+- **In the database:** `NUMERIC(18,2)`. Totals are summed in SQL.
+- **On the way out:** PostgREST sends `numeric` as a JSON number, which becomes a float in JavaScript. So amounts are read through views and functions that cast them to text (`amount::text`).
+- **In TypeScript:** `src/lib/money.ts` turns those strings into integer cents (`bigint`) and back. Never `Number(amount)` for money, never `+` on floats. No extra library is needed.
+- **Dates:** accounting dates are `date`, with no time and no time zone. Moments (`posted_at`, `created_at`) are `timestamptz`, shown in Kosovo time (`Europe/Belgrade`).
+- **On screen:** `dd.mm.yyyy`, and amounts as `1 234,56`. The thousands separator stays a setting until accountants answer (spec section 12).
+
+## 13. Errors
+
+The database raises errors with a code as the message. The server action turns the code into a translated message (`errors.KX004` in `sq.json` and `en.json`), and the screen shows it next to the button that failed.
+
+| Code | Meaning |
+|---|---|
+| `KX001` | Debit and credit are not equal |
+| `KX002` | Fewer than 2 lines |
+| `KX003` | Unknown, inactive or group account |
+| `KX004` | The period is sealed |
+| `KX005` | No period exists for this date |
+| `KX006` | Your role can't do this |
+| `KX007` | Wrong amount: negative, zero, both sides, or more than 2 decimals |
+| `KX008` | Earlier periods must be sealed first |
+| `KX009` | The close checklist is not complete |
+| `KX010` | Already posted |
+
+New codes are added here first, then in the code.
+
+## 14. Testing
+
+| What | How | Where |
+|---|---|---|
+| Ledger rules, RLS, immutability, hash chain | SQL tests with pgTAP, `supabase test db` | `supabase/tests/` |
+| Money, date guard, schemas, error mapping | Vitest | `*.test.ts` next to the code |
+| Document reading, import parsing | pytest with sample files | `services/ai/tests/` |
+| One full flow, from draft to posted | Playwright, later | `e2e/` |
+
+The tests that must exist before any screen uses the ledger:
+
+1. An unbalanced entry is rejected and nothing is written.
+2. Posting into a sealed period is rejected.
+3. `UPDATE` and `DELETE` on a posted entry fail, for every role.
+4. A user of company A can't read or post anything of company B.
+5. Changing one amount directly in the database makes `verify_chain` fail at that entry.
+6. Two postings at the same time in one company get numbers without a gap and a correct chain.
+
+New dependencies this needs, each to be added in its own PR: `zod` (input validation) and `vitest` (dev only). pgTAP comes with the Supabase CLI.
+
+## 15. Environments and secrets
+
+| Variable | Used by | Secret |
+|---|---|---|
+| `NEXT_PUBLIC_SUPABASE_URL` | Next.js | No |
+| `NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY` | Next.js | No, RLS protects the data |
+| `SUPABASE_SECRET_KEY` | Next.js server, `src/lib/supabase/admin.ts`, only to invite users | **Yes** |
+| `AI_SERVICE_URL`, `AI_SERVICE_TOKEN` | Next.js server, to wake the Python service | Token yes |
+| `DATABASE_URL` | Python service, as `kontix_worker` | **Yes** |
+| `AI_MODEL_API_KEY` | Python service only | **Yes** |
+
+- Secrets live in `.env.local` on your machine and in the Render dashboard. Never in the repo, an issue, a PR or the chat.
+- The secret key never touches the ledger. It is only for user invitations, which need the Auth admin API.
+- **The schema changes only through `supabase/migrations/`.** Nobody edits tables in the Supabase dashboard. Arianiti or Genti apply migrations to the cloud project with `supabase db push`.
+
+## 16. Where your code goes
+
+| You build | Your code goes in | You call |
+|---|---|---|
+| A new page | `src/app/(app)/c/[companyId]/<page>/` | your module's `queries.ts` |
+| The same feature for the owner | a second page with plain words | the **same** server actions |
+| A form that saves something | `src/modules/<module>/actions.ts` | your own tables, or a ledger function through `rpc` |
+| Anything that creates journal lines | nowhere new | `post_entry`, `post_invoice`, `post_draft`, `reconcile_bank_line` |
+| A new table or function | a new file in `supabase/migrations/` | ask Arianiti first |
+| A shared button, table or amount cell | `src/components/ui/` | |
+| A text on screen | `src/messages/sq.json` and `en.json` | |
+| A slow task | a new `jobs.type` | the Python worker or a route handler |
+| AI or file parsing | `services/ai/` | it returns drafts only |
+
+## 17. Decisions in this file
+
+| # | Decision | Why |
+|---|---|---|
+| 1 | Ledger rules are PostgreSQL functions | One transaction, can't be bypassed, the same for every caller |
+| 2 | The server talks to the database as the user, not with the secret key | RLS protects every query, even when the code has a bug |
+| 3 | Drafts live in their own tables, posted entries never change | A draft can't affect a balance, and immutability is a simple trigger |
+| 4 | "Reconciled" and "sealed" are not stored on the entry | They follow from `bank_matches` and the period, so the entry row never changes |
+| 5 | One hash chain per company, with a lock per company | Companies never wait for each other, and the chain stays in order |
+| 6 | The company is in the URL | Back works, two tabs can show two clients |
+| 7 | A `jobs` table, worked by the Python service | No extra queue service, and Render's free plan is enough |
+| 8 | The Python service has its own database role without ledger rights | "AI never posts" is enforced, not promised |
+| 9 | Amounts travel as text and become integer cents in TypeScript | No floats anywhere |
+| 10 | Undo in reconciliation is a 5-second delay | No reversing entries just for a misclick |
+| 11 | Three roles: `admin`, `accountant`, `owner`. No auditor, no assistant in tier 1 | One person per company is the goal (spec version 2) |
+| 12 | The screens follow the account type chosen at sign-up, the rights follow the role | The same books, two ways of working |
+| 13 | Both modes share the modules, server actions and database functions | We build the logic once and add a second set of pages |
+| 14 | The platform admin has no policy on business tables | It can't read anyone's books, even by mistake |
