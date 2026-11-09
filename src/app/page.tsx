@@ -1,10 +1,8 @@
-import Image from "next/image";
+import { redirect } from "next/navigation";
+import { HOME } from "@/components/shell/nav-config";
+import { readMode } from "@/components/shell/server";
 
-export default function Home() {
-  return (
-    <main className="flex flex-1 items-center justify-center gap-3">
-      <Image src="/logo-mark.svg" alt="" width={40} height={40} />
-      <span className="text-2xl font-medium tracking-tight">Kontix</span>
-    </main>
-  );
+// "/" opens the home page of the current user mode.
+export default async function Home() {
+  redirect(`/${HOME[await readMode()]}`);
 }
