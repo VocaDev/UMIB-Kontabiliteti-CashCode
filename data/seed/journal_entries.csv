@@ -1,0 +1,21 @@
+entry_id,company_id,date,account_code,description,debit,credit
+JRN-001,COMP_01,2026-10-05,2410,Accounts Receivable (Liria),1180.00,0.00
+JRN-001,COMP_01,2026-10-05,7010,Product Sales Revenue,0.00,1000.00
+JRN-001,COMP_01,2026-10-05,4720,VAT Payable,0.00,180.00
+JRN-002,COMP_01,2026-10-10,6010,Raw Materials Expense,500.00,0.00
+JRN-002,COMP_01,2026-10-10,4710,Deductible Input VAT,90.00,0.00
+JRN-002,COMP_01,2026-10-10,4010,Domestic Suppliers (Metro),0.00,590.00
+JRN-003,COMP_01,2026-10-06,2610,Bank ProCredit,1180.00,0.00
+JRN-003,COMP_01,2026-10-06,2410,Accounts Receivable (Liria),0.00,1180.00
+JRN-004,COMP_01,2026-10-11,4010,Domestic Suppliers (Metro),590.00,0.00
+JRN-004,COMP_01,2026-10-11,2610,Bank ProCredit,0.00,590.00
+JRN-005,COMP_01,2026-10-20,6810,Bank Charges Expense,15.00,0.00
+JRN-005,COMP_01,2026-10-20,2610,Bank ProCredit,0.00,15.00
+JRN-006,COMP_02,2026-10-12,2410,Accounts Receivable (Albanian Transport),2360.00,0.00
+JRN-006,COMP_02,2026-10-12,7010,Product Sales Revenue,0.00,2000.00
+JRN-006,COMP_02,2026-10-12,4720,VAT Payable,0.00,360.00
+JRN-007,COMP_02,2026-10-15,6010,Raw Materials Expense,800.00,0.00
+JRN-007,COMP_02,2026-10-15,4710,Deductible Input VAT,144.00,0.00
+JRN-007,COMP_02,2026-10-15,4010,Domestic Suppliers (Vlera),0.00,944.00
+JRN-008,COMP_02,2026-10-13,2610,Bank ProCredit,2360.00,0.00
+JRN-008,COMP_02,2026-10-13,2410,Accounts Receivable (Albanian Transport),0.00,2360.00
