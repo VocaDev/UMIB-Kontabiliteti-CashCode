@@ -1,0 +1,97 @@
+"use client";
+
+import { useRouter } from "next/navigation";
+import { useCallback, useEffect, useRef, useState, type ReactNode } from "react";
+import { flushSync } from "react-dom";
+import { CLIENTS, COMPANY } from "./mock-data";
+import { ModeSwitcher } from "./mode-switcher";
+import { HOME, type Mode } from "./nav-config";
+import { MODE_COOKIE, THEME_KEY, readStorage, toggleSidebar, writeCookie } from "./preferences";
+import { Sidebar } from "./sidebar";
+import { TopBar } from "./top-bar";
+import "./shell.css";
+
+// The app frame: sidebar, top bar and the page. `initialMode` comes from readMode()
+// in server.ts; the components below get the mode as a prop and never read it.
+export function AppShell({ initialMode, children }: { initialMode: Mode; children: ReactNode }) {
+  const router = useRouter();
+  const [mode, setMode] = useState(initialMode);
+  const [clientId, setClientId] = useState(COMPANY.id);
+  const [drawerOpen, setDrawerOpen] = useState(false);
+  const menuButtonRef = useRef<HTMLButtonElement>(null);
+
+  // Only a firm switches between clients; the other modes see their own company.
+  const client = mode === "firm" ? (CLIENTS.find((c) => c.id === clientId) ?? COMPANY) : COMPANY;
+
+  useEffect(() => {
+    // Until the user picks a theme, follow the OS setting, also when it changes.
+    const dark = matchMedia("(prefers-color-scheme: dark)");
+    const followOs = () => {
+      if (!readStorage(THEME_KEY)) document.documentElement.dataset.theme = dark.matches ? "dark" : "light";
+    };
+    // The drawer only exists on narrow screens.
+    const wide = matchMedia("(min-width: 821px)");
+    const closeDrawerWhenWide = () => {
+      if (wide.matches) setDrawerOpen(false);
+    };
+    const onKeyDown = (event: KeyboardEvent) => {
+      if ((event.ctrlKey || event.metaKey) && event.key === "\\") {
+        event.preventDefault();
+        toggleSidebar();
+      }
+    };
+
+    dark.addEventListener("change", followOs);
+    wide.addEventListener("change", closeDrawerWhenWide);
+    document.addEventListener("keydown", onKeyDown);
+    return () => {
+      dark.removeEventListener("change", followOs);
+      wide.removeEventListener("change", closeDrawerWhenWide);
+      document.removeEventListener("keydown", onKeyDown);
+    };
+  }, []);
+
+  const closeDrawer = useCallback(() => {
+    // The page is inert while the drawer is open, so close it first, then focus the button.
+    flushSync(() => setDrawerOpen(false));
+    menuButtonRef.current?.focus();
+  }, []);
+
+  // While the drawer is open, focus is in it and Escape closes it.
+  useEffect(() => {
+    if (!drawerOpen) return;
+    document.querySelector<HTMLElement>("#sidebar a")?.focus();
+    const onKeyDown = (event: KeyboardEvent) => {
+      if (event.key === "Escape" && !event.defaultPrevented) closeDrawer();
+    };
+    document.addEventListener("keydown", onKeyDown);
+    return () => document.removeEventListener("keydown", onKeyDown);
+  }, [drawerOpen, closeDrawer]);
+
+  // Only the mock mode switcher changes the mode.
+  // TODO(#66): remove after auth. The mode will come from profiles.account_type and the user's role.
+  const changeMode = (next: Mode) => {
+    setMode(next);
+    writeCookie(MODE_COOKIE, next);
+    router.push(`/${HOME[next]}`);
+  };
+
+  return (
+    <div className="shell">
+      <Sidebar mode={mode} client={client} open={drawerOpen} onNavigate={() => setDrawerOpen(false)} />
+      {drawerOpen && <div className="shell-scrim" onClick={closeDrawer} aria-hidden="true" />}
+      <div className="shell-main" inert={drawerOpen}>
+        <TopBar
+          mode={mode}
+          client={client}
+          onClientChange={setClientId}
+          drawerOpen={drawerOpen}
+          onOpenMenu={() => setDrawerOpen(true)}
+          menuButtonRef={menuButtonRef}
+        />
+        <main className="shell-page">{children}</main>
+        <ModeSwitcher mode={mode} onChange={changeMode} />
+      </div>
+    </div>
+  );
+}
