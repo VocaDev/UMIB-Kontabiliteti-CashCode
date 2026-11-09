@@ -104,7 +104,7 @@ AI reading can come before invoices because VAT moves onto the journal lines (2.
 | Seal: admin and accountant. Reopen: admin only | The notes contradicted each other | Done in #70 |
 | An owner can't reopen a month an accountant sealed without that accountant | | New |
 | The checkpoint becomes the chain head plus a hash over that month's entries, signed with a key kept outside the database | `architecture.md` section 7 says "one month can be verified on its own", which is wrong once two months are open. The law asks for an electronic signature on the closed books (art. 20.2) | New |
-| Invoices get `amount_open`, credit notes, advances (gift vouchers too) and an aging view | Part payments and credit notes don't work today | New (`corrects_invoice_id` is in #69) |
+| Invoices get `amount_open` (computed in a view, not stored: a stored column would clash with the posted-invoice lock from #69), credit notes, advances (gift vouchers too) and an aging view | Part payments and credit notes don't work today | New (`corrects_invoice_id` is in #69) |
 | Bank statements with an opening and a closing balance. The line hash includes the row number and the bank reference | A missing statement goes unnoticed, and two equal lines on one day collide | New |
 | Users can't edit imported bank lines | | Done in #69 |
 | Foreign bills keep their original currency, amount and rate; the books stay in euro | "$100" must never become €100 | New |
@@ -145,7 +145,7 @@ AI reading can come before invoices because VAT moves onto the journal lines (2.
 | Who | Work |
 |---|---|
 | Genti | Update the spec and the build order from this plan. Draw the new owner screens and "Çka bëri AI-ja" in the prototype, and fix the prototype. The pull request checks and the test sign-in. Then the AI worker |
-| Arianiti | Analyse this plan (#73). Merge #69. Then the next migration: drafts, documents with file hashes, categories, and VAT codes on journal lines |
+| Arianiti | Analyse this plan (#73). Finish #69. Then the next migration: drafts, documents with file hashes, categories, and VAT codes on journal lines |
 | Alberti | Finish #65 with the version 2 menus, then the own-business screens |
 | Albatriti | The corner and phone-width fixes on #71, then a money input and the photo upload component |
 | Edoniki and Learti | Finish #55 and #56, then the website (#67) and the AI test set |
