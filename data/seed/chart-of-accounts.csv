@@ -1,0 +1,46 @@
+code,name_sq,name_en,type
+1200,Pajisjet,Equipment,asset
+1210,Automjetet,Vehicles,asset
+1290,Amortizimi i akumuluar i pajisjeve,Accumulated depreciation of equipment,asset
+2100,Mallra për rishitje (stok),Goods for resale (inventory),asset
+2410,Klientët vendorë,Domestic customers,asset
+2420,Klientët e huaj,Foreign customers,asset
+2430,Të arkëtueshme të tjera,Other receivables,asset
+2440,Paradhënie të paguara furnitorëve,Advances paid to suppliers,asset
+2610,"Banka, ProCredit",Bank - ProCredit,asset
+2620,"Banka, TEB",Bank - TEB,asset
+2650,Arka,Cash on hand,asset
+2660,Pagesat me kartelë në pritje të kalimit në bankë,Card payments pending bank settlement,asset
+3010,Kapitali aksionar,Share capital,equity
+3400,Fitimi i mbajtur,Retained earnings,equity
+3500,Fitimi ose humbja e vitit aktual,Current-year profit or loss,equity
+4010,Furnitorët vendorë,Domestic suppliers,liability
+4020,Furnitorët e huaj,Foreign suppliers,liability
+4110,Pagat e pagueshme,Salaries payable,liability
+4210,Tatimi në të ardhurat personale i mbajtur në burim nga pagat,Income tax withheld from salaries,liability
+4310,Kontributet pensionale të pagueshme,Pension contributions payable,liability
+4410,Tatimi në fitim i pagueshëm,Profit tax payable,liability
+4510,Paradhënie të pranuara nga klientët (përfshirë vauçerët e dhuratave),Advances received from customers (including gift vouchers),liability
+4610,Kredi afatshkurtra,Short-term loans,liability
+4710,TVSH e zbritshme,Deductible input VAT,asset
+4720,TVSH e pagueshme,VAT payable,liability
+6010,Lënda e parë,Raw materials,expense
+6020,Shpenzime qiraje,Rent expense,expense
+6030,Kostoja e mallrave të shitura,Cost of goods sold,expense
+6100,Pagat bruto,Gross salaries,expense
+6110,Kontributi pensional i punëdhënësit,Employer's pension contribution,expense
+6200,Energjia elektrike,Electricity expense,expense
+6300,Amortizimi,Depreciation expense,expense
+6400,Karburanti dhe transporti,Fuel and transport expense,expense
+6500,Telefoni dhe interneti,Telephone and internet expense,expense
+6510,Uji,Water expense,expense
+6600,Materialet e zyrës,Office supplies expense,expense
+6810,Shpenzime bankare,Bank charges,expense
+6820,Shërbimet e kontabilitetit dhe profesionale,Accounting and professional services expense,expense
+6830,Reklamimi (përfshirë reklamat online),Advertising expense (including online ads),expense
+6840,Shpenzime të tjera,Other expenses,expense
+6850,Humbjet nga diferencat e kursit të këmbimit,Foreign exchange losses,expense
+7010,Shitja e produkteve,Product sales,revenue
+7020,Të ardhura nga shërbimet,Service revenue,revenue
+7090,Të ardhura të tjera,Other income,revenue
+7095,Fitimet nga diferencat e kursit të këmbimit,Foreign exchange gains,revenue
