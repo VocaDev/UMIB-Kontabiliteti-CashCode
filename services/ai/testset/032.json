@@ -1,0 +1,47 @@
+{
+  "document_kind": "z_report",
+  "supplier_name": "Kafeneja Çaji dhe Ëndrra",
+  "supplier_nui": "810000099",
+  "document_number": "Z-0314",
+  "date": "2026-09-15",
+  "currency": "EUR",
+  "payment_method": null,
+  "line_items": [],
+  "totals_by_rate": [
+    {
+      "vat_rate": "18",
+      "net": "1090.53",
+      "vat": "196.30",
+      "gross": "1286.83"
+    },
+    {
+      "vat_rate": "8",
+      "net": "817.35",
+      "vat": "65.39",
+      "gross": "882.74"
+    },
+    {
+      "vat_rate": "0",
+      "net": "0.00",
+      "vat": "0.00",
+      "gross": "0.00"
+    }
+  ],
+  "total_net": "1907.88",
+  "total_vat": "261.69",
+  "total_gross": "2169.57",
+  "confidence": {
+    "document_kind": 1.0,
+    "supplier_name": 1.0,
+    "supplier_nui": 1.0,
+    "document_number": 1.0,
+    "date": 1.0,
+    "currency": 1.0,
+    "payment_method": 1.0,
+    "line_items": 1.0,
+    "totals_by_rate": 1.0,
+    "total_net": 1.0,
+    "total_vat": 1.0,
+    "total_gross": 1.0
+  }
+}

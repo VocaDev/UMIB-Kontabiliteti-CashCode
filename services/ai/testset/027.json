@@ -1,0 +1,78 @@
+{
+  "document_kind": "receipt",
+  "supplier_name": "Libraria Faqja e Dytë",
+  "supplier_nui": "810000010",
+  "document_number": "0084/5253",
+  "date": "2026-10-22",
+  "currency": "EUR",
+  "payment_method": "cash",
+  "line_items": [
+    {
+      "description": "Revistë mujore e biznesit",
+      "quantity": "1",
+      "unit_price": "3.64",
+      "net": null,
+      "vat_rate": "8",
+      "vat_amount": null,
+      "gross": "3.64"
+    },
+    {
+      "description": "Fjalor shqip-anglisht",
+      "quantity": "4",
+      "unit_price": "9.90",
+      "net": null,
+      "vat_rate": "8",
+      "vat_amount": null,
+      "gross": "39.60"
+    },
+    {
+      "description": "Çantë letre me logo",
+      "quantity": "5",
+      "unit_price": "0.63",
+      "net": null,
+      "vat_rate": "18",
+      "vat_amount": null,
+      "gross": "3.15"
+    },
+    {
+      "description": "Libër: Bazat e kontabilitetit",
+      "quantity": "3",
+      "unit_price": "23.42",
+      "net": null,
+      "vat_rate": "8",
+      "vat_amount": null,
+      "gross": "70.26"
+    }
+  ],
+  "totals_by_rate": [
+    {
+      "vat_rate": "18",
+      "net": "2.67",
+      "vat": "0.48",
+      "gross": null
+    },
+    {
+      "vat_rate": "8",
+      "net": "105.09",
+      "vat": "8.41",
+      "gross": null
+    }
+  ],
+  "total_net": "107.76",
+  "total_vat": "8.89",
+  "total_gross": "116.65",
+  "confidence": {
+    "document_kind": 1.0,
+    "supplier_name": 1.0,
+    "supplier_nui": 1.0,
+    "document_number": 1.0,
+    "date": 1.0,
+    "currency": 1.0,
+    "payment_method": 1.0,
+    "line_items": 1.0,
+    "totals_by_rate": 1.0,
+    "total_net": 1.0,
+    "total_vat": 1.0,
+    "total_gross": 1.0
+  }
+}

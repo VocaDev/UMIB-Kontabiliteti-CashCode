@@ -1,0 +1,11 @@
+# Python 3.12. Pinned to the versions the tests were run with.
+anthropic==2.8.0
+pydantic==2.14.3
+fastapi==0.162.4
+uvicorn==0.54.0
+pillow==13.0.0
+pypdf==7.0.1
+
+# Tests only (httpx is needed by FastAPI's TestClient)
+pytest==9.2.0
+httpx==0.28.1

@@ -1,0 +1,54 @@
+{
+  "document_kind": "receipt",
+  "supplier_name": "Letra & Lapsi Çlirimi Sh.p.k.",
+  "supplier_nui": "810000033",
+  "document_number": "0093/6386",
+  "date": "2026-09-21",
+  "currency": "EUR",
+  "payment_method": "cash",
+  "line_items": [
+    {
+      "description": "Stilolaps i zi, kuti 50 copë",
+      "quantity": "3",
+      "unit_price": "11.06",
+      "net": null,
+      "vat_rate": "18",
+      "vat_amount": null,
+      "gross": "33.18"
+    },
+    {
+      "description": "Stilolaps i zi, kuti 50 copë",
+      "quantity": "3",
+      "unit_price": "10.86",
+      "net": null,
+      "vat_rate": "18",
+      "vat_amount": null,
+      "gross": "32.58"
+    }
+  ],
+  "totals_by_rate": [
+    {
+      "vat_rate": "18",
+      "net": "55.73",
+      "vat": "10.03",
+      "gross": "65.76"
+    }
+  ],
+  "total_net": "55.73",
+  "total_vat": "10.03",
+  "total_gross": "65.76",
+  "confidence": {
+    "document_kind": 1.0,
+    "supplier_name": 1.0,
+    "supplier_nui": 1.0,
+    "document_number": 1.0,
+    "date": 1.0,
+    "currency": 1.0,
+    "payment_method": 1.0,
+    "line_items": 1.0,
+    "totals_by_rate": 1.0,
+    "total_net": 1.0,
+    "total_vat": 1.0,
+    "total_gross": 1.0
+  }
+}

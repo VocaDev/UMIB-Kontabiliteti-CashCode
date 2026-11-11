@@ -1,0 +1,306 @@
+{
+  "document_kind": "invoice",
+  "supplier_name": "Ndërtimi Guri i Bardhë Sh.p.k.",
+  "supplier_nui": "810000077",
+  "document_number": "332/2026",
+  "date": "2026-10-06",
+  "currency": "EUR",
+  "payment_method": "card",
+  "line_items": [
+    {
+      "description": "Çimento 25 kg",
+      "quantity": "1",
+      "unit_price": "6.29",
+      "net": "6.29",
+      "vat_rate": "18",
+      "vat_amount": "1.13",
+      "gross": "7.42"
+    },
+    {
+      "description": "Vida druri 4x40, 100 copë",
+      "quantity": "4",
+      "unit_price": "2.61",
+      "net": "10.44",
+      "vat_rate": "18",
+      "vat_amount": "1.88",
+      "gross": "12.32"
+    },
+    {
+      "description": "Kabllo elektrike 3x2.5 mm (m)",
+      "quantity": "51",
+      "unit_price": "0.99",
+      "net": "50.49",
+      "vat_rate": "18",
+      "vat_amount": "9.09",
+      "gross": "59.58"
+    },
+    {
+      "description": "Bojë e bardhë 15 L",
+      "quantity": "4",
+      "unit_price": "33.83",
+      "net": "135.32",
+      "vat_rate": "18",
+      "vat_amount": "24.36",
+      "gross": "159.68"
+    },
+    {
+      "description": "Kabllo elektrike 3x2.5 mm (m)",
+      "quantity": "16",
+      "unit_price": "1.02",
+      "net": "16.32",
+      "vat_rate": "18",
+      "vat_amount": "2.94",
+      "gross": "19.26"
+    },
+    {
+      "description": "Kabllo elektrike 3x2.5 mm (m)",
+      "quantity": "58",
+      "unit_price": "1.26",
+      "net": "73.08",
+      "vat_rate": "18",
+      "vat_amount": "13.15",
+      "gross": "86.23"
+    },
+    {
+      "description": "Kabllo elektrike 3x2.5 mm (m)",
+      "quantity": "55",
+      "unit_price": "1.51",
+      "net": "83.05",
+      "vat_rate": "18",
+      "vat_amount": "14.95",
+      "gross": "98.00"
+    },
+    {
+      "description": "Kabllo elektrike 3x2.5 mm (m)",
+      "quantity": "34",
+      "unit_price": "1.06",
+      "net": "36.04",
+      "vat_rate": "18",
+      "vat_amount": "6.49",
+      "gross": "42.53"
+    },
+    {
+      "description": "Llambë LED 9 W",
+      "quantity": "22",
+      "unit_price": "1.80",
+      "net": "39.60",
+      "vat_rate": "18",
+      "vat_amount": "7.13",
+      "gross": "46.73"
+    },
+    {
+      "description": "Llambë LED 9 W",
+      "quantity": "12",
+      "unit_price": "1.72",
+      "net": "20.64",
+      "vat_rate": "18",
+      "vat_amount": "3.72",
+      "gross": "24.36"
+    },
+    {
+      "description": "Llambë LED 9 W",
+      "quantity": "1",
+      "unit_price": "1.43",
+      "net": "1.43",
+      "vat_rate": "18",
+      "vat_amount": "0.26",
+      "gross": "1.69"
+    },
+    {
+      "description": "Vida druri 4x40, 100 copë",
+      "quantity": "1",
+      "unit_price": "2.08",
+      "net": "2.08",
+      "vat_rate": "18",
+      "vat_amount": "0.37",
+      "gross": "2.45"
+    },
+    {
+      "description": "Bojë e bardhë 15 L",
+      "quantity": "2",
+      "unit_price": "35.15",
+      "net": "70.30",
+      "vat_rate": "18",
+      "vat_amount": "12.65",
+      "gross": "82.95"
+    },
+    {
+      "description": "Bojë e bardhë 15 L",
+      "quantity": "4",
+      "unit_price": "37.73",
+      "net": "150.92",
+      "vat_rate": "18",
+      "vat_amount": "27.17",
+      "gross": "178.09"
+    },
+    {
+      "description": "Çimento 25 kg",
+      "quantity": "13",
+      "unit_price": "4.89",
+      "net": "63.57",
+      "vat_rate": "18",
+      "vat_amount": "11.44",
+      "gross": "75.01"
+    },
+    {
+      "description": "Kabllo elektrike 3x2.5 mm (m)",
+      "quantity": "35",
+      "unit_price": "1.12",
+      "net": "39.20",
+      "vat_rate": "18",
+      "vat_amount": "7.06",
+      "gross": "46.26"
+    },
+    {
+      "description": "Llambë LED 9 W",
+      "quantity": "15",
+      "unit_price": "2.46",
+      "net": "36.90",
+      "vat_rate": "18",
+      "vat_amount": "6.64",
+      "gross": "43.54"
+    },
+    {
+      "description": "Llambë LED 9 W",
+      "quantity": "15",
+      "unit_price": "1.66",
+      "net": "24.90",
+      "vat_rate": "18",
+      "vat_amount": "4.48",
+      "gross": "29.38"
+    },
+    {
+      "description": "Vida druri 4x40, 100 copë",
+      "quantity": "2",
+      "unit_price": "2.46",
+      "net": "4.92",
+      "vat_rate": "18",
+      "vat_amount": "0.89",
+      "gross": "5.81"
+    },
+    {
+      "description": "Kabllo elektrike 3x2.5 mm (m)",
+      "quantity": "5",
+      "unit_price": "1.57",
+      "net": "7.85",
+      "vat_rate": "18",
+      "vat_amount": "1.41",
+      "gross": "9.26"
+    },
+    {
+      "description": "Kabllo elektrike 3x2.5 mm (m)",
+      "quantity": "46",
+      "unit_price": "1.13",
+      "net": "51.98",
+      "vat_rate": "18",
+      "vat_amount": "9.36",
+      "gross": "61.34"
+    },
+    {
+      "description": "Kabllo elektrike 3x2.5 mm (m)",
+      "quantity": "40",
+      "unit_price": "1.27",
+      "net": "50.80",
+      "vat_rate": "18",
+      "vat_amount": "9.14",
+      "gross": "59.94"
+    },
+    {
+      "description": "Bojë e bardhë 15 L",
+      "quantity": "1",
+      "unit_price": "41.15",
+      "net": "41.15",
+      "vat_rate": "18",
+      "vat_amount": "7.41",
+      "gross": "48.56"
+    },
+    {
+      "description": "Bojë e bardhë 15 L",
+      "quantity": "3",
+      "unit_price": "29.51",
+      "net": "88.53",
+      "vat_rate": "18",
+      "vat_amount": "15.94",
+      "gross": "104.47"
+    },
+    {
+      "description": "Llambë LED 9 W",
+      "quantity": "9",
+      "unit_price": "1.24",
+      "net": "11.16",
+      "vat_rate": "18",
+      "vat_amount": "2.01",
+      "gross": "13.17"
+    },
+    {
+      "description": "Kabllo elektrike 3x2.5 mm (m)",
+      "quantity": "51",
+      "unit_price": "1.42",
+      "net": "72.42",
+      "vat_rate": "18",
+      "vat_amount": "13.04",
+      "gross": "85.46"
+    },
+    {
+      "description": "Vida druri 4x40, 100 copë",
+      "quantity": "3",
+      "unit_price": "2.41",
+      "net": "7.23",
+      "vat_rate": "18",
+      "vat_amount": "1.30",
+      "gross": "8.53"
+    },
+    {
+      "description": "Llambë LED 9 W",
+      "quantity": "19",
+      "unit_price": "1.69",
+      "net": "32.11",
+      "vat_rate": "18",
+      "vat_amount": "5.78",
+      "gross": "37.89"
+    },
+    {
+      "description": "Kabllo elektrike 3x2.5 mm (m)",
+      "quantity": "14",
+      "unit_price": "1.23",
+      "net": "17.22",
+      "vat_rate": "18",
+      "vat_amount": "3.10",
+      "gross": "20.32"
+    },
+    {
+      "description": "Çimento 25 kg",
+      "quantity": "16",
+      "unit_price": "6.50",
+      "net": "104.00",
+      "vat_rate": "18",
+      "vat_amount": "18.72",
+      "gross": "122.72"
+    }
+  ],
+  "totals_by_rate": [
+    {
+      "vat_rate": "18",
+      "net": "1349.94",
+      "vat": "243.01",
+      "gross": "1592.95"
+    }
+  ],
+  "total_net": "1349.94",
+  "total_vat": "243.01",
+  "total_gross": "1592.95",
+  "confidence": {
+    "document_kind": 1.0,
+    "supplier_name": 1.0,
+    "supplier_nui": 1.0,
+    "document_number": 1.0,
+    "date": 1.0,
+    "currency": 1.0,
+    "payment_method": 1.0,
+    "line_items": 1.0,
+    "totals_by_rate": 1.0,
+    "total_net": 1.0,
+    "total_vat": 1.0,
+    "total_gross": 1.0
+  }
+}

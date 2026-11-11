@@ -1,0 +1,132 @@
+{
+  "document_kind": "invoice",
+  "supplier_name": "Bleta e Artë Market Sh.p.k.",
+  "supplier_nui": "810000011",
+  "document_number": "FT-2026-00999",
+  "date": "2026-10-14",
+  "currency": "EUR",
+  "payment_method": null,
+  "line_items": [
+    {
+      "description": "Qumësht i freskët 1 L",
+      "quantity": "15",
+      "unit_price": "1.04",
+      "net": "15.60",
+      "vat_rate": "8",
+      "vat_amount": "1.25",
+      "gross": null
+    },
+    {
+      "description": "Qumësht i freskët 1 L",
+      "quantity": "18",
+      "unit_price": "1.05",
+      "net": "18.90",
+      "vat_rate": "8",
+      "vat_amount": "1.51",
+      "gross": null
+    },
+    {
+      "description": "Ujë mineral 1.5 L",
+      "quantity": "3",
+      "unit_price": "0.46",
+      "net": "1.38",
+      "vat_rate": "18",
+      "vat_amount": "0.25",
+      "gross": null
+    },
+    {
+      "description": "Bukë e bardhë 500 g",
+      "quantity": "3",
+      "unit_price": "0.48",
+      "net": "1.44",
+      "vat_rate": "8",
+      "vat_amount": "0.12",
+      "gross": null
+    },
+    {
+      "description": "Kafe e bluar 250 g",
+      "quantity": "3",
+      "unit_price": "3.80",
+      "net": "11.40",
+      "vat_rate": "18",
+      "vat_amount": "2.05",
+      "gross": null
+    },
+    {
+      "description": "Ujë mineral 1.5 L",
+      "quantity": "12",
+      "unit_price": "0.43",
+      "net": "5.16",
+      "vat_rate": "18",
+      "vat_amount": "0.93",
+      "gross": null
+    },
+    {
+      "description": "Ujë mineral 1.5 L",
+      "quantity": "22",
+      "unit_price": "0.56",
+      "net": "12.32",
+      "vat_rate": "18",
+      "vat_amount": "2.22",
+      "gross": null
+    },
+    {
+      "description": "Ujë mineral 1.5 L",
+      "quantity": "7",
+      "unit_price": "0.48",
+      "net": "3.36",
+      "vat_rate": "18",
+      "vat_amount": "0.60",
+      "gross": null
+    },
+    {
+      "description": "Ujë mineral 1.5 L",
+      "quantity": "20",
+      "unit_price": "0.40",
+      "net": "8.00",
+      "vat_rate": "18",
+      "vat_amount": "1.44",
+      "gross": null
+    },
+    {
+      "description": "Qumësht i freskët 1 L",
+      "quantity": "22",
+      "unit_price": "0.89",
+      "net": "19.58",
+      "vat_rate": "8",
+      "vat_amount": "1.57",
+      "gross": null
+    }
+  ],
+  "totals_by_rate": [
+    {
+      "vat_rate": "18",
+      "net": "41.62",
+      "vat": "7.49",
+      "gross": "49.11"
+    },
+    {
+      "vat_rate": "8",
+      "net": "55.52",
+      "vat": "4.45",
+      "gross": "59.97"
+    }
+  ],
+  "total_net": "97.14",
+  "total_vat": "11.94",
+  "total_gross": "109.08",
+  "confidence": {
+    "document_kind": 1.0,
+    "supplier_name": 1.0,
+    "supplier_nui": 1.0,
+    "document_number": 1.0,
+    "date": 1.0,
+    "currency": 1.0,
+    "payment_method": 1.0,
+    "line_items": 1.0,
+    "totals_by_rate": 1.0,
+    "total_net": 1.0,
+    "total_vat": 1.0,
+    "total_gross": 1.0
+  }
+}

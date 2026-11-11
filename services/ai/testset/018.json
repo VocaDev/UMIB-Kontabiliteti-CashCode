@@ -1,0 +1,132 @@
+{
+  "document_kind": "invoice",
+  "supplier_name": "Kompjuteria Shqiponja e Kaltër Sh.p.k.",
+  "supplier_nui": "810000044",
+  "document_number": "F7180-26",
+  "date": "2026-10-01",
+  "currency": "EUR",
+  "payment_method": "card",
+  "line_items": [
+    {
+      "description": "Monitor 24\" Full HD",
+      "quantity": "3",
+      "unit_price": "123.96",
+      "net": "371.88",
+      "vat_rate": "8",
+      "vat_amount": "29.75",
+      "gross": null
+    },
+    {
+      "description": "Shërbim instalimi i rrjetit (orë)",
+      "quantity": "8",
+      "unit_price": "41.57",
+      "net": "332.56",
+      "vat_rate": "18",
+      "vat_amount": "59.86",
+      "gross": null
+    },
+    {
+      "description": "Mi pa tel",
+      "quantity": "4",
+      "unit_price": "12.69",
+      "net": "50.76",
+      "vat_rate": "8",
+      "vat_amount": "4.06",
+      "gross": null
+    },
+    {
+      "description": "Shërbim instalimi i rrjetit (orë)",
+      "quantity": "2",
+      "unit_price": "27.28",
+      "net": "54.56",
+      "vat_rate": "18",
+      "vat_amount": "9.82",
+      "gross": null
+    },
+    {
+      "description": "Licencë antivirus, 1 vit",
+      "quantity": "3",
+      "unit_price": "34.91",
+      "net": "104.73",
+      "vat_rate": "18",
+      "vat_amount": "18.85",
+      "gross": null
+    },
+    {
+      "description": "Licencë antivirus, 1 vit",
+      "quantity": "1",
+      "unit_price": "33.67",
+      "net": "33.67",
+      "vat_rate": "18",
+      "vat_amount": "6.06",
+      "gross": null
+    },
+    {
+      "description": "Tastierë me tel",
+      "quantity": "2",
+      "unit_price": "10.19",
+      "net": "20.38",
+      "vat_rate": "8",
+      "vat_amount": "1.63",
+      "gross": null
+    },
+    {
+      "description": "Tastierë me tel",
+      "quantity": "2",
+      "unit_price": "10.26",
+      "net": "20.52",
+      "vat_rate": "8",
+      "vat_amount": "1.64",
+      "gross": null
+    },
+    {
+      "description": "Licencë antivirus, 1 vit",
+      "quantity": "3",
+      "unit_price": "22.91",
+      "net": "68.73",
+      "vat_rate": "18",
+      "vat_amount": "12.37",
+      "gross": null
+    },
+    {
+      "description": "Laptop 14\" i7, 16 GB RAM",
+      "quantity": "3",
+      "unit_price": "805.86",
+      "net": "2417.58",
+      "vat_rate": "8",
+      "vat_amount": "193.41",
+      "gross": null
+    }
+  ],
+  "totals_by_rate": [
+    {
+      "vat_rate": "18",
+      "net": "594.25",
+      "vat": "106.96",
+      "gross": "701.21"
+    },
+    {
+      "vat_rate": "8",
+      "net": "2881.12",
+      "vat": "230.49",
+      "gross": "3111.61"
+    }
+  ],
+  "total_net": "3475.37",
+  "total_vat": "337.45",
+  "total_gross": "3812.82",
+  "confidence": {
+    "document_kind": 1.0,
+    "supplier_name": 1.0,
+    "supplier_nui": 1.0,
+    "document_number": 1.0,
+    "date": 1.0,
+    "currency": 1.0,
+    "payment_method": 1.0,
+    "line_items": 1.0,
+    "totals_by_rate": 1.0,
+    "total_net": 1.0,
+    "total_vat": 1.0,
+    "total_gross": 1.0
+  }
+}

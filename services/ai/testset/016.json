@@ -1,0 +1,45 @@
+{
+  "document_kind": "invoice",
+  "supplier_name": "Letra & Lapsi Çlirimi Sh.p.k.",
+  "supplier_nui": "810000033",
+  "document_number": "F5461-26",
+  "date": "2026-09-11",
+  "currency": "EUR",
+  "payment_method": null,
+  "line_items": [
+    {
+      "description": "Dosje me unaza, e kaltër",
+      "quantity": "4",
+      "unit_price": "1.88",
+      "net": "7.52",
+      "vat_rate": "18",
+      "vat_amount": "1.35",
+      "gross": "8.87"
+    }
+  ],
+  "totals_by_rate": [
+    {
+      "vat_rate": "18",
+      "net": "7.52",
+      "vat": "1.35",
+      "gross": "8.87"
+    }
+  ],
+  "total_net": "7.52",
+  "total_vat": "1.35",
+  "total_gross": "8.87",
+  "confidence": {
+    "document_kind": 1.0,
+    "supplier_name": 1.0,
+    "supplier_nui": 1.0,
+    "document_number": 1.0,
+    "date": 1.0,
+    "currency": 1.0,
+    "payment_method": 1.0,
+    "line_items": 1.0,
+    "totals_by_rate": 1.0,
+    "total_net": 1.0,
+    "total_vat": 1.0,
+    "total_gross": 1.0
+  }
+}

@@ -1,0 +1,47 @@
+{
+  "document_kind": "z_report",
+  "supplier_name": "Karburante Rruga e Gjelbër Sh.p.k.",
+  "supplier_nui": "810000066",
+  "document_number": "340",
+  "date": "2026-10-24",
+  "currency": "EUR",
+  "payment_method": null,
+  "line_items": [],
+  "totals_by_rate": [
+    {
+      "vat_rate": "18",
+      "net": "1003.81",
+      "vat": "180.69",
+      "gross": "1184.50"
+    },
+    {
+      "vat_rate": "8",
+      "net": "82.06",
+      "vat": "6.56",
+      "gross": "88.62"
+    },
+    {
+      "vat_rate": "0",
+      "net": "0.00",
+      "vat": "0.00",
+      "gross": "0.00"
+    }
+  ],
+  "total_net": "1085.87",
+  "total_vat": "187.25",
+  "total_gross": "1273.12",
+  "confidence": {
+    "document_kind": 1.0,
+    "supplier_name": 1.0,
+    "supplier_nui": 1.0,
+    "document_number": 1.0,
+    "date": 1.0,
+    "currency": 1.0,
+    "payment_method": 1.0,
+    "line_items": 1.0,
+    "totals_by_rate": 1.0,
+    "total_net": 1.0,
+    "total_vat": 1.0,
+    "total_gross": 1.0
+  }
+}

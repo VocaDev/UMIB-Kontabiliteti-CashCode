@@ -1,0 +1,72 @@
+{
+  "document_kind": "invoice",
+  "supplier_name": "Ndërtimi Guri i Bardhë Sh.p.k.",
+  "supplier_nui": "810000077",
+  "document_number": "183/2026",
+  "date": "2026-10-02",
+  "currency": "EUR",
+  "payment_method": null,
+  "line_items": [
+    {
+      "description": "Kabllo elektrike 3x2.5 mm (m)",
+      "quantity": "39",
+      "unit_price": "1.51",
+      "net": "58.89",
+      "vat_rate": "18",
+      "vat_amount": "10.60",
+      "gross": null
+    },
+    {
+      "description": "Bojë e bardhë 15 L",
+      "quantity": "1",
+      "unit_price": "43.30",
+      "net": "43.30",
+      "vat_rate": "18",
+      "vat_amount": "7.79",
+      "gross": null
+    },
+    {
+      "description": "Bojë e bardhë 15 L",
+      "quantity": "2",
+      "unit_price": "33.99",
+      "net": "67.98",
+      "vat_rate": "18",
+      "vat_amount": "12.24",
+      "gross": null
+    },
+    {
+      "description": "Llambë LED 9 W",
+      "quantity": "2",
+      "unit_price": "1.98",
+      "net": "3.96",
+      "vat_rate": "18",
+      "vat_amount": "0.71",
+      "gross": null
+    }
+  ],
+  "totals_by_rate": [
+    {
+      "vat_rate": "18",
+      "net": "174.13",
+      "vat": "31.34",
+      "gross": "205.47"
+    }
+  ],
+  "total_net": "174.13",
+  "total_vat": "31.34",
+  "total_gross": "205.47",
+  "confidence": {
+    "document_kind": 1.0,
+    "supplier_name": 1.0,
+    "supplier_nui": 1.0,
+    "document_number": 1.0,
+    "date": 1.0,
+    "currency": 1.0,
+    "payment_method": 1.0,
+    "line_items": 1.0,
+    "totals_by_rate": 1.0,
+    "total_net": 1.0,
+    "total_vat": 1.0,
+    "total_gross": 1.0
+  }
+}

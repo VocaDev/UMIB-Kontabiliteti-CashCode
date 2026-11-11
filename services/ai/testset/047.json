@@ -1,0 +1,132 @@
+{
+  "document_kind": "invoice",
+  "supplier_name": "Bleta e Artë Market Sh.p.k.",
+  "supplier_nui": "810000011",
+  "document_number": "FT-2026-00859",
+  "date": "2026-10-28",
+  "currency": "EUR",
+  "payment_method": "cash",
+  "line_items": [
+    {
+      "description": "Djathë i bardhë (kg)",
+      "quantity": "0.2",
+      "unit_price": "4.74",
+      "net": "0.95",
+      "vat_rate": "8",
+      "vat_amount": null,
+      "gross": null
+    },
+    {
+      "description": "Kafe e bluar 250 g",
+      "quantity": "4",
+      "unit_price": "3.25",
+      "net": "13.00",
+      "vat_rate": "18",
+      "vat_amount": null,
+      "gross": null
+    },
+    {
+      "description": "Vaj luledielli 1 L",
+      "quantity": "12",
+      "unit_price": "2.26",
+      "net": "27.12",
+      "vat_rate": "8",
+      "vat_amount": null,
+      "gross": null
+    },
+    {
+      "description": "Çokollatë me lajthi 100 g",
+      "quantity": "22",
+      "unit_price": "1.01",
+      "net": "22.22",
+      "vat_rate": "18",
+      "vat_amount": null,
+      "gross": null
+    },
+    {
+      "description": "Vaj luledielli 1 L",
+      "quantity": "18",
+      "unit_price": "1.61",
+      "net": "28.98",
+      "vat_rate": "8",
+      "vat_amount": null,
+      "gross": null
+    },
+    {
+      "description": "Vaj luledielli 1 L",
+      "quantity": "1",
+      "unit_price": "1.72",
+      "net": "1.72",
+      "vat_rate": "8",
+      "vat_amount": null,
+      "gross": null
+    },
+    {
+      "description": "Vaj luledielli 1 L",
+      "quantity": "16",
+      "unit_price": "2.01",
+      "net": "32.16",
+      "vat_rate": "8",
+      "vat_amount": null,
+      "gross": null
+    },
+    {
+      "description": "Mollë (kg)",
+      "quantity": "1",
+      "unit_price": "0.91",
+      "net": "0.91",
+      "vat_rate": "8",
+      "vat_amount": null,
+      "gross": null
+    },
+    {
+      "description": "Ujë mineral 1.5 L",
+      "quantity": "15",
+      "unit_price": "0.45",
+      "net": "6.75",
+      "vat_rate": "18",
+      "vat_amount": null,
+      "gross": null
+    },
+    {
+      "description": "Qumësht i freskët 1 L",
+      "quantity": "12",
+      "unit_price": "1.17",
+      "net": "14.04",
+      "vat_rate": "8",
+      "vat_amount": null,
+      "gross": null
+    }
+  ],
+  "totals_by_rate": [
+    {
+      "vat_rate": "18",
+      "net": "41.97",
+      "vat": "7.56",
+      "gross": null
+    },
+    {
+      "vat_rate": "8",
+      "net": "105.88",
+      "vat": "8.47",
+      "gross": null
+    }
+  ],
+  "total_net": "147.85",
+  "total_vat": "16.03",
+  "total_gross": "163.88",
+  "confidence": {
+    "document_kind": 1.0,
+    "supplier_name": 1.0,
+    "supplier_nui": 1.0,
+    "document_number": 1.0,
+    "date": 1.0,
+    "currency": 1.0,
+    "payment_method": 1.0,
+    "line_items": 1.0,
+    "totals_by_rate": 1.0,
+    "total_net": 1.0,
+    "total_vat": 1.0,
+    "total_gross": 1.0
+  }
+}
