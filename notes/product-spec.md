@@ -199,7 +199,7 @@ What an owner must be able to do alone, without an accountant (improvement plan 
 
 ### What the AI did ("Çka bëri AI-ja")
 
-A list on the owner's summary page: everything the AI booked this week, each line with **Pse?** and **Ndrysho**. It makes the AI visible, and it is how an owner with nobody to check his work learns to trust it.
+A list on the owner's summary page: everything the AI prepared this week and you approved (with **Po**, or with **Mirato të sigurtat** for the safe group), each line with who approved it and when, **Pse?** and **Ndrysho**. The AI never posts. It makes the AI visible, and it is how an owner with nobody to check his work learns to trust it.
 
 ### The CEO dashboard
 
@@ -389,7 +389,7 @@ Opened from your name. Tabs: users and invitations, company (with VAT registrati
 ### Own business
 
 **Përmbledhja (summary).** Tier 1, Prototype: Yes.
-The home page. First **"Kërkon vëmendjen tuaj"**: the AI's short questions about documents and bank lines, each with **Po** and **Ndrysho**, and the next deadline in plain words ("Deri më 20 nëntor: TVSH-ja e tetorit"). Then **"Çka bëri AI-ja"**, this week's AI bookings with **Pse?** and **Ndrysho**, and the CEO dashboard (section 3).
+The home page. First **"Kërkon vëmendjen tuaj"**: the AI's short questions about documents and bank lines, each with **Po** and **Ndrysho**, and the next deadline in plain words ("Deri më 20 nëntor: TVSH-ja e tetorit"). Then **"Çka bëri AI-ja"**, what the AI prepared this week and you approved, with **Pse?** and **Ndrysho**, and the CEO dashboard (section 3).
 
 **Dokumentet (documents).** Tier 1, Prototype: Yes.
 A big **Fotografo** button for phones (a real file input that opens the camera), file upload, and every document with its status: being read, waiting for you, recorded. The Z report of the day is photographed here too.
@@ -406,12 +406,12 @@ Import the statement. The AI matches what it can, and the rest become questions 
 **Muaji (the month).** Tier 1, Prototype: Yes.
 The close checklist in plain words, the automatic checks, the VAT steps with explanations (if VAT-registered; they stop while NUIs are missing), the month's salaries and depreciation, and **Mbyll muajin**, which unlocks when the checklist is done.
 
-**Pagat (salaries), Pajisjet (equipment), Afatet (deadlines), Viti (year end), "Kam gabuar".** Tier 1, Prototype: coming in the second #77 PR. The owner's jobs 2, 3, 7, 6 and 4 in section 3.
+**Pagat (salaries), Pajisjet (equipment), Afatet (deadlines), Viti (year end), "Kam gabuar".** Tier 1, Prototype: Yes. The owner's jobs 2, 3, 7, 6 and 4 in section 3.
 
 **Raportet (reports).** Tier 1, Prototype: Yes.
 A plain profit and loss ("Të ardhurat, Shpenzimet, Fitimi") and a plain balance ("Çka kam, Çka kam borxh"), with **Shpjego** on every number. The official statements are one click away for the accountant or ATK.
 
-**Ndihmë nga një kontabilist (opsionale)** (help from an accountant, optional). Tier 1, Prototype: Yes (renamed in the second #77 PR).
+**Ndihmë nga një kontabilist (opsionale)** (help from an accountant, optional). Tier 1, Prototype: Yes.
 Renamed from "Kontabilisti": the owner does everything himself. "Fto kontabilistin", and if one is invited: what they checked, what they fixed, and their questions.
 
 **Pamja e kontabilistit (accountant view).** Tier 1, Prototype: Part (always shown as a menu group).
@@ -451,7 +451,7 @@ A switch in the settings. It adds the accountant pages (journal, chart of accoun
 | Excel/CSV import, Excel/CSV/PDF export | 1 | Part |
 | Audit trail | 1 | Yes |
 | Deadline bar with the weekend rule | 1 | Yes |
-| The owner's eight jobs: Z report, simple salaries, simple depreciation (#81), "Kam gabuar", harder VAT cases, year end, deadlines, "Pse?" (section 3) | 1 | Coming (#77) |
+| The owner's eight jobs: Z report, simple salaries, simple depreciation (#81), "Kam gabuar", harder VAT cases, year end, deadlines, "Pse?" (section 3) | 1 | Yes |
 | The five annual statements of the law, with last year's figures, in one yearly PDF (#82) | 1 | Part |
 | Partner page: invoices, payments and open balance | 1 | No |
 | General ledger report with running balances | 1 | No |
@@ -475,7 +475,7 @@ A switch in the settings. It adds the accountant pages (journal, chart of accoun
 | Import agent | A messy Excel becomes drafts, with unsure rows flagged | 2 | Part |
 | Explain this number | Plain-language breakdown of any figure | 2 | Part |
 | Monthly summary for the owner | One page in Albanian, written from the books | 2 | No |
-| "Çka bëri AI-ja" | This week's AI bookings on the owner's summary, with Pse? and Ndrysho | 1 | Coming (#77) |
+| "Çka bëri AI-ja" | What the AI prepared this week and you approved, on the owner's summary, with Pse? and Ndrysho | 1 | Yes |
 | Learns per supplier | After the owner confirms a supplier once, its account and VAT are remembered | 1 | No |
 | Recurring rules | A rule the user made ("rent, every month") prepares the draft by itself | Not this semester | No |
 
