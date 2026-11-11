@@ -1,0 +1,90 @@
+{
+  "document_kind": "receipt",
+  "supplier_name": "Ndërtimi Guri i Bardhë Sh.p.k.",
+  "supplier_nui": "810000077",
+  "document_number": "0038/1796",
+  "date": "2026-09-15",
+  "currency": "EUR",
+  "payment_method": "cash",
+  "line_items": [
+    {
+      "description": "Vida druri 4x40, 100 copë",
+      "quantity": "1",
+      "unit_price": "3.55",
+      "net": null,
+      "vat_rate": "18",
+      "vat_amount": null,
+      "gross": "3.55"
+    },
+    {
+      "description": "Llambë LED 9 W",
+      "quantity": "6",
+      "unit_price": "2.02",
+      "net": null,
+      "vat_rate": "18",
+      "vat_amount": null,
+      "gross": "12.12"
+    },
+    {
+      "description": "Kabllo elektrike 3x2.5 mm (m)",
+      "quantity": "5",
+      "unit_price": "1.06",
+      "net": null,
+      "vat_rate": "18",
+      "vat_amount": null,
+      "gross": "5.30"
+    },
+    {
+      "description": "Bojë e bardhë 15 L",
+      "quantity": "3",
+      "unit_price": "36.24",
+      "net": null,
+      "vat_rate": "18",
+      "vat_amount": null,
+      "gross": "108.72"
+    },
+    {
+      "description": "Kabllo elektrike 3x2.5 mm (m)",
+      "quantity": "6",
+      "unit_price": "1.06",
+      "net": null,
+      "vat_rate": "18",
+      "vat_amount": null,
+      "gross": "6.36"
+    },
+    {
+      "description": "Bojë e bardhë 15 L",
+      "quantity": "1",
+      "unit_price": "30.91",
+      "net": null,
+      "vat_rate": "18",
+      "vat_amount": null,
+      "gross": "30.91"
+    }
+  ],
+  "totals_by_rate": [
+    {
+      "vat_rate": "18",
+      "net": "141.49",
+      "vat": "25.47",
+      "gross": "166.96"
+    }
+  ],
+  "total_net": "141.49",
+  "total_vat": "25.47",
+  "total_gross": "166.96",
+  "confidence": {
+    "document_kind": 1.0,
+    "supplier_name": 1.0,
+    "supplier_nui": 1.0,
+    "document_number": 1.0,
+    "date": 1.0,
+    "currency": 1.0,
+    "payment_method": 1.0,
+    "line_items": 1.0,
+    "totals_by_rate": 1.0,
+    "total_net": 1.0,
+    "total_vat": 1.0,
+    "total_gross": 1.0
+  }
+}

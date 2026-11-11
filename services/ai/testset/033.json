@@ -1,0 +1,96 @@
+{
+  "document_kind": "receipt",
+  "supplier_name": "Furra Kulaçi i Ëmbël",
+  "supplier_nui": "810000022",
+  "document_number": "0003/8143",
+  "date": "2026-11-05",
+  "currency": "EUR",
+  "payment_method": "card",
+  "line_items": [
+    {
+      "description": "Kulaç i ëmbël",
+      "quantity": "4",
+      "unit_price": "1.28",
+      "net": null,
+      "vat_rate": "8",
+      "vat_amount": null,
+      "gross": "5.12"
+    },
+    {
+      "description": "Byrek me spinaq",
+      "quantity": "1",
+      "unit_price": "1.08",
+      "net": null,
+      "vat_rate": "18",
+      "vat_amount": null,
+      "gross": "1.08"
+    },
+    {
+      "description": "Byrek me spinaq",
+      "quantity": "5",
+      "unit_price": "1.35",
+      "net": null,
+      "vat_rate": "18",
+      "vat_amount": null,
+      "gross": "6.75"
+    },
+    {
+      "description": "Bukë misri",
+      "quantity": "5",
+      "unit_price": "0.87",
+      "net": null,
+      "vat_rate": "8",
+      "vat_amount": null,
+      "gross": "4.35"
+    },
+    {
+      "description": "Byrek me spinaq",
+      "quantity": "5",
+      "unit_price": "1.58",
+      "net": null,
+      "vat_rate": "18",
+      "vat_amount": null,
+      "gross": "7.90"
+    },
+    {
+      "description": "Bukë misri",
+      "quantity": "4",
+      "unit_price": "0.86",
+      "net": null,
+      "vat_rate": "8",
+      "vat_amount": null,
+      "gross": "3.44"
+    }
+  ],
+  "totals_by_rate": [
+    {
+      "vat_rate": "18",
+      "net": "13.33",
+      "vat": "2.40",
+      "gross": "15.73"
+    },
+    {
+      "vat_rate": "8",
+      "net": "11.95",
+      "vat": "0.96",
+      "gross": "12.91"
+    }
+  ],
+  "total_net": "25.28",
+  "total_vat": "3.36",
+  "total_gross": "28.64",
+  "confidence": {
+    "document_kind": 1.0,
+    "supplier_name": 1.0,
+    "supplier_nui": 1.0,
+    "document_number": 1.0,
+    "date": 1.0,
+    "currency": 1.0,
+    "payment_method": 1.0,
+    "line_items": 1.0,
+    "totals_by_rate": 1.0,
+    "total_net": 1.0,
+    "total_vat": 1.0,
+    "total_gross": 1.0
+  }
+}

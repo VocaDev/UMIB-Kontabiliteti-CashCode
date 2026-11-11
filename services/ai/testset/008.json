@@ -1,0 +1,72 @@
+{
+  "document_kind": "invoice",
+  "supplier_name": "Qiradhënia Shtëpia e Lisit Sh.p.k.",
+  "supplier_nui": "810000021",
+  "document_number": "F5064-26",
+  "date": "2026-11-10",
+  "currency": "EUR",
+  "payment_method": null,
+  "line_items": [
+    {
+      "description": "Qira e zyrës - nëntor 2026",
+      "quantity": "1",
+      "unit_price": "476.74",
+      "net": "476.74",
+      "vat_rate": "18",
+      "vat_amount": "85.81",
+      "gross": "562.55"
+    },
+    {
+      "description": "Shpenzime të përbashkëta - nëntor 2026",
+      "quantity": "1",
+      "unit_price": "45.32",
+      "net": "45.32",
+      "vat_rate": "18",
+      "vat_amount": "8.16",
+      "gross": "53.48"
+    },
+    {
+      "description": "Qira e zyrës - nëntor 2026",
+      "quantity": "1",
+      "unit_price": "468.16",
+      "net": "468.16",
+      "vat_rate": "18",
+      "vat_amount": "84.27",
+      "gross": "552.43"
+    },
+    {
+      "description": "Shpenzime të përbashkëta - nëntor 2026",
+      "quantity": "1",
+      "unit_price": "42.30",
+      "net": "42.30",
+      "vat_rate": "18",
+      "vat_amount": "7.61",
+      "gross": "49.91"
+    }
+  ],
+  "totals_by_rate": [
+    {
+      "vat_rate": "18",
+      "net": "1032.52",
+      "vat": "185.85",
+      "gross": "1218.37"
+    }
+  ],
+  "total_net": "1032.52",
+  "total_vat": "185.85",
+  "total_gross": "1218.37",
+  "confidence": {
+    "document_kind": 1.0,
+    "supplier_name": 1.0,
+    "supplier_nui": 1.0,
+    "document_number": 1.0,
+    "date": 1.0,
+    "currency": 1.0,
+    "payment_method": 1.0,
+    "line_items": 1.0,
+    "totals_by_rate": 1.0,
+    "total_net": 1.0,
+    "total_vat": 1.0,
+    "total_gross": 1.0
+  }
+}

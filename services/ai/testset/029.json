@@ -1,0 +1,45 @@
+{
+  "document_kind": "invoice",
+  "supplier_name": "Libraria Faqja e Dytë",
+  "supplier_nui": "810000010",
+  "document_number": "246/2026",
+  "date": "2026-09-04",
+  "currency": "EUR",
+  "payment_method": null,
+  "line_items": [
+    {
+      "description": "Çantë letre me logo",
+      "quantity": "2",
+      "unit_price": "0.84",
+      "net": "1.68",
+      "vat_rate": "18",
+      "vat_amount": null,
+      "gross": null
+    }
+  ],
+  "totals_by_rate": [
+    {
+      "vat_rate": "18",
+      "net": "1.68",
+      "vat": "0.30",
+      "gross": null
+    }
+  ],
+  "total_net": "1.68",
+  "total_vat": "0.30",
+  "total_gross": "1.98",
+  "confidence": {
+    "document_kind": 1.0,
+    "supplier_name": 1.0,
+    "supplier_nui": 1.0,
+    "document_number": 1.0,
+    "date": 1.0,
+    "currency": 1.0,
+    "payment_method": 1.0,
+    "line_items": 1.0,
+    "totals_by_rate": 1.0,
+    "total_net": 1.0,
+    "total_vat": 1.0,
+    "total_gross": 1.0
+  }
+}

@@ -1,0 +1,99 @@
+{
+  "document_kind": "receipt",
+  "supplier_name": "Letra & Lapsi Çlirimi Sh.p.k.",
+  "supplier_nui": "810000033",
+  "document_number": "0096/7919",
+  "date": "2026-10-11",
+  "currency": "EUR",
+  "payment_method": "cash",
+  "line_items": [
+    {
+      "description": "Fletore A5 me vija",
+      "quantity": "6",
+      "unit_price": "0.85",
+      "net": null,
+      "vat_rate": "18",
+      "vat_amount": null,
+      "gross": "5.10"
+    },
+    {
+      "description": "Toner për printer LJ-200",
+      "quantity": "2",
+      "unit_price": "71.92",
+      "net": null,
+      "vat_rate": "18",
+      "vat_amount": null,
+      "gross": "143.84"
+    },
+    {
+      "description": "Toner për printer LJ-200",
+      "quantity": "2",
+      "unit_price": "62.03",
+      "net": null,
+      "vat_rate": "18",
+      "vat_amount": null,
+      "gross": "124.06"
+    },
+    {
+      "description": "Toner për printer LJ-200",
+      "quantity": "1",
+      "unit_price": "47.38",
+      "net": null,
+      "vat_rate": "18",
+      "vat_amount": null,
+      "gross": "47.38"
+    },
+    {
+      "description": "Toner për printer LJ-200",
+      "quantity": "4",
+      "unit_price": "73.80",
+      "net": null,
+      "vat_rate": "18",
+      "vat_amount": null,
+      "gross": "295.20"
+    },
+    {
+      "description": "Fletore A5 me vija",
+      "quantity": "1",
+      "unit_price": "1.58",
+      "net": null,
+      "vat_rate": "18",
+      "vat_amount": null,
+      "gross": "1.58"
+    },
+    {
+      "description": "Toner për printer LJ-200",
+      "quantity": "2",
+      "unit_price": "80.23",
+      "net": null,
+      "vat_rate": "18",
+      "vat_amount": null,
+      "gross": "160.46"
+    }
+  ],
+  "totals_by_rate": [
+    {
+      "vat_rate": "18",
+      "net": "659.00",
+      "vat": "118.62",
+      "gross": null
+    }
+  ],
+  "total_net": "659.00",
+  "total_vat": "118.62",
+  "total_gross": "777.62",
+  "confidence": {
+    "document_kind": 1.0,
+    "supplier_name": 1.0,
+    "supplier_nui": 1.0,
+    "document_number": 1.0,
+    "date": 1.0,
+    "currency": 1.0,
+    "payment_method": 1.0,
+    "line_items": 1.0,
+    "totals_by_rate": 1.0,
+    "total_net": 1.0,
+    "total_vat": 1.0,
+    "total_gross": 1.0
+  }
+}

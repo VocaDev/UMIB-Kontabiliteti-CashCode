@@ -1,0 +1,47 @@
+{
+  "document_kind": "z_report",
+  "supplier_name": "Furra Kulaçi i Ëmbël",
+  "supplier_nui": "810000022",
+  "document_number": "Z-0058",
+  "date": "2026-09-18",
+  "currency": "EUR",
+  "payment_method": null,
+  "line_items": [],
+  "totals_by_rate": [
+    {
+      "vat_rate": "18",
+      "net": "827.23",
+      "vat": "148.90",
+      "gross": "976.13"
+    },
+    {
+      "vat_rate": "8",
+      "net": "220.31",
+      "vat": "17.63",
+      "gross": "237.94"
+    },
+    {
+      "vat_rate": "0",
+      "net": "23.60",
+      "vat": "0.00",
+      "gross": "23.60"
+    }
+  ],
+  "total_net": "1071.14",
+  "total_vat": "166.53",
+  "total_gross": "1237.67",
+  "confidence": {
+    "document_kind": 1.0,
+    "supplier_name": 1.0,
+    "supplier_nui": 1.0,
+    "document_number": 1.0,
+    "date": 1.0,
+    "currency": 1.0,
+    "payment_method": 1.0,
+    "line_items": 1.0,
+    "totals_by_rate": 1.0,
+    "total_net": 1.0,
+    "total_vat": 1.0,
+    "total_gross": 1.0
+  }
+}

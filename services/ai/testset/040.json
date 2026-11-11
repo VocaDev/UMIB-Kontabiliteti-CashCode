@@ -1,0 +1,72 @@
+{
+  "document_kind": "receipt",
+  "supplier_name": "Karburante Rruga e Gjelbër Sh.p.k.",
+  "supplier_nui": "810000066",
+  "document_number": "0069/3066",
+  "date": "2026-10-24",
+  "currency": "EUR",
+  "payment_method": "cash",
+  "line_items": [
+    {
+      "description": "Benzinë 95",
+      "quantity": "27.9",
+      "unit_price": "1.35",
+      "net": null,
+      "vat_rate": "18",
+      "vat_amount": null,
+      "gross": "37.67"
+    },
+    {
+      "description": "Naftë (Diesel)",
+      "quantity": "57.02",
+      "unit_price": "1.35",
+      "net": null,
+      "vat_rate": "18",
+      "vat_amount": null,
+      "gross": "76.98"
+    },
+    {
+      "description": "Lëng xhamash 4 L",
+      "quantity": "3",
+      "unit_price": "5.43",
+      "net": null,
+      "vat_rate": "18",
+      "vat_amount": null,
+      "gross": "16.29"
+    },
+    {
+      "description": "Naftë (Diesel)",
+      "quantity": "18.14",
+      "unit_price": "1.43",
+      "net": null,
+      "vat_rate": "18",
+      "vat_amount": null,
+      "gross": "25.94"
+    }
+  ],
+  "totals_by_rate": [
+    {
+      "vat_rate": "18",
+      "net": "132.95",
+      "vat": "23.93",
+      "gross": "156.88"
+    }
+  ],
+  "total_net": "132.95",
+  "total_vat": "23.93",
+  "total_gross": "156.88",
+  "confidence": {
+    "document_kind": 1.0,
+    "supplier_name": 1.0,
+    "supplier_nui": 1.0,
+    "document_number": 1.0,
+    "date": 1.0,
+    "currency": 1.0,
+    "payment_method": 1.0,
+    "line_items": 1.0,
+    "totals_by_rate": 1.0,
+    "total_net": 1.0,
+    "total_vat": 1.0,
+    "total_gross": 1.0
+  }
+}

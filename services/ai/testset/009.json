@@ -1,0 +1,63 @@
+{
+  "document_kind": "invoice",
+  "supplier_name": "Libraria Faqja e Dytë",
+  "supplier_nui": "810000010",
+  "document_number": "F2283-26",
+  "date": "2026-09-13",
+  "currency": "EUR",
+  "payment_method": null,
+  "line_items": [
+    {
+      "description": "Revistë mujore e biznesit",
+      "quantity": "9",
+      "unit_price": "3.91",
+      "net": "35.19",
+      "vat_rate": "8",
+      "vat_amount": "2.82",
+      "gross": "38.01"
+    },
+    {
+      "description": "Revistë mujore e biznesit",
+      "quantity": "20",
+      "unit_price": "3.73",
+      "net": "74.60",
+      "vat_rate": "8",
+      "vat_amount": "5.97",
+      "gross": "80.57"
+    },
+    {
+      "description": "Fjalor shqip-anglisht",
+      "quantity": "3",
+      "unit_price": "13.77",
+      "net": "41.31",
+      "vat_rate": "8",
+      "vat_amount": "3.30",
+      "gross": "44.61"
+    }
+  ],
+  "totals_by_rate": [
+    {
+      "vat_rate": "8",
+      "net": "151.10",
+      "vat": "12.09",
+      "gross": "163.19"
+    }
+  ],
+  "total_net": "151.10",
+  "total_vat": "12.09",
+  "total_gross": "163.19",
+  "confidence": {
+    "document_kind": 1.0,
+    "supplier_name": 1.0,
+    "supplier_nui": 1.0,
+    "document_number": 1.0,
+    "date": 1.0,
+    "currency": 1.0,
+    "payment_method": 1.0,
+    "line_items": 1.0,
+    "totals_by_rate": 1.0,
+    "total_net": 1.0,
+    "total_vat": 1.0,
+    "total_gross": 1.0
+  }
+}

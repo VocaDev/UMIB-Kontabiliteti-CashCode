@@ -1,0 +1,114 @@
+{
+  "document_kind": "receipt",
+  "supplier_name": "Furra Kulaçi i Ëmbël",
+  "supplier_nui": "810000022",
+  "document_number": "0091/9216",
+  "date": "2026-09-23",
+  "currency": "EUR",
+  "payment_method": "cash",
+  "line_items": [
+    {
+      "description": "Kulaç i ëmbël",
+      "quantity": "5",
+      "unit_price": "1.16",
+      "net": null,
+      "vat_rate": "8",
+      "vat_amount": null,
+      "gross": "5.80"
+    },
+    {
+      "description": "Pite me djathë",
+      "quantity": "1",
+      "unit_price": "1.29",
+      "net": null,
+      "vat_rate": "18",
+      "vat_amount": null,
+      "gross": "1.29"
+    },
+    {
+      "description": "Tortë çokollate, copë",
+      "quantity": "4",
+      "unit_price": "2.59",
+      "net": null,
+      "vat_rate": "18",
+      "vat_amount": null,
+      "gross": "10.36"
+    },
+    {
+      "description": "Pite me djathë",
+      "quantity": "5",
+      "unit_price": "1.27",
+      "net": null,
+      "vat_rate": "18",
+      "vat_amount": null,
+      "gross": "6.35"
+    },
+    {
+      "description": "Byrek me spinaq",
+      "quantity": "1",
+      "unit_price": "1.49",
+      "net": null,
+      "vat_rate": "18",
+      "vat_amount": null,
+      "gross": "1.49"
+    },
+    {
+      "description": "Kulaç i ëmbël",
+      "quantity": "2",
+      "unit_price": "1.22",
+      "net": null,
+      "vat_rate": "8",
+      "vat_amount": null,
+      "gross": "2.44"
+    },
+    {
+      "description": "Kulaç i ëmbël",
+      "quantity": "1",
+      "unit_price": "1.18",
+      "net": null,
+      "vat_rate": "8",
+      "vat_amount": null,
+      "gross": "1.18"
+    },
+    {
+      "description": "Bukë misri",
+      "quantity": "3",
+      "unit_price": "0.53",
+      "net": null,
+      "vat_rate": "8",
+      "vat_amount": null,
+      "gross": "1.59"
+    }
+  ],
+  "totals_by_rate": [
+    {
+      "vat_rate": "18",
+      "net": "16.52",
+      "vat": "2.97",
+      "gross": null
+    },
+    {
+      "vat_rate": "8",
+      "net": "10.19",
+      "vat": "0.82",
+      "gross": null
+    }
+  ],
+  "total_net": "26.71",
+  "total_vat": "3.79",
+  "total_gross": "30.50",
+  "confidence": {
+    "document_kind": 1.0,
+    "supplier_name": 1.0,
+    "supplier_nui": 1.0,
+    "document_number": 1.0,
+    "date": 1.0,
+    "currency": 1.0,
+    "payment_method": 1.0,
+    "line_items": 1.0,
+    "totals_by_rate": 1.0,
+    "total_net": 1.0,
+    "total_vat": 1.0,
+    "total_gross": 1.0
+  }
+}

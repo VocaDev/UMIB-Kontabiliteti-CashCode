@@ -1,0 +1,72 @@
+{
+  "document_kind": "receipt",
+  "supplier_name": "Kafeneja Çaji dhe Ëndrra",
+  "supplier_nui": "810000099",
+  "document_number": "0016/2073",
+  "date": "2026-09-15",
+  "currency": "EUR",
+  "payment_method": "card",
+  "line_items": [
+    {
+      "description": "Kafe makiato",
+      "quantity": "6",
+      "unit_price": "1.46",
+      "net": null,
+      "vat_rate": "18",
+      "vat_amount": null,
+      "gross": "8.76"
+    },
+    {
+      "description": "Lëng portokalli i freskët",
+      "quantity": "4",
+      "unit_price": "2.02",
+      "net": null,
+      "vat_rate": "18",
+      "vat_amount": null,
+      "gross": "8.08"
+    },
+    {
+      "description": "Ujë 0.5 L",
+      "quantity": "2",
+      "unit_price": "0.93",
+      "net": null,
+      "vat_rate": "18",
+      "vat_amount": null,
+      "gross": "1.86"
+    },
+    {
+      "description": "Çaj i zi",
+      "quantity": "1",
+      "unit_price": "1.10",
+      "net": null,
+      "vat_rate": "18",
+      "vat_amount": null,
+      "gross": "1.10"
+    }
+  ],
+  "totals_by_rate": [
+    {
+      "vat_rate": "18",
+      "net": "16.78",
+      "vat": "3.02",
+      "gross": null
+    }
+  ],
+  "total_net": "16.78",
+  "total_vat": "3.02",
+  "total_gross": "19.80",
+  "confidence": {
+    "document_kind": 1.0,
+    "supplier_name": 1.0,
+    "supplier_nui": 1.0,
+    "document_number": 1.0,
+    "date": 1.0,
+    "currency": 1.0,
+    "payment_method": 1.0,
+    "line_items": 1.0,
+    "totals_by_rate": 1.0,
+    "total_net": 1.0,
+    "total_vat": 1.0,
+    "total_gross": 1.0
+  }
+}

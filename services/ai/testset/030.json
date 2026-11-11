@@ -1,0 +1,72 @@
+{
+  "document_kind": "receipt",
+  "supplier_name": "Bleta e Artë Market Sh.p.k.",
+  "supplier_nui": "810000011",
+  "document_number": "0080/3696",
+  "date": "2026-10-13",
+  "currency": "EUR",
+  "payment_method": "card",
+  "line_items": [
+    {
+      "description": "Mollë (kg)",
+      "quantity": "0.5",
+      "unit_price": "0.98",
+      "net": null,
+      "vat_rate": "8",
+      "vat_amount": null,
+      "gross": "0.49"
+    },
+    {
+      "description": "Bukë e bardhë 500 g",
+      "quantity": "5",
+      "unit_price": "0.42",
+      "net": null,
+      "vat_rate": "8",
+      "vat_amount": null,
+      "gross": "2.10"
+    },
+    {
+      "description": "Vaj luledielli 1 L",
+      "quantity": "1",
+      "unit_price": "1.81",
+      "net": null,
+      "vat_rate": "8",
+      "vat_amount": null,
+      "gross": "1.81"
+    },
+    {
+      "description": "Qumësht i freskët 1 L",
+      "quantity": "6",
+      "unit_price": "1.10",
+      "net": null,
+      "vat_rate": "8",
+      "vat_amount": null,
+      "gross": "6.60"
+    }
+  ],
+  "totals_by_rate": [
+    {
+      "vat_rate": "8",
+      "net": "10.19",
+      "vat": "0.81",
+      "gross": "11.00"
+    }
+  ],
+  "total_net": "10.19",
+  "total_vat": "0.81",
+  "total_gross": "11.00",
+  "confidence": {
+    "document_kind": 1.0,
+    "supplier_name": 1.0,
+    "supplier_nui": 1.0,
+    "document_number": 1.0,
+    "date": 1.0,
+    "currency": 1.0,
+    "payment_method": 1.0,
+    "line_items": 1.0,
+    "totals_by_rate": 1.0,
+    "total_net": 1.0,
+    "total_vat": 1.0,
+    "total_gross": 1.0
+  }
+}

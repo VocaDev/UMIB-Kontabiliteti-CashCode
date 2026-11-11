@@ -1,0 +1,144 @@
+{
+  "document_kind": "invoice",
+  "supplier_name": "Karburante Rruga e Gjelbër Sh.p.k.",
+  "supplier_nui": "810000066",
+  "document_number": "FT-2026-00923",
+  "date": "2026-09-25",
+  "currency": "EUR",
+  "payment_method": "card",
+  "line_items": [
+    {
+      "description": "Naftë (Diesel)",
+      "quantity": "42.49",
+      "unit_price": "1.34",
+      "net": "56.94",
+      "vat_rate": "18",
+      "vat_amount": null,
+      "gross": null
+    },
+    {
+      "description": "Naftë (Diesel)",
+      "quantity": "39.9",
+      "unit_price": "1.29",
+      "net": "51.47",
+      "vat_rate": "18",
+      "vat_amount": null,
+      "gross": null
+    },
+    {
+      "description": "Naftë (Diesel)",
+      "quantity": "31.07",
+      "unit_price": "1.30",
+      "net": "40.39",
+      "vat_rate": "18",
+      "vat_amount": null,
+      "gross": null
+    },
+    {
+      "description": "Lëng xhamash 4 L",
+      "quantity": "1",
+      "unit_price": "5.41",
+      "net": "5.41",
+      "vat_rate": "18",
+      "vat_amount": null,
+      "gross": null
+    },
+    {
+      "description": "Naftë (Diesel)",
+      "quantity": "41.67",
+      "unit_price": "1.43",
+      "net": "59.59",
+      "vat_rate": "18",
+      "vat_amount": null,
+      "gross": null
+    },
+    {
+      "description": "Benzinë 95",
+      "quantity": "64.18",
+      "unit_price": "1.43",
+      "net": "91.78",
+      "vat_rate": "18",
+      "vat_amount": null,
+      "gross": null
+    },
+    {
+      "description": "Lëng xhamash 4 L",
+      "quantity": "4",
+      "unit_price": "3.06",
+      "net": "12.24",
+      "vat_rate": "18",
+      "vat_amount": null,
+      "gross": null
+    },
+    {
+      "description": "Benzinë 95",
+      "quantity": "49.15",
+      "unit_price": "1.45",
+      "net": "71.27",
+      "vat_rate": "18",
+      "vat_amount": null,
+      "gross": null
+    },
+    {
+      "description": "Naftë (Diesel)",
+      "quantity": "58.85",
+      "unit_price": "1.36",
+      "net": "80.04",
+      "vat_rate": "18",
+      "vat_amount": null,
+      "gross": null
+    },
+    {
+      "description": "Benzinë 95",
+      "quantity": "38.33",
+      "unit_price": "1.36",
+      "net": "52.13",
+      "vat_rate": "18",
+      "vat_amount": null,
+      "gross": null
+    },
+    {
+      "description": "Benzinë 95",
+      "quantity": "36.07",
+      "unit_price": "1.34",
+      "net": "48.33",
+      "vat_rate": "18",
+      "vat_amount": null,
+      "gross": null
+    },
+    {
+      "description": "Naftë (Diesel)",
+      "quantity": "20.81",
+      "unit_price": "1.34",
+      "net": "27.89",
+      "vat_rate": "18",
+      "vat_amount": null,
+      "gross": null
+    }
+  ],
+  "totals_by_rate": [
+    {
+      "vat_rate": "18",
+      "net": "597.48",
+      "vat": "107.54",
+      "gross": null
+    }
+  ],
+  "total_net": "597.48",
+  "total_vat": "107.54",
+  "total_gross": "705.02",
+  "confidence": {
+    "document_kind": 1.0,
+    "supplier_name": 1.0,
+    "supplier_nui": 1.0,
+    "document_number": 1.0,
+    "date": 1.0,
+    "currency": 1.0,
+    "payment_method": 1.0,
+    "line_items": 1.0,
+    "totals_by_rate": 1.0,
+    "total_net": 1.0,
+    "total_vat": 1.0,
+    "total_gross": 1.0
+  }
+}
