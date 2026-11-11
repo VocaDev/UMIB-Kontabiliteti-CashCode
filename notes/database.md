@@ -3,6 +3,8 @@
 > **Owner:** Arianiti (#52). Started from Genti's first sketch, written together with [`architecture.md`](architecture.md). It follows version 2 of [`product-spec.md`](product-spec.md): freelance and own-business modes, roles `admin`, `accountant` and `owner`.
 >
 > **Status (6 Nov 2026):** the first four migrations are in [`../supabase/migrations/`](../supabase/migrations/). They build the tables #52 asks for: users and companies, the chart of accounts and periods, the journal with its hash chain, balances, partners, invoices, bank lines and the audit log. The tables still to build are at the end, in [Next](#next-tables-still-to-build), with Genti's sketch kept as it was.
+>
+> **Status (11 Nov 2026):** the four migrations are applied to the cloud project `kontix` (Frankfurt). The changes agreed in #73 are in [Agreed in #73: what the next migrations add](#agreed-in-73-what-the-next-migrations-add). Where they differ from the sketch at the end, #73 wins.
 
 ## How to change and test the schema
 
@@ -81,7 +83,7 @@ erDiagram
 ```
 
 - **`company_role(company_id)`** returns the user's role in a company, or null. Every policy uses it. **`is_platform_admin()`** appears only in the policies of `profiles`, `companies`, `company_members` and platform rows of `audit_log`. Both are `SECURITY DEFINER`, so they don't go through RLS again.
-- The profile is created by a trigger on `auth.users`, added with sign-up in #66: with email confirmation on, the user has no session yet when he signs up. A user edits his own name, account type, accountant view and language. He can never set `is_platform_admin`: the column isn't in his rights.
+- The profile is created by a trigger on `auth.users`. **It comes with the test sign-in (#76, built in #80), not with sign-up (#66)**, because every table checks who is signed in. With email confirmation on (later, #66), the user has no session yet when he signs up, so the trigger is the only place that can create the row. A user edits his own name, account type, accountant view and language. He can never set `is_platform_admin`: the column isn't in his rights.
 - `companies.nui` is **not unique** across the platform. If it were, whoever typed a real company's NUI first would block everyone else from adding that company. It has a normal index for search.
 - Members read their companies and see who else is a member. Only the company `admin` changes the company settings. Creating a company and adding members go through `create_company`, `invite_user` and `accept_invitation` (next issue), so there is no insert right on these tables yet.
 - The platform admin reads profiles, companies and memberships, never the books.
@@ -137,7 +139,7 @@ erDiagram
         text entry_no UK "per company, RK-2026-0182"
         date entry_date
         text description
-        text source "manual, invoice, bank, import, ai, reversal, opening"
+        text source "manual, invoice, bank, import, ai, reversal, opening, and next closing, depreciation, payroll"
         uuid source_id
         uuid reversal_of FK "reversed at most once"
         uuid document_id "foreign key with the documents table"
@@ -156,6 +158,8 @@ erDiagram
         numeric debit "18,2, or credit, never both"
         numeric credit "18,2"
         text description
+        uuid vat_code_id FK "next migration, null if no VAT"
+        text vat_role "next migration, base or tax, null if no VAT"
     }
     ACCOUNT_BALANCES {
         uuid company_id PK, FK
@@ -304,15 +308,18 @@ erDiagram
 | `invite_user(company_id, email, role)` | Stores an invitation for `owner` or `accountant` | admin |
 | `accept_invitation(token)` | Adds the membership | the invited user |
 | `post_entry(...)` | Posts one entry, see `architecture.md` section 6 | admin, accountant |
-| `post_draft(draft_id)` | Posts one approved draft and deletes it. The owner's **Po** in own-business mode | admin, accountant |
-| `approve_drafts(draft_ids)` | Bulk approval of `safe` drafts, in one transaction | admin, accountant |
+| `post_draft(draft_id)` | Posts one approved draft and **keeps it** (`status = 'posted'`, `entry_id`). The owner's **Po** in own-business mode | admin, accountant |
+| `approve_drafts(draft_ids)` | Bulk approval of `safe` drafts. Each draft posts in its own sub-transaction; the failed ones come back with their error code | admin, accountant |
+| `correct_entry(entry_id, new_lines, reason)` | "Kam gabuar": the reversal and the corrected entry in one transaction | admin, accountant |
 | `post_invoice(invoice_id)` | Builds the lines and posts the invoice | admin, accountant |
 | `reverse_entry(entry_id, date, reason)` | Posts the reversing entry | admin, accountant |
 | `reconcile_bank_line(line_id, matches)` | Matches a bank line, posts the payment if needed | admin, accountant |
 | `answer_question(question_id, answer)` | Saves the answer on the line or draft | admin, owner |
 | `period_checklist(period_id)` | The close checklist and the automatic checks | everyone in the company |
-| `seal_period(period_id, reason)` | Seals a month, stores the checkpoint hash | admin, accountant (spec section 2) |
-| `reopen_period(period_id, reason)` | Reopens the latest sealed month, tells an invited accountant | admin |
+| `seal_period(period_id, reason)` | Seals a month, stores the checkpoint hash and the month hash | admin, accountant (spec section 2) |
+| `reopen_period(period_id, reason)` | Reopens the latest sealed month. If an invited accountant sealed it and is still a member, he must approve (`period_reopen_requests`); if he has left, the admin reopens with a reason | admin |
+| `post_depreciation(period_id)`, `post_payroll(period_id)` | The month's depreciation (#81) and salaries, through `post_entry`, once per month | admin, accountant |
+| `close_year(year)` | All 12 months sealed, posts the closing entry, opens the next year with its opening balances (#82) | admin, accountant |
 | `verify_chain(company_id)` | Recomputes the hash chain, returns the first broken entry | admin, accountant, owner |
 
 ## Answers to the open points of the sketch
@@ -338,11 +345,38 @@ erDiagram
 2. `KX011` and `KX012` go into `architecture.md` section 13 (Genti).
 3. `companies.nui` is not unique across the platform; it has a search index. The demo data uses made-up NUIs.
 4. Invoices: users write only the columns they may type; `status`, `entry_id` and the totals are for the ledger functions. Tested in `rls.test.sql`.
-5. The profile trigger on `auth.users` comes with sign-up in #66.
+5. The profile trigger on `auth.users` comes with sign-up in #66. **Changed 11 Nov 2026 (#73, #77):** it comes first in #80, with the test sign-in.
+
+## Agreed in #73: what the next migrations add
+
+Arianiti's analysis of the improvement plan (#73), approved by Genti. The build order and the sizes are in #73; #80 builds steps 1 and 2 this week. Every new migration follows four rules:
+
+- Every view has `security_invoker = true`, because views skip RLS by default.
+- Every function has `search_path = ''`, with EXECUTE revoked from `public` and `anon`. The next migration also revokes it from the three trigger functions of #69.
+- Every table has `company_id`, RLS, two-column foreign keys `(x_id, company_id)`, and one pgTAP test that company A never sees company B.
+- `jobs` keeps only ids, the type, the status and an error code.
+
+| # | What | Tables and columns | Notes |
+|---|---|---|---|
+| 1 | VAT codes on journal lines (#80) | `vat_codes` (reference data like `vat_rates`: `code`, `kind` = output, input, reverse charge, import, exempt, out of scope, the rate, the ATK box, labels); `journal_lines.vat_code_id` and `vat_role` (`base` or `tax`) | Both nullable. Part of the line's hash, format `v2` (`architecture.md` section 7) |
+| 1 | No double posting (#80) | Partial unique index on `journal_entries (company_id, source, source_id)` where `source_id` is not null | A retry or a double click is rejected |
+| 1 | New sources (#80) | `closing`, `depreciation`, `payroll` in the `source` check | |
+| 2 | Companies and periods (#80) | `create_company`, `category_templates`, `categories`, `posting_accounts`; the profile trigger | |
+| 3 | Drafts and documents | `documents` (`storage_path`, `file_sha256` unique per company, `mime_type`, `size_bytes` up to 10 MB, `pages` up to 10, `kind` = invoice, receipt, z_report, bank_statement, `status`, `uploaded_by`); `entry_drafts` gets `status` (`draft`, `posted`, `rejected`) and `entry_id`; `ai_decisions` (append-only: `draft_id`, `model_version`, `fields` jsonb, `confidence`, `grp`, `reason`, `approved_by`, `approved_at`); `jobs` with ids only (`target_id`, `error_code`); `ai_usage` (company, day, count); `companies.safe_limit` | **"Never safe" is a trigger on `entry_drafts`**: `safe` becomes `decide` for the first 3 invoices of a supplier, foreign currency, reverse charge, credit notes, an earlier month, or above `safe_limit`. Storage policies use the same company check |
+| 4 | Z reports and learning per supplier | `z_reports` (company, date, register, totals by VAT rate and by cash or card, `draft_id`; unique per company, register and day); `supplier_rules` (partner, account, VAT code, `confirmed_count`, `confirmed_by`) | |
+| 5 | Invoices and VAT | Views `invoice_open_amounts` (**`amount_open` is computed, never stored**: a posted invoice is frozen), `invoice_aging`, `vat_sales_book`, `vat_purchase_book` (quarterly for companies that aren't VAT-registered); credit notes through `corrects_invoice_id`; advances; `currency` (default `EUR`), `amount_original`, `fx_rate numeric(18,6)`, `fx_date` | `post_invoice` writes VAT codes on the lines |
+| 6 | Bank statements | `bank_statements` (`opening_balance`, `closing_balance`, `file_sha256`; opening + lines = closing); `bank_lines.statement_id` and `row_no`; `line_hash` from the statement, the row number and the bank reference | Replaces the running-balance idea in section 3 |
+| 7 | Reports | Views `general_ledger`, `partner_ledger`, `ai_activity` | `post_invoice` and `reconcile_bank_line` always fill `partner_id` |
+| 8 | Periods | `vat_returns`, `period_checklist`, `seal_period`, `reopen_period`, `period_reopen_requests`; `periods.month_hash` | The VAT lock `KX013` blocks only lines with a VAT code. The signature of the month hash comes later |
+| 9 | Salaries and depreciation | `payroll_rates` (data with `valid_from`), `employees`, `payroll_runs`, `payroll_lines`; `fixed_assets` | Simple versions, tier 1 (#81). Rates and useful lives to confirm |
+| 10 | Year end | `fiscal_years`, `close_year`, an opening-balance suspense account that must be zero before the first seal | The five annual statements (#82) read the posted entries |
+| 11 | Deadlines | `deadline_rules` (what, the rule, for which VAT status, the source) | The weekend rule, to confirm |
+
+New error code: `KX013`, a line with a VAT code in a month whose VAT return is filed (`architecture.md` section 13).
 
 ## Next: tables still to build
 
-From Genti's sketch, for the next issue: `practices`, `invitations`, `categories`, `category_templates`, `posting_accounts`, `entry_drafts`, `entry_draft_lines`, `documents`, `vat_returns`, `bank_matches`, `match_suggestions`, `bank_rules`, `questions` and `jobs`. The sketch below is unchanged.
+From Genti's sketch, for the next issue (where it differs from the table above, the table above wins: drafts are kept after posting, and `jobs` has no `input` or `result` with document data): `practices`, `invitations`, `categories`, `category_templates`, `posting_accounts`, `entry_drafts`, `entry_draft_lines`, `documents`, `vat_returns`, `bank_matches`, `match_suggestions`, `bank_rules`, `questions` and `jobs`. The sketch below is unchanged.
 
 ```mermaid
 erDiagram

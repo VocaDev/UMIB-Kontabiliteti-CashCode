@@ -1,6 +1,6 @@
 # Improvement plan
 
-**Date:** 8 November 2026 · **Status:** proposal. Arianiti analyses it first (#73). Then the TeamLead updates `product-spec.md`, `architecture.md` and `database.md`, and opens the issues.
+**Date:** 8 November 2026 · **Status:** approved. Arianiti analysed it in #73 and approved it; the week 2 issues (#76 to #80) and the backlog issues (#81, #82) come from it, and `product-spec.md`, `architecture.md` and `database.md` carry it since #77 (11 Nov). Open question 1 is answered (Genti builds the AI worker), and open question 2 partly: the worker uses the Claude API on made-up documents; where real documents may be sent is still to confirm.
 
 After foundation week we compared Kontix with three things: how the big ERP and accounting systems work (SAP, Oracle NetSuite, Microsoft Dynamics 365 Business Central, Odoo, QuickBooks and Dext), what Kosovo law and ATK require, and the official security and accessibility guidance (Supabase, Next.js, OWASP, WCAG). We also walked through the prototype again, screen by screen. This file says what to add, change and remove.
 
