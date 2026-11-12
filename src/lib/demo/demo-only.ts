@@ -4,7 +4,7 @@
 // Delete this file when the screens read the database (#80).
 import { toCents } from "../money";
 import type { Seed } from "./seed";
-import type { AiAction, BankLine, InvoiceRow, JournalEntry, OwnerQuestion, Partner, Period, SentDocument } from "./types";
+import type { AiAction, BankLine, InvoiceRow, JournalEntry, OwnerQuestion, Partner, Period, SentDocument, Why } from "./types";
 
 // The company and month the own-business screens show. Dardania Logistics has an
 // unpaid supplier invoice and a bank line that isn't in the books yet.
@@ -135,6 +135,20 @@ export const QUESTIONS: QuestionRow[] = [
     },
   },
 ];
+
+/** Why the AI matched a bank line ("Pse?" on Banka). */
+export const BANK_REASONS: Record<string, Why> = {
+  "BNK-004": {
+    kind: "confidence",
+    text: { sq: "Shuma dhe numri i faturës INV-2026-003 në përshkrimin e bankës përputhen.", en: "The amount and the invoice number INV-2026-003 in the bank description match." },
+    confidence: 99,
+  },
+  "DEMO-BNK-1": {
+    kind: "rule",
+    text: { sq: "Rregulli juaj: çdo „PRONA QIRA” në bankë shkon te qiraja.", en: "Your rule: every “PRONA QIRA” in the bank goes to rent." },
+    confidence: null,
+  },
+};
 
 /** What the owner sent. A recorded one points to its invoice, one waiting for the owner to its question. */
 type DocumentRow = Pick<SentDocument, "id" | "fileName" | "sentAt" | "status"> & { invoiceId?: string; questionId?: string; partnerName?: string };

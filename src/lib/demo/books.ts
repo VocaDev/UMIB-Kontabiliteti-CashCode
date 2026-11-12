@@ -7,6 +7,7 @@ import type {
   AmountGroup,
   BalanceSheet,
   BankLine,
+  BankSummary,
   ExpenseCategory,
   Invoice,
   InvoiceRow,
@@ -18,6 +19,7 @@ import type {
   Period,
   ProfitAndLoss,
   VatDue,
+  Why,
 } from "./types";
 
 const ZERO = BigInt(0);
@@ -79,13 +81,35 @@ export function profitAndLoss(balances: AccountBalance[]): ProfitAndLoss {
 
 /** Çka kam, Çka kam borxh: the closing balances at the end of the period. */
 export function balanceSheet(balances: AccountBalance[]): BalanceSheet {
+  const equity = group(balances, "equity", (b) => -b.closing);
+  // No year has been closed into retained earnings in the demo data, so every
+  // revenue and expense up to the end of the period is this year's profit.
+  const currentProfit = -sumCents(balances.filter((b) => b.type === "revenue" || b.type === "expense").map((b) => b.closing));
   return {
     assets: group(balances, "asset", (b) => b.closing),
     liabilities: group(balances, "liability", (b) => -b.closing),
-    equity: group(balances, "equity", (b) => -b.closing),
-    // No year has been closed into retained earnings in the demo data, so every
-    // revenue and expense up to the end of the period is this year's profit.
-    currentProfit: -sumCents(balances.filter((b) => b.type === "revenue" || b.type === "expense").map((b) => b.closing)),
+    equity,
+    currentProfit,
+    netWorth: equity.total + currentProfit,
+  };
+}
+
+// The bank account of the chart (#72). TODO(#80): from the bank_accounts table and the statements.
+const BANK_ACCOUNT = "2610";
+
+/**
+ * The statement's balance (every line up to the end of the period; the demo has no opening
+ * balance) next to the books' balance. A line without a match is not in the books yet.
+ */
+export function bankSummary(balances: AccountBalance[], lines: BankLine[], reasons: Record<string, Why>, period: Period): BankSummary {
+  const upTo = lines.filter((l) => upToEndOf(l.bookingDate, period)).map((l) => ({ ...l, why: reasons[l.id] ?? null }));
+  const unmatched = upTo.filter((l) => !l.matchedEntryId);
+  return {
+    bankBalance: sumCents(upTo.map((l) => l.amount)),
+    bookBalance: balances.find((b) => b.code === BANK_ACCOUNT)?.closing ?? ZERO,
+    unexplained: sumCents(unmatched.map((l) => l.amount)),
+    matched: upTo.filter((l) => l.matchedEntryId),
+    unmatched,
   };
 }
 
