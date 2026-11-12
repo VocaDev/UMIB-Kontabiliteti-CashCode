@@ -13,9 +13,11 @@ import {
   getInvoices,
   getJournalEntries,
   getOwnerQuestions,
+  getPartnerLedger,
   getPayables,
   getProfitAndLoss,
   getReceivables,
+  getReceivablesTotals,
   getVatDue,
   type JournalEntry,
 } from "./index";
@@ -157,6 +159,16 @@ describe("invoices and open amounts", () => {
       ["Energji Kos SH.A.", cents(19440)],
     ]);
     expect(await getPayables("COMP_01", OCT)).toEqual([]);
+    expect(await getReceivablesTotals(DEMO_COMPANY_ID, OCT)).toEqual({ total: cents(271400), late: cents(94400), lateCount: 1, count: 2 });
+  });
+
+  it("puts a partner's invoices, payments and open balance on one page", async () => {
+    const transport = await getPartnerLedger(DEMO_COMPANY_ID, "PART_04", OCT);
+    expect([transport?.invoiced, transport?.paid, transport?.open]).toEqual([cents(236000), cents(236000), cents(0)]);
+    expect(transport?.payments.map((p) => p.id)).toEqual(["BNK-004"]);
+    const hotel = await getPartnerLedger(DEMO_COMPANY_ID, "DEMO-PART-4", OCT);
+    expect([hotel?.open, hotel?.invoices[0].daysOverdue]).toEqual([cents(94400), 15]);
+    expect(await getPartnerLedger(DEMO_COMPANY_ID, "PART_01", OCT)).toBeNull(); // a partner of COMP_01
   });
 });
 

@@ -9,8 +9,11 @@ import type {
   BankLine,
   ExpenseCategory,
   Invoice,
+  InvoiceRow,
   JournalEntry,
+  OpenTotals,
   Partner,
+  PartnerLedger,
   PartnerOpenAmount,
   Period,
   ProfitAndLoss,
@@ -92,7 +95,7 @@ export function balanceSheet(balances: AccountBalance[]): BalanceSheet {
  * money in pays a sales invoice, money out pays a purchase invoice.
  */
 export function withOpenAmounts(
-  invoices: Omit<Invoice, "partnerName" | "amountPaid" | "amountOpen">[],
+  invoices: InvoiceRow[],
   partners: Partner[],
   bankLines: BankLine[],
   period: Period,
@@ -105,7 +108,9 @@ export function withOpenAmounts(
         .filter((b) => b.matchedInvoiceId === invoice.id && upToEndOf(b.bookingDate, period))
         .map((b) => (invoice.kind === "sales" ? b.amount : -b.amount)),
     );
-    return { ...invoice, partnerName: partner.name, amountPaid, amountOpen: invoice.grossTotal - amountPaid };
+    const amountOpen = invoice.grossTotal - amountPaid;
+    const late = amountOpen > ZERO && invoice.dueDate ? daysBetween(invoice.dueDate, periodEnd(period)) : 0;
+    return { ...invoice, partnerName: partner.name, amountPaid, amountOpen, daysOverdue: Math.max(0, late) };
   });
 }
 
@@ -117,7 +122,7 @@ export function periodEnd(p: Period): string {
 const daysBetween = (from: string, to: string) => Math.round((Date.parse(to) - Date.parse(from)) / 86400000);
 
 /** Kush më ka borxh (sales) and Çka kam për të paguar (purchase): open invoices per partner, largest first. */
-export function openByPartner(invoices: Invoice[], kind: Invoice["kind"], asOf: string): PartnerOpenAmount[] {
+export function openByPartner(invoices: Invoice[], kind: Invoice["kind"]): PartnerOpenAmount[] {
   const byPartner = new Map<string, PartnerOpenAmount>();
   for (const invoice of invoices) {
     if (invoice.kind !== kind || invoice.amountOpen <= ZERO) continue;
@@ -132,10 +137,40 @@ export function openByPartner(invoices: Invoice[], kind: Invoice["kind"], asOf: 
     p.amountOpen += invoice.amountOpen;
     p.invoices.push(invoice);
     if (invoice.dueDate && (!p.oldestDueDate || invoice.dueDate < p.oldestDueDate)) p.oldestDueDate = invoice.dueDate;
-    p.daysOverdue = p.oldestDueDate ? Math.max(0, daysBetween(p.oldestDueDate, asOf)) : 0;
+    p.daysOverdue = Math.max(p.daysOverdue, invoice.daysOverdue);
     byPartner.set(invoice.partnerId, p);
   }
   return [...byPartner.values()].sort((a, b) => (a.amountOpen > b.amountOpen ? -1 : a.amountOpen < b.amountOpen ? 1 : 0));
+}
+
+/** The figures above the list: all that is open, and the part that is late. */
+export function openTotals(rows: PartnerOpenAmount[]): OpenTotals {
+  const late = rows.filter((r) => r.daysOverdue > 0);
+  return {
+    total: sumCents(rows.map((r) => r.amountOpen)),
+    late: sumCents(late.map((r) => r.amountOpen)),
+    lateCount: late.length,
+    count: rows.length,
+  };
+}
+
+/** One partner's invoices and the bank payments matched to them. Money in for a customer, money out for a supplier. */
+export function partnerLedger(partner: Partner, invoices: Invoice[], bankLines: BankLine[], period: Period): PartnerLedger {
+  const own = invoices.filter((i) => i.partnerId === partner.id);
+  const payments = own.flatMap((invoice) =>
+    bankLines
+      .filter((b) => b.matchedInvoiceId === invoice.id && upToEndOf(b.bookingDate, period))
+      .map((b) => ({
+        id: b.id,
+        date: b.bookingDate,
+        description: b.description,
+        amount: invoice.kind === "sales" ? b.amount : -b.amount,
+        invoiceId: invoice.id,
+      })),
+  );
+  const invoiced = sumCents(own.map((i) => i.grossTotal));
+  const paid = sumCents(payments.map((p) => p.amount));
+  return { partner, invoices: own, payments, invoiced, paid, open: invoiced - paid };
 }
 
 // The chart's VAT accounts (#72). TODO(#80): from the VAT codes on the journal lines.
