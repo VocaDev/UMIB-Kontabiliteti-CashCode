@@ -13,6 +13,7 @@ import {
   getExpensesByCategory,
   getInvoices,
   getJournalEntries,
+  getMonthClose,
   getOwnerQuestions,
   getPartnerLedger,
   getPayables,
@@ -213,6 +214,24 @@ describe("the owner's summary", () => {
     expect(bank.unmatched.map((l) => l.id)).toEqual(["BNK-005"]); // the 100,00 withdrawal the AI asks about
     const first = await getBankSummary("COMP_01", OCT);
     expect(first.bankBalance).toBe(first.bookBalance); // everything matched
+  });
+
+  it("lists what is left before closing the month, and stops the VAT steps on a missing NUI", async () => {
+    const close = await getMonthClose(DEMO_COMPANY_ID, OCT);
+    expect(close.checklist.map((i) => [i.key, i.done, i.problems])).toEqual([
+      ["documents", false, 3], // one being read, two waiting for the owner
+      ["questions", false, 3],
+      ["bank", false, 1], // the 100,00 withdrawal
+      ["vat", false, 1], // October's VAT is not filed
+    ]);
+    expect(close.checks.map((i) => [i.key, i.done, i.checked])).toEqual([
+      ["duplicates", true, 6],
+      ["vatRates", true, 6],
+      ["nui", false, 0],
+    ]);
+    expect(close.left).toBe(5);
+    expect(close.vat?.step).toBe(1);
+    expect(close.vat?.blockedBy).toEqual(["Vlera Trading"]); // its 944,00 invoice carries VAT
   });
 
   it("takes the amounts of the AI's questions and actions from the bank and the books", async () => {

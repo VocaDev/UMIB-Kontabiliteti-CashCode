@@ -136,6 +136,11 @@ export const QUESTIONS: QuestionRow[] = [
   },
 ];
 
+// Both seed companies book VAT, so both are VAT-registered. October's VAT is not filed yet.
+// TODO(#80): companies.vat_registered and the filed VAT returns.
+export const VAT_REGISTERED = new Set(["COMP_01", "COMP_02"]);
+export const VAT_FILED = new Set<string>();
+
 /** Why the AI matched a bank line ("Pse?" on Banka). */
 export const BANK_REASONS: Record<string, Why> = {
   "BNK-004": {

@@ -110,6 +110,18 @@ export type Why = { kind: "rule" | "history" | "confidence"; text: Text; confide
 /** A question in "Kërkon vëmendjen tuaj". The text has an {amount} placeholder. */
 export type OwnerQuestion = { id: string; text: Text; note: Text; amount: bigint; why: Why };
 
+/**
+ * Muaji: one item of the close checklist or of the automatic checks. problems counts what is
+ * wrong, checked how many invoices a check looked at, names who is missing something.
+ */
+export type CloseKey = "documents" | "questions" | "bank" | "vat" | "duplicates" | "vatRates" | "nui";
+export type CloseItem = { key: CloseKey; done: boolean; problems: number; checked: number; names: string[]; href: string | null };
+
+/** The four VAT steps (spec section 3). They stop at step 1 while a partner on a VAT invoice has no NUI. */
+export type VatSteps = { due: VatDue; step: 1 | 2 | 3 | 4; blockedBy: string[] };
+
+export type MonthClose = { checklist: CloseItem[]; checks: CloseItem[]; left: number; vat: VatSteps | null };
+
 /** A photo or file the owner sent, and what the AI read from it. */
 export type DocumentStatus = "reading" | "waiting" | "recorded";
 export type SentDocument = {

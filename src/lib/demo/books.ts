@@ -232,6 +232,20 @@ export function expensesByCategory(expenses: AmountGroup): ExpenseCategory[] {
   });
 }
 
+// The VAT rates in percent (notes/database.md, vat_rates). TODO(#80): read from the vat_rates table.
+const VAT_RATES = [18, 8, 0];
+
+/** An invoice's VAT is one of the rates applied to its net, rounded to the cent. */
+export function hasValidVatRate(invoice: InvoiceRow): boolean {
+  return VAT_RATES.some((rate) => (invoice.netTotal * BigInt(rate) + BigInt(50)) / BigInt(100) === invoice.vatTotal);
+}
+
+/** Invoices that look like a second copy: the same partner, number and total (plan 1.3). */
+export function duplicateInvoices(invoices: InvoiceRow[]): InvoiceRow[] {
+  const key = (i: InvoiceRow) => `${i.kind}|${i.partnerId}|${i.number.trim().toUpperCase()}|${i.grossTotal}`;
+  return invoices.filter((i, n) => invoices.findIndex((other) => key(other) === key(i)) !== n);
+}
+
 // The bank and cash accounts of the chart (#72). TODO(#80): from the bank_accounts table.
 const CASH_ACCOUNTS = ["2610", "2620", "2650"];
 
