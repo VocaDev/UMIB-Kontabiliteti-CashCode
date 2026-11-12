@@ -7,6 +7,7 @@ import type {
   AmountGroup,
   BalanceSheet,
   BankLine,
+  ExpenseCategory,
   Invoice,
   JournalEntry,
   Partner,
@@ -148,6 +149,28 @@ export function vatDue(balances: AccountBalance[], period: Period): VatDue {
   const input = (movement(VAT_DEDUCTIBLE)?.debit ?? ZERO) - (movement(VAT_DEDUCTIBLE)?.credit ?? ZERO);
   const next = period.month === 12 ? { year: period.year + 1, month: 1 } : { year: period.year, month: period.month + 1 };
   return { period, amount: output - input, dueDate: `${periodKey(next)}-20` };
+}
+
+// The owner's categories (spec section 5, Shpenzimet) by expense account of the chart (#72).
+// TODO(#80): from the company's categories table. Every other expense account is "other".
+const CATEGORY_ACCOUNTS: [Exclude<ExpenseCategory["key"], "other">, string[]][] = [
+  ["rent", ["6020"]],
+  ["electricity", ["6200", "6510"]],
+  ["suppliers", ["6010", "6030"]],
+  ["salaries", ["6100", "6110"]],
+];
+
+/** Shpenzimet sipas kategorive, from the expense lines of the profit and loss. */
+export function expensesByCategory(expenses: AmountGroup): ExpenseCategory[] {
+  const taken = new Set(CATEGORY_ACCOUNTS.flatMap(([, codes]) => codes));
+  const groups: [ExpenseCategory["key"], (code: string) => boolean][] = [
+    ...CATEGORY_ACCOUNTS.map(([key, codes]): [ExpenseCategory["key"], (code: string) => boolean] => [key, (code) => codes.includes(code)]),
+    ["other", (code) => !taken.has(code)],
+  ];
+  return groups.map(([key, has]) => {
+    const lines = expenses.lines.filter((line) => has(line.accountCode));
+    return { key, total: sumCents(lines.map((line) => line.amount)), lines };
+  });
 }
 
 // The bank and cash accounts of the chart (#72). TODO(#80): from the bank_accounts table.
