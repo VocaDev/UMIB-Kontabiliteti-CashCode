@@ -16,7 +16,7 @@ import {
 } from "@/lib/demo";
 import { formatMoney } from "@/lib/money";
 import { formatDate, monthName, pick, serverT } from "./i18n";
-import { OpenAmounts } from "./open-amounts";
+import { OpenAmounts, ToPay } from "./open-amounts";
 import { DisabledActions, Eur, List, Note, PageHeader, Row, Section, Tile, Tiles, Why } from "./parts";
 
 export async function SummaryScreen() {
@@ -112,19 +112,7 @@ export async function SummaryScreen() {
           <OpenAmounts rows={owed} empty={t("business.owed.none")} t={t} />
         </Section>
         <Section title={t("business.owe.title")}>
-          <OpenAmounts
-            rows={owe}
-            empty={t("business.owe.none")}
-            t={t}
-            extra={
-              vat.amount > BigInt(0) && (
-                <Row aside={<Eur value={vat.amount} />}>
-                  <span className="block font-medium">{t("business.owe.vat", { month })}</span>
-                  <span className="text-sm text-ink-2">{t("business.dueOn", { date: formatDate(vat.dueDate) })}</span>
-                </Row>
-              )
-            }
-          />
+          <ToPay owe={owe} vat={vat} period={PERIOD} t={t} />
         </Section>
       </div>
     </>

@@ -1,8 +1,10 @@
 // Small building blocks shared by the own-business screens: cards and short lists,
 // phone first (notes/product-spec.md, section 9). No text is written here; it comes in as props.
+import Link from "next/link";
 import { useId, type ReactNode } from "react";
+import type { Lang } from "@/components/shell/messages";
 import { Button, Money } from "@/components/ui";
-import type { Why as WhyData } from "@/lib/demo";
+import type { AmountLine, Why as WhyData } from "@/lib/demo";
 import type { T } from "./i18n";
 
 // The currency symbol is the same in both languages, like the minus sign in MONEY_FORMAT.
@@ -88,7 +90,32 @@ export function Disclosure({ label, children }: { label: string; children: React
   );
 }
 
-const WHY_KIND = { rule: "business.why.rule", history: "business.why.history", confidence: "business.why.confidence" } as const;
+/** A link that looks like a soft button, for moving to another page. */
+export function LinkButton({ href, children }: { href: string; children: ReactNode }) {
+  return (
+    <Link href={href} className="inline-flex h-9 items-center rounded-(--r) bg-soft px-3.5 text-sm font-medium text-ink hover:bg-soft-2">
+      {children}
+    </Link>
+  );
+}
+
+/** The accounts behind a number, for "Shpjego": code, name in the user's language, amount. */
+export function AccountLines({ lines, lang }: { lines: AmountLine[]; lang: Lang }) {
+  return (
+    <ul className="flex flex-col gap-1">
+      {lines.map((line) => (
+        <li key={line.accountCode} className="flex flex-wrap justify-between gap-x-3">
+          <span className="min-w-0">
+            {line.accountCode} {lang === "sq" ? line.nameSq : line.nameEn}
+          </span>
+          <Eur value={line.amount} />
+        </li>
+      ))}
+    </ul>
+  );
+}
+
+const WHY_KIND ={ rule: "business.why.rule", history: "business.why.history", confidence: "business.why.confidence" } as const;
 
 export function Why({ why, text, t }: { why: WhyData; text: string; t: T }) {
   return (
