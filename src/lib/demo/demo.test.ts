@@ -5,10 +5,16 @@ import {
   DEMO_COMPANY_ID,
   getAccountBalances,
   getAccounts,
+  getAiActions,
   getBalanceSheet,
+  getCashBalance,
   getInvoices,
   getJournalEntries,
+  getOwnerQuestions,
+  getPayables,
   getProfitAndLoss,
+  getReceivables,
+  getVatDue,
   type JournalEntry,
 } from "./index";
 import { parseCsv, seed } from "./seed";
@@ -88,9 +94,9 @@ describe("balances and reports", () => {
   it("works out the profit and loss in cents, and the lines add up to the totals", async () => {
     const pl = await getProfitAndLoss(DEMO_COMPANY_ID, OCT);
     expect(typeof pl.profit).toBe("bigint");
-    expect(pl.revenue.total).toBe(cents(200000)); // 2 000,00 €
-    expect(pl.expenses.total).toBe(cents(80000)); // 800,00 €
-    expect(pl.profit).toBe(cents(120000));
+    expect(pl.revenue.total).toBe(cents(430000)); // 2 000,00 seed + 2 300,00 demo-only
+    expect(pl.expenses.total).toBe(cents(138000)); // 800,00 seed + 580,00 demo-only
+    expect(pl.profit).toBe(cents(292000));
     expect(sumCents(pl.revenue.lines.map((l) => l.amount))).toBe(pl.revenue.total);
     expect(sumCents(pl.expenses.lines.map((l) => l.amount))).toBe(pl.expenses.total);
 
@@ -105,8 +111,8 @@ describe("balances and reports", () => {
       expect(b.currentProfit).toBe((await getProfitAndLoss(id, OCT)).profit);
     }
     const b = await getBalanceSheet(DEMO_COMPANY_ID, OCT);
-    expect(b.assets.total).toBe(cents(250400)); // bank 2 360,00 + deductible VAT 144,00
-    expect(b.liabilities.total).toBe(cents(130400)); // supplier 944,00 + VAT payable 360,00
+    expect(b.assets.total).toBe(cents(483240)); // bank 1 888,00 + customers 2 714,00 + deductible VAT 230,40
+    expect(b.liabilities.total).toBe(cents(191240)); // suppliers 1 138,40 + VAT payable 774,00
   });
 
   it("starts November with October's closing balances", async () => {
@@ -128,8 +134,46 @@ describe("invoices and open amounts", () => {
     expect(open).toEqual({
       "INV-2026-003": [cents(236000), cents(0)], // paid in full by BNK-004
       "INV-2026-004": [cents(0), cents(94400)], // no bank line yet
+      "DEMO-INV-1": [cents(47200), cents(0)], // paid by DEMO-BNK-1
+      "DEMO-INV-2": [cents(0), cents(94400)],
+      "DEMO-INV-3": [cents(0), cents(177000)],
+      "DEMO-INV-4": [cents(0), cents(19440)],
     });
-    expect(await getInvoices(DEMO_COMPANY_ID, OCT, "purchase")).toHaveLength(1);
+    expect(await getInvoices(DEMO_COMPANY_ID, OCT, "purchase")).toHaveLength(3);
     for (const i of await getInvoices("COMP_01", OCT)) expect(i.amountOpen).toBe(cents(0)); // both paid
+  });
+
+  it("lists who owes the company and whom it owes, with days overdue at the end of the month", async () => {
+    const owed = await getReceivables(DEMO_COMPANY_ID, OCT);
+    expect(owed.map((p) => [p.partnerName, p.amountOpen, p.daysOverdue])).toEqual([
+      ["Market Fusha SH.P.K.", cents(177000), 0], // due 19.11
+      ["Hotel Bjeshka SH.P.K.", cents(94400), 15], // due 16.10
+    ]);
+    const owe = await getPayables(DEMO_COMPANY_ID, OCT);
+    expect(owe.map((p) => [p.partnerName, p.amountOpen])).toEqual([
+      ["Vlera Trading", cents(94400)],
+      ["Energji Kos SH.A.", cents(19440)],
+    ]);
+    expect(await getPayables("COMP_01", OCT)).toEqual([]);
+  });
+});
+
+describe("the owner's summary", () => {
+  it("works out the month's VAT and the money in the bank", async () => {
+    // Output VAT 774,00 minus deductible VAT 230,40, due by the 20th of November.
+    expect(await getVatDue(DEMO_COMPANY_ID, OCT)).toEqual({ period: OCT, amount: cents(54360), dueDate: "2026-11-20" });
+    expect(await getCashBalance(DEMO_COMPANY_ID, OCT)).toBe(cents(188800)); // 2 360,00 in, 472,00 rent out
+  });
+
+  it("takes the amounts of the AI's questions and actions from the bank and the books", async () => {
+    const questions = await getOwnerQuestions(DEMO_COMPANY_ID);
+    expect(questions.map((q) => q.amount)).toEqual([cents(10000), cents(23600), cents(47200)]); // Q1 is BNK-005
+    const actions = await getAiActions(DEMO_COMPANY_ID, OCT);
+    expect(actions.map((a) => [a.entryNo, a.amount])).toEqual([
+      ["DEMO-JRN-5", cents(19440)],
+      ["JRN-008", cents(236000)],
+      ["DEMO-JRN-3", cents(47200)],
+    ]);
+    expect(await getOwnerQuestions("COMP_01")).toEqual([]);
   });
 });

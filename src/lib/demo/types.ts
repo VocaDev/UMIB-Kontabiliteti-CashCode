@@ -20,7 +20,7 @@ export type JournalEntry = {
 };
 
 export type PartnerKind = "customer" | "supplier";
-export type Partner = { id: string; companyId: string; name: string; kind: PartnerKind };
+export type Partner = { id: string; companyId: string; name: string; kind: PartnerKind; nui: string | null };
 
 export type InvoiceKind = "sales" | "purchase";
 export type Invoice = {
@@ -31,6 +31,7 @@ export type Invoice = {
   partnerId: string;
   partnerName: string;
   issueDate: string;
+  dueDate: string | null;
   accountCode: string;
   netTotal: bigint;
   vatTotal: bigint;
@@ -59,3 +60,37 @@ export type ProfitAndLoss = { revenue: AmountGroup; expenses: AmountGroup; profi
 
 // Assets = liabilities + equity + profit not yet closed into equity.
 export type BalanceSheet = { assets: AmountGroup; liabilities: AmountGroup; equity: AmountGroup; currentProfit: bigint };
+
+/** Open invoices of one partner. daysOverdue counts from the oldest due date to the end of the period. */
+export type PartnerOpenAmount = {
+  partnerId: string;
+  partnerName: string;
+  amountOpen: bigint;
+  oldestDueDate: string | null;
+  daysOverdue: number;
+  invoices: Invoice[];
+};
+
+/** The month's VAT: output VAT minus deductible VAT, due by the 20th of the next month (notes/kosovo-rules.md). */
+export type VatDue = { period: Period; amount: bigint; dueDate: string };
+
+// What the AI writes for the owner (questions, reasons) is content, in both languages.
+export type Text = { sq: string; en: string };
+
+/** "Pse?": the reason behind an AI decision (plan 1.1, job 8). */
+export type Why = { kind: "rule" | "history" | "confidence"; text: Text; confidence: number | null };
+
+/** A question in "Kërkon vëmendjen tuaj". The text has an {amount} placeholder. */
+export type OwnerQuestion = { id: string; text: Text; note: Text; amount: bigint; why: Why };
+
+/** A line of "Çka bëri AI-ja": an entry the AI prepared and the owner approved. */
+export type AiAction = {
+  entryId: string;
+  entryNo: string;
+  text: Text;
+  category: Text;
+  amount: bigint;
+  approvedOn: string;
+  approvedWith: "yes" | "safeGroup";
+  why: Why;
+};

@@ -3,6 +3,7 @@
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { toCents } from "../money";
+import { addDemoOnly } from "./demo-only";
 import type { Account, AccountType, BankLine, Company, Invoice, InvoiceKind, JournalEntry, Partner, PartnerKind } from "./types";
 
 type Row = Record<string, string>;
@@ -112,6 +113,7 @@ function loadSeed(): Seed {
       companyId: r.company_id,
       name: r.name,
       kind: oneOf(r.type, PARTNER_KINDS),
+      nui: null, // not in the seed; demo-only.ts adds them
     })),
     invoices: read("invoices.csv").map((r) => ({
       id: r.invoice_id,
@@ -120,6 +122,7 @@ function loadSeed(): Seed {
       number: r.invoice_id,
       partnerId: r.partner_id,
       issueDate: isoDate(r.date),
+      dueDate: null, // not in the seed; demo-only.ts adds them
       accountCode: r.account_code,
       netTotal: toCents(r.subtotal),
       vatTotal: toCents(r.vat_amount),
@@ -139,7 +142,7 @@ function loadSeed(): Seed {
 
 let cache: Seed | null = null;
 
-/** The seed, read once per server process. */
+/** The seed plus the demo-only rows, read once per server process. */
 export function seed(): Seed {
-  return (cache ??= loadSeed());
+  return (cache ??= addDemoOnly(loadSeed()));
 }

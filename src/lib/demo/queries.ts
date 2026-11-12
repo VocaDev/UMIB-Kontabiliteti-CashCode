@@ -1,9 +1,37 @@
 // The reads the screens call, shaped like the queries.ts functions of the real modules:
 // a company, a period, and a promise. When the ledger functions (#80) are ready, only
 // this folder changes. An unknown company gets nothing back, as Row Level Security would.
-import { accountBalances, balanceSheet, inPeriod, isValidEntry, profitAndLoss, withOpenAmounts } from "./books";
+import { sumCents, toCents } from "../money";
+import {
+  accountBalances,
+  balanceSheet,
+  cashBalance,
+  inPeriod,
+  isValidEntry,
+  openByPartner,
+  periodEnd,
+  profitAndLoss,
+  upToEndOf,
+  vatDue,
+  withOpenAmounts,
+} from "./books";
+import { AI_ACTIONS, DEMO_COMPANY_ID, QUESTIONS } from "./demo-only";
 import { seed } from "./seed";
-import type { Account, AccountBalance, BalanceSheet, Company, Invoice, InvoiceKind, JournalEntry, Period, ProfitAndLoss } from "./types";
+import type {
+  Account,
+  AccountBalance,
+  AiAction,
+  BalanceSheet,
+  Company,
+  Invoice,
+  InvoiceKind,
+  JournalEntry,
+  OwnerQuestion,
+  PartnerOpenAmount,
+  Period,
+  ProfitAndLoss,
+  VatDue,
+} from "./types";
 
 const hasCompany = (companyId: string) => seed().companies.some((c) => c.id === companyId);
 
@@ -46,4 +74,52 @@ export async function getInvoices(companyId: string, period: Period, kind?: Invo
   const { invoices, partners, bankLines } = seed();
   const issued = invoices.filter((i) => i.companyId === companyId && inPeriod(i.issueDate, period) && (!kind || i.kind === kind));
   return withOpenAmounts(issued, partners, bankLines, period);
+}
+
+function invoicesUpTo(companyId: string, period: Period): Invoice[] {
+  const { invoices, partners, bankLines } = seed();
+  const issued = invoices.filter((i) => i.companyId === companyId && upToEndOf(i.issueDate, period));
+  return withOpenAmounts(issued, partners, bankLines, period);
+}
+
+/** Kush më ka borxh: customers with open sales invoices at the end of the period. */
+export async function getReceivables(companyId: string, period: Period): Promise<PartnerOpenAmount[]> {
+  return openByPartner(invoicesUpTo(companyId, period), "sales", periodEnd(period));
+}
+
+/** Çka kam për të paguar: suppliers with open purchase invoices at the end of the period. */
+export async function getPayables(companyId: string, period: Period): Promise<PartnerOpenAmount[]> {
+  return openByPartner(invoicesUpTo(companyId, period), "purchase", periodEnd(period));
+}
+
+export async function getVatDue(companyId: string, period: Period): Promise<VatDue> {
+  return vatDue(await getAccountBalances(companyId, period), period);
+}
+
+export async function getCashBalance(companyId: string, period: Period): Promise<bigint> {
+  return cashBalance(await getAccountBalances(companyId, period));
+}
+
+// DEMO ONLY until the AI's drafts and questions are in the database (#80).
+const isDemoCompany = (companyId: string) => companyId === DEMO_COMPANY_ID;
+
+export async function getOwnerQuestions(companyId: string): Promise<OwnerQuestion[]> {
+  if (!isDemoCompany(companyId)) return [];
+  const { bankLines } = seed();
+  return QUESTIONS.map(({ id, text, note, why, ...source }) => {
+    const line = "bankLineId" in source ? bankLines.find((b) => b.id === source.bankLineId) : undefined;
+    const amount = "amount" in source ? toCents(source.amount) : -(line?.amount ?? BigInt(0));
+    return { id, text, note, why, amount };
+  });
+}
+
+/** Çka bëri AI-ja: the entries the AI prepared and the owner approved in the period. */
+export async function getAiActions(companyId: string, period: Period): Promise<AiAction[]> {
+  if (!isDemoCompany(companyId)) return [];
+  const entries = validEntries(companyId);
+  return AI_ACTIONS.flatMap((action) => {
+    const entry = entries.find((e) => e.id === action.entryId);
+    if (!entry || !inPeriod(action.approvedOn, period)) return [];
+    return [{ ...action, entryNo: entry.entryNo, amount: sumCents(entry.lines.map((l) => l.debit)) }];
+  });
 }
