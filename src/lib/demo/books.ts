@@ -1,5 +1,5 @@
 // Every total the screens show is worked out here, in integer cents, never in a component.
-import { sumCents } from "../money";
+import { fromCents, sumCents } from "../money";
 import type {
   Account,
   AccountBalance,
@@ -8,6 +8,7 @@ import type {
   BalanceSheet,
   BankLine,
   BankSummary,
+  ChainLink,
   ExpenseCategory,
   Invoice,
   InvoiceRow,
@@ -229,6 +230,27 @@ export function expensesByCategory(expenses: AmountGroup): ExpenseCategory[] {
   return groups.map(([key, has]) => {
     const lines = expenses.lines.filter((line) => has(line.accountCode));
     return { key, total: sumCents(lines.map((line) => line.amount)), lines };
+  });
+}
+
+const GENESIS = "0".repeat(64);
+const escapeText = (text: string) => text.replace(/\\/g, "\\\\").replace(/\|/g, "\\|").replace(/\n/g, "\\n");
+
+/**
+ * The hash chain in format v2 (notes/architecture.md, section 7): each entry's canonical text
+ * ends with the previous hash, so changing one cent changes that hash and every one after it.
+ * The demo entries have no partner, VAT code or reversal on their lines, so those are "-".
+ * TODO(#80): verify_chain compares with the hashes stored at posting.
+ */
+export function hashChain(companyId: string, entries: JournalEntry[], sha256: (text: string) => string): ChainLink[] {
+  let prevHash = GENESIS;
+  return entries.map((entry, i) => {
+    const head = ["v2", companyId, i + 1, entry.entryNo, entry.entryDate, escapeText(entry.description), "-", prevHash].join("|");
+    const lines = entry.lines.map((l) => ["L", l.lineNo, l.accountCode, fromCents(l.debit), fromCents(l.credit), "-", "-", "-"].join("|"));
+    const text = [head, ...lines].join("\n");
+    const link = { seq: i + 1, entryNo: entry.entryNo, entryDate: entry.entryDate, text, prevHash, hash: sha256(text) };
+    prevHash = link.hash;
+    return link;
   });
 }
 

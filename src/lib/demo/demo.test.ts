@@ -1,6 +1,7 @@
+import { createHash } from "node:crypto";
 import { describe, expect, it } from "vitest";
 import { sumCents, toCents } from "../money";
-import { isValidEntry } from "./books";
+import { hashChain, isValidEntry } from "./books";
 import {
   DEMO_COMPANY_ID,
   getAccountBalances,
@@ -11,6 +12,7 @@ import {
   getCashBalance,
   getDocuments,
   getExpensesByCategory,
+  getHashChain,
   getInvoices,
   getJournalEntries,
   getMonthClose,
@@ -197,6 +199,27 @@ describe("expenses and documents", () => {
       ["recorded", cents(19440)],
       ["recorded", cents(94400)],
     ]);
+  });
+});
+
+describe("the hash chain", () => {
+  const sha256 = (text: string) => createHash("sha256").update(text, "utf8").digest("hex");
+
+  it("links every entry to the one before, starting from 64 zeros", async () => {
+    const chain = await getHashChain(DEMO_COMPANY_ID);
+    expect(chain).toHaveLength(8); // 3 seed entries + 5 demo-only
+    expect(chain[0].prevHash).toBe("0".repeat(64));
+    chain.slice(1).forEach((link, i) => expect(link.prevHash).toBe(chain[i].hash));
+    expect(chain[0].text.split("\n")[0]).toMatch(/^v2\|COMP_02\|1\|DEMO-JRN-1\|2026-10-01\|/);
+    expect(chain[0].hash).toBe(sha256(chain[0].text));
+  });
+
+  it("breaks the changed entry and every one after it when one cent changes", async () => {
+    const chain = await getHashChain(DEMO_COMPANY_ID);
+    const entries = await getJournalEntries(DEMO_COMPANY_ID, OCT);
+    const changed = entries.map((e, i) => (i === 2 ? { ...e, lines: e.lines.map((l, j) => (j === 0 ? { ...l, debit: l.debit + cents(1) } : l)) } : e));
+    const after = hashChain(DEMO_COMPANY_ID, changed, sha256);
+    expect(after.map((link, i) => link.hash === chain[i].hash)).toEqual([true, true, false, false, false, false, false, false]);
   });
 });
 
