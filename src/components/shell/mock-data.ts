@@ -18,8 +18,11 @@ export const CLIENTS: Client[] = [
   { id: "sk", name: "Studio Arkitektonike Kodra", short: "Studio Arkitektonike Kodra", nui: "810412776", color: "#B0355F" },
 ];
 
-// The one company of a business owner or a client's CEO.
+// The one company of a client's CEO.
 export const COMPANY = CLIENTS[0];
+
+// The company of the own-business screens: the same one as DEMO_COMPANY_ID in src/lib/demo (#79).
+export const OWN_BUSINESS: Client = { id: "COMP_02", name: "Dardania Logistics Sh.p.k.", short: "Dardania Logistics", nui: "300654321", color: "#2B5FA8" };
 
 // What the platform admin sees in the top bar.
 export const PLATFORM = { userCount: 38, companyCount: 64 };
