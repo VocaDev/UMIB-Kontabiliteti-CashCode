@@ -1,5 +1,5 @@
 // Every total the screens show is worked out here, in integer cents, never in a component.
-import { fromCents, sumCents } from "../money";
+import { fromCents, sumCents, toCents } from "../money";
 import type {
   Account,
   AccountBalance,
@@ -20,6 +20,7 @@ import type {
   Period,
   ProfitAndLoss,
   VatDue,
+  VatRate,
   Why,
 } from "./types";
 
@@ -168,13 +169,16 @@ export function openByPartner(invoices: Invoice[], kind: Invoice["kind"]): Partn
   return [...byPartner.values()].sort((a, b) => (a.amountOpen > b.amountOpen ? -1 : a.amountOpen < b.amountOpen ? 1 : 0));
 }
 
-/** The figures above the list: all that is open, and the part that is late. */
+/**
+ * The figures above the list: all that is open, and the part that is late. Only the invoices
+ * past their due date count as late: a late partner's invoices that aren't due yet do not.
+ */
 export function openTotals(rows: PartnerOpenAmount[]): OpenTotals {
-  const late = rows.filter((r) => r.daysOverdue > 0);
+  const lateInvoices = rows.flatMap((r) => r.invoices).filter((i) => i.daysOverdue > 0);
   return {
     total: sumCents(rows.map((r) => r.amountOpen)),
-    late: sumCents(late.map((r) => r.amountOpen)),
-    lateCount: late.length,
+    late: sumCents(lateInvoices.map((i) => i.amountOpen)),
+    lateCount: rows.filter((r) => r.daysOverdue > 0).length,
     count: rows.length,
   };
 }
@@ -198,17 +202,17 @@ export function partnerLedger(partner: Partner, invoices: Invoice[], bankLines: 
   return { partner, invoices: own, payments, invoiced, paid, open: invoiced - paid };
 }
 
-// The chart's VAT accounts (#72). TODO(#80): from the VAT codes on the journal lines.
-const VAT_PAYABLE = "4720";
-const VAT_DEDUCTIBLE = "4710";
-
-/** The month's VAT to pay: output VAT minus deductible VAT, due by the 20th of the next month (notes/kosovo-rules.md). */
-export function vatDue(balances: AccountBalance[], period: Period): VatDue {
-  const movement = (code: string) => balances.find((b) => b.code === code);
-  const output = (movement(VAT_PAYABLE)?.credit ?? ZERO) - (movement(VAT_PAYABLE)?.debit ?? ZERO);
-  const input = (movement(VAT_DEDUCTIBLE)?.debit ?? ZERO) - (movement(VAT_DEDUCTIBLE)?.credit ?? ZERO);
+/**
+ * The month's VAT to pay: the VAT on the month's sales invoices (output) minus the VAT on its
+ * purchase invoices (input), due by the 20th of the next month (notes/kosovo-rules.md).
+ * It reads the invoices, not the VAT accounts: paying last month's VAT is a debit on the
+ * VAT payable account in this month, and it must not lower this month's VAT.
+ * TODO(#80): from the VAT codes on the journal lines.
+ */
+export function vatDue(invoicesOfPeriod: Pick<Invoice, "kind" | "vatTotal">[], period: Period): VatDue {
+  const vatOf = (kind: Invoice["kind"]) => sumCents(invoicesOfPeriod.filter((i) => i.kind === kind).map((i) => i.vatTotal));
   const next = period.month === 12 ? { year: period.year + 1, month: 1 } : { year: period.year, month: period.month + 1 };
-  return { period, amount: output - input, dueDate: `${periodKey(next)}-20` };
+  return { period, amount: vatOf("sales") - vatOf("purchase"), dueDate: `${periodKey(next)}-20` };
 }
 
 // The owner's categories (spec section 5, Shpenzimet) by expense account of the chart (#72).
@@ -254,12 +258,47 @@ export function hashChain(companyId: string, entries: JournalEntry[], sha256: (t
   });
 }
 
-// The VAT rates in percent (notes/database.md, vat_rates). TODO(#80): read from the vat_rates table.
-const VAT_RATES = [18, 8, 0];
+/** The rates in force on a date, as in the vat_rates table: a row applies from valid_from to valid_to. */
+export function ratesValidOn(rates: VatRate[], isoDate: string): VatRate[] {
+  return rates.filter((r) => r.validFrom <= isoDate && (r.validTo === null || isoDate <= r.validTo));
+}
 
-/** An invoice's VAT is one of the rates applied to its net, rounded to the cent. */
-export function hasValidVatRate(invoice: InvoiceRow): boolean {
-  return VAT_RATES.some((rate) => (invoice.netTotal * BigInt(rate) + BigInt(50)) / BigInt(100) === invoice.vatTotal);
+/**
+ * A percentage of an amount in cents, rounded half away from zero, so a negative amount
+ * (a credit note) rounds as the mirror image of the positive one. The rate is text, "18.00".
+ */
+export function percentOf(amount: bigint, rate: string): bigint {
+  const negative = amount < ZERO;
+  const hundredthsOfPercent = toCents(rate); // "18.00" is 1800
+  const rounded = ((negative ? -amount : amount) * hundredthsOfPercent + BigInt(5000)) / BigInt(10000);
+  return negative ? -rounded : rounded;
+}
+
+// Each invoice line's VAT is rounded to the cent, so an invoice's VAT can be off by half a cent
+// per line. The demo invoices have no lines, so the check allows 5 cents: up to ten lines.
+// TODO(#80): check each invoice line against its own rate, with no tolerance.
+const VAT_ROUNDING_TOLERANCE = BigInt(5);
+
+/**
+ * Whether some mix of the rates valid on the invoice's date explains its VAT. An invoice can
+ * have lines at different rates (8% and 18%), so any VAT between the lowest and the highest
+ * rate applied to the net is possible. Only VAT outside that range is wrong for certain.
+ */
+export function hasValidVatRate(invoice: Pick<InvoiceRow, "netTotal" | "vatTotal" | "issueDate">, rates: VatRate[]): boolean {
+  const bounds = ratesValidOn(rates, invoice.issueDate).map((r) => percentOf(invoice.netTotal, r.rate));
+  if (!bounds.length) return false;
+  const lowest = bounds.reduce((a, b) => (b < a ? b : a));
+  const highest = bounds.reduce((a, b) => (b > a ? b : a));
+  return invoice.vatTotal >= lowest - VAT_ROUNDING_TOLERANCE && invoice.vatTotal <= highest + VAT_ROUNDING_TOLERANCE;
+}
+
+/**
+ * The suppliers without a NUI on the purchase invoices that carry VAT: such an invoice can't go
+ * into the purchase book. Customers aren't checked, because a private person has no NUI.
+ */
+export function suppliersWithoutNui(invoices: InvoiceRow[], partners: Partner[]): string[] {
+  const purchasesWithVat = invoices.filter((i) => i.kind === "purchase" && i.vatTotal !== ZERO);
+  return partners.filter((p) => !p.nui && purchasesWithVat.some((i) => i.partnerId === p.id)).map((p) => p.name);
 }
 
 /** Invoices that look like a second copy: the same partner, number and total (plan 1.3). */

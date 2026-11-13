@@ -26,7 +26,7 @@ const STEPS: [MessageKey, MessageKey][] = [
 
 function Items({ items, t }: { items: CloseItem[]; t: T }) {
   return (
-    <ul className="divide-y divide-rule rounded-r-lg border border-rule">
+    <ul className="divide-y divide-rule rounded-(--r-lg) border border-rule">
       {items.map((item) => (
         <li key={item.key} className="flex flex-wrap items-start gap-3 p-4">
           <span
@@ -59,7 +59,7 @@ function VatStepList({ vat, t, month }: { vat: VatSteps; t: T; month: string }) 
         {t("business.vat.title", { month })}
       </h2>
       <p className="mb-3 text-sm text-ink-2">{t("business.vat.due", { amount: formatMoney(vat.due.amount), date: formatDate(vat.due.dueDate) })}</p>
-      <ol className="divide-y divide-rule rounded-r-lg border border-rule">
+      <ol className="divide-y divide-rule rounded-(--r-lg) border border-rule">
         {STEPS.map(([title, help], i) => (
           <li key={title} className="p-4" aria-current={i + 1 === vat.step ? "step" : undefined}>
             <span className="block font-medium">
