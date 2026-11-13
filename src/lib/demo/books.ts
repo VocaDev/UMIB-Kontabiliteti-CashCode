@@ -137,17 +137,17 @@ export function openByPartner(invoices: Invoice[], kind: Invoice["kind"], asOf: 
   return [...byPartner.values()].sort((a, b) => (a.amountOpen > b.amountOpen ? -1 : a.amountOpen < b.amountOpen ? 1 : 0));
 }
 
-// The chart's VAT accounts (#72). TODO(#80): from the VAT codes on the journal lines.
-const VAT_PAYABLE = "4720";
-const VAT_DEDUCTIBLE = "4710";
-
-/** The month's VAT to pay: output VAT minus deductible VAT, due by the 20th of the next month (notes/kosovo-rules.md). */
-export function vatDue(balances: AccountBalance[], period: Period): VatDue {
-  const movement = (code: string) => balances.find((b) => b.code === code);
-  const output = (movement(VAT_PAYABLE)?.credit ?? ZERO) - (movement(VAT_PAYABLE)?.debit ?? ZERO);
-  const input = (movement(VAT_DEDUCTIBLE)?.debit ?? ZERO) - (movement(VAT_DEDUCTIBLE)?.credit ?? ZERO);
+/**
+ * The month's VAT to pay: the VAT on the month's sales invoices (output) minus the VAT on its
+ * purchase invoices (input), due by the 20th of the next month (notes/kosovo-rules.md).
+ * It reads the invoices, not the VAT accounts: paying last month's VAT is a debit on the
+ * VAT payable account in this month, and it must not lower this month's VAT.
+ * TODO(#80): from the VAT codes on the journal lines.
+ */
+export function vatDue(invoicesOfPeriod: Pick<Invoice, "kind" | "vatTotal">[], period: Period): VatDue {
+  const vatOf = (kind: Invoice["kind"]) => sumCents(invoicesOfPeriod.filter((i) => i.kind === kind).map((i) => i.vatTotal));
   const next = period.month === 12 ? { year: period.year + 1, month: 1 } : { year: period.year, month: period.month + 1 };
-  return { period, amount: output - input, dueDate: `${periodKey(next)}-20` };
+  return { period, amount: vatOf("sales") - vatOf("purchase"), dueDate: `${periodKey(next)}-20` };
 }
 
 // The bank and cash accounts of the chart (#72). TODO(#80): from the bank_accounts table.
