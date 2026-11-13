@@ -19,7 +19,7 @@ export async function DocumentsScreen() {
     <>
       <PageHeader title={t("nav.businessDocuments")} lede={t("business.documents.lede")} />
 
-      <div className="rounded-r-lg border border-dashed border-input p-6 text-center">
+      <div className="rounded-(--r-lg) border border-dashed border-input p-6 text-center">
         <p className="font-medium">{t("business.documents.drop")}</p>
         <p className="mt-1 text-sm text-ink-2">{t("business.documents.rules")}</p>
         <div className="mt-4 flex justify-center">

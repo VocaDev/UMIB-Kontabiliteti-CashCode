@@ -167,13 +167,16 @@ export function openByPartner(invoices: Invoice[], kind: Invoice["kind"]): Partn
   return [...byPartner.values()].sort((a, b) => (a.amountOpen > b.amountOpen ? -1 : a.amountOpen < b.amountOpen ? 1 : 0));
 }
 
-/** The figures above the list: all that is open, and the part that is late. */
+/**
+ * The figures above the list: all that is open, and the part that is late. Only the invoices
+ * past their due date count as late: a late partner's invoices that aren't due yet do not.
+ */
 export function openTotals(rows: PartnerOpenAmount[]): OpenTotals {
-  const late = rows.filter((r) => r.daysOverdue > 0);
+  const lateInvoices = rows.flatMap((r) => r.invoices).filter((i) => i.daysOverdue > 0);
   return {
     total: sumCents(rows.map((r) => r.amountOpen)),
-    late: sumCents(late.map((r) => r.amountOpen)),
-    lateCount: late.length,
+    late: sumCents(lateInvoices.map((i) => i.amountOpen)),
+    lateCount: rows.filter((r) => r.daysOverdue > 0).length,
     count: rows.length,
   };
 }
@@ -197,17 +200,17 @@ export function partnerLedger(partner: Partner, invoices: Invoice[], bankLines: 
   return { partner, invoices: own, payments, invoiced, paid, open: invoiced - paid };
 }
 
-// The chart's VAT accounts (#72). TODO(#80): from the VAT codes on the journal lines.
-const VAT_PAYABLE = "4720";
-const VAT_DEDUCTIBLE = "4710";
-
-/** The month's VAT to pay: output VAT minus deductible VAT, due by the 20th of the next month (notes/kosovo-rules.md). */
-export function vatDue(balances: AccountBalance[], period: Period): VatDue {
-  const movement = (code: string) => balances.find((b) => b.code === code);
-  const output = (movement(VAT_PAYABLE)?.credit ?? ZERO) - (movement(VAT_PAYABLE)?.debit ?? ZERO);
-  const input = (movement(VAT_DEDUCTIBLE)?.debit ?? ZERO) - (movement(VAT_DEDUCTIBLE)?.credit ?? ZERO);
+/**
+ * The month's VAT to pay: the VAT on the month's sales invoices (output) minus the VAT on its
+ * purchase invoices (input), due by the 20th of the next month (notes/kosovo-rules.md).
+ * It reads the invoices, not the VAT accounts: paying last month's VAT is a debit on the
+ * VAT payable account in this month, and it must not lower this month's VAT.
+ * TODO(#80): from the VAT codes on the journal lines.
+ */
+export function vatDue(invoicesOfPeriod: Pick<Invoice, "kind" | "vatTotal">[], period: Period): VatDue {
+  const vatOf = (kind: Invoice["kind"]) => sumCents(invoicesOfPeriod.filter((i) => i.kind === kind).map((i) => i.vatTotal));
   const next = period.month === 12 ? { year: period.year + 1, month: 1 } : { year: period.year, month: period.month + 1 };
-  return { period, amount: output - input, dueDate: `${periodKey(next)}-20` };
+  return { period, amount: vatOf("sales") - vatOf("purchase"), dueDate: `${periodKey(next)}-20` };
 }
 
 // The owner's categories (spec section 5, Shpenzimet) by expense account of the chart (#72).

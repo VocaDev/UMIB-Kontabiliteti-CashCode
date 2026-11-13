@@ -48,7 +48,7 @@ export function Section({ title, count, children }: { title: string; count?: num
 
 /** A bordered list of rows. Each row wraps on a phone instead of scrolling sideways. */
 export function List({ children }: { children: ReactNode }) {
-  return <ul className="divide-y divide-rule rounded-r-lg border border-rule">{children}</ul>;
+  return <ul className="divide-y divide-rule rounded-(--r-lg) border border-rule">{children}</ul>;
 }
 
 export function Row({ children, aside }: { children: ReactNode; aside?: ReactNode }) {
@@ -66,7 +66,7 @@ export function Tiles({ children }: { children: ReactNode }) {
 
 export function Tile({ label, value, sub }: { label: string; value: bigint; sub?: string }) {
   return (
-    <div className="rounded-r-lg border border-rule p-4">
+    <div className="rounded-(--r-lg) border border-rule p-4">
       <div className="text-[13px] text-ink-2">{label}</div>
       <Eur value={value} className="mt-1 block text-xl font-medium" />
       {sub && <div className="mt-1 text-xs text-ink-2">{sub}</div>}
@@ -77,7 +77,7 @@ export function Tile({ label, value, sub }: { label: string; value: bigint; sub?
 /** A note above the lists. Text on the grey background is ink-2, which keeps 4.5:1 contrast. */
 export function Note({ tone = "info", children }: { tone?: "info" | "warn"; children: ReactNode }) {
   const bg = tone === "warn" ? "bg-warn-bg text-warn" : "bg-info-bg text-ink-2";
-  return <p className={`mt-4 rounded-r-lg px-4 py-3 text-sm ${bg}`}>{children}</p>;
+  return <p className={`mt-4 rounded-(--r-lg) px-4 py-3 text-sm ${bg}`}>{children}</p>;
 }
 
 /** "Pse?" and "Shpjego": they only read, so they work now. A native disclosure, no script needed. */

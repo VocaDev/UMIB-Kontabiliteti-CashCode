@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { sumCents, toCents } from "../money";
-import { isValidEntry } from "./books";
+import { accountBalances, isValidEntry, openByPartner, openTotals, vatDue, withOpenAmounts } from "./books";
 import {
   DEMO_COMPANY_ID,
   getAccountBalances,
@@ -21,6 +21,7 @@ import {
   getReceivables,
   getReceivablesTotals,
   getVatDue,
+  type InvoiceRow,
   type JournalEntry,
 } from "./index";
 import { parseCsv, seed } from "./seed";
@@ -165,6 +166,27 @@ describe("invoices and open amounts", () => {
     expect(await getReceivablesTotals(DEMO_COMPANY_ID, OCT)).toEqual({ total: cents(271400), late: cents(94400), lateCount: 1, count: 2 });
   });
 
+  it("counts only the invoices past their due date as late, not the late partner's other invoices", () => {
+    const partner = { id: "P", companyId: "C", name: "Kafe Ura", kind: "customer" as const, nui: "812015339" };
+    const invoice = (id: string, dueDate: string, gross: number): InvoiceRow => ({
+      id,
+      companyId: "C",
+      kind: "sales",
+      number: id,
+      partnerId: "P",
+      issueDate: "2026-10-01",
+      dueDate,
+      accountCode: "7010",
+      netTotal: cents(gross),
+      vatTotal: cents(0),
+      grossTotal: cents(gross),
+    });
+    const rows = [invoice("late", "2026-10-16", 10000), invoice("not due yet", "2026-11-19", 25000)];
+    const owed = openByPartner(withOpenAmounts(rows, [partner], [], OCT), "sales");
+    expect(owed.map((p) => [p.amountOpen, p.daysOverdue])).toEqual([[cents(35000), 15]]); // one partner, late since 16.10
+    expect(openTotals(owed)).toEqual({ total: cents(35000), late: cents(10000), lateCount: 1, count: 1 });
+  });
+
   it("puts a partner's invoices, payments and open balance on one page", async () => {
     const transport = await getPartnerLedger(DEMO_COMPANY_ID, "PART_04", OCT);
     expect([transport?.invoiced, transport?.paid, transport?.open]).toEqual([cents(236000), cents(236000), cents(0)]);
@@ -232,6 +254,27 @@ describe("the owner's summary", () => {
     expect(close.left).toBe(5);
     expect(close.vat?.step).toBe(1);
     expect(close.vat?.blockedBy).toEqual(["Vlera Trading"]); // its 944,00 invoice carries VAT
+  });
+
+  it("keeps the month's VAT unchanged in a month that also pays last month's VAT", () => {
+    // November: one sale with 180,00 VAT, one purchase with 90,00 VAT, and October's 543,60 paid to ATK.
+    const invoices = [
+      { kind: "sales" as const, vatTotal: cents(18000) },
+      { kind: "purchase" as const, vatTotal: cents(9000) },
+    ];
+    const line = (lineNo: number, accountCode: string, debit: number, credit: number) => ({ lineNo, accountCode, description: "", debit: cents(debit), credit: cents(credit) });
+    const entry = (id: string, lines: ReturnType<typeof line>[]): JournalEntry => ({ id, companyId: "C", entryNo: id, entryDate: "2026-11-20", description: id, lines });
+    const entries = [
+      entry("sale", [line(1, "2410", 118000, 0), line(2, "7010", 0, 100000), line(3, "4720", 0, 18000)]),
+      entry("purchase", [line(1, "6010", 50000, 0), line(2, "4710", 9000, 0), line(3, "4010", 0, 59000)]),
+      entry("october VAT paid", [line(1, "4720", 54360, 0), line(2, "2610", 0, 54360)]),
+    ];
+    // The payment pulls the net movement on VAT payable below zero, so it can't be the month's VAT.
+    const payable = accountBalances(seed().accounts, entries, NOV).find((b) => b.code === "4720");
+    expect((payable?.credit ?? cents(0)) - (payable?.debit ?? cents(0))).toBe(cents(-36360));
+
+    expect(vatDue(invoices, NOV)).toEqual({ period: NOV, amount: cents(9000), dueDate: "2026-12-20" });
+    expect(vatDue([], NOV).amount).toBe(cents(0)); // a month with only the payment owes no new VAT
   });
 
   it("takes the amounts of the AI's questions and actions from the bank and the books", async () => {
