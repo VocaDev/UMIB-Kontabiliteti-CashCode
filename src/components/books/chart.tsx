@@ -26,7 +26,7 @@ export async function ChartScreen() {
 
       {TYPES.map(([type, label]) => (
         <Section key={type} title={t(label)}>
-          <ul className="divide-y divide-rule rounded-r-lg border border-rule text-sm">
+          <ul className="divide-y divide-rule rounded-(--r-lg) border border-rule text-sm">
             {accounts
               .filter((a) => a.type === type)
               .map((a) => {

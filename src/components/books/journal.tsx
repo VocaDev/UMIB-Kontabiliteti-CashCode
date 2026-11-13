@@ -23,7 +23,7 @@ export async function JournalScreen() {
       {entries.length ? (
         <ul className="flex flex-col gap-3">
           {entries.map((entry) => (
-            <li key={entry.id} className="rounded-r-lg border border-rule p-4">
+            <li key={entry.id} className="rounded-(--r-lg) border border-rule p-4">
               <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
                 <span className="font-medium">{entry.entryNo}</span>
                 <span className="text-sm text-ink-2">{formatDate(entry.entryDate)}</span>

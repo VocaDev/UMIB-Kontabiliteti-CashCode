@@ -21,11 +21,11 @@ export async function VerificationScreen() {
       </PageHeader>
 
       <dl className="grid gap-3 sm:grid-cols-2">
-        <div className="rounded-r-lg border border-rule p-4">
+        <div className="rounded-(--r-lg) border border-rule p-4">
           <dt className="text-[13px] text-ink-2">{t("books.verify.entries")}</dt>
           <dd className="mt-1 text-xl font-medium">{chain.length}</dd>
         </div>
-        <div className="min-w-0 rounded-r-lg border border-rule p-4">
+        <div className="min-w-0 rounded-(--r-lg) border border-rule p-4">
           <dt className="text-[13px] text-ink-2">{t("books.verify.head")}</dt>
           <dd className="mt-1 font-mono text-sm break-all">{head ?? "–"}</dd>
         </div>
@@ -33,7 +33,7 @@ export async function VerificationScreen() {
       <Note>{t("books.verify.demo")}</Note>
 
       <Section title={t("books.verify.chain")} count={chain.length}>
-        <ol className="divide-y divide-rule rounded-r-lg border border-rule">
+        <ol className="divide-y divide-rule rounded-(--r-lg) border border-rule">
           {chain.map((link) => (
             <li key={link.seq} className="min-w-0 p-4">
               <span className="block font-medium">
