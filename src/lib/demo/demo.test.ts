@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { sumCents, toCents } from "../money";
-import { isValidEntry } from "./books";
+import { accountBalances, isValidEntry, vatDue } from "./books";
 import {
   DEMO_COMPANY_ID,
   getAccountBalances,
@@ -190,6 +190,27 @@ describe("the owner's summary", () => {
     // Output VAT 774,00 minus deductible VAT 230,40, due by the 20th of November.
     expect(await getVatDue(DEMO_COMPANY_ID, OCT)).toEqual({ period: OCT, amount: cents(54360), dueDate: "2026-11-20" });
     expect(await getCashBalance(DEMO_COMPANY_ID, OCT)).toBe(cents(188800)); // 2 360,00 in, 472,00 rent out
+  });
+
+  it("keeps the month's VAT unchanged in a month that also pays last month's VAT", () => {
+    // November: one sale with 180,00 VAT, one purchase with 90,00 VAT, and October's 543,60 paid to ATK.
+    const invoices = [
+      { kind: "sales" as const, vatTotal: cents(18000) },
+      { kind: "purchase" as const, vatTotal: cents(9000) },
+    ];
+    const line = (lineNo: number, accountCode: string, debit: number, credit: number) => ({ lineNo, accountCode, description: "", debit: cents(debit), credit: cents(credit) });
+    const entry = (id: string, lines: ReturnType<typeof line>[]): JournalEntry => ({ id, companyId: "C", entryNo: id, entryDate: "2026-11-20", description: id, lines });
+    const entries = [
+      entry("sale", [line(1, "2410", 118000, 0), line(2, "7010", 0, 100000), line(3, "4720", 0, 18000)]),
+      entry("purchase", [line(1, "6010", 50000, 0), line(2, "4710", 9000, 0), line(3, "4010", 0, 59000)]),
+      entry("october VAT paid", [line(1, "4720", 54360, 0), line(2, "2610", 0, 54360)]),
+    ];
+    // The payment pulls the net movement on VAT payable below zero, so it can't be the month's VAT.
+    const payable = accountBalances(seed().accounts, entries, NOV).find((b) => b.code === "4720");
+    expect((payable?.credit ?? cents(0)) - (payable?.debit ?? cents(0))).toBe(cents(-36360));
+
+    expect(vatDue(invoices, NOV)).toEqual({ period: NOV, amount: cents(9000), dueDate: "2026-12-20" });
+    expect(vatDue([], NOV).amount).toBe(cents(0)); // a month with only the payment owes no new VAT
   });
 
   it("takes the amounts of the AI's questions and actions from the bank and the books", async () => {

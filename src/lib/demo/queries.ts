@@ -96,7 +96,7 @@ export async function getPayables(companyId: string, period: Period): Promise<Pa
 }
 
 export async function getVatDue(companyId: string, period: Period): Promise<VatDue> {
-  return vatDue(await getAccountBalances(companyId, period), period);
+  return vatDue(await getInvoices(companyId, period), period);
 }
 
 export async function getCashBalance(companyId: string, period: Period): Promise<bigint> {
