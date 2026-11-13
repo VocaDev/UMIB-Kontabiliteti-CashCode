@@ -1,6 +1,8 @@
+import { readFileSync, readdirSync } from "node:fs";
+import { join } from "node:path";
 import { describe, expect, it } from "vitest";
 import { sumCents, toCents } from "../money";
-import { accountBalances, isValidEntry, openByPartner, openTotals, vatDue, withOpenAmounts } from "./books";
+import { accountBalances, hasValidVatRate, isValidEntry, openByPartner, openTotals, percentOf, suppliersWithoutNui, vatDue, withOpenAmounts } from "./books";
 import {
   DEMO_COMPANY_ID,
   getAccountBalances,
@@ -14,6 +16,7 @@ import {
   getInvoices,
   getJournalEntries,
   getMonthClose,
+  getVatRates,
   getOwnerQuestions,
   getPartnerLedger,
   getPayables,
@@ -287,5 +290,72 @@ describe("the owner's summary", () => {
       ["DEMO-JRN-3", cents(47200)],
     ]);
     expect(await getOwnerQuestions("COMP_01")).toEqual([]);
+  });
+});
+
+describe("the VAT-rate and NUI checks", () => {
+  const invoice = (net: number, vat: number, issueDate = "2026-10-15") => ({ netTotal: cents(net), vatTotal: cents(vat), issueDate });
+
+  it("keeps a copy of the VAT rates that matches the vat_rates rows of the migrations", async () => {
+    const dir = join(process.cwd(), "supabase", "migrations");
+    const sql = readdirSync(dir)
+      .filter((file) => file.endsWith(".sql"))
+      .sort()
+      .map((file) => readFileSync(join(dir, file), "utf8"))
+      .join("\n");
+    const inserts = sql.match(/insert into public\.vat_rates[^;]*;/g) ?? [];
+    const rows = inserts
+      .flatMap((statement) => [...statement.matchAll(/\('(\w+)',\s*([\d.]+),\s*'([^']*)',\s*'([^']*)',\s*'(\d{4}-\d{2}-\d{2})'\)/g)])
+      .map(([, code, rate, labelSq, labelEn, validFrom]) => ({ code, rate, labelSq, labelEn, validFrom, validTo: null }));
+    expect(rows).toHaveLength(4);
+    expect(await getVatRates()).toEqual(rows);
+  });
+
+  it("accepts an invoice with lines at both 8% and 18%", async () => {
+    const rates = await getVatRates();
+    expect(hasValidVatRate(invoice(30000, 4400), rates)).toBe(true); // 100,00 at 8% (8,00) and 200,00 at 18% (36,00)
+    expect(hasValidVatRate(invoice(30000, 5400), rates)).toBe(true); // everything at 18%
+    expect(hasValidVatRate(invoice(30000, 0), rates)).toBe(true); // everything exempt
+  });
+
+  it("flags VAT that no mix of the valid rates explains", async () => {
+    const rates = await getVatRates();
+    expect(hasValidVatRate(invoice(30000, 5406), rates)).toBe(false); // above 18% by more than the 5-cent tolerance
+    expect(hasValidVatRate(invoice(30000, 5405), rates)).toBe(true); // inside the tolerance
+    expect(hasValidVatRate(invoice(30000, -100), rates)).toBe(false); // negative VAT on a positive net
+    expect(hasValidVatRate(invoice(30000, 5400, "2015-08-31"), rates)).toBe(false); // before any rate was in force
+  });
+
+  it("handles a credit note, with a negative net, as the mirror image of an invoice", async () => {
+    const rates = await getVatRates();
+    expect(hasValidVatRate(invoice(-30000, -4400), rates)).toBe(true);
+    expect(hasValidVatRate(invoice(-30000, -5406), rates)).toBe(false);
+    expect(hasValidVatRate(invoice(-30000, 4400), rates)).toBe(false); // positive VAT on a negative net
+    // 0,25 at 18% is 4,5 cents: the half cent rounds away from zero on both sides.
+    expect(percentOf(cents(25), "18.00")).toBe(cents(5));
+    expect(percentOf(cents(-25), "18.00")).toBe(cents(-5));
+  });
+
+  it("checks the NUI of suppliers only: a sale to a customer without a NUI doesn't block VAT step 1", () => {
+    const partner = (name: string, kind: "customer" | "supplier", nui: string | null) => ({ id: name, companyId: "C", name, kind, nui });
+    const row = (id: string, kind: "sales" | "purchase", partnerId: string): InvoiceRow => ({
+      id,
+      companyId: "C",
+      kind,
+      number: id,
+      partnerId,
+      issueDate: "2026-10-15",
+      dueDate: null,
+      accountCode: kind === "sales" ? "7010" : "6010",
+      netTotal: cents(10000),
+      vatTotal: cents(1800),
+      grossTotal: cents(11800),
+    });
+    const partners = [partner("Private person", "customer", null), partner("Supplier with NUI", "supplier", "811234567")];
+    const invoices = [row("S1", "sales", "Private person"), row("P1", "purchase", "Supplier with NUI")];
+    expect(suppliersWithoutNui(invoices, partners)).toEqual([]);
+
+    const newSupplier = partner("New supplier", "supplier", null);
+    expect(suppliersWithoutNui([...invoices, row("P2", "purchase", "New supplier")], [...partners, newSupplier])).toEqual(["New supplier"]);
   });
 });

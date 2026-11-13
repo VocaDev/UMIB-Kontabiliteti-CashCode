@@ -1,5 +1,5 @@
 // Every total the screens show is worked out here, in integer cents, never in a component.
-import { sumCents } from "../money";
+import { sumCents, toCents } from "../money";
 import type {
   Account,
   AccountBalance,
@@ -19,6 +19,7 @@ import type {
   Period,
   ProfitAndLoss,
   VatDue,
+  VatRate,
   Why,
 } from "./types";
 
@@ -235,12 +236,47 @@ export function expensesByCategory(expenses: AmountGroup): ExpenseCategory[] {
   });
 }
 
-// The VAT rates in percent (notes/database.md, vat_rates). TODO(#80): read from the vat_rates table.
-const VAT_RATES = [18, 8, 0];
+/** The rates in force on a date, as in the vat_rates table: a row applies from valid_from to valid_to. */
+export function ratesValidOn(rates: VatRate[], isoDate: string): VatRate[] {
+  return rates.filter((r) => r.validFrom <= isoDate && (r.validTo === null || isoDate <= r.validTo));
+}
 
-/** An invoice's VAT is one of the rates applied to its net, rounded to the cent. */
-export function hasValidVatRate(invoice: InvoiceRow): boolean {
-  return VAT_RATES.some((rate) => (invoice.netTotal * BigInt(rate) + BigInt(50)) / BigInt(100) === invoice.vatTotal);
+/**
+ * A percentage of an amount in cents, rounded half away from zero, so a negative amount
+ * (a credit note) rounds as the mirror image of the positive one. The rate is text, "18.00".
+ */
+export function percentOf(amount: bigint, rate: string): bigint {
+  const negative = amount < ZERO;
+  const hundredthsOfPercent = toCents(rate); // "18.00" is 1800
+  const rounded = ((negative ? -amount : amount) * hundredthsOfPercent + BigInt(5000)) / BigInt(10000);
+  return negative ? -rounded : rounded;
+}
+
+// Each invoice line's VAT is rounded to the cent, so an invoice's VAT can be off by half a cent
+// per line. The demo invoices have no lines, so the check allows 5 cents: up to ten lines.
+// TODO(#80): check each invoice line against its own rate, with no tolerance.
+const VAT_ROUNDING_TOLERANCE = BigInt(5);
+
+/**
+ * Whether some mix of the rates valid on the invoice's date explains its VAT. An invoice can
+ * have lines at different rates (8% and 18%), so any VAT between the lowest and the highest
+ * rate applied to the net is possible. Only VAT outside that range is wrong for certain.
+ */
+export function hasValidVatRate(invoice: Pick<InvoiceRow, "netTotal" | "vatTotal" | "issueDate">, rates: VatRate[]): boolean {
+  const bounds = ratesValidOn(rates, invoice.issueDate).map((r) => percentOf(invoice.netTotal, r.rate));
+  if (!bounds.length) return false;
+  const lowest = bounds.reduce((a, b) => (b < a ? b : a));
+  const highest = bounds.reduce((a, b) => (b > a ? b : a));
+  return invoice.vatTotal >= lowest - VAT_ROUNDING_TOLERANCE && invoice.vatTotal <= highest + VAT_ROUNDING_TOLERANCE;
+}
+
+/**
+ * The suppliers without a NUI on the purchase invoices that carry VAT: such an invoice can't go
+ * into the purchase book. Customers aren't checked, because a private person has no NUI.
+ */
+export function suppliersWithoutNui(invoices: InvoiceRow[], partners: Partner[]): string[] {
+  const purchasesWithVat = invoices.filter((i) => i.kind === "purchase" && i.vatTotal !== ZERO);
+  return partners.filter((p) => !p.nui && purchasesWithVat.some((i) => i.partnerId === p.id)).map((p) => p.name);
 }
 
 /** Invoices that look like a second copy: the same partner, number and total (plan 1.3). */

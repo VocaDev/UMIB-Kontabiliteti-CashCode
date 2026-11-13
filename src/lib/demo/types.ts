@@ -101,6 +101,16 @@ export type PartnerLedger = {
 /** The month's VAT: output VAT minus deductible VAT, due by the 20th of the next month (notes/kosovo-rules.md). */
 export type VatDue = { period: Period; amount: bigint; dueDate: string };
 
+/** A row of the vat_rates table (notes/database.md): reference data, the same for every company. rate is text, "18.00". */
+export type VatRate = {
+  code: "standard" | "reduced" | "zero" | "exempt";
+  rate: string;
+  labelSq: string;
+  labelEn: string;
+  validFrom: string;
+  validTo: string | null;
+};
+
 // What the AI writes for the owner (questions, reasons) is content, in both languages.
 export type Text = { sq: string; en: string };
 

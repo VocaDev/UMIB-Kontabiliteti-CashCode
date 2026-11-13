@@ -16,11 +16,12 @@ import {
   openTotals,
   partnerLedger,
   profitAndLoss,
+  suppliersWithoutNui,
   upToEndOf,
   vatDue,
   withOpenAmounts,
 } from "./books";
-import { AI_ACTIONS, BANK_REASONS, DEMO_COMPANY_ID, DOCUMENTS, QUESTIONS, VAT_FILED, VAT_REGISTERED } from "./demo-only";
+import { AI_ACTIONS, BANK_REASONS, DEMO_COMPANY_ID, DOCUMENTS, QUESTIONS, VAT_FILED, VAT_RATES, VAT_REGISTERED } from "./demo-only";
 import { seed } from "./seed";
 import type {
   Account,
@@ -44,6 +45,7 @@ import type {
   ProfitAndLoss,
   SentDocument,
   VatDue,
+  VatRate,
   VatSteps,
 } from "./types";
 
@@ -163,14 +165,20 @@ export async function getDocuments(companyId: string): Promise<SentDocument[]> {
   });
 }
 
+/** The VAT rates, every row with its valid_from and valid_to. Reference data, the same for every company. */
+export async function getVatRates(): Promise<VatRate[]> {
+  return VAT_RATES;
+}
+
 /** Muaji: what is left before the month can be closed, the automatic checks and the VAT steps. */
 export async function getMonthClose(companyId: string, period: Period): Promise<MonthClose> {
-  const [docs, questions, bank, due, invoices] = await Promise.all([
+  const [docs, questions, bank, due, invoices, rates] = await Promise.all([
     getDocuments(companyId),
     getOwnerQuestions(companyId),
     getBankSummary(companyId, period),
     getVatDue(companyId, period),
     getInvoices(companyId, period),
+    getVatRates(),
   ]);
   const registered = VAT_REGISTERED.has(companyId);
   const filed = VAT_FILED.has(`${companyId}|${period.year}-${period.month}`);
@@ -186,10 +194,7 @@ export async function getMonthClose(companyId: string, period: Period): Promise<
   });
 
   const waiting = docs.filter((d) => d.status !== "recorded").length;
-  const withVat = invoices.filter((i) => i.vatTotal > BigInt(0));
-  const noNui = seed()
-    .partners.filter((p) => !p.nui && withVat.some((i) => i.partnerId === p.id))
-    .map((p) => p.name);
+  const noNui = suppliersWithoutNui(invoices, seed().partners);
 
   const checklist = [
     item("documents", waiting, "/business-documents"),
@@ -199,11 +204,11 @@ export async function getMonthClose(companyId: string, period: Period): Promise<
   ];
   const checks = [
     item("duplicates", duplicateInvoices(invoices).length, "/sales", { checked: invoices.length }),
-    item("vatRates", invoices.filter((i) => !hasValidVatRate(i)).length, "/sales", { checked: invoices.length }),
+    item("vatRates", invoices.filter((i) => !hasValidVatRate(i, rates)).length, "/sales", { checked: invoices.length }),
     item("nui", noNui.length, "#vat", { names: noNui }),
   ];
   const left = [...checklist, ...checks].filter((i) => !i.done).length;
-  // Step 1 (check the books) can't finish while a NUI is missing. TODO(#80): the filing steps are stored.
+  // Step 1 (check the books) can't finish while a supplier's NUI is missing. TODO(#80): the filing steps are stored.
   const vat: VatSteps | null = registered ? { due, step: filed ? 4 : 1, blockedBy: noNui } : null;
   return { checklist, checks, left, vat };
 }
