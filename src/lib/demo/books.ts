@@ -143,13 +143,16 @@ export function openByPartner(invoices: Invoice[], kind: Invoice["kind"]): Partn
   return [...byPartner.values()].sort((a, b) => (a.amountOpen > b.amountOpen ? -1 : a.amountOpen < b.amountOpen ? 1 : 0));
 }
 
-/** The figures above the list: all that is open, and the part that is late. */
+/**
+ * The figures above the list: all that is open, and the part that is late. Only the invoices
+ * past their due date count as late: a late partner's invoices that aren't due yet do not.
+ */
 export function openTotals(rows: PartnerOpenAmount[]): OpenTotals {
-  const late = rows.filter((r) => r.daysOverdue > 0);
+  const lateInvoices = rows.flatMap((r) => r.invoices).filter((i) => i.daysOverdue > 0);
   return {
     total: sumCents(rows.map((r) => r.amountOpen)),
-    late: sumCents(late.map((r) => r.amountOpen)),
-    lateCount: late.length,
+    late: sumCents(lateInvoices.map((i) => i.amountOpen)),
+    lateCount: rows.filter((r) => r.daysOverdue > 0).length,
     count: rows.length,
   };
 }

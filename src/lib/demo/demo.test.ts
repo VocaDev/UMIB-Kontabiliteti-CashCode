@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { sumCents, toCents } from "../money";
-import { accountBalances, isValidEntry, vatDue } from "./books";
+import { accountBalances, isValidEntry, openByPartner, openTotals, vatDue, withOpenAmounts } from "./books";
 import {
   DEMO_COMPANY_ID,
   getAccountBalances,
@@ -19,6 +19,7 @@ import {
   getReceivables,
   getReceivablesTotals,
   getVatDue,
+  type InvoiceRow,
   type JournalEntry,
 } from "./index";
 import { parseCsv, seed } from "./seed";
@@ -160,6 +161,27 @@ describe("invoices and open amounts", () => {
     ]);
     expect(await getPayables("COMP_01", OCT)).toEqual([]);
     expect(await getReceivablesTotals(DEMO_COMPANY_ID, OCT)).toEqual({ total: cents(271400), late: cents(94400), lateCount: 1, count: 2 });
+  });
+
+  it("counts only the invoices past their due date as late, not the late partner's other invoices", () => {
+    const partner = { id: "P", companyId: "C", name: "Kafe Ura", kind: "customer" as const, nui: "812015339" };
+    const invoice = (id: string, dueDate: string, gross: number): InvoiceRow => ({
+      id,
+      companyId: "C",
+      kind: "sales",
+      number: id,
+      partnerId: "P",
+      issueDate: "2026-10-01",
+      dueDate,
+      accountCode: "7010",
+      netTotal: cents(gross),
+      vatTotal: cents(0),
+      grossTotal: cents(gross),
+    });
+    const rows = [invoice("late", "2026-10-16", 10000), invoice("not due yet", "2026-11-19", 25000)];
+    const owed = openByPartner(withOpenAmounts(rows, [partner], [], OCT), "sales");
+    expect(owed.map((p) => [p.amountOpen, p.daysOverdue])).toEqual([[cents(35000), 15]]); // one partner, late since 16.10
+    expect(openTotals(owed)).toEqual({ total: cents(35000), late: cents(10000), lateCount: 1, count: 1 });
   });
 
   it("puts a partner's invoices, payments and open balance on one page", async () => {
