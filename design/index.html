@@ -795,14 +795,14 @@ ol.wiz{list-style:none;padding:0}
 /* ---------- issue #87: submenus under the main items, so every menu fits without scrolling ---------- */
 .nav>a{flex:none} /* a row keeps its height: on a screen that is too short the menu scrolls, it never squeezes */
 .nav .br{position:relative;display:flex;flex-direction:column;gap:2px;flex:none}
-.nav .br>a{padding-right:32px}
+.nav .br>a{padding-right:30px}
 /* beside the chevron there is no room for a word, so a deadline is a red dot there; the page in the submenu carries the word */
-.nav .br>a .c.bad{width:8px;min-width:0;height:8px;padding:0;background:var(--bad);font-size:0}
+.nav .br>a .c.bad{width:7px;min-width:0;height:7px;padding:0;background:var(--bad);font-size:0}
 /* the main item of the open page; it only gets the raised surface while its submenu is folded and the page is not on screen */
 .nav a.grpon{color:var(--ink);font-weight:500}
 .nav a.grpon svg.i{color:var(--gold)}
 .nav a.grpon:has(~ .sub[hidden]){background:var(--bg);box-shadow:0 0 0 1px var(--rule),0 1px 2px rgba(16,24,40,.04)}
-.nav .fold{position:absolute;top:4px;right:4px;width:28px;height:28px;display:grid;place-items:center;border-radius:6px;color:var(--ink-3)}
+.nav .fold{position:absolute;top:4px;right:2px;width:28px;height:28px;display:grid;place-items:center;border-radius:6px;color:var(--ink-3)}
 .nav .fold:hover{background:var(--soft-2);color:var(--ink)}
 .nav .fold svg.i{width:14px;height:14px;transform:rotate(-90deg);transition:transform .12s ease}
 .nav .fold[aria-expanded="true"] svg.i{transform:none}
