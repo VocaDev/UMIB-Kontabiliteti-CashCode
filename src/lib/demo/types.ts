@@ -83,6 +83,19 @@ export type Why = { kind: "rule" | "history" | "confidence"; text: Text; confide
 /** A question in "Kërkon vëmendjen tuaj". The text has an {amount} placeholder. */
 export type OwnerQuestion = { id: string; text: Text; note: Text; amount: bigint; why: Why };
 
+/** A photo or file the owner sent, and what the AI read from it. */
+export type DocumentStatus = "reading" | "waiting" | "recorded";
+export type SentDocument = {
+  id: string;
+  fileName: string;
+  sentAt: string; // 2026-10-31T09:40, Kosovo time
+  status: DocumentStatus;
+  readAs: { partnerName: string; amount: bigint } | null;
+};
+
+/** Shpenzimet by category. "other" holds every expense account no other category takes. */
+export type ExpenseCategory = { key: "rent" | "electricity" | "suppliers" | "salaries" | "other"; total: bigint; lines: AmountLine[] };
+
 /** A line of "Çka bëri AI-ja": an entry the AI prepared and the owner approved. */
 export type AiAction = {
   entryId: string;

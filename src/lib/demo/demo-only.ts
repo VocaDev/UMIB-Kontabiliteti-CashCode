@@ -4,7 +4,7 @@
 // Delete this file when the screens read the database (#80).
 import { toCents } from "../money";
 import type { Seed } from "./seed";
-import type { AiAction, BankLine, Invoice, JournalEntry, OwnerQuestion, Partner, Period } from "./types";
+import type { AiAction, BankLine, Invoice, JournalEntry, OwnerQuestion, Partner, Period, SentDocument } from "./types";
 
 // The company and month the own-business screens show. Dardania Logistics has an
 // unpaid supplier invoice and a bank line that isn't in the books yet.
@@ -134,6 +134,16 @@ export const QUESTIONS: QuestionRow[] = [
       confidence: 91,
     },
   },
+];
+
+/** What the owner sent. A recorded one points to its invoice, one waiting for the owner to its question. */
+type DocumentRow = Pick<SentDocument, "id" | "fileName" | "sentAt" | "status"> & { invoiceId?: string; questionId?: string; partnerName?: string };
+export const DOCUMENTS: DocumentRow[] = [
+  { id: "DOC-5", fileName: "IMG_2055.jpg", sentAt: "2026-10-31T09:40", status: "reading" },
+  { id: "DOC-4", fileName: "servis-ibri.jpg", sentAt: "2026-10-30T16:12", status: "waiting", questionId: "Q2", partnerName: "Servis Ibri" },
+  { id: "DOC-3", fileName: "prona-nentor.pdf", sentAt: "2026-10-30T08:05", status: "waiting", questionId: "Q3", partnerName: "Prona Shala SH.P.K." },
+  { id: "DOC-2", fileName: "energji-kos-10.pdf", sentAt: "2026-10-26T10:20", status: "recorded", invoiceId: "DEMO-INV-4" },
+  { id: "DOC-1", fileName: "vlera-1015.pdf", sentAt: "2026-10-15T11:02", status: "recorded", invoiceId: "INV-2026-004" },
 ];
 
 /** What the AI prepared in the last week of October and the owner approved. The amount comes from the entry. */

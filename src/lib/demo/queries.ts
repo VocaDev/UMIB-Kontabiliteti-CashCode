@@ -6,6 +6,7 @@ import {
   accountBalances,
   balanceSheet,
   cashBalance,
+  expensesByCategory,
   inPeriod,
   isValidEntry,
   openByPartner,
@@ -15,7 +16,7 @@ import {
   vatDue,
   withOpenAmounts,
 } from "./books";
-import { AI_ACTIONS, DEMO_COMPANY_ID, QUESTIONS } from "./demo-only";
+import { AI_ACTIONS, DEMO_COMPANY_ID, DOCUMENTS, QUESTIONS } from "./demo-only";
 import { seed } from "./seed";
 import type {
   Account,
@@ -23,6 +24,7 @@ import type {
   AiAction,
   BalanceSheet,
   Company,
+  ExpenseCategory,
   Invoice,
   InvoiceKind,
   JournalEntry,
@@ -30,6 +32,7 @@ import type {
   PartnerOpenAmount,
   Period,
   ProfitAndLoss,
+  SentDocument,
   VatDue,
 } from "./types";
 
@@ -110,6 +113,27 @@ export async function getOwnerQuestions(companyId: string): Promise<OwnerQuestio
     const line = "bankLineId" in source ? bankLines.find((b) => b.id === source.bankLineId) : undefined;
     const amount = "amount" in source ? toCents(source.amount) : -(line?.amount ?? BigInt(0));
     return { id, text, note, why, amount };
+  });
+}
+
+export async function getExpensesByCategory(companyId: string, period: Period): Promise<ExpenseCategory[]> {
+  return expensesByCategory((await getProfitAndLoss(companyId, period)).expenses);
+}
+
+/** Dokumentet: what the owner sent, newest first, with what the AI read from the invoice or the question. */
+export async function getDocuments(companyId: string): Promise<SentDocument[]> {
+  if (!isDemoCompany(companyId)) return [];
+  const { invoices, partners } = seed();
+  const questions = await getOwnerQuestions(companyId);
+  return DOCUMENTS.map(({ invoiceId, questionId, partnerName, ...doc }) => {
+    const invoice = invoices.find((i) => i.id === invoiceId);
+    const question = questions.find((q) => q.id === questionId);
+    const readAs = invoice
+      ? { partnerName: partners.find((p) => p.id === invoice.partnerId)?.name ?? "", amount: invoice.grossTotal }
+      : question && partnerName
+        ? { partnerName, amount: question.amount }
+        : null;
+    return { ...doc, readAs };
   });
 }
 

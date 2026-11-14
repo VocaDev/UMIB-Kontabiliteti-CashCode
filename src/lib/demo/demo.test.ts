@@ -8,6 +8,8 @@ import {
   getAiActions,
   getBalanceSheet,
   getCashBalance,
+  getDocuments,
+  getExpensesByCategory,
   getInvoices,
   getJournalEntries,
   getOwnerQuestions,
@@ -155,6 +157,31 @@ describe("invoices and open amounts", () => {
       ["Energji Kos SH.A.", cents(19440)],
     ]);
     expect(await getPayables("COMP_01", OCT)).toEqual([]);
+  });
+});
+
+describe("expenses and documents", () => {
+  it("splits every expense into one category, and the categories add up to the total", async () => {
+    const categories = await getExpensesByCategory(DEMO_COMPANY_ID, OCT);
+    expect(categories.map((c) => [c.key, c.total])).toEqual([
+      ["rent", cents(40000)],
+      ["electricity", cents(18000)],
+      ["suppliers", cents(80000)],
+      ["salaries", cents(0)],
+      ["other", cents(0)],
+    ]);
+    expect(sumCents(categories.map((c) => c.total))).toBe((await getProfitAndLoss(DEMO_COMPANY_ID, OCT)).expenses.total);
+  });
+
+  it("shows what the AI read from each document", async () => {
+    const docs = await getDocuments(DEMO_COMPANY_ID);
+    expect(docs.map((d) => [d.status, d.readAs?.amount ?? null])).toEqual([
+      ["reading", null],
+      ["waiting", cents(23600)],
+      ["waiting", cents(47200)],
+      ["recorded", cents(19440)],
+      ["recorded", cents(94400)],
+    ]);
   });
 });
 
