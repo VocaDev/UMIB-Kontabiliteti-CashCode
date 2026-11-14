@@ -6,7 +6,7 @@
 >
 > **Status (11 Nov 2026):** the four migrations are applied to the cloud project `kontix` (Frankfurt). The changes agreed in #73 are in [Agreed in #73: what the next migrations add](#agreed-in-73-what-the-next-migrations-add). Where they differ from the sketch at the end, #73 wins.
 >
-> **Status (14 Nov 2026):** migration 5 (`20261114130000_profile_trigger.sql`, #80) gives every user a `profiles` row.
+> **Status (14 Nov 2026):** migration 5 (`20261114130000_profile_trigger.sql`, #80) gives every user a `profiles` row. Migration 6 (`20261114140000_ledger_core.sql`, #80) builds the ledger core: VAT codes on journal lines, `post_entry`, `reverse_entry`, `correct_entry` and `verify_chain`.
 
 ## How to change and test the schema
 
@@ -15,6 +15,7 @@
   - `rls.test.sql`: a user of one company can't read or change anything of another company, and nobody marks an invoice posted by hand (30 tests).
   - `immutability.test.sql`: posted entries, posted invoices and the audit log never change, and the rules below hold for every table (18 tests).
   - `profiles.test.sql`: every new user gets a profile with safe defaults, and the user's metadata can never make him platform admin (12 tests).
+  - `ledger.test.sql`: `post_entry` and every error it raises, the hash format v2 rebuilt by hand, no double posting, Storno, "Kam gabuar", `verify_chain` finding one changed cent, and that nothing writes the journal except `post_entry`, for any role (46 tests). Two postings at the very same moment can't be tested with one connection; the lock on the chain head (`SELECT … FOR UPDATE`) is what keeps their numbers without gaps.
 - **Run them** with `npx supabase@2.121.0 test db` (needs Docker), or without Docker: paste a test file into the SQL Editor of a **test project** and replace its last two lines (`select * from finish(); rollback;`) with `do $$ begin raise exception 'TAP RESULT: % failed', num_failed(); end $$;`. The answer `TAP RESULT: 0 failed` means every test passed, and the error rolls everything back.
 - **Tested on 6 Nov 2026** on an empty Supabase project (PostgreSQL 17.11): the four migrations ran, and both test files reported 0 failed. Breaking a protection on purpose (RLS off, the append-only trigger dropped, a too-wide policy) made the tests fail, so they really check what they say.
 - **Tested on 14 Nov 2026** on the same test project: migration 5 ran, and `profiles.test.sql` and `rls.test.sql` reported 0 failed. The trigger was also tried with unusual sign-up data (no email, metadata that is `null`, an array or a string, a number as the name, a 5 000-character name): it never fails, so it can never block Supabase from creating a user.
@@ -45,9 +46,9 @@
 |---|---|
 | `anon` (signed out) | Nothing on any table |
 | `authenticated` (every signed-in user) | Reads through RLS. Writes only what the table allows (accounts, partners, invoices, bank accounts, his own profile). **Never** writes the journal, balances, periods or the audit log |
-| `ledger_owner` | No login. Will own the ledger functions (`SECURITY DEFINER`, next issue). The only role that writes the journal, balances, chain heads and the audit log. Its policies are `using (true)`, because the functions check the caller's role themselves |
+| `ledger_owner` | No login. Owns the ledger functions (`SECURITY DEFINER`, migration 6). The only role that writes the journal, balances, chain heads and the audit log. Its policies are `using (true)`, because the functions check the caller's role themselves. It has `CREATE` on `public` only so that functions can be handed over to it |
 | `kontix_worker` | No login yet: the password is set in the dashboard when the Python service starts, never in the repo. Reads accounts, partners and bank accounts, imports bank lines, writes audit rows as `ai`. **No rights on the journal, balances, periods or invoices** |
-| `service_role` | Supabase's own key, used only to invite users. It can't change the journal either: the trigger stops every role |
+| `service_role` | Supabase's own key, used only to invite users. Supabase gives it every right on new tables, so migration 6 takes away its rights on the journal, balances, chain heads and audit log: it can't write them, and the trigger would stop a change anyway |
 
 ## 1. Users and companies (migration 1, `20261106130000_tenancy.sql`)
 
@@ -144,8 +145,8 @@ erDiagram
         text entry_no UK "per company, RK-2026-0182"
         date entry_date
         text description
-        text source "manual, invoice, bank, import, ai, reversal, opening, and next closing, depreciation, payroll"
-        uuid source_id
+        text source "manual, invoice, bank, import, ai, reversal, opening, closing, depreciation, payroll"
+        uuid source_id "unique per company and source when set"
         uuid reversal_of FK "reversed at most once"
         uuid document_id "foreign key with the documents table"
         text prev_hash "64 hex characters"
@@ -163,8 +164,8 @@ erDiagram
         numeric debit "18,2, or credit, never both"
         numeric credit "18,2"
         text description
-        uuid vat_code_id FK "next migration, null if no VAT"
-        text vat_role "next migration, base or tax, null if no VAT"
+        uuid vat_code_id FK "null if no VAT"
+        text vat_role "base or tax, null if no VAT; both or neither"
     }
     ACCOUNT_BALANCES {
         uuid company_id PK, FK
@@ -177,8 +178,13 @@ erDiagram
 
 - **Members read** accounts, periods, entries, lines and balances. The admin and the accountant add and edit accounts; unused accounts are deactivated, not deleted. Nobody but `ledger_owner` writes the rest.
 - `chain_heads` isn't readable by users. `post_entry` locks the company's row there, so postings of one company take turns and get numbers without gaps, while companies never wait for each other.
-- A line has a debit **or** a credit above zero, never both and never neither. Debit = credit for the whole entry, the 2-line minimum and the open period are checked by `post_entry` (next issue), because they need all lines at once.
+- A line has a debit **or** a credit above zero, never both and never neither. Debit = credit for the whole entry, the 2-line minimum and the open period are checked by `post_entry` (migration 6), because they need all lines at once.
 - `reversal_of` is set exactly when `source = 'reversal'`, and an entry is reversed at most once.
+- **Entry numbers** are `RK-<year of the entry date>-<seq>`, at least 4 digits (`RK-2026-0001`). `seq` runs per company without gaps across years, so the number never repeats.
+- **No double posting.** `(company_id, source, source_id)` is unique when `source_id` is set. `post_entry` checks it first and answers `KX010`; the unique index stops two postings at the same moment.
+- **VAT on the lines.** `vat_code_id` points to `vat_codes`, and `vat_role` says whether the line is the taxable amount (`base`) or the VAT (`tax`). Both are part of the hash (format `v2`), so the VAT data of a posted line can't change without breaking the chain.
+- **`vat_codes`** is reference data like `vat_rates`: 15 codes, each with its kind (output, input, reverse charge, import, exempt) and its column in the ATK sales book (LSH) or purchase book (LB), from `notes/kosovo-rules.md`. The boxes are to confirm with an accountant.
+- **Storno and "Kam gabuar".** `reverse_entry` posts the same lines with debit and credit swapped, described as "Stornim i RK-…: reason". `correct_entry` posts that reversal and the corrected entry in one transaction, on the original's date; the reversal points to the original through `reversal_of`, the corrected entry through `source_id`. A sealed original month means the correction is rejected with `KX004`, and the user reverses into an open month instead.
 - `posted_by` points to `auth.users`, so a user with posted entries can't be deleted, only blocked. The books keep who approved what.
 
 ## 3. VAT, partners, invoices and bank (migration 3, `20261106130200_partners_invoices_bank.sql`)
@@ -307,24 +313,28 @@ erDiagram
 
 **Built in #80**
 
-| Function | Does |
-|---|---|
-| `handle_new_user()` | Trigger on `auth.users`: calls `create_profile` for every new user |
-| `create_profile(user_id, email, metadata)` | Makes the user's `profiles` row with the defaults above. Nobody can call it directly; the trigger and migration 5 use it |
+| Function | Does | Who may call it |
+|---|---|---|
+| `handle_new_user()` | Trigger on `auth.users`: calls `create_profile` for every new user | nobody, it is a trigger |
+| `create_profile(user_id, email, metadata)` | Makes the user's `profiles` row with the defaults above. The trigger and migration 5 use it | nobody |
+| `post_entry(...)` | Posts one entry: the 12 steps of `architecture.md` section 6. The VAT lock (`KX013`, step 6a) comes with `vat_returns` | admin, accountant |
+| `reverse_entry(entry_id, date, reason)` | Posts the reversing entry | admin, accountant |
+| `correct_entry(entry_id, new_lines, reason)` | "Kam gabuar": the reversal and the corrected entry in one transaction | admin, accountant |
+| `verify_chain(company_id)` | Rebuilds every hash in order, returns the first broken `seq`, or null | admin, accountant, owner |
+| `ledger_canonical_text`, `ledger_hash`, `ledger_escape`, `current_user_id` | Internal: the canonical text v2 and its SHA-256, shared by `post_entry` and `verify_chain`, and the signed-in user's id for `ledger_owner` | nobody |
 
-**Next issue** (owned by `ledger_owner`, `SECURITY DEFINER`, `set search_path = ''`):
+The ledger functions are owned by `ledger_owner`, `SECURITY DEFINER`, with `set search_path = ''`.
+
+**Next issues** (owned by `ledger_owner`, `SECURITY DEFINER`, `set search_path = ''`):
 
 | Function | Does | Who may call it |
 |---|---|---|
 | `create_company(...)` | Creates the company, its periods, chart of accounts and categories from a template, and makes the caller `admin` | any signed-in user |
 | `invite_user(company_id, email, role)` | Stores an invitation for `owner` or `accountant` | admin |
 | `accept_invitation(token)` | Adds the membership | the invited user |
-| `post_entry(...)` | Posts one entry, see `architecture.md` section 6 | admin, accountant |
 | `post_draft(draft_id)` | Posts one approved draft and **keeps it** (`status = 'posted'`, `entry_id`). The owner's **Po** in own-business mode | admin, accountant |
 | `approve_drafts(draft_ids)` | Bulk approval of `safe` drafts. Each draft posts in its own sub-transaction; the failed ones come back with their error code | admin, accountant |
-| `correct_entry(entry_id, new_lines, reason)` | "Kam gabuar": the reversal and the corrected entry in one transaction | admin, accountant |
 | `post_invoice(invoice_id)` | Builds the lines and posts the invoice | admin, accountant |
-| `reverse_entry(entry_id, date, reason)` | Posts the reversing entry | admin, accountant |
 | `reconcile_bank_line(line_id, matches)` | Matches a bank line, posts the payment if needed | admin, accountant |
 | `answer_question(question_id, answer)` | Saves the answer on the line or draft | admin, owner |
 | `period_checklist(period_id)` | The close checklist and the automatic checks | everyone in the company |
@@ -332,7 +342,6 @@ erDiagram
 | `reopen_period(period_id, reason)` | Reopens the latest sealed month. If an invited accountant sealed it and is still a member, he must approve (`period_reopen_requests`); if he has left, the admin reopens with a reason | admin |
 | `post_depreciation(period_id)`, `post_payroll(period_id)` | The month's depreciation (#81) and salaries, through `post_entry`, once per month | admin, accountant |
 | `close_year(year)` | All 12 months sealed, posts the closing entry, opens the next year with its opening balances (#82) | admin, accountant |
-| `verify_chain(company_id)` | Recomputes the hash chain, returns the first broken entry | admin, accountant, owner |
 
 ## Answers to the open points of the sketch
 

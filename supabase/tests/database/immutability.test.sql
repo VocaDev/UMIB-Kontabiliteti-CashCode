@@ -99,7 +99,7 @@ select is(
 select is(
   (select count(*)::int from information_schema.tables t
    where t.table_schema = 'public' and t.table_type = 'BASE TABLE'
-     and t.table_name not in ('profiles', 'companies', 'vat_rates')
+     and t.table_name not in ('profiles', 'companies', 'vat_rates', 'vat_codes')
      and not exists (
        select 1 from information_schema.columns c
        where c.table_schema = 'public' and c.table_name = t.table_name and c.column_name = 'company_id')),
