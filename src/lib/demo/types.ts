@@ -132,6 +132,9 @@ export type VatSteps = { due: VatDue; step: 1 | 2 | 3 | 4; blockedBy: string[] }
 
 export type MonthClose = { checklist: CloseItem[]; checks: CloseItem[]; left: number; vat: VatSteps | null };
 
+/** One link of the hash chain (notes/architecture.md, section 7): the hashed text, its hash and the one before. */
+export type ChainLink = { seq: number; entryNo: string; entryDate: string; text: string; prevHash: string; hash: string };
+
 /** A photo or file the owner sent, and what the AI read from it. */
 export type DocumentStatus = "reading" | "waiting" | "recorded";
 export type SentDocument = {

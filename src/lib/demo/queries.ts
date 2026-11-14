@@ -1,6 +1,7 @@
 // The reads the screens call, shaped like the queries.ts functions of the real modules:
 // a company, a period, and a promise. When the ledger functions (#80) are ready, only
 // this folder changes. An unknown company gets nothing back, as Row Level Security would.
+import { createHash } from "node:crypto";
 import { sumCents, toCents } from "../money";
 import {
   accountBalances,
@@ -10,6 +11,7 @@ import {
   duplicateInvoices,
   expensesByCategory,
   hasValidVatRate,
+  hashChain,
   inPeriod,
   isValidEntry,
   openByPartner,
@@ -29,6 +31,7 @@ import type {
   AiAction,
   BalanceSheet,
   BankSummary,
+  ChainLink,
   CloseItem,
   CloseKey,
   Company,
@@ -71,6 +74,20 @@ export async function getAccounts(companyId: string): Promise<Account[]> {
 
 export async function getJournalEntries(companyId: string, period: Period): Promise<JournalEntry[]> {
   return validEntries(companyId).filter((e) => inPeriod(e.entryDate, period));
+}
+
+/** Regjistrimet: the period's entries with their debit and credit totals. */
+export async function getJournal(companyId: string, period: Period): Promise<(JournalEntry & { totalDebit: bigint; totalCredit: bigint })[]> {
+  return (await getJournalEntries(companyId, period)).map((e) => ({
+    ...e,
+    totalDebit: sumCents(e.lines.map((l) => l.debit)),
+    totalCredit: sumCents(e.lines.map((l) => l.credit)),
+  }));
+}
+
+/** Verifikimi i librave: the company's whole chain, oldest entry first. */
+export async function getHashChain(companyId: string): Promise<ChainLink[]> {
+  return hashChain(companyId, validEntries(companyId), (text) => createHash("sha256").update(text, "utf8").digest("hex"));
 }
 
 export async function getAccountBalances(companyId: string, period: Period): Promise<AccountBalance[]> {
