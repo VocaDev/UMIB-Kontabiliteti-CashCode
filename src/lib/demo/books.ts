@@ -10,8 +10,10 @@ import type {
   Invoice,
   JournalEntry,
   Partner,
+  PartnerOpenAmount,
   Period,
   ProfitAndLoss,
+  VatDue,
 } from "./types";
 
 const ZERO = BigInt(0);
@@ -104,4 +106,54 @@ export function withOpenAmounts(
     );
     return { ...invoice, partnerName: partner.name, amountPaid, amountOpen: invoice.grossTotal - amountPaid };
   });
+}
+
+/** The last day of the period, as an ISO date. */
+export function periodEnd(p: Period): string {
+  return `${periodKey(p)}-${String(new Date(Date.UTC(p.year, p.month, 0)).getUTCDate()).padStart(2, "0")}`;
+}
+
+const daysBetween = (from: string, to: string) => Math.round((Date.parse(to) - Date.parse(from)) / 86400000);
+
+/** Kush më ka borxh (sales) and Çka kam për të paguar (purchase): open invoices per partner, largest first. */
+export function openByPartner(invoices: Invoice[], kind: Invoice["kind"], asOf: string): PartnerOpenAmount[] {
+  const byPartner = new Map<string, PartnerOpenAmount>();
+  for (const invoice of invoices) {
+    if (invoice.kind !== kind || invoice.amountOpen <= ZERO) continue;
+    const p = byPartner.get(invoice.partnerId) ?? {
+      partnerId: invoice.partnerId,
+      partnerName: invoice.partnerName,
+      amountOpen: ZERO,
+      oldestDueDate: null,
+      daysOverdue: 0,
+      invoices: [],
+    };
+    p.amountOpen += invoice.amountOpen;
+    p.invoices.push(invoice);
+    if (invoice.dueDate && (!p.oldestDueDate || invoice.dueDate < p.oldestDueDate)) p.oldestDueDate = invoice.dueDate;
+    p.daysOverdue = p.oldestDueDate ? Math.max(0, daysBetween(p.oldestDueDate, asOf)) : 0;
+    byPartner.set(invoice.partnerId, p);
+  }
+  return [...byPartner.values()].sort((a, b) => (a.amountOpen > b.amountOpen ? -1 : a.amountOpen < b.amountOpen ? 1 : 0));
+}
+
+/**
+ * The month's VAT to pay: the VAT on the month's sales invoices (output) minus the VAT on its
+ * purchase invoices (input), due by the 20th of the next month (notes/kosovo-rules.md).
+ * It reads the invoices, not the VAT accounts: paying last month's VAT is a debit on the
+ * VAT payable account in this month, and it must not lower this month's VAT.
+ * TODO(#80): from the VAT codes on the journal lines.
+ */
+export function vatDue(invoicesOfPeriod: Pick<Invoice, "kind" | "vatTotal">[], period: Period): VatDue {
+  const vatOf = (kind: Invoice["kind"]) => sumCents(invoicesOfPeriod.filter((i) => i.kind === kind).map((i) => i.vatTotal));
+  const next = period.month === 12 ? { year: period.year + 1, month: 1 } : { year: period.year, month: period.month + 1 };
+  return { period, amount: vatOf("sales") - vatOf("purchase"), dueDate: `${periodKey(next)}-20` };
+}
+
+// The bank and cash accounts of the chart (#72). TODO(#80): from the bank_accounts table.
+const CASH_ACCOUNTS = ["2610", "2620", "2650"];
+
+/** Money in the bank and the till at the end of the period, per the books. */
+export function cashBalance(balances: AccountBalance[]): bigint {
+  return sumCents(balances.filter((b) => CASH_ACCOUNTS.includes(b.code)).map((b) => b.closing));
 }
