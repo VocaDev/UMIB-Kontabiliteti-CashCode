@@ -7,6 +7,7 @@ import {
   getAccounts,
   getAiActions,
   getBalanceSheet,
+  getBankSummary,
   getCashBalance,
   getDocuments,
   getExpensesByCategory,
@@ -113,6 +114,7 @@ describe("balances and reports", () => {
     for (const id of COMPANIES) {
       const b = await getBalanceSheet(id, OCT);
       expect(b.assets.total).toBe(b.liabilities.total + b.equity.total + b.currentProfit);
+      expect(b.assets.total - b.liabilities.total).toBe(b.netWorth);
       expect(b.currentProfit).toBe((await getProfitAndLoss(id, OCT)).profit);
     }
     const b = await getBalanceSheet(DEMO_COMPANY_ID, OCT);
@@ -224,6 +226,15 @@ describe("the owner's summary", () => {
     // Output VAT 774,00 minus deductible VAT 230,40, due by the 20th of November.
     expect(await getVatDue(DEMO_COMPANY_ID, OCT)).toEqual({ period: OCT, amount: cents(54360), dueDate: "2026-11-20" });
     expect(await getCashBalance(DEMO_COMPANY_ID, OCT)).toBe(cents(188800)); // 2 360,00 in, 472,00 rent out
+  });
+
+  it("puts the bank next to the books: books + unexplained lines = bank", async () => {
+    const bank = await getBankSummary(DEMO_COMPANY_ID, OCT);
+    expect([bank.bankBalance, bank.bookBalance, bank.unexplained]).toEqual([cents(178800), cents(188800), cents(-10000)]);
+    expect(bank.bookBalance + bank.unexplained).toBe(bank.bankBalance);
+    expect(bank.unmatched.map((l) => l.id)).toEqual(["BNK-005"]); // the 100,00 withdrawal the AI asks about
+    const first = await getBankSummary("COMP_01", OCT);
+    expect(first.bankBalance).toBe(first.bookBalance); // everything matched
   });
 
   it("keeps the month's VAT unchanged in a month that also pays last month's VAT", () => {

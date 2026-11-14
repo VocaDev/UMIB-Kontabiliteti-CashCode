@@ -63,7 +63,18 @@ export type AmountGroup = { total: bigint; lines: AmountLine[] };
 export type ProfitAndLoss = { revenue: AmountGroup; expenses: AmountGroup; profit: bigint };
 
 // Assets = liabilities + equity + profit not yet closed into equity.
-export type BalanceSheet = { assets: AmountGroup; liabilities: AmountGroup; equity: AmountGroup; currentProfit: bigint };
+// netWorth is equity + currentProfit: what is left for the owner (Çka mbetet për ju).
+export type BalanceSheet = { assets: AmountGroup; liabilities: AmountGroup; equity: AmountGroup; currentProfit: bigint; netWorth: bigint };
+
+/** Banka: the bank's balance next to the books' balance. books + unexplained = bank (spec section 3). */
+export type BankLineView = BankLine & { why: Why | null };
+export type BankSummary = {
+  bankBalance: bigint;
+  bookBalance: bigint;
+  unexplained: bigint;
+  matched: BankLineView[];
+  unmatched: BankLineView[];
+};
 
 /** Open invoices of one partner. daysOverdue counts from the oldest due date to the end of the period. */
 export type PartnerOpenAmount = {

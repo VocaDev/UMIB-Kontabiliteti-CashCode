@@ -5,6 +5,7 @@ import { sumCents, toCents } from "../money";
 import {
   accountBalances,
   balanceSheet,
+  bankSummary,
   cashBalance,
   expensesByCategory,
   inPeriod,
@@ -17,13 +18,14 @@ import {
   vatDue,
   withOpenAmounts,
 } from "./books";
-import { AI_ACTIONS, DEMO_COMPANY_ID, DOCUMENTS, QUESTIONS } from "./demo-only";
+import { AI_ACTIONS, BANK_REASONS, DEMO_COMPANY_ID, DOCUMENTS, QUESTIONS } from "./demo-only";
 import { seed } from "./seed";
 import type {
   Account,
   AccountBalance,
   AiAction,
   BalanceSheet,
+  BankSummary,
   Company,
   ExpenseCategory,
   Invoice,
@@ -110,6 +112,11 @@ export async function getPartnerLedger(companyId: string, partnerId: string, per
 
 export async function getVatDue(companyId: string, period: Period): Promise<VatDue> {
   return vatDue(await getInvoices(companyId, period), period);
+}
+
+export async function getBankSummary(companyId: string, period: Period): Promise<BankSummary> {
+  const lines = seed().bankLines.filter((l) => l.companyId === companyId);
+  return bankSummary(await getAccountBalances(companyId, period), lines, isDemoCompany(companyId) ? BANK_REASONS : {}, period);
 }
 
 export async function getCashBalance(companyId: string, period: Period): Promise<bigint> {
