@@ -4,7 +4,7 @@
 // Delete this file when the screens read the database (#80).
 import { toCents } from "../money";
 import type { Seed } from "./seed";
-import type { AiAction, BankLine, InvoiceRow, JournalEntry, OwnerQuestion, Partner, Period, SentDocument, Why } from "./types";
+import type { AiAction, BankLine, InvoiceRow, JournalEntry, OwnerQuestion, Partner, Period, SentDocument, VatRate, Why } from "./types";
 
 // The company and month the own-business screens show. Dardania Logistics has an
 // unpaid supplier invoice and a bank line that isn't in the books yet.
@@ -134,6 +134,30 @@ export const QUESTIONS: QuestionRow[] = [
       confidence: 91,
     },
   },
+];
+
+// Both seed companies book VAT, so both are VAT-registered. October's VAT is not filed yet.
+// TODO(#80): companies.vat_registered and the filed VAT returns.
+export const VAT_REGISTERED = new Set(["COMP_01", "COMP_02"]);
+export const VAT_FILED = new Set<string>();
+
+// The VAT rates are configuration (AGENTS.md, invariant 6), and the seed has none. They live in
+// the vat_rates rows of supabase/migrations/20261106130200_partners_invoices_bank.sql. This is
+// a copy of those rows; a test in demo.test.ts fails when it differs from the migration.
+// The copy goes away with the rest of the demo data, when the screens read vat_rates (#80).
+const vatRate = (code: VatRate["code"], rate: string, labelSq: string, labelEn: string): VatRate => ({
+  code,
+  rate,
+  labelSq,
+  labelEn,
+  validFrom: "2015-09-01",
+  validTo: null,
+});
+export const VAT_RATES: VatRate[] = [
+  vatRate("standard", "18.00", "Norma standarde 18%", "Standard rate 18%"),
+  vatRate("reduced", "8.00", "Norma e reduktuar 8%", "Reduced rate 8%"),
+  vatRate("zero", "0.00", "Norma zero, me të drejtë kreditimi", "Zero rate, with input VAT credit"),
+  vatRate("exempt", "0.00", "E liruar, pa të drejtë kreditimi", "Exempt, no input VAT credit"),
 ];
 
 /** Why the AI matched a bank line ("Pse?" on Banka). */

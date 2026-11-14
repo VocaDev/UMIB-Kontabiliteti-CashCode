@@ -101,6 +101,16 @@ export type PartnerLedger = {
 /** The month's VAT: output VAT minus deductible VAT, due by the 20th of the next month (notes/kosovo-rules.md). */
 export type VatDue = { period: Period; amount: bigint; dueDate: string };
 
+/** A row of the vat_rates table (notes/database.md): reference data, the same for every company. rate is text, "18.00". */
+export type VatRate = {
+  code: "standard" | "reduced" | "zero" | "exempt";
+  rate: string;
+  labelSq: string;
+  labelEn: string;
+  validFrom: string;
+  validTo: string | null;
+};
+
 // What the AI writes for the owner (questions, reasons) is content, in both languages.
 export type Text = { sq: string; en: string };
 
@@ -109,6 +119,18 @@ export type Why = { kind: "rule" | "history" | "confidence"; text: Text; confide
 
 /** A question in "Kërkon vëmendjen tuaj". The text has an {amount} placeholder. */
 export type OwnerQuestion = { id: string; text: Text; note: Text; amount: bigint; why: Why };
+
+/**
+ * Muaji: one item of the close checklist or of the automatic checks. problems counts what is
+ * wrong, checked how many invoices a check looked at, names who is missing something.
+ */
+export type CloseKey = "documents" | "questions" | "bank" | "vat" | "duplicates" | "vatRates" | "nui";
+export type CloseItem = { key: CloseKey; done: boolean; problems: number; checked: number; names: string[]; href: string | null };
+
+/** The four VAT steps (spec section 3). They stop at step 1 while a partner on a VAT invoice has no NUI. */
+export type VatSteps = { due: VatDue; step: 1 | 2 | 3 | 4; blockedBy: string[] };
+
+export type MonthClose = { checklist: CloseItem[]; checks: CloseItem[]; left: number; vat: VatSteps | null };
 
 /** A photo or file the owner sent, and what the AI read from it. */
 export type DocumentStatus = "reading" | "waiting" | "recorded";
