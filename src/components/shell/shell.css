@@ -187,15 +187,15 @@
 }
 
 .shell-branch > .shell-link {
-  padding-right: 32px;
+  padding-right: 30px;
 }
 
 /* Beside the chevron there is no room for a word, so a deadline is a red dot there.
    The page in the submenu carries the word, and a screen reader hears it in both. */
 .shell-branch > .shell-link .shell-badge-bad {
-  width: 8px;
+  width: 7px;
   min-width: 0;
-  height: 8px;
+  height: 7px;
   padding: 0;
   background: var(--bad);
   font-size: 0;
@@ -220,7 +220,7 @@
 .shell-fold {
   position: absolute;
   top: 4px;
-  right: 4px;
+  right: 2px;
   display: grid;
   place-items: center;
   width: 28px;
