@@ -118,6 +118,7 @@
 }
 
 .shell-link {
+  position: relative;
   display: flex;
   flex: none;
   align-items: center;
@@ -151,6 +152,112 @@
   min-width: 0;
   overflow: hidden;
   text-overflow: ellipsis;
+}
+
+.shell-badge {
+  display: inline-grid;
+  flex: none;
+  place-items: center;
+  min-width: 20px;
+  height: 20px;
+  margin-left: auto;
+  padding: 0 6px;
+  border-radius: 999px;
+  background: var(--soft-2);
+  color: var(--ink-2);
+  font-size: 12px;
+  font-weight: 400;
+}
+
+.shell-badge-bad {
+  background: var(--bad-bg);
+  color: var(--bad);
+}
+
+/* ---------- submenus ---------- */
+
+/* A main item with its pages below it: the link, a chevron button over the link's right
+   end (a sibling of the link, never inside it) and the submenu. One submenu is open at a time. */
+.shell-branch {
+  position: relative;
+  display: flex;
+  flex: none;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.shell-branch > .shell-link {
+  padding-right: 32px;
+}
+
+/* Beside the chevron there is no room for a word, so a deadline is a red dot there.
+   The page in the submenu carries the word, and a screen reader hears it in both. */
+.shell-branch > .shell-link .shell-badge-bad {
+  width: 8px;
+  min-width: 0;
+  height: 8px;
+  padding: 0;
+  background: var(--bad);
+  font-size: 0;
+}
+
+/* The main item of the open page. The raised surface marks the page itself, so the
+   main item only gets it while its submenu is folded and the page is not on screen. */
+.shell-link-within {
+  color: var(--ink);
+  font-weight: 500;
+}
+
+.shell-link-within .shell-icon {
+  color: var(--gold);
+}
+
+.shell-link-within:has(~ .shell-sub[hidden]) {
+  background: var(--bg);
+  box-shadow: 0 0 0 1px var(--rule);
+}
+
+.shell-fold {
+  position: absolute;
+  top: 4px;
+  right: 4px;
+  display: grid;
+  place-items: center;
+  width: 28px;
+  height: 28px;
+  border-radius: 6px;
+  color: var(--ink-3);
+}
+
+.shell-fold:hover {
+  background: var(--soft-2);
+  color: var(--ink);
+}
+
+.shell-fold .shell-icon {
+  width: 14px;
+  height: 14px;
+  transform: rotate(-90deg);
+  transition: transform 0.12s ease;
+}
+
+.shell-fold[aria-expanded="true"] .shell-icon {
+  transform: none;
+}
+
+.shell-sub {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.shell-sub[hidden] {
+  display: none;
+}
+
+.shell-sub .shell-link {
+  height: 32px;
+  padding-left: 34px;
 }
 
 .shell-me {
@@ -628,8 +735,60 @@ html[data-theme="dark"] .shell-moon {
     box-shadow: 0 0 0 1px var(--rule-2);
   }
 
-  html[data-sidebar="rail"] .shell-side:not(:hover, :has(:focus-visible)) :is(.shell-brand-name, .shell-pin, .shell-group > *, .shell-label, .shell-me-text) {
+  html[data-sidebar="rail"] .shell-side:not(:hover, :has(:focus-visible)) :is(.shell-brand-name, .shell-pin, .shell-group > *, .shell-label, .shell-me-text, .shell-fold, .shell-sub) {
     display: none;
+  }
+
+  html[data-sidebar="rail"] .shell-side:not(:hover, :has(:focus-visible)) .shell-branch > .shell-link {
+    padding-right: 8px;
+  }
+
+  /* In the collapsed rail a dot on the icon stands for the badge. */
+  html[data-sidebar="rail"] .shell-side:not(:hover, :has(:focus-visible)) .shell-badge {
+    position: absolute;
+    top: 6px;
+    right: 5px;
+    width: 7px;
+    min-width: 0;
+    height: 7px;
+    padding: 0;
+    background: var(--ink-3);
+    box-shadow: 0 0 0 2px var(--side);
+    font-size: 0;
+  }
+
+  html[data-sidebar="rail"] .shell-side:not(:hover, :has(:focus-visible)) .shell-badge-bad {
+    background: var(--bad);
+  }
+
+  /* In the rail a submenu opens as a flyout beside the open rail, so the icons below it
+     never move under the pointer. The chevron points at it. */
+  html[data-sidebar="rail"] .shell-fold .shell-icon {
+    transform: rotate(-90deg);
+  }
+
+  .shell-fly {
+    position: fixed;
+    left: 226px;
+    z-index: 30;
+    width: 224px;
+    max-height: calc(100vh - 16px);
+    padding: 6px;
+    overflow-y: auto;
+    border-radius: var(--r-lg);
+    background: var(--bg);
+    box-shadow: 0 0 0 1px var(--rule-2);
+  }
+
+  .shell-fly::before {
+    content: attr(aria-label);
+    padding: 6px 10px 4px;
+    color: var(--ink-3);
+    font-size: 11.5px;
+  }
+
+  .shell-fly .shell-link {
+    padding-left: 10px;
   }
 
   /* In the collapsed rail a group title becomes a thin divider. The first group
@@ -694,6 +853,22 @@ html[data-theme="dark"] .shell-moon {
     display: grid;
   }
 
+  /* In the drawer the chevron is a 44 px wide touch target, and a submenu row is as tall as a main one. */
+  .shell-branch > .shell-link {
+    padding-right: 46px;
+  }
+
+  .shell-sub .shell-link {
+    height: 36px;
+  }
+
+  .shell-fold {
+    top: 0;
+    right: 0;
+    width: 44px;
+    height: 36px;
+  }
+
   .shell-top {
     gap: 6px;
     min-height: 56px;
@@ -745,8 +920,63 @@ html[data-theme="dark"] .shell-moon {
   }
 }
 
+/* ---------- short screens ---------- */
+
+/* Tighter rows, so the longest menu still fits with its tallest submenu open.
+   A 1366 x 768 laptop leaves about 600 px under the browser's bars. */
+@media (max-height: 700px) {
+  .shell-brand {
+    height: 48px;
+  }
+
+  .shell-nav,
+  .shell-branch,
+  .shell-sub {
+    gap: 1px;
+  }
+
+  .shell-group {
+    padding: 10px 8px 4px;
+  }
+
+  .shell-link {
+    height: 30px;
+  }
+
+  .shell-sub .shell-link {
+    height: 28px;
+  }
+
+  .shell-fold {
+    top: 1px;
+  }
+}
+
+/* A short phone keeps taller rows than a short laptop: they are touched, not clicked. */
+@media (max-width: 820px) and (max-height: 700px) {
+  .shell-nav,
+  .shell-branch,
+  .shell-sub {
+    gap: 2px;
+  }
+
+  .shell-link {
+    height: 32px;
+  }
+
+  .shell-sub .shell-link {
+    height: 30px;
+  }
+
+  .shell-fold {
+    top: 0;
+    height: 32px;
+  }
+}
+
 @media (prefers-reduced-motion: reduce) {
-  .shell-side {
+  .shell-side,
+  .shell-fold .shell-icon {
     transition: none !important;
   }
 }

@@ -1,7 +1,7 @@
 // Made-up data for the shell while the backend isn't ready.
 // It will be replaced by API data, so the swap is a change to this one file.
 import type { MessageKey } from "./messages";
-import type { Mode } from "./nav-config";
+import type { Badges, Mode } from "./nav-config";
 
 export type Client = { id: string; name: string; short: string; nui: string; color: string };
 
@@ -32,6 +32,16 @@ export const USERS: Record<Mode, { name: string; initials: string; role: Message
   business: { name: "Besnik Krasniqi", initials: "BK", role: "user.businessOwner" },
   owner: { name: "Besnik Krasniqi", initials: "BK", role: "user.owner" },
   admin: { name: "Genti Voca", initials: "GV", role: "user.platformAdmin" },
+};
+
+// The badges in the menu, as in the prototype. Firm: the clients, the drafts to approve, the new
+// documents, the bank lines to reconcile, and a VAT deadline that is today. Own business: the AI's
+// open questions (as many as getOwnerQuestions in src/lib/demo returns) and the Z reports to finish.
+export const BADGES: Record<Mode, Badges> = {
+  firm: { clients: FIRM.clientCount, approve: 12, documents: 10, reconciliation: 5, vat: "today" },
+  business: { "business-summary": 3, "daily-till": 2 },
+  owner: {},
+  admin: {},
 };
 
 // January to August are sealed, September is still open, October is the current month.

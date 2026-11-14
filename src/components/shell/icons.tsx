@@ -33,6 +33,22 @@ const PATHS = {
   audit: <path d="M12 7v5l3 2M3.5 12a8.5 8.5 0 102.5-6L3 9M3 4v5h5" />,
   summary: <path d="M4 19h16M7 16v-5M12 16V6M17 16v-8" />,
   upload: <path d="M12 16V4M7 9l5-5 5 5M5 20h14" />,
+  receipt: <path d="M6 3h12v18l-2-1.5-2 1.5-2-1.5-2 1.5-2-1.5L6 21zM9 8h6M9 12h6M9 16h3" />,
+  salary: (
+    <>
+      <path d="M5 6h14a2 2 0 012 2v9a2 2 0 01-2 2H5a2 2 0 01-2-2V8a2 2 0 012-2zM6.5 9.5h0M17.5 15.5h0" />
+      <circle cx="12" cy="12.5" r="2.5" />
+    </>
+  ),
+  equipment: <path d="M3 8l9-5 9 5v8l-9 5-9-5zM3 8l9 5 9-5M12 13v8" />,
+  undo: <path d="M9 14L4 9l5-5M4 9h11a5 5 0 010 10h-3" />,
+  deadline: (
+    <>
+      <circle cx="12" cy="13" r="8" />
+      <path d="M12 9v4l2.5 2.5M9 2h6" />
+    </>
+  ),
+  yearEnd: <path d="M6 5h12a2 2 0 012 2v11a2 2 0 01-2 2H6a2 2 0 01-2-2V7a2 2 0 012-2zM4 10h16M9 3v4M15 3v4M9 15l2 2 4-4" />,
   settings: (
     <>
       <circle cx="12" cy="12" r="3" />
