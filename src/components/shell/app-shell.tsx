@@ -3,7 +3,7 @@
 import { useRouter } from "next/navigation";
 import { useCallback, useEffect, useRef, useState, type ReactNode } from "react";
 import { flushSync } from "react-dom";
-import { CLIENTS, COMPANY } from "./mock-data";
+import { CLIENTS, COMPANY, OWN_BUSINESS } from "./mock-data";
 import { ModeSwitcher } from "./mode-switcher";
 import { HOME, type Mode } from "./nav-config";
 import { MODE_COOKIE, THEME_KEY, readStorage, toggleSidebar, writeCookie } from "./preferences";
@@ -21,7 +21,8 @@ export function AppShell({ initialMode, children }: { initialMode: Mode; childre
   const menuButtonRef = useRef<HTMLButtonElement>(null);
 
   // Only a firm switches between clients; the other modes see their own company.
-  const client = mode === "firm" ? (CLIENTS.find((c) => c.id === clientId) ?? COMPANY) : COMPANY;
+  const client =
+    mode === "firm" ? (CLIENTS.find((c) => c.id === clientId) ?? COMPANY) : mode === "business" ? OWN_BUSINESS : COMPANY;
 
   useEffect(() => {
     // Until the user picks a theme, follow the OS setting, also when it changes.
