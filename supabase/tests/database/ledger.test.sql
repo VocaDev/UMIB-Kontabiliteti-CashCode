@@ -238,7 +238,8 @@ reset role;
 alter table public.journal_lines disable trigger journal_lines_append_only;
 update public.journal_lines set debit = 118.01
 where account_id = 'a0000000-0000-0000-0000-000000002610'
-  and entry_id = (select id from public.journal_entries where seq = 1);
+  and entry_id = (select id from public.journal_entries
+                  where company_id = 'aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa' and seq = 1);
 alter table public.journal_lines enable trigger journal_lines_append_only;
 
 set local role authenticated;

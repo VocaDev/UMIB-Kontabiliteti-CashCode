@@ -14,7 +14,8 @@ do $$
 declare
   c uuid; v_bank uuid; v_rev uuid; v_period uuid; v_partner uuid; v_entry uuid; v_invoice uuid;
 begin
-  for c in select id from public.companies loop
+  -- Only the test's own companies: the local database may also hold the demo companies of seed.sql.
+  for c in select id from public.companies where id in ('aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa', 'bbbbbbbb-bbbb-bbbb-bbbb-bbbbbbbbbbbb') loop
     insert into public.accounts (company_id, code, name_sq, type) values (c, '2610', 'Banka', 'asset') returning id into v_bank;
     insert into public.accounts (company_id, code, name_sq, type) values (c, '7010', 'Shitja', 'revenue') returning id into v_rev;
     insert into public.accounts (company_id, code, name_sq, type) values (c, '6020', 'Qiraja', 'expense');
@@ -67,7 +68,8 @@ select throws_ok($$delete from public.invoices$$,
   'P0001', 'KX010', 'A posted invoice can''t be deleted');
 select throws_ok(
   $$insert into public.invoice_lines (invoice_id, company_id, line_no, description, unit_price, net)
-    select id, company_id, 2, 'Extra', 5, 5 from public.invoices limit 1$$,
+    select id, company_id, 2, 'Extra', 5, 5 from public.invoices
+    where company_id = 'aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa' limit 1$$,
   'P0001', 'KX010', 'A line can''t be added to a posted invoice');
 
 -- ---------------------------------------------------------------------------
@@ -76,17 +78,17 @@ select throws_ok(
 select throws_ok(
   $$insert into public.journal_lines (entry_id, company_id, line_no, account_id, debit, credit)
     select e.id, e.company_id, 3, a.id, 10, 10
-    from public.journal_entries e join public.accounts a on a.company_id = e.company_id limit 1$$,
+    from public.journal_entries e join public.accounts a on a.company_id = e.company_id where e.company_id = 'aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa' limit 1$$,
   '23514', null, 'A line can''t have both a debit and a credit');
 select throws_ok(
   $$insert into public.journal_lines (entry_id, company_id, line_no, account_id, debit, credit)
     select e.id, e.company_id, 3, a.id, 0, 0
-    from public.journal_entries e join public.accounts a on a.company_id = e.company_id limit 1$$,
+    from public.journal_entries e join public.accounts a on a.company_id = e.company_id where e.company_id = 'aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa' limit 1$$,
   '23514', null, 'A line can''t be zero on both sides');
 select throws_ok(
   $$insert into public.journal_lines (entry_id, company_id, line_no, account_id, debit)
     select e.id, e.company_id, 3, a.id, 10
-    from public.journal_entries e join public.accounts a on a.company_id <> e.company_id limit 1$$,
+    from public.journal_entries e join public.accounts a on a.company_id <> e.company_id where e.company_id = 'aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa' limit 1$$,
   '23503', null, 'A line can''t use an account of another company');
 
 -- ---------------------------------------------------------------------------
