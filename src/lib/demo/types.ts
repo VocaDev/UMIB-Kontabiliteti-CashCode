@@ -38,7 +38,11 @@ export type Invoice = {
   grossTotal: bigint;
   amountPaid: bigint; // payments up to the end of the period asked for
   amountOpen: bigint; // grossTotal - amountPaid, as in the invoice_open_amounts view
+  daysOverdue: number; // days past the due date at the end of the period, 0 when paid or not due
 };
+
+/** An invoice as stored, before the payments are counted. */
+export type InvoiceRow = Omit<Invoice, "partnerName" | "amountPaid" | "amountOpen" | "daysOverdue">;
 
 export type BankLine = {
   id: string;
@@ -69,6 +73,18 @@ export type PartnerOpenAmount = {
   oldestDueDate: string | null;
   daysOverdue: number;
   invoices: Invoice[];
+};
+
+export type OpenTotals = { total: bigint; late: bigint; lateCount: number; count: number };
+
+/** The partner page: invoices, payments and the open balance on one page (plan 1.4). */
+export type PartnerLedger = {
+  partner: Partner;
+  invoices: Invoice[];
+  payments: { id: string; date: string; description: string; amount: bigint; invoiceId: string }[];
+  invoiced: bigint;
+  paid: bigint;
+  open: bigint;
 };
 
 /** The month's VAT: output VAT minus deductible VAT, due by the 20th of the next month (notes/kosovo-rules.md). */

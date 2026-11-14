@@ -4,7 +4,7 @@
 // Delete this file when the screens read the database (#80).
 import { toCents } from "../money";
 import type { Seed } from "./seed";
-import type { AiAction, BankLine, Invoice, JournalEntry, OwnerQuestion, Partner, Period, SentDocument } from "./types";
+import type { AiAction, BankLine, InvoiceRow, JournalEntry, OwnerQuestion, Partner, Period, SentDocument } from "./types";
 
 // The company and month the own-business screens show. Dardania Logistics has an
 // unpaid supplier invoice and a bank line that isn't in the books yet.
@@ -30,7 +30,7 @@ const PARTNERS: Partner[] = [
   partner("DEMO-PART-4", "Hotel Bjeshka SH.P.K.", "customer", "811870214"),
 ];
 
-type Row = Omit<Invoice, "partnerName" | "amountPaid" | "amountOpen">;
+type Row = InvoiceRow;
 const invoice = (id: string, partnerId: string, kind: Row["kind"], issueDate: string, dueDate: string, accountCode: string, net: string, vat: string): Row => ({
   id,
   companyId: COMPANY,

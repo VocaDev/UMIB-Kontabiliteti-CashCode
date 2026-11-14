@@ -10,7 +10,8 @@ import {
   inPeriod,
   isValidEntry,
   openByPartner,
-  periodEnd,
+  openTotals,
+  partnerLedger,
   profitAndLoss,
   upToEndOf,
   vatDue,
@@ -28,7 +29,9 @@ import type {
   Invoice,
   InvoiceKind,
   JournalEntry,
+  OpenTotals,
   OwnerQuestion,
+  PartnerLedger,
   PartnerOpenAmount,
   Period,
   ProfitAndLoss,
@@ -87,12 +90,22 @@ function invoicesUpTo(companyId: string, period: Period): Invoice[] {
 
 /** Kush më ka borxh: customers with open sales invoices at the end of the period. */
 export async function getReceivables(companyId: string, period: Period): Promise<PartnerOpenAmount[]> {
-  return openByPartner(invoicesUpTo(companyId, period), "sales", periodEnd(period));
+  return openByPartner(invoicesUpTo(companyId, period), "sales");
+}
+
+export async function getReceivablesTotals(companyId: string, period: Period): Promise<OpenTotals> {
+  return openTotals(await getReceivables(companyId, period));
 }
 
 /** Çka kam për të paguar: suppliers with open purchase invoices at the end of the period. */
 export async function getPayables(companyId: string, period: Period): Promise<PartnerOpenAmount[]> {
-  return openByPartner(invoicesUpTo(companyId, period), "purchase", periodEnd(period));
+  return openByPartner(invoicesUpTo(companyId, period), "purchase");
+}
+
+/** The partner page, up to the end of the period. Null for a partner of another company. */
+export async function getPartnerLedger(companyId: string, partnerId: string, period: Period): Promise<PartnerLedger | null> {
+  const partner = seed().partners.find((p) => p.id === partnerId && p.companyId === companyId);
+  return partner ? partnerLedger(partner, invoicesUpTo(companyId, period), seed().bankLines, period) : null;
 }
 
 export async function getVatDue(companyId: string, period: Period): Promise<VatDue> {

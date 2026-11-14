@@ -4,7 +4,7 @@ import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { toCents } from "../money";
 import { addDemoOnly } from "./demo-only";
-import type { Account, AccountType, BankLine, Company, Invoice, InvoiceKind, JournalEntry, Partner, PartnerKind } from "./types";
+import type { Account, AccountType, BankLine, Company, InvoiceKind, InvoiceRow, JournalEntry, Partner, PartnerKind } from "./types";
 
 type Row = Record<string, string>;
 
@@ -72,7 +72,7 @@ export type Seed = {
   accounts: Account[];
   entries: JournalEntry[];
   partners: Partner[];
-  invoices: Omit<Invoice, "partnerName" | "amountPaid" | "amountOpen">[];
+  invoices: InvoiceRow[];
   bankLines: BankLine[];
 };
 
