@@ -15,6 +15,7 @@ import {
   type Column,
   type Tone,
 } from "../../../components/ui";
+import { InputsDemo } from "./InputsDemo";
 
 type Row = {
   id: string;
@@ -56,7 +57,7 @@ const LABELS = {
 
 function Section({ title, children }: { title: string; children: ReactNode }) {
   return (
-    <section className="flex flex-col gap-4">
+    <section className="flex min-w-0 flex-col gap-4">
       <h2 className="text-lg font-semibold">{title}</h2>
       {children}
     </section>
@@ -85,7 +86,7 @@ export default function ComponentsPage() {
   };
 
   return (
-    <main className="mx-auto flex w-full max-w-5xl flex-col gap-10 p-8">
+    <main className="mx-auto flex w-full max-w-5xl min-w-0 flex-col gap-10 px-4 py-6 sm:p-8">
       <header className="flex flex-wrap items-center justify-between gap-3">
         <h1 className="text-2xl font-semibold">Kontix UI components</h1>
         <div className="flex gap-2">
@@ -143,7 +144,9 @@ export default function ComponentsPage() {
         </div>
       </Section>
 
-      <Section title="Table: sortable, with keyboard (click it, then J/K, Enter) and a totals row">
+      <InputsDemo section={(title, children) => <Section title={title}>{children}</Section>} />
+
+      <Section title="Table: sortable, with keyboard (click it, then J/K, Enter) and a totals row. On a phone it scrolls inside its box">
         <DataTable
           caption="Journal entries"
           columns={COLUMNS}
