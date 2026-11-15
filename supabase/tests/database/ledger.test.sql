@@ -3,7 +3,7 @@
 -- Run with: npx supabase test db
 begin;
 create extension if not exists pgtap with schema extensions;
-select plan(46);
+select plan(63);
 
 -- Fixture, as the migration owner. A is admin of Furra, O is its owner (CEO), B is admin of Market.
 insert into auth.users (id, email) values
@@ -31,6 +31,7 @@ insert into public.accounts (id, company_id, code, name_sq, type, is_postable, i
 insert into public.periods (company_id, year, month, status, sealed_at, seal_reason) values
   ('aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa', 2026, 9, 'sealed', now(), 'TVSH u dorëzua'),
   ('aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa', 2026, 10, 'open', null, null),
+  ('aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa', 2027, 1, 'open', null, null),
   ('bbbbbbbb-bbbb-bbbb-bbbb-bbbbbbbbbbbb', 2026, 10, 'open', null, null);
 
 -- The lines of a balanced sale: bank 118 = revenue 100 + VAT 18
@@ -99,6 +100,28 @@ select throws_ok(
   'P0001', 'KX007', 'More than 2 decimals: KX007');
 select throws_ok(
   $$select public.post_entry('aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa', '2026-10-20', 'X', jsonb_build_array(
+    jsonb_build_object('account_id', 'a0000000-0000-0000-0000-000000002610', 'debit', 'NaN'),
+    jsonb_build_object('account_id', 'a0000000-0000-0000-0000-000000007010', 'credit', 'NaN')), 'manual')$$,
+  'P0001', 'KX007', 'NaN is not an amount, even on both sides: KX007');
+select throws_ok(
+  $$select public.post_entry('aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa', '2026-10-20', 'X', jsonb_build_array(
+    jsonb_build_object('account_id', 'a0000000-0000-0000-0000-000000002610', 'debit', 'Infinity'),
+    jsonb_build_object('account_id', 'a0000000-0000-0000-0000-000000007010', 'credit', 'Infinity')), 'manual')$$,
+  'P0001', 'KX007', 'Infinity is not an amount: KX007');
+select throws_ok(
+  $$select public.post_entry('aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa', '2026-10-20', 'X', jsonb_build_array(
+    jsonb_build_object('account_id', 'a0000000-0000-0000-0000-000000002610', 'debit', '1e20'),
+    jsonb_build_object('account_id', 'a0000000-0000-0000-0000-000000007010', 'credit', '1e20')), 'manual')$$,
+  'P0001', 'KX007', 'An amount written as 1e20: KX007');
+select throws_ok(
+  $$select public.post_entry('aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa', '2026-10-20', 'X', jsonb_build_array(
+    jsonb_build_object('account_id', 'a0000000-0000-0000-0000-000000002610', 'debit', 1e20),
+    jsonb_build_object('account_id', 'a0000000-0000-0000-0000-000000007010', 'credit', 1e20)), 'manual')$$,
+  'P0001', 'KX007', 'A JSON number too large for numeric(18,2): KX007');
+select is((select count(*)::int from public.account_balances where debit = 'NaN'::numeric or credit = 'NaN'::numeric),
+  0, 'No balance became NaN');
+select throws_ok(
+  $$select public.post_entry('aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa', '2026-10-20', 'X', jsonb_build_array(
     jsonb_build_object('account_id', 'a0000000-0000-0000-0000-000000002000', 'debit', '10.00'),
     jsonb_build_object('account_id', 'a0000000-0000-0000-0000-000000007010', 'credit', '10.00')), 'manual')$$,
   'P0001', 'KX003', 'A group account: KX003');
@@ -113,7 +136,7 @@ select throws_ok(
     jsonb_build_object('account_id', 'a0000000-0000-0000-0000-000000007010', 'credit', '10.00')), 'manual')$$,
   'P0001', 'KX003', 'An account of another company: KX003');
 select throws_ok(
-  $$select public.post_entry('aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa', '2027-01-15', 'X', (select lines from sale), 'manual')$$,
+  $$select public.post_entry('aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa', '2028-01-15', 'X', (select lines from sale), 'manual')$$,
   'P0001', 'KX005', 'No period for the date: KX005');
 select throws_ok(
   $$select public.post_entry('aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa', '2026-09-15', 'X', (select lines from sale), 'manual')$$,
@@ -125,15 +148,34 @@ select throws_ok(
     jsonb_build_object('account_id', 'a0000000-0000-0000-0000-000000007010', 'credit', '10.00')), 'manual')$$,
   '23514', null, 'A VAT code without a VAT role is rejected');
 
--- No double posting
+-- No double posting: a retry or a double click sends the same source_id
 select lives_ok(
-  $$select public.post_entry('aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa', '2026-10-21', 'Fatura SH-1', (select lines from sale),
-    'invoice', 'cccccccc-0000-0000-0000-000000000001')$$,
-  'A posts an invoice entry with its source_id');
+  $$select public.post_entry('aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa', '2026-10-21', 'Shitje me kartë', (select lines from sale),
+    'manual', 'cccccccc-0000-0000-0000-000000000001')$$,
+  'A posts an entry with a source_id');
 select throws_ok(
-  $$select public.post_entry('aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa', '2026-10-21', 'Fatura SH-1', (select lines from sale),
-    'invoice', 'cccccccc-0000-0000-0000-000000000001')$$,
+  $$select public.post_entry('aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa', '2026-10-21', 'Shitje me kartë', (select lines from sale),
+    'manual', 'cccccccc-0000-0000-0000-000000000001')$$,
   'P0001', 'KX010', 'The same source and source_id posted twice: KX010');
+
+-- A user posts only manual and opening entries: never a reversal, or an entry that claims to come
+-- from an invoice, the bank or the month's automatic postings
+select throws_ok(
+  $$select public.post_entry('aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa', '2026-10-21', 'X', (select lines from sale), 'reversal', null,
+    (select id from public.journal_entries where seq = 1))$$,
+  'P0001', 'KX006', 'A user can''t post a fake reversal of entry 1: KX006');
+select throws_ok(
+  $$select public.post_entry('aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa', '2026-10-21', 'X', (select lines from sale), 'manual', null,
+    (select id from public.journal_entries where seq = 1))$$,
+  'P0001', 'KX006', 'A user can''t set reversal_of on a manual entry: KX006');
+select throws_ok(
+  $$select public.post_entry('aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa', '2026-10-21', 'X', (select lines from sale), 'invoice',
+    'cccccccc-0000-0000-0000-000000000002')$$,
+  'P0001', 'KX006', 'A user can''t post an entry that claims to come from an invoice: KX006');
+select throws_ok(
+  $$select public.ledger_post_entry('aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa', '2026-10-21', 'X', (select lines from sale), 'reversal', null,
+    (select id from public.journal_entries where seq = 1))$$,
+  '42501', null, 'A user can''t call the internal ledger_post_entry');
 select is(
   (select prev_hash from public.journal_entries where seq = 2),
   (select hash from public.journal_entries where seq = 1),
@@ -142,7 +184,7 @@ select is(
 -- Storno and "Kam gabuar"
 select lives_ok(
   $$select public.reverse_entry((select id from public.journal_entries where seq = 1), '2026-10-22', 'gabim')$$,
-  'A reverses the first entry');
+  'A reverses the first entry: the fake reversal blocked nothing');
 select is(
   (select credit from public.journal_lines l join public.journal_entries e on e.id = l.entry_id
    where e.source = 'reversal' and l.account_id = 'a0000000-0000-0000-0000-000000002610'),
@@ -154,21 +196,51 @@ select throws_ok(
   $$select public.reverse_entry((select id from public.journal_entries where seq = 1), '2026-10-22', 'sërish')$$,
   'P0001', 'KX010', 'An entry is reversed only once: KX010');
 select lives_ok(
+  $$select public.post_entry('aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa', '2026-10-22', 'X', (select lines from sale), 'manual',
+    (select id from public.journal_entries where seq = 2))$$,
+  'A manual entry may carry the id of entry 2 as its source_id');
+select lives_ok(
   $$select public.correct_entry((select id from public.journal_entries where seq = 2), jsonb_build_array(
     jsonb_build_object('account_id', 'a0000000-0000-0000-0000-000000002610', 'debit', '59.00'),
     jsonb_build_object('account_id', 'a0000000-0000-0000-0000-000000007010', 'credit', '50.00'),
     jsonb_build_object('account_id', 'a0000000-0000-0000-0000-000000004720', 'credit', '9.00')), 'shuma')$$,
-  'A corrects the second entry ("Kam gabuar")');
-select is((select count(*)::int from public.journal_entries), 5,
+  'A still corrects the second entry ("Kam gabuar"): that manual entry can''t block it');
+select is((select count(*)::int from public.journal_entries), 6,
   'Correcting posts two entries: the reversal and the corrected one');
 select is(
-  (select count(*)::int from public.journal_entries
-   where source_id = (select id from public.journal_entries where seq = 2)
-      or reversal_of = (select id from public.journal_entries where seq = 2)),
-  2, 'Both point to the original');
-select lives_ok(
+  (select count(*)::int from public.journal_entries c
+   join public.journal_entries r on r.id = c.source_id and r.company_id = c.company_id
+   where r.reversal_of = (select id from public.journal_entries where seq = 2) and c.source = 'manual'),
+  1, 'The reversal points to the original, and the corrected entry to that reversal');
+select throws_ok(
   $$select public.post_entry('aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa', '2026-10-31', 'Mbyllja', (select lines from sale), 'closing')$$,
-  'The new sources (closing, depreciation, payroll) are accepted');
+  'P0001', 'KX006', 'A user can''t post a closing entry: KX006');
+select lives_ok(
+  $$select public.post_entry('aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa', '2026-10-31', 'Gjendja e hapjes', (select lines from sale), 'opening')$$,
+  'A user can post an opening entry');
+reset role;
+select lives_ok(
+  $$select public.ledger_post_entry('aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa', '2026-10-31', 'Mbyllja', (select lines from sale), 'closing')$$,
+  'The new sources (closing, depreciation, payroll) go in through the internal function');
+set local role authenticated;
+
+-- Entry numbers restart each year; seq runs on for the chain
+select lives_ok(
+  $$select public.post_entry('aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa', '2027-01-15', 'Viti i ri', (select lines from sale))$$,
+  'A posts the first entry of 2027 (the source is manual by default)');
+select is((select entry_no from public.journal_entries where entry_date = '2027-01-15'), 'RK-2027-0001',
+  'The first entry of 2027 is RK-2027-0001');
+select is((select seq from public.journal_entries where entry_date = '2027-01-15'),
+  (select max(seq) from public.journal_entries), 'seq keeps running for the chain');
+select lives_ok(
+  $$select public.post_entry('aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa', '2026-10-30', 'E vonuar', (select lines from sale))$$,
+  'A late entry of 2026 is posted after the first one of 2027');
+select is(
+  (select count(*)::int from (
+     select entry_no, 'RK-2026-' || lpad((row_number() over (order by seq))::text, 4, '0') as expected
+     from public.journal_entries where entry_date < '2027-01-01') x
+   where entry_no <> expected),
+  0, 'The 2026 numbers run 0001, 0002, ... without gaps, also after 2027 started');
 select is(public.verify_chain('aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa'), null::bigint, 'verify_chain finds the chain whole');
 
 -- ---------------------------------------------------------------------------
@@ -193,7 +265,7 @@ select throws_ok(
 select is((select count(*)::int from public.journal_entries), 0, 'B sees none of A''s entries');
 
 -- ---------------------------------------------------------------------------
--- Nothing writes the journal except post_entry, for any role
+-- Nothing writes the journal except the ledger functions, for any role
 -- ---------------------------------------------------------------------------
 reset role;
 select is(
@@ -201,10 +273,13 @@ select is(
    from (values ('public.ledger_escape(text)'),
                 ('public.ledger_canonical_text(uuid, bigint, text, date, text, uuid, text, jsonb)'),
                 ('public.ledger_hash(text)'),
-                ('public.current_user_id()')) as f(signature)
+                ('public.current_user_id()'),
+                ('public.ledger_post_entry(uuid, date, text, jsonb, text, uuid, uuid, uuid)')) as f(signature)
    where has_function_privilege('authenticated', f.signature, 'execute')
-      or has_function_privilege('anon', f.signature, 'execute')),
-  0, 'Users can''t call the internal ledger functions');
+      or has_function_privilege('anon', f.signature, 'execute')
+      or has_function_privilege('service_role', f.signature, 'execute')
+      or has_function_privilege('kontix_worker', f.signature, 'execute')),
+  0, 'Nobody but ledger_owner can call the internal ledger functions');
 select is(has_function_privilege('authenticated', 'public.reject_change()', 'execute'), false,
   'The trigger functions of #69 have no EXECUTE for users any more');
 
