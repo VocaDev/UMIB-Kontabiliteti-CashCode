@@ -74,6 +74,24 @@ revoke all on function public.guard_account_code() from public, anon, authentica
 revoke all on function public.reject_posted_invoice_change() from public, anon, authenticated;
 
 -- ---------------------------------------------------------------------------
+-- entry_counters: the entry number restarts each year, so RK-2027-0001 is the first entry of 2027.
+-- seq keeps running for the hash chain; this counter is only for entry_no. post_entry moves it
+-- under the chain-head lock, so the numbers of one year have no gaps. Only ledger_owner touches it.
+-- ---------------------------------------------------------------------------
+create table public.entry_counters (
+  company_id uuid not null references public.companies (id),
+  year       int not null check (year between 2000 and 2100),
+  last_no    bigint not null check (last_no > 0),
+  primary key (company_id, year)
+);
+
+alter table public.entry_counters enable row level security;
+revoke all on public.entry_counters from anon, authenticated, service_role;
+grant select, insert, update on public.entry_counters to ledger_owner;
+create policy "ledger keeps the counters" on public.entry_counters
+  for all to ledger_owner using (true) with check (true);
+
+-- ---------------------------------------------------------------------------
 -- Ownership: the ledger functions are owned by ledger_owner. To hand a function over, the migration's
 -- role must be able to act as ledger_owner, and ledger_owner needs CREATE on the schema.
 -- ---------------------------------------------------------------------------
@@ -140,9 +158,12 @@ as $$
 $$;
 
 -- ---------------------------------------------------------------------------
--- post_entry: the only way into the journal. One transaction: if a step fails, nothing is written.
+-- ledger_post_entry: the only way into the journal. One transaction: if a step fails, nothing is
+-- written. Internal: users have no EXECUTE on it, because it trusts p_source and p_reversal_of.
+-- post_entry (below) is the door for users; reverse_entry, correct_entry and later post_invoice,
+-- post_draft and the month's automatic entries call this function directly.
 -- ---------------------------------------------------------------------------
-create function public.post_entry(
+create function public.ledger_post_entry(
   p_company_id  uuid,
   p_entry_date  date,
   p_description text,
@@ -159,6 +180,8 @@ as $$
 declare
   v_user         uuid := public.current_user_id();
   v_line         record;
+  v_debit_text   text;
+  v_credit_text  text;
   v_debit        numeric;
   v_credit       numeric;
   v_total_debit  numeric := 0;
@@ -171,6 +194,7 @@ declare
   v_period_id    uuid;
   v_period_state text;
   v_seq          bigint;
+  v_year_no      bigint;
   v_prev_hash    text;
   v_entry_no     text;
   v_hash         text;
@@ -190,15 +214,17 @@ begin
     select e.value as l, e.ordinality::int as line_no
     from jsonb_array_elements(p_lines) with ordinality as e(value, ordinality)
   loop
-    -- 3. A debit or a credit above zero, never both, at most 2 decimals
-    begin
-      v_debit := coalesce(nullif(v_line.l ->> 'debit', ''), '0')::numeric;
-      v_credit := coalesce(nullif(v_line.l ->> 'credit', ''), '0')::numeric;
-    exception when others then
+    -- 3. A debit or a credit above zero, never both, at most 2 decimals. The text is checked before
+    -- the cast: 'NaN', 'Infinity' and '1e20' are numbers to PostgreSQL, and NaN even counts as
+    -- above zero and equal to itself. At most 16 digits before the point, as numeric(18,2) allows.
+    v_debit_text := coalesce(nullif(v_line.l ->> 'debit', ''), '0');
+    v_credit_text := coalesce(nullif(v_line.l ->> 'credit', ''), '0');
+    if v_debit_text !~ '^[0-9]{1,16}(\.[0-9]{1,2})?$' or v_credit_text !~ '^[0-9]{1,16}(\.[0-9]{1,2})?$' then
       raise exception 'KX007';
-    end;
-    if v_debit < 0 or v_credit < 0 or (v_debit > 0) = (v_credit > 0)
-       or v_debit <> round(v_debit, 2) or v_credit <> round(v_credit, 2) then
+    end if;
+    v_debit := v_debit_text::numeric;
+    v_credit := v_credit_text::numeric;
+    if (v_debit > 0) = (v_credit > 0) then
       raise exception 'KX007';
     end if;
 
@@ -270,10 +296,15 @@ begin
   where h.company_id = p_company_id
   for update;
 
-  -- 8. The next number, without gaps
+  -- 8. The next numbers, without gaps: seq runs on for the chain, the entry number restarts each
+  -- year of the entry date. Both move under the lock of step 7.
   v_seq := v_seq + 1;
+  insert into public.entry_counters as c (company_id, year, last_no)
+  values (p_company_id, extract(year from p_entry_date)::int, 1)
+  on conflict (company_id, year) do update set last_no = c.last_no + 1
+  returning c.last_no into v_year_no;
   v_entry_no := 'RK-' || extract(year from p_entry_date)::int || '-'
-    || lpad(v_seq::text, greatest(4, length(v_seq::text)), '0');
+    || lpad(v_year_no::text, greatest(4, length(v_year_no::text)), '0');
 
   -- 10. The hash of the entry and the previous hash (format v2)
   v_hash := public.ledger_hash(public.ledger_canonical_text(
@@ -322,6 +353,35 @@ end;
 $$;
 
 -- ---------------------------------------------------------------------------
+-- post_entry: the door for users. A user posts only manual and opening entries, never a reversal
+-- or an entry that claims to come from an invoice, the bank or the month's automatic postings:
+-- those come from their own functions, which call ledger_post_entry. Otherwise a user could mark
+-- an entry as reversed, or an invoice as posted, and block the real one for good (KX006).
+-- ---------------------------------------------------------------------------
+create function public.post_entry(
+  p_company_id  uuid,
+  p_entry_date  date,
+  p_description text,
+  p_lines       jsonb,
+  p_source      text default 'manual',
+  p_source_id   uuid default null,
+  p_reversal_of uuid default null,
+  p_document_id uuid default null)
+returns uuid
+language plpgsql
+security definer
+set search_path = ''
+as $$
+begin
+  if coalesce(p_source, '') not in ('manual', 'opening') or p_reversal_of is not null then
+    raise exception 'KX006';
+  end if;
+  return public.ledger_post_entry(p_company_id, p_entry_date, p_description, p_lines,
+    p_source, p_source_id, null, p_document_id);
+end;
+$$;
+
+-- ---------------------------------------------------------------------------
 -- reverse_entry: the same lines with debit and credit swapped, in an open month. The original
 -- never changes, and an entry is reversed at most once.
 -- ---------------------------------------------------------------------------
@@ -352,7 +412,7 @@ begin
   from public.journal_lines l
   where l.entry_id = p_entry_id;
 
-  return public.post_entry(
+  return public.ledger_post_entry(
     v_entry.company_id, p_entry_date,
     'Stornim i ' || v_entry.entry_no || coalesce(': ' || nullif(btrim(p_reason), ''), ''),
     v_lines, 'reversal', null, p_entry_id, v_entry.document_id);
@@ -361,8 +421,9 @@ $$;
 
 -- ---------------------------------------------------------------------------
 -- correct_entry: "Kam gabuar". The reversal and the corrected entry in one transaction, on the
--- original's date. The reversal points to the original through reversal_of, the corrected entry
--- through source_id. Returns the corrected entry.
+-- original's date. The reversal points to the original through reversal_of, and the corrected
+-- entry points to that reversal through source_id. The reversal's id is made here, so nobody can
+-- take it in advance with a manual entry and block the correction. Returns the corrected entry.
 -- ---------------------------------------------------------------------------
 create function public.correct_entry(p_entry_id uuid, p_new_lines jsonb, p_reason text default null)
 returns uuid
@@ -371,7 +432,8 @@ security definer
 set search_path = ''
 as $$
 declare
-  v_entry record;
+  v_entry       record;
+  v_reversal_id uuid;
 begin
   select e.company_id, e.entry_date, e.description, e.document_id into v_entry
   from public.journal_entries e
@@ -381,10 +443,10 @@ begin
     raise exception 'KX006';
   end if;
 
-  perform public.reverse_entry(p_entry_id, v_entry.entry_date, p_reason);
-  return public.post_entry(
+  v_reversal_id := public.reverse_entry(p_entry_id, v_entry.entry_date, p_reason);
+  return public.ledger_post_entry(
     v_entry.company_id, v_entry.entry_date, v_entry.description, p_new_lines,
-    'manual', p_entry_id, null, v_entry.document_id);
+    'manual', v_reversal_id, null, v_entry.document_id);
 end;
 $$;
 
@@ -445,15 +507,21 @@ $$;
 alter function public.ledger_escape(text) owner to ledger_owner;
 alter function public.ledger_canonical_text(uuid, bigint, text, date, text, uuid, text, jsonb) owner to ledger_owner;
 alter function public.ledger_hash(text) owner to ledger_owner;
+alter function public.ledger_post_entry(uuid, date, text, jsonb, text, uuid, uuid, uuid) owner to ledger_owner;
 alter function public.post_entry(uuid, date, text, jsonb, text, uuid, uuid, uuid) owner to ledger_owner;
 alter function public.reverse_entry(uuid, date, text) owner to ledger_owner;
 alter function public.correct_entry(uuid, jsonb, text) owner to ledger_owner;
 alter function public.verify_chain(uuid) owner to ledger_owner;
 
-revoke all on function public.ledger_escape(text) from public, anon, authenticated;
+-- The internal functions: no EXECUTE for anyone but their owner. Supabase gives service_role
+-- EXECUTE on new functions by default, so it loses it here too.
+revoke all on function public.ledger_escape(text) from public, anon, authenticated, service_role;
 revoke all on function public.ledger_canonical_text(uuid, bigint, text, date, text, uuid, text, jsonb)
-  from public, anon, authenticated;
-revoke all on function public.ledger_hash(text) from public, anon, authenticated;
+  from public, anon, authenticated, service_role;
+revoke all on function public.ledger_hash(text) from public, anon, authenticated, service_role;
+revoke all on function public.ledger_post_entry(uuid, date, text, jsonb, text, uuid, uuid, uuid)
+  from public, anon, authenticated, service_role;
+revoke all on function public.current_user_id() from service_role;
 revoke all on function public.post_entry(uuid, date, text, jsonb, text, uuid, uuid, uuid) from public, anon;
 revoke all on function public.reverse_entry(uuid, date, text) from public, anon;
 revoke all on function public.correct_entry(uuid, jsonb, text) from public, anon;
