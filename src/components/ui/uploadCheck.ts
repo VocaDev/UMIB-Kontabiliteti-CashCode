@@ -1,0 +1,31 @@
+// Browser-side checks for an uploaded document (notes/improvement-plan.md, 1.3).
+// The server checks again, and checks the 10-page limit of a PDF.
+
+export const UPLOAD_TYPES = ["image/jpeg", "image/png", "image/webp", "application/pdf"] as const;
+export const UPLOAD_MAX_BYTES = 10 * 1024 * 1024;
+
+const EXTENSIONS: Record<string, (typeof UPLOAD_TYPES)[number]> = {
+  jpg: "image/jpeg",
+  jpeg: "image/jpeg",
+  png: "image/png",
+  webp: "image/webp",
+  pdf: "application/pdf",
+};
+
+export type UploadProblem = "type" | "size" | "empty";
+
+/** Returns what is wrong with the file, or null when it can be sent. */
+export function checkUploadFile(file: { name: string; type: string; size: number }): UploadProblem | null {
+  // Some phones send no type, so the extension decides then.
+  const type = file.type || EXTENSIONS[file.name.split(".").pop()?.toLowerCase() ?? ""] || "";
+  if (!(UPLOAD_TYPES as readonly string[]).includes(type)) return "type";
+  if (file.size === 0) return "empty";
+  if (file.size > UPLOAD_MAX_BYTES) return "size";
+  return null;
+}
+
+/** "2,4 MB" or "830 KB", for showing the chosen file. */
+export function formatFileSize(bytes: number): string {
+  if (bytes < 1024 * 1024) return `${Math.max(1, Math.round(bytes / 1024))} KB`;
+  return `${(bytes / (1024 * 1024)).toFixed(1).replace(".", ",")} MB`;
+}
