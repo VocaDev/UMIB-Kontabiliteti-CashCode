@@ -84,10 +84,13 @@ export function PhotoUpload({ labels, onFile, disabled = false }: PhotoUploadPro
           </div>
         ) : (
           <div className="flex flex-wrap justify-center gap-2">
-            {/* The camera button is for phones and tablets, where it opens the camera directly. */}
-            <Button variant="primary" className="hidden pointer-coarse:inline-flex" onClick={() => camera.current?.click()} disabled={disabled}>
-              {labels.takePhoto}
-            </Button>
+            {/* The camera button is only for touch screens, where it opens the camera directly.
+                The wrapper hides it, because Button's own inline-flex would win over "hidden". */}
+            <span className="hidden pointer-coarse:contents">
+              <Button variant="primary" onClick={() => camera.current?.click()} disabled={disabled}>
+                {labels.takePhoto}
+              </Button>
+            </span>
             <Button onClick={() => picker.current?.click()} disabled={disabled}>
               {labels.chooseFile}
             </Button>
