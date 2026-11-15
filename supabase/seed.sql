@@ -3,8 +3,10 @@
 -- CSV and run the script again. Only the local database runs it (supabase db start or db reset); it
 -- never reaches the cloud project.
 --
--- Everything goes through the same doors as the app: create_company makes each company (chart,
--- 12 months, categories) and post_entry posts every entry, with its hash. The demo user owns both
+-- Everything goes through the ledger's own functions: create_company makes each company (chart,
+-- 12 months, categories) and ledger_post_entry posts every entry, with its hash and its number.
+-- The seed runs as the database owner and posts with the source import, which a user's
+-- post_entry doesn't accept, so it calls the internal function directly. The demo user owns both
 -- companies. Invoices and bank lines stay in the CSVs until post_invoice and the bank import exist;
 -- they are read here only to find each entry's partner and description.
 
@@ -167,8 +169,8 @@ begin
     end if;
 
     -- source_id comes from the CSV key, so loading the same entry twice is rejected (KX010).
-    perform public.post_entry(v_company, e.entry_date, v_desc, v_lines, 'import',
-                              md5('kontix-seed:' || e.entry_key)::uuid);
+    perform public.ledger_post_entry(v_company, e.entry_date, v_desc, v_lines, 'import',
+                                     md5('kontix-seed:' || e.entry_key)::uuid);
   end loop;
 end
 $$;
