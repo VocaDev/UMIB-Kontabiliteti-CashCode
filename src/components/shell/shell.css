@@ -735,8 +735,14 @@ html[data-theme="dark"] .shell-moon {
     box-shadow: 0 0 0 1px var(--rule-2);
   }
 
-  html[data-sidebar="rail"] .shell-side:not(:hover, :has(:focus-visible)) :is(.shell-brand-name, .shell-pin, .shell-group > *, .shell-label, .shell-me-text, .shell-fold, .shell-sub) {
+  html[data-sidebar="rail"] .shell-side:not(:hover, :has(:focus-visible)) :is(.shell-brand-name, .shell-pin, .shell-group > *, .shell-label, .shell-me-text) {
     display: none;
+  }
+
+  /* Keep the absolutely positioned chevron in the tab order so it can hold the rail open. */
+  html[data-sidebar="rail"] .shell-side:not(:hover, :has(:focus-visible)) .shell-fold {
+    opacity: 0;
+    pointer-events: none;
   }
 
   html[data-sidebar="rail"] .shell-side:not(:hover, :has(:focus-visible)) .shell-branch > .shell-link {
@@ -762,7 +768,7 @@ html[data-theme="dark"] .shell-moon {
   }
 
   /* In the rail a submenu opens as a flyout beside the open rail, so the icons below it
-     never move under the pointer. The chevron points at it. */
+     never move under the pointer. Use its hidden attribute so focus can move into it. */
   html[data-sidebar="rail"] .shell-fold .shell-icon {
     transform: rotate(-90deg);
   }
