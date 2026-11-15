@@ -2,10 +2,10 @@ import { useId, type InputHTMLAttributes, type SelectHTMLAttributes } from "reac
 
 type FieldText = { label: string; hint?: string; error?: string };
 
-const CONTROL =
+export const CONTROL =
   "h-9 w-full rounded-(--r) border bg-field px-3 text-ink placeholder:text-ink-3 disabled:bg-head disabled:text-ink-3";
 
-function Wrapper({
+export function FieldWrapper({
   id,
   label,
   message,
@@ -45,7 +45,7 @@ export function TextField({
   const fid = id ?? auto;
   const message = error ?? hint;
   return (
-    <Wrapper id={fid} label={label} message={message} error={!!error}>
+    <FieldWrapper id={fid} label={label} message={message} error={!!error}>
       <input
         id={fid}
         aria-invalid={error ? true : undefined}
@@ -53,7 +53,7 @@ export function TextField({
         className={`${CONTROL} ${error ? "border-bad" : "border-input"} ${className}`}
         {...rest}
       />
-    </Wrapper>
+    </FieldWrapper>
   );
 }
 
@@ -75,7 +75,7 @@ export function SelectField({
   const fid = id ?? auto;
   const message = error ?? hint;
   return (
-    <Wrapper id={fid} label={label} message={message} error={!!error}>
+    <FieldWrapper id={fid} label={label} message={message} error={!!error}>
       <select
         id={fid}
         aria-invalid={error ? true : undefined}
@@ -90,6 +90,6 @@ export function SelectField({
           </option>
         ))}
       </select>
-    </Wrapper>
+    </FieldWrapper>
   );
 }
