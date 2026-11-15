@@ -153,7 +153,12 @@ export function InputsDemo({ section }: { section: (title: string, children: Rea
           <div className="max-w-xs">
             <MoneyField key={lang} label={MONEY[lang].label} hint={MONEY[lang].hint} labels={MONEY[lang]} value={amount} onChange={setAmount} />
           </div>
-          <p className="text-xs text-ink-3">Value sent to the server: {amount ?? "null"}</p>
+          <div className="flex flex-wrap items-center gap-3">
+            <p className="text-xs text-ink-3">Value sent to the server: {amount ?? "null"}</p>
+            <button type="button" onClick={() => setAmount(null)} className="rounded-(--r) px-2.5 py-1 text-sm text-ink-2 hover:bg-hover">
+              Reset to null
+            </button>
+          </div>
         </div>,
       )}
 

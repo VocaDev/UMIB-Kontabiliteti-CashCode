@@ -25,6 +25,15 @@ type MoneyFieldProps = Omit<InputHTMLAttributes<HTMLInputElement>, "value" | "de
   allowNegative?: boolean;
 };
 
+/**
+ * What the field shows after the parent sets a new value. A reset to null clears it
+ * (e.g. a form after saving), unless the field is waiting on the "Keni menduar…?" answer.
+ */
+export function textForParentValue(value: string | null, current: string, waiting: boolean): string {
+  if (value !== null) return formatMoney(value);
+  return waiting ? current : "";
+}
+
 export function MoneyField({
   label,
   hint,
@@ -46,10 +55,11 @@ export function MoneyField({
   const [error, setError] = useState(false);
   const [pending, setPending] = useState<bigint | null>(null);
 
-  // A new value from the parent replaces what is shown.
+  // A new value from the parent replaces what is shown, including a reset to empty.
   if (value !== synced) {
     setSynced(value);
-    if (value !== null) setText(formatMoney(value));
+    setText(textForParentValue(value, text, pending !== null));
+    if (value === null && pending === null) setError(false);
   }
 
   function commit(cents: bigint) {
