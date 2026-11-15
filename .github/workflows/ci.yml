@@ -1,6 +1,6 @@
 # The checks on every pull request (#76). A failing check blocks the merge once
 # the check is required in the "Mbrojtja e main" ruleset.
-# The database tests (pgTAP) get their own job in #80.
+# The database tests (pgTAP) run in their own job (#80).
 name: CI
 
 on:
@@ -60,3 +60,20 @@ jobs:
       - run: pip install -r requirements.txt
       - name: Tests (no network, no API key)
         run: python -m pytest -q
+
+  database:
+    name: Database tests
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      # The same CLI version the team runs with npx, so CI and laptops build the same database.
+      - uses: supabase/setup-cli@v1
+        with:
+          version: 2.121.0
+      # A local, empty database in Docker: every migration in supabase/migrations runs in order.
+      # No secrets and no link to the cloud project.
+      - name: Start the database
+        run: supabase db start
+      - name: pgTAP tests
+        run: supabase test db
