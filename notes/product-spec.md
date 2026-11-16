@@ -284,8 +284,8 @@ After sealing, nothing can be posted into that month. Reopening is only for `adm
 
 | Element | What it does |
 |---|---|
-| **Sidebar** | Pinned at 232 px, or a 52 px icon rail that opens on hover. Pin button or `Ctrl \`. The choice is remembered |
-| **Your name** | Bottom of the sidebar, with your initials. It opens Cilësimet, which has no menu item |
+| **Sidebar** | Pinned at 232 px, or a 52 px icon rail that opens on hover or keyboard focus. Pin button or `Ctrl \`. The choice is remembered |
+| **Your name** | Bottom of the sidebar, with your initials. In freelance and own-business modes it opens Cilësimet (`/settings`) |
 | **Client switcher** | Freelance only. Shows the open client with its colour dot. `Ctrl Shift K` opens search and recent clients |
 | **Search** | `Ctrl K` finds pages, clients, partners, accounts and actions |
 | **Period chip** | "Periudha tetor 2026 · shtatori pa mbyllur". Warns about an older open month and opens a month grid |
@@ -304,11 +304,61 @@ After sealing, nothing can be posted into that month. Reopening is only for `adm
 
 ### Sidebar by view
 
-- **Freelance, firm level:** Klientët, Për miratim, Dokumentet e reja.
-- **Freelance, inside a client:** Puna e sotme, Regjistrimet, Faturat, Partnerët, Banka dhe arka, Pajtimi bankar, TVSH dhe librat, Raportet, Plani kontabël, Periudhat, Import dhe eksport, Historia e ndryshimeve, Verifikimi i librave.
-- **Own business:** Përmbledhja, Dokumentet, Shitjet, Shpenzimet, Banka, Muaji, Raportet, Kontabilisti. With **Pamja e kontabilistit** on, the accountant pages are added below.
-- **CEO of a freelancer's client:** Përmbledhja, Faturat, Raportet, Dërgo dokumente.
-- **Platform admin:** Përdoruesit, Kompanitë, Punët në sfond, Përdorimi i AI-së.
+Related pages sit under their main item. In the pinned sidebar and phone drawer, the current page opens its submenu. A separate chevron toggles the submenu and opens it as a flyout in the icon rail.
+
+- **Freelance, firm level (Zyra)**
+  - Klientët (`/clients`)
+  - Për miratim (`/approve`)
+  - Dokumentet e reja (`/documents`)
+- **Freelance, inside a client (Klienti i hapur)**
+  - Puna e sotme (`/today`)
+  - Regjistrimet (`/journal`)
+    - Plani kontabël (`/chart-of-accounts`)
+    - Historia e ndryshimeve (`/audit-trail`)
+    - Verifikimi i librave (`/verification`)
+  - Faturat (`/invoices`)
+    - Partnerët (`/partners`)
+  - Banka (heading that opens `/bank`)
+    - Banka dhe arka (`/bank`)
+    - Pajtimi bankar (`/reconciliation`)
+  - TVSH dhe periudhat (heading that opens `/vat`)
+    - TVSH dhe librat (`/vat`)
+    - Periudhat (`/periods`)
+  - Raportet (`/reports`)
+  - Import dhe eksport (`/import-export`)
+- **Own business (company name)**
+  - Përmbledhja (`/business-summary`)
+  - Dokumentet (`/business-documents`)
+    - Arka ditore (raporti Z) (`/daily-till`)
+  - Shitjet (`/sales`)
+  - Shpenzimet (`/expenses`)
+    - Pagat (`/salaries`)
+    - Pajisjet (`/equipment`)
+  - Banka (`/business-bank`)
+  - Muaji (`/month`)
+    - TVSH: raste të veçanta (`/vat-special-cases`)
+    - Kam gabuar (`/mistakes`)
+    - Afatet (`/deadlines`)
+    - Viti (`/year-end`)
+  - Raportet (`/business-reports`)
+  - Ndihmë nga kontabilisti (Help from an accountant, `/accountant`)
+- **Own business, accountant view (Pamja e kontabilistit)**
+  - Regjistrimet (`/journal`)
+    - Plani kontabël (`/chart-of-accounts`)
+    - Verifikimi i librave (`/verification`)
+- **CEO of a freelancer's client (company name)**
+  - Përmbledhja (`/summary`)
+  - Faturat (`/invoices`)
+  - Raportet (`/reports`)
+  - Dërgo dokumente (`/send-documents`)
+  - Verifikimi i librave (`/verification`)
+- **Platform admin (Platforma Kontix)**
+  - Përdoruesit (`/users`)
+  - Kompanitë (`/companies`)
+  - Punët në sfond (`/background-jobs`)
+  - Përdorimi i AI-së (`/ai-usage`)
+
+The seven own-business pages under Dokumentet, Shpenzimet and Muaji currently use the shared placeholder route.
 
 ### Freelance: firm level
 
@@ -411,15 +461,15 @@ The close checklist in plain words, the automatic checks, the VAT steps with exp
 **Raportet (reports).** Tier 1, Prototype: Yes.
 A plain profit and loss ("Të ardhurat, Shpenzimet, Fitimi") and a plain balance ("Çka kam, Çka kam borxh"), with **Shpjego** on every number. The official statements are one click away for the accountant or ATK.
 
-**Ndihmë nga një kontabilist (opsionale)** (help from an accountant, optional). Tier 1, Prototype: Yes.
-Renamed from "Kontabilisti": the owner does everything himself. "Fto kontabilistin", and if one is invited: what they checked, what they fixed, and their questions.
+**Ndihmë nga kontabilisti (Help from an accountant).** Tier 1, Prototype: Yes.
+The owner can do everything himself and can use "Fto kontabilistin" to invite an accountant. If one is invited, this page shows what they checked, what they fixed, and their questions.
 
-**Pamja e kontabilistit (accountant view).** Tier 1, Prototype: Part (always shown as a menu group).
-A switch in the settings. It adds the accountant pages (journal, chart of accounts, account card) for someone who wants to see or learn the real books.
+**Pamja e kontabilistit (accountant view).** Tier 1, Prototype: Yes.
+This sidebar group lets the owner see the journal, chart of accounts and books verification.
 
 ### CEO of a freelancer's client
 
-**Përmbledhja** (the CEO dashboard), **Faturat** (read only), **Raportet** (plain), **Dërgo dokumente** (Fotografo and upload). Tier 1, Prototype: Yes.
+**Përmbledhja** (the CEO dashboard), **Faturat** (read only), **Raportet** (plain), **Dërgo dokumente** (Fotografo and upload), **Verifikimi i librave** (books verification). Tier 1 for the first four pages, tier 2 for books verification. Prototype: Yes.
 
 ### Platform admin
 
