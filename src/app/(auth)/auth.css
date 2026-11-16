@@ -35,3 +35,9 @@ html[data-theme="dark"] .auth .auth-sun {
 html[data-theme="dark"] .auth .auth-moon {
   display: none;
 }
+
+/* Edge adds its own show-password eye; the form has one already. */
+.auth input::-ms-reveal,
+.auth input::-ms-clear {
+  display: none;
+}

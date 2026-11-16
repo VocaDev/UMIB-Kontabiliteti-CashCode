@@ -25,9 +25,10 @@ export type FieldError =
   | "auth.err.passwordShort"
   | "auth.err.passwordLong"
   | "auth.err.passwordsDiffer"
-  // Only Supabase can tell these two; the server action puts them on the field.
+  // Only Supabase can tell these three; the server action puts them on the field.
   | "auth.err.weakPassword"
-  | "auth.err.samePassword";
+  | "auth.err.samePassword"
+  | "auth.err.emailTaken";
 
 export type FieldErrors<F extends string> = Partial<Record<F, FieldError>>;
 type Parsed<T, F extends string> = { ok: true; data: T } | { ok: false; fields: FieldErrors<F> };

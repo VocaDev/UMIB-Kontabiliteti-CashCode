@@ -7,13 +7,13 @@ import { AuthField, AuthHeading, FormAlert, SentState, SubmitButton, SwitchLine,
 
 export function ForgotForm() {
   const t = useT();
-  const { state, formAction, pending, fields, onSubmit, clear } = useAuthForm(requestPasswordReset, parseForgot);
-  if (state.sentTo) return <SentState text="auth.sent.reset" email={state.sentTo} />;
+  const { state, form, pending, fields, clear } = useAuthForm(requestPasswordReset, parseForgot);
+  if (state.sentTo) return <SentState text="auth.sent.reset" email={state.sentTo} kind="reset" />;
 
   return (
     <>
       <AuthHeading title={t("auth.forgot.title")} lede={t("auth.forgot.lede")} />
-      <form action={formAction} onSubmit={onSubmit} className="flex flex-col gap-5" noValidate>
+      <form {...form} className="flex flex-col gap-5">
         <AuthField
           label={t("auth.email")}
           name="email"
