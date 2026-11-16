@@ -301,5 +301,11 @@
   "books.verify.prev": "Previous hash: {hash}",
   "books.verify.data": "The hashed data",
 
-  "placeholder.lede": "This page isn't built yet."
+  "placeholder.lede": "This page isn't built yet.",
+
+  "state.loading": "Loading…",
+  "state.error.title": "This page didn't open",
+  "state.error.body": "Something went wrong while loading. Your data is safe. Try again, or come back later.",
+  "state.error.retry": "Try again",
+  "state.error.code": "Error code: {code}"
 }

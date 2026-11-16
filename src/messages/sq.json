@@ -301,5 +301,11 @@
   "books.verify.prev": "Hash-i i mëparshëm: {hash}",
   "books.verify.data": "Të dhënat e hash-uara",
 
-  "placeholder.lede": "Kjo faqe ende nuk është ndërtuar."
+  "placeholder.lede": "Kjo faqe ende nuk është ndërtuar.",
+
+  "state.loading": "Duke u ngarkuar…",
+  "state.error.title": "Kjo faqe nuk u hap",
+  "state.error.body": "Diçka shkoi keq gjatë ngarkimit. Të dhënat tuaja janë të sigurta. Provoni përsëri, ose kthehuni më vonë.",
+  "state.error.retry": "Provo përsëri",
+  "state.error.code": "Kodi i gabimit: {code}"
 }
