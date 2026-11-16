@@ -14,11 +14,14 @@ const EXTENSIONS: Record<string, (typeof UPLOAD_TYPES)[number]> = {
 
 export type UploadProblem = "type" | "size" | "empty";
 
+/** The file's type. Some phones send none, so the extension decides then. */
+export function resolveUploadType(file: { name: string; type: string }): string {
+  return file.type || EXTENSIONS[file.name.split(".").pop()?.toLowerCase() ?? ""] || "";
+}
+
 /** Returns what is wrong with the file, or null when it can be sent. */
 export function checkUploadFile(file: { name: string; type: string; size: number }): UploadProblem | null {
-  // Some phones send no type, so the extension decides then.
-  const type = file.type || EXTENSIONS[file.name.split(".").pop()?.toLowerCase() ?? ""] || "";
-  if (!(UPLOAD_TYPES as readonly string[]).includes(type)) return "type";
+  if (!(UPLOAD_TYPES as readonly string[]).includes(resolveUploadType(file))) return "type";
   if (file.size === 0) return "empty";
   if (file.size > UPLOAD_MAX_BYTES) return "size";
   return null;

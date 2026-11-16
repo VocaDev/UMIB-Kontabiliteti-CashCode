@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { UPLOAD_MAX_BYTES, checkUploadFile, formatFileSize } from "./uploadCheck";
+import { UPLOAD_MAX_BYTES, checkUploadFile, formatFileSize, resolveUploadType } from "./uploadCheck";
 
 const file = (name: string, type: string, size = 1000) => ({ name, type, size });
 
@@ -45,5 +45,13 @@ describe("formatFileSize", () => {
   it("shows KB and MB with a decimal comma", () => {
     expect(formatFileSize(850_000)).toBe("830 KB");
     expect(formatFileSize(2.4 * 1024 * 1024)).toBe("2,4 MB");
+  });
+});
+
+describe("resolveUploadType", () => {
+  it("keeps the browser's type, or reads it from the extension", () => {
+    expect(resolveUploadType({ name: "a.pdf", type: "application/pdf" })).toBe("application/pdf");
+    expect(resolveUploadType({ name: "IMG_1.JPEG", type: "" })).toBe("image/jpeg");
+    expect(resolveUploadType({ name: "notes.txt", type: "" })).toBe("");
   });
 });
