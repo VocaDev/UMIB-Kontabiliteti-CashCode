@@ -6,7 +6,7 @@
 >
 > **Status (11 Nov 2026):** the four migrations are applied to the cloud project `kontix` (Frankfurt). The changes agreed in #73 are in [Agreed in #73: what the next migrations add](#agreed-in-73-what-the-next-migrations-add). Where they differ from the sketch at the end, #73 wins.
 >
-> **Status (14 Nov 2026):** migration 5 (`20261114130000_profile_trigger.sql`, #80) gives every user a `profiles` row. Migration 6 (`20261114140000_ledger_core.sql`, #80) builds the ledger core: VAT codes on journal lines, `ledger_post_entry` and the user's door `post_entry`, `reverse_entry`, `correct_entry`, `verify_chain`, and entry numbers that restart each year.
+> **Status (14 Nov 2026):** migration 5 (`20261114130000_profile_trigger.sql`, #80) gives every user a `profiles` row. Migration 6 (`20261114140000_ledger_core.sql`, #80) builds the ledger core: VAT codes on journal lines, `ledger_post_entry` and the user's door `post_entry`, `reverse_entry`, `correct_entry`, `verify_chain`, and entry numbers that restart each year. Migration 7 (`20261114150000_companies_periods.sql`, #80) adds `create_company`, the templates, `categories` and `posting_accounts`.
 
 ## How to change and test the schema
 
@@ -16,13 +16,14 @@
   - `immutability.test.sql`: posted entries, posted invoices and the audit log never change, and the rules below hold for every table (18 tests).
   - `profiles.test.sql`: every new user gets a profile with safe defaults, and the user's metadata can never make him platform admin (12 tests).
   - `ledger.test.sql`: `post_entry` and every error it raises, the hash format v2 rebuilt by hand, amounts such as `NaN`, `Infinity` and `1e20` rejected, no double posting, a user can't post a fake reversal or an invoice entry, Storno, "Kam gabuar" that nothing can block, entry numbers that restart each year, `verify_chain` finding one changed cent, and that nothing writes the journal except the ledger functions, for any role (63 tests). Two postings at the very same moment can't be tested with one connection; the lock on the chain head (`SELECT … FOR UPDATE`) is what keeps their numbers without gaps.
+  - `companies.test.sql`: `create_company` makes a working company (the caller as admin, 12 open months, the 45 accounts of the chart, the categories, the posting accounts, the chain head) that can post at once; who may change categories and posting accounts; company B sees nothing of A's (42 tests).
 - **Run them** with `npx supabase@2.121.0 test db` (needs Docker), or without Docker: paste a test file into the SQL Editor of a **test project** and replace its last two lines (`select * from finish(); rollback;`) with `do $$ begin raise exception 'TAP RESULT: % failed', num_failed(); end $$;`. The answer `TAP RESULT: 0 failed` means every test passed, and the error rolls everything back.
 - **Tested on 6 Nov 2026** on an empty Supabase project (PostgreSQL 17.11): the four migrations ran, and both test files reported 0 failed. Breaking a protection on purpose (RLS off, the append-only trigger dropped, a too-wide policy) made the tests fail, so they really check what they say.
-- **Tested on 14 Nov 2026** on the same test project: migration 5 ran, and `profiles.test.sql` and `rls.test.sql` reported 0 failed. The trigger was also tried with unusual sign-up data (no email, metadata that is `null`, an array or a string, a number as the name, a 5 000-character name): it never fails, so it can never block Supabase from creating a user.
+- **Tested on 14 Nov 2026** on the same test project: migration 5 ran, and `profiles.test.sql` and `rls.test.sql` reported 0 failed. The trigger was also tried with unusual sign-up data (no email, metadata that is `null`, an array or a string, a number as the name, a 5 000-character name): it never fails, so it can never block Supabase from creating a user. Migrations 6 and 7 ran there too, and `ledger.test.sql`, `companies.test.sql` and `immutability.test.sql` reported 0 failed.
 
 ## Rules for every table
 
-- Every business table has `company_id uuid not null`, an index on it, and RLS turned on. Reference data shared by all companies (`vat_rates`) has no `company_id` and is read-only.
+- Every business table has `company_id uuid not null`, an index on it, and RLS turned on. Reference data shared by all companies (`vat_rates`, `vat_codes` and the three templates of migration 7) has no `company_id` and is read-only.
 - **Rights are explicit.** New tables are private in our project, and each migration also revokes everything from `anon` and `authenticated` before it grants exactly what is needed, so the result is the same whatever the project's default is.
 - **Companies never mix.** A row that points to another row of a company uses a two-column foreign key, `(x_id, company_id) references x (id, company_id)`. A journal line can't use an account, entry or partner of another company, even by mistake.
 - Money is `numeric(18,2)`. A unit price is `numeric(18,4)`, because it is a price and not an amount (fuel costs 1,389 €/l). Quantities are `numeric(18,3)`, rates `numeric(5,2)`. No column is a float.
@@ -47,8 +48,8 @@
 | `anon` (signed out) | Nothing on any table |
 | `authenticated` (every signed-in user) | Reads through RLS. Writes only what the table allows (accounts, partners, invoices, bank accounts, his own profile). **Never** writes the journal, balances, periods or the audit log |
 | `ledger_owner` | No login. Owns the ledger functions (`SECURITY DEFINER`, migration 6). The only role that writes the journal, balances, chain heads and the audit log. Its policies are `using (true)`, because the functions check the caller's role themselves. It has `CREATE` on `public` only so that functions can be handed over to it |
-| `kontix_worker` | No login yet: the password is set in the dashboard when the Python service starts, never in the repo. Reads accounts, partners and bank accounts, imports bank lines, writes audit rows as `ai`. **No rights on the journal, balances, periods or invoices** |
-| `service_role` | Supabase's own key, used only to invite users. Supabase gives it every right on new tables, so migration 6 takes away its rights on the journal, balances, chain heads, entry counters and audit log: it can't write them, and the trigger would stop a change anyway. It also loses EXECUTE on the internal ledger functions |
+| `kontix_worker` | No login yet: the password is set in the dashboard when the Python service starts, never in the repo. Reads accounts, categories, the templates, partners and bank accounts, imports bank lines, writes audit rows as `ai`. **No rights on the journal, balances, periods or invoices** |
+| `service_role` | Supabase's own key, used only to invite users. Supabase gives it every right on new tables, so migration 6 takes away its rights on the journal, balances, chain heads, entry counters and audit log: it can't write them, and the trigger would stop a change anyway. It also loses EXECUTE on the internal ledger functions. Migration 7 does the same on its five new tables |
 
 ## 1. Users and companies (migration 1, `20261106130000_tenancy.sql`)
 
@@ -91,7 +92,7 @@ erDiagram
 - The profile is created by a trigger on `auth.users` (`on_auth_user_created`, migration 5). **It comes with the test sign-in (#76, built in #80), not with sign-up (#66)**, because every table checks who is signed in. With email confirmation on (later, #66), the user has no session yet when he signs up, so the trigger is the only place that can create the row. A user edits his own name, account type, accountant view and language. He can never set `is_platform_admin`: the column isn't in his rights.
 - **Defaults.** The test accounts are made by hand in the dashboard, with no metadata. Their name is the part of the email before the @, the account type is `business` (own business, the main mode of version 2), and the language is `sq`. The real sign-up (#66) passes `full_name`, `account_type` and `locale` in the user's metadata, and the trigger takes them only when they are allowed values. It never reads `is_platform_admin` from the metadata, because the user writes it himself. Accounts made before migration 5 got their profile when it ran.
 - `companies.nui` is **not unique** across the platform. If it were, whoever typed a real company's NUI first would block everyone else from adding that company. It has a normal index for search.
-- Members read their companies and see who else is a member. Only the company `admin` changes the company settings. Creating a company and adding members go through `create_company`, `invite_user` and `accept_invitation` (next issue), so there is no insert right on these tables yet.
+- Members read their companies and see who else is a member. Only the company `admin` changes the company settings. Creating a company goes through `create_company` (migration 7), and adding members through `invite_user` and `accept_invitation` (next issue), so there is no insert right on these tables.
 - The platform admin reads profiles, companies and memberships, never the books.
 
 ## 2. The ledger (migration 2, `20261106130100_ledger.sql`)
@@ -307,6 +308,61 @@ erDiagram
 - Append-only (`KX011`). Members read their companies' log; the platform admin reads only platform events, never a company's log.
 - The ledger functions write it. The AI writes its own rows, only as `actor = 'ai'`. Users never write it directly.
 
+## 5. Companies, categories and posting accounts (migration 7, `20261114150000_companies_periods.sql`)
+
+```mermaid
+erDiagram
+    ACCOUNT_TEMPLATES ||--o{ CATEGORY_TEMPLATES : "posts to"
+    ACCOUNT_TEMPLATES ||--o{ POSTING_ACCOUNT_TEMPLATES : "used as"
+    COMPANIES ||--o{ CATEGORIES : has
+    ACCOUNTS ||--o{ CATEGORIES : "used by"
+    VAT_CODES ||--o{ CATEGORIES : "usual VAT"
+    COMPANIES ||--o{ POSTING_ACCOUNTS : maps
+    ACCOUNTS ||--o{ POSTING_ACCOUNTS : "used as"
+
+    ACCOUNT_TEMPLATES {
+        text code PK
+        text name_sq
+        text name_en
+        text type "asset, liability, equity, revenue, expense"
+    }
+    CATEGORY_TEMPLATES {
+        uuid id PK
+        text direction "in or out"
+        text label_sq
+        text label_en
+        text account_code FK
+        text default_vat_code FK "null: no VAT"
+    }
+    POSTING_ACCOUNT_TEMPLATES {
+        text purpose PK
+        text account_code FK
+    }
+    CATEGORIES {
+        uuid id PK
+        uuid company_id FK
+        text direction "in or out"
+        text label_sq "Qiraja, Rryma, Shitje ..."
+        text label_en
+        uuid account_id FK
+        uuid default_vat_code_id FK
+        boolean is_active
+        timestamptz created_at
+    }
+    POSTING_ACCOUNTS {
+        uuid company_id PK, FK
+        text purpose PK
+        uuid account_id FK
+    }
+```
+
+- **`create_company(name, nui, business_kind, vat_registered, vat_number, year)`** makes a working company in one transaction: the company, the caller as `admin`, the chain head, the 12 open months of the year (the current year if none is given), the chart of accounts, the categories and the posting accounts, copied from the templates, and one `create_company` row in the audit log. It writes nothing in the journal; the opening balances are an `opening` entry posted later. Without a signed-in user it raises `KX006`.
+- It is owned by the migration owner, not by `ledger_owner`, because it writes `companies`, `company_members` and `accounts`, where `ledger_owner` has no rights.
+- **The templates are in the migration**, not in `seed.sql`, because `seed.sql` never reaches the cloud project and `create_company` needs them there. `account_templates` is the 45 accounts of `data/seed/chart-of-accounts.csv` (#72). The 17 categories and their usual VAT code are a first proposal, to confirm with an accountant: electricity and water at 8%, bank charges without VAT, equipment and vehicles as investment purchases.
+- **One template for every kind of business**, for now. `business_kind` is stored on the company, so templates per kind can come later without changing `create_company`'s callers.
+- **Posting accounts** say which account each kind of posting uses: `receivables` 2410, `payables` 4010, `vat_output` 4720, `vat_input` 4710, `bank` 2610, `cash` 2650, `retained_earnings` 3400, `current_year_result` 3500. `post_invoice`, the bank and year end read them. Only the admin changes them, and only to an account of the same company.
+- **Categories:** members read them, the admin and the accountant add and edit them, nobody deletes them (an unused one is switched off with `is_active`). The AI worker reads them to make drafts. A category has a usual **VAT code** (`vat_codes`), not a VAT rate as in the sketch: the code also says the ATK box, and it is what a journal line carries.
+
 ## Functions
 
 **Built in #52**
@@ -331,14 +387,14 @@ erDiagram
 | `correct_entry(entry_id, new_lines, reason)` | "Kam gabuar": the reversal and the corrected entry in one transaction | admin, accountant |
 | `verify_chain(company_id)` | Rebuilds every hash in order, returns the first broken `seq`, or null | admin, accountant, owner |
 | `ledger_canonical_text`, `ledger_hash`, `ledger_escape`, `current_user_id` | Internal: the canonical text v2 and its SHA-256, shared by `post_entry` and `verify_chain`, and the signed-in user's id for `ledger_owner` | nobody |
+| `create_company(name, nui, business_kind, vat_registered, vat_number, year)` | Creates the company, its 12 periods, chart of accounts, categories and posting accounts from the templates, and makes the caller `admin` (section 5) | any signed-in user |
 
-The ledger functions are owned by `ledger_owner`, `SECURITY DEFINER`, with `set search_path = ''`.
+The ledger functions are owned by `ledger_owner`, `SECURITY DEFINER`, with `set search_path = ''`. `create_company` is `SECURITY DEFINER` with `set search_path = ''` too, but owned by the migration owner (section 5).
 
 **Next issues** (owned by `ledger_owner`, `SECURITY DEFINER`, `set search_path = ''`):
 
 | Function | Does | Who may call it |
 |---|---|---|
-| `create_company(...)` | Creates the company, its periods, chart of accounts and categories from a template, and makes the caller `admin` | any signed-in user |
 | `invite_user(company_id, email, role)` | Stores an invitation for `owner` or `accountant` | admin |
 | `accept_invitation(token)` | Adds the membership | the invited user |
 | `post_draft(draft_id)` | Posts one approved draft and **keeps it** (`status = 'posted'`, `entry_id`). The owner's **Po** in own-business mode | admin, accountant |
@@ -366,7 +422,7 @@ The ledger functions are owned by `ledger_owner`, `SECURITY DEFINER`, with `set 
 - `invoice_lines.unit_price` is `numeric(18,4)` and `quantity` is `numeric(18,3)`. Amounts stay `numeric(18,2)`.
 - `vat_rates` got `label_sq` and `label_en`, and its four rows are in the migration.
 - `audit_log.user_id` has no foreign key, and `company_id` may be null for platform events.
-- `partners.default_category_id` and `invoice_lines.category_id` come with the `categories` table, and the foreign keys of `document_id` and `job_id` with `documents` and `jobs`.
+- `partners.default_category_id` and `invoice_lines.category_id` come with the first feature that uses them (the `categories` table is in migration 7), and the foreign keys of `document_id` and `job_id` with `documents` and `jobs`.
 - Two-column foreign keys everywhere, so rows of two companies can't be linked.
 
 ## Answered by Genti (PR #69)
@@ -406,7 +462,7 @@ New error code: `KX013`, a line with a VAT code in a month whose VAT return is f
 
 ## Next: tables still to build
 
-From Genti's sketch, for the next issue (where it differs from the table above, the table above wins: drafts are kept after posting, and `jobs` has no `input` or `result` with document data): `practices`, `invitations`, `categories`, `category_templates`, `posting_accounts`, `entry_drafts`, `entry_draft_lines`, `documents`, `vat_returns`, `bank_matches`, `match_suggestions`, `bank_rules`, `questions` and `jobs`. The sketch below is unchanged.
+From Genti's sketch, for the next issue (where it differs from the table above, the table above wins: drafts are kept after posting, and `jobs` has no `input` or `result` with document data): `practices`, `invitations`, `entry_drafts`, `entry_draft_lines`, `documents`, `vat_returns`, `bank_matches`, `match_suggestions`, `bank_rules`, `questions` and `jobs`. `categories`, `category_templates` and `posting_accounts` are built (section 5). The sketch below is unchanged.
 
 ```mermaid
 erDiagram
@@ -574,6 +630,6 @@ erDiagram
 
 ## Templates (seed data, #55 and #56)
 
-- `category_templates`: the plain-language categories per business kind, each with the account code it posts to and the usual VAT rate. `create_company` copies them into `categories`.
-- The chart of accounts template per business kind, copied into `accounts` the same way.
+- `category_templates`: the plain-language categories, each with the account code it posts to and the usual VAT code. `create_company` copies them into `categories`.
+- `account_templates`: the chart of accounts, copied into `accounts` the same way. Both are in migration 7, one template for every kind of business for now (section 5).
 - Demo data: one freelancer with three clients, and one own business.
