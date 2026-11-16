@@ -37,7 +37,9 @@ do $$
 declare
   c uuid; v_bank uuid; v_rev uuid; v_period uuid; v_partner uuid; v_entry uuid; v_invoice uuid; v_bank_account uuid;
 begin
-  for c in select id from public.companies loop
+  -- Only the test's own companies: the local database may also hold the demo companies of seed.sql.
+  perform set_config('test.company_count', (select count(*) from public.companies)::text, true);
+  for c in select id from public.companies where id in ('aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa', 'bbbbbbbb-bbbb-bbbb-bbbb-bbbbbbbbbbbb') loop
     insert into public.accounts (company_id, code, name_sq, type) values (c, '2610', 'Banka', 'asset') returning id into v_bank;
     insert into public.accounts (company_id, code, name_sq, type) values (c, '7010', 'Shitja', 'revenue') returning id into v_rev;
     insert into public.periods (company_id, year, month) values (c, 2026, 10) returning id into v_period;
@@ -131,7 +133,8 @@ select throws_ok(
 -- ---------------------------------------------------------------------------
 select set_config('request.jwt.claims', '{"sub":"44444444-4444-4444-4444-444444444444"}', true);
 
-select is((select count(*)::int from public.companies), 2, 'The platform admin sees all companies');
+select is((select count(*)::int from public.companies), current_setting('test.company_count')::int,
+  'The platform admin sees all companies');
 select is((select count(*)::int from public.journal_entries), 0, 'The platform admin sees no journal entries');
 select is((select count(*)::int from public.audit_log where company_id is not null), 0, 'The platform admin sees no company audit log');
 
