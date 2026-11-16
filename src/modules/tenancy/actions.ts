@@ -2,31 +2,133 @@
 
 import { cookies } from "next/headers";
 import { redirect } from "next/navigation";
-import { MODE_COOKIE } from "@/components/shell/preferences";
+import { LANG_COOKIE, parseLang } from "@/components/shell/preferences";
 import { createClient } from "@/lib/supabase/server";
-import { homePathFor } from "./home";
-import { parseSignIn, type SignInError } from "./schema";
+import { CONFIRM_PATH, RESET_PATH, SIGN_IN_PATH, safeNext } from "./home";
+import {
+  parseForgot,
+  parseReset,
+  parseSignIn,
+  parseSignUp,
+  type FieldErrors,
+  type ForgotField,
+  type ResetField,
+  type SignInField,
+  type SignUpField,
+} from "./schema";
+import { landingFor, siteOrigin } from "./session";
 
-// The email comes back after a failed try, so the user only types the password again.
-export type SignInState = { error?: SignInError; email?: string };
+// What a form shows after the server answers: errors on the fields, one error for
+// the whole form, the typed values to fill back in (never the password), or the
+// "check your email" state.
+export type FormError =
+  | "auth.err.invalid"
+  | "auth.err.notConfirmed"
+  | "auth.err.rateLimited"
+  | "auth.err.signUpClosed"
+  | "auth.err.linkFailed"
+  | "auth.err.failed";
 
-// The test sign-in for the team (#76): email and password, no sign-up, no emails.
-// New sign-ups are switched off in Supabase, and the accounts are made by hand.
-export async function signIn(_previous: SignInState, form: FormData): Promise<SignInState> {
+export type FormState<F extends string> = {
+  fields?: FieldErrors<F>;
+  error?: FormError;
+  values?: Record<string, string>;
+  sentTo?: string;
+};
+
+const typed = (form: FormData, ...names: string[]) =>
+  Object.fromEntries(names.map((name) => [name, String(form.get(name) ?? "").slice(0, 254)]));
+
+// The errors Supabase can give for any request. Codes: supabase.com/docs/guides/auth/debugging/error-codes
+function fromAuthError(code: string | undefined): FormError {
+  if (code === "over_email_send_rate_limit" || code === "over_request_rate_limit") return "auth.err.rateLimited";
+  if (code === "signup_disabled" || code === "email_provider_disabled") return "auth.err.signUpClosed";
+  return "auth.err.failed";
+}
+
+export async function signIn(_previous: FormState<SignInField>, form: FormData): Promise<FormState<SignInField>> {
+  const values = typed(form, "email");
   const input = parseSignIn(form);
-  const typed = String(form.get("email") ?? "").slice(0, 254);
-  if (!input.ok) return { error: input.error, email: typed };
+  if (!input.ok) return { fields: input.fields, values };
+  // A password this long can't be right, and it isn't worth sending.
+  if (input.data.password.length > 254) return { error: "auth.err.invalid", values };
 
   const supabase = await createClient();
   const { error } = await supabase.auth.signInWithPassword(input.data);
-  // One message for every failure, so the screen never tells which emails exist.
-  if (error) return { error: "auth.invalid", email: input.data.email };
+  if (error) {
+    // Supabase says this only when the password was right, so it reveals nothing new.
+    if (error.code === "email_not_confirmed") return { error: "auth.err.notConfirmed", values };
+    const general = fromAuthError(error.code);
+    // One message for every other failure, so the screen never tells which emails exist.
+    return { error: general === "auth.err.rateLimited" ? general : "auth.err.invalid", values };
+  }
 
-  redirect(homePathFor((await cookies()).get(MODE_COOKIE)?.value));
+  const home = await landingFor(supabase);
+  redirect(safeNext(form.get("next")) ?? home);
+}
+
+export async function signUp(_previous: FormState<SignUpField>, form: FormData): Promise<FormState<SignUpField>> {
+  const values = typed(form, "fullName", "email", "accountType");
+  const input = parseSignUp(form);
+  if (!input.ok) return { fields: input.fields, values };
+  const { fullName, email, password, accountType } = input.data;
+
+  const supabase = await createClient();
+  const { data, error } = await supabase.auth.signUp({
+    email,
+    password,
+    options: {
+      emailRedirectTo: `${await siteOrigin()}${CONFIRM_PATH}`,
+      // The profile trigger copies these into profiles (#80).
+      data: { full_name: fullName, account_type: accountType, locale: parseLang((await cookies()).get(LANG_COOKIE)?.value) },
+    },
+  });
+
+  if (error) {
+    if (error.code === "weak_password") return { fields: { password: "auth.err.weakPassword" }, values };
+    // Only possible with email confirmation off. Same answer as a new account,
+    // so the form never tells which emails exist.
+    if (error.code === "user_already_exists" || error.code === "email_exists") return { sentTo: email };
+    return { error: fromAuthError(error.code), values };
+  }
+
+  // With email confirmation off, the user is signed in at once.
+  if (data.session) redirect(await landingFor(supabase));
+  return { sentTo: email };
+}
+
+export async function requestPasswordReset(_previous: FormState<ForgotField>, form: FormData): Promise<FormState<ForgotField>> {
+  const values = typed(form, "email");
+  const input = parseForgot(form);
+  if (!input.ok) return { fields: input.fields, values };
+
+  const supabase = await createClient();
+  const { error } = await supabase.auth.resetPasswordForEmail(input.data.email, {
+    redirectTo: `${await siteOrigin()}${CONFIRM_PATH}?next=${RESET_PATH}`,
+  });
+  if (error) return { error: fromAuthError(error.code), values };
+  // Supabase answers the same for an unknown email, and so does this page.
+  return { sentTo: input.data.email };
+}
+
+export async function updatePassword(_previous: FormState<ResetField>, form: FormData): Promise<FormState<ResetField>> {
+  const input = parseReset(form);
+  if (!input.ok) return { fields: input.fields };
+
+  const supabase = await createClient();
+  const { error } = await supabase.auth.updateUser({ password: input.data.password });
+  if (error) {
+    if (error.code === "same_password") return { fields: { password: "auth.err.samePassword" } };
+    if (error.code === "weak_password") return { fields: { password: "auth.err.weakPassword" } };
+    if (error.code === "session_not_found" || error.name === "AuthSessionMissingError") return { error: "auth.err.linkFailed" };
+    return { error: fromAuthError(error.code) };
+  }
+
+  redirect(await landingFor(supabase));
 }
 
 export async function signOut() {
   const supabase = await createClient();
   await supabase.auth.signOut();
-  redirect("/kycu");
+  redirect(SIGN_IN_PATH);
 }

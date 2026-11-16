@@ -1,17 +1,29 @@
 import type { NextRequest } from "next/server";
-import { homePathFor } from "@/modules/tenancy";
+import { SIGNED_OUT_ONLY, SIGN_IN_PATH, homePathFor, isPublicPath } from "@/modules/tenancy";
 import { MODE_COOKIE } from "@/components/shell/preferences";
 import { redirectKeepingSession, updateSession } from "@/lib/supabase/proxy";
 
-// Runs before every page. It keeps the session fresh, and sends a signed-in user
-// who opens "/" to the home page of their mode, so "/" stays free for the public
-// website (#67).
+// Runs before every page. It keeps the session fresh and:
+// - sends a signed-out visitor from any app page to sign-in, and back after it (#66);
+// - sends a signed-in user from "/" and the sign-in and sign-up forms to the home
+//   page of their mode, so "/" stays free for the public website (#67).
+// This only decides redirects. The data is protected by Row Level Security.
 export async function proxy(request: NextRequest) {
   const { response, signedIn } = await updateSession(request);
+  const { pathname, search } = request.nextUrl;
 
-  if (signedIn && request.nextUrl.pathname === "/") {
+  if (!signedIn && !isPublicPath(pathname)) {
+    const to = request.nextUrl.clone();
+    to.pathname = SIGN_IN_PATH;
+    to.search = "";
+    to.searchParams.set("next", `${pathname}${search}`);
+    return redirectKeepingSession(to, response);
+  }
+
+  if (signedIn && (pathname === "/" || SIGNED_OUT_ONLY.includes(pathname))) {
     const to = request.nextUrl.clone();
     to.pathname = homePathFor(request.cookies.get(MODE_COOKIE)?.value);
+    to.search = "";
     return redirectKeepingSession(to, response);
   }
 

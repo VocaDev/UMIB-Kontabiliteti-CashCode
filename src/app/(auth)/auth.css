@@ -1,0 +1,37 @@
+/* The sign-in and sign-up pages (#66). They use the shell's icons and logo
+   without loading shell.css, so the few rules they need are here.
+   Colours come only from the tokens in src/app/globals.css. */
+
+.auth .shell-icon {
+  width: 18px;
+  height: 18px;
+  flex: none;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.5;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+.auth .shell-logo {
+  width: 28px;
+  height: 28px;
+  flex: none;
+  color: var(--ink);
+}
+
+.auth .shell-logo-bars {
+  fill: var(--gold);
+}
+
+.auth .auth-sun {
+  display: none;
+}
+
+html[data-theme="dark"] .auth .auth-sun {
+  display: block;
+}
+
+html[data-theme="dark"] .auth .auth-moon {
+  display: none;
+}
