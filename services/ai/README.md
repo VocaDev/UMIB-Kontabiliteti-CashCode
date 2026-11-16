@@ -53,16 +53,24 @@ python -m kontix_ai.evaluate                 # all 50
 python -m kontix_ai.evaluate --report my-report.json
 ```
 
-It prints the accuracy per field and overall, and writes a JSON report (by default to your temp folder, outside the repo). Strings match after ignoring case and extra spaces, money and rates match as decimals (`"18"` equals `"18.00"`), dates must match exactly. Line items are compared by position, the VAT summary by rate. A full run at effort `medium` should cost a few US dollars (an estimate; the report prints the measured cost).
+The real run (all 50 documents, calls the Claude API, **costs credits**, needs `ANTHROPIC_API_KEY` in the shell or `.env.local`):
+
+```bash
+cd services/ai
+python -m kontix_ai.evaluate --report eval-report.json
+```
+
+It prints the accuracy per field and overall as a Markdown table (paste it into the PR as it is), and writes a JSON report (by default to your temp folder, outside the repo). Strings match after ignoring case and extra spaces, money and rates match as decimals (`"18"` equals `"18.00"`), dates must match exactly. Line items are compared by position, the VAT summary by rate. A full run at effort `medium` should cost a few US dollars (an estimate; the report prints the measured cost).
 
 ## Run the service
 
 ```bash
-uvicorn kontix_ai.app:app --port 8000
+uvicorn kontix_ai.app:app --host 0.0.0.0 --port ${PORT:-8000}
 ```
 
-- `GET /health` returns `{"status": "ok"}`.
-- `POST /wake` needs `Authorization: Bearer <AI_SERVICE_TOKEN>` and returns 202. There is no `jobs` table yet, so it does nothing else for now (see the TODO in `app.py`).
+- `GET /health` returns `{"status": "ok", "version": "..."}` and nothing else: no config, no secrets. It needs no token.
+- `POST /wake` needs `Authorization: Bearer <AI_SERVICE_TOKEN>` and returns 202. The token is compared in constant time. A missing or wrong token gets 401, and if `AI_SERVICE_TOKEN` is empty, `/wake` refuses every call. There is no `jobs` table yet, so it does nothing else for now (see the TODO in `app.py`).
+- `/docs`, `/redoc` and `/openapi.json` are switched off.
 
 ## Environment variables
 
@@ -73,8 +81,43 @@ uvicorn kontix_ai.app:app --port 8000
 | `AI_EFFORT` | `medium` | No | `low`, `medium`, `high`, `xhigh` or `max`: how much the model thinks. |
 | `AI_VAT_RATES` | `18,8,0` | No | Allowed VAT rates in percent. |
 | `AI_SERVICE_TOKEN` | none | **Yes** | Shared token for `POST /wake`. If empty, `/wake` refuses every call. |
+| `DATABASE_URL` | none | **Yes** | Connection string for the `kontix_worker` role. Not read yet: the job loop that uses it comes with #108. |
 
 Put real values in `.env.local` or the Render dashboard, never in the repo.
+
+## Deploy on Render
+
+One Render **Web Service** for this folder. Everything is set in the Render dashboard (there is no `render.yaml`).
+
+| Setting | Value |
+|---|---|
+| Root Directory | `services/ai` |
+| Region | Frankfurt (EU Central) |
+| Runtime | Python 3 |
+| Build Command | `pip install -r requirements.txt` |
+| Start Command | `uvicorn kontix_ai.app:app --host 0.0.0.0 --port $PORT` |
+| Health Check Path | `/health` |
+
+Render sets `$PORT` itself. Bind `0.0.0.0` and `$PORT`, or the service is never marked live.
+
+Environment variables (names only; type the values in the dashboard, never in the repo, an issue, a PR or the chat):
+
+| Name | Secret | Note |
+|---|---|---|
+| `PYTHON_VERSION` | No | `3.12.10`. The pinned versions in `requirements.txt` were tested on Python 3.12. |
+| `ANTHROPIC_API_KEY` | **Yes** | Only this service has it. |
+| `AI_SERVICE_TOKEN` | **Yes** | A long random string. Put the same value in Next.js as `AI_SERVICE_TOKEN`, with the service URL as `AI_SERVICE_URL`. |
+| `DATABASE_URL` | **Yes** | The `kontix_worker` role, never `postgres` or a service key. Not read until the job loop lands. |
+| `AI_MODEL`, `AI_EFFORT`, `AI_VAT_RATES` | No | Optional. See the table above for the defaults. |
+
+After the first deploy, check from your own terminal (replace the host with the real one):
+
+```bash
+curl https://<service>.onrender.com/health
+curl -i -X POST https://<service>.onrender.com/wake -H "Authorization: Bearer wrong"   # must be 401
+```
+
+On the free plan the service sleeps after a while, and the first request wakes it (about a minute). That is fine for `/wake`; a paid instance stays up.
 
 ## Model settings
 

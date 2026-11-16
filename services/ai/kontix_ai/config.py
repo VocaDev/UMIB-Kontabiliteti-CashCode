@@ -62,5 +62,7 @@ class Settings:
             model=os.environ.get("AI_MODEL", "").strip() or DEFAULT_MODEL,
             effort=effort,
             vat_rates=_parse_rates(os.environ.get("AI_VAT_RATES", "") or DEFAULT_VAT_RATES),
-            service_token=os.environ.get("AI_SERVICE_TOKEN", ""),
+            # Stripped: a token pasted into a dashboard often carries a trailing newline,
+            # and a whitespace-only value must count as "not configured".
+            service_token=os.environ.get("AI_SERVICE_TOKEN", "").strip(),
         )

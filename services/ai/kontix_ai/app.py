@@ -12,7 +12,8 @@ from fastapi import FastAPI, Header, HTTPException, status
 from . import __version__
 from .config import Settings
 
-app = FastAPI(title="Kontix AI worker", version=__version__, docs_url=None, redoc_url=None)
+# No /docs, /redoc or /openapi.json: nothing about the service is published.
+app = FastAPI(title="Kontix AI worker", version=__version__, docs_url=None, redoc_url=None, openapi_url=None)
 
 
 def _token_ok(authorization: str | None, expected: str) -> bool:
@@ -28,6 +29,7 @@ def _token_ok(authorization: str | None, expected: str) -> bool:
 
 @app.get("/health")
 def health() -> dict[str, str]:
+    # Public, for Render's health check: no config, no secrets, nothing from the environment.
     return {"status": "ok", "version": __version__}
 
 
