@@ -3,7 +3,8 @@
 import { useRouter } from "next/navigation";
 import { useCallback, useEffect, useRef, useState, type ReactNode } from "react";
 import { flushSync } from "react-dom";
-import { CLIENTS, COMPANY, OWN_BUSINESS } from "./mock-data";
+import type { AccountingPeriod } from "@/modules/periods/calendar";
+import { CLIENTS, COMPANY } from "./mock-data";
 import { ModeSwitcher } from "./mode-switcher";
 import { HOME, type Mode } from "./nav-config";
 import { MODE_COOKIE, THEME_KEY, readStorage, toggleSidebar, writeCookie } from "./preferences";
@@ -13,7 +14,14 @@ import "./shell.css";
 
 // The app frame: sidebar, top bar and the page. `initialMode` comes from readMode()
 // in server.ts; the components below get the mode as a prop and never read it.
-export function AppShell({ initialMode, children }: { initialMode: Mode; children: ReactNode }) {
+type BusinessContext = {
+  company: { id: string; name: string; nui: string | null; color: string | null };
+  role: "admin" | "accountant" | "owner";
+  period: AccountingPeriod;
+  periods: AccountingPeriod[];
+};
+
+export function AppShell({ initialMode, business, children }: { initialMode: Mode; business: BusinessContext | null; children: ReactNode }) {
   const router = useRouter();
   const [mode, setMode] = useState(initialMode);
   const [clientId, setClientId] = useState(COMPANY.id);
@@ -21,8 +29,15 @@ export function AppShell({ initialMode, children }: { initialMode: Mode; childre
   const menuButtonRef = useRef<HTMLButtonElement>(null);
 
   // Only a firm switches between clients; the other modes see their own company.
+  const ownBusiness = {
+    id: business?.company.id ?? "",
+    short: business?.company.name ?? "",
+    name: business?.company.name ?? "",
+    nui: business?.company.nui ?? "",
+    color: business?.company.color ?? "var(--link)",
+  };
   const client =
-    mode === "firm" ? (CLIENTS.find((c) => c.id === clientId) ?? COMPANY) : mode === "business" ? OWN_BUSINESS : COMPANY;
+    mode === "firm" ? (CLIENTS.find((c) => c.id === clientId) ?? COMPANY) : mode === "business" ? ownBusiness : COMPANY;
 
   useEffect(() => {
     // Until the user picks a theme, follow the OS setting, also when it changes.
@@ -75,6 +90,7 @@ export function AppShell({ initialMode, children }: { initialMode: Mode; childre
     setMode(next);
     writeCookie(MODE_COOKIE, next);
     router.push(`/${HOME[next]}`);
+    router.refresh();
   };
 
   return (
@@ -85,6 +101,7 @@ export function AppShell({ initialMode, children }: { initialMode: Mode; childre
         <TopBar
           mode={mode}
           client={client}
+          business={mode === "business" ? business : null}
           onClientChange={setClientId}
           drawerOpen={drawerOpen}
           onOpenMenu={() => setDrawerOpen(true)}

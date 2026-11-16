@@ -2,7 +2,8 @@
 import type { Metadata } from "next";
 import { translate, type Lang, type MessageKey, type MessageVars } from "@/components/shell/messages";
 import { readLang } from "@/components/shell/server";
-import type { Period, Text } from "@/lib/demo";
+import type { Text } from "@/lib/demo";
+import type { Period } from "@/modules/periods/calendar";
 
 export type T = (key: MessageKey, vars?: MessageVars) => string;
 

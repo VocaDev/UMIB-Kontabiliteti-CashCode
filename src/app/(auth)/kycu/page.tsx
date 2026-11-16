@@ -20,9 +20,9 @@ export default async function SignInPage() {
   const lang = await readLang();
   const t = (key: Parameters<typeof translate>[1], vars?: Record<string, string>) => translate(lang, key, vars);
 
-  const supabase = await createClient();
-  const { data } = await supabase.auth.getClaims();
-  const email = data?.claims?.email;
+  const configured = Boolean(process.env.NEXT_PUBLIC_SUPABASE_URL && process.env.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY);
+  const session = configured ? await (await createClient()).auth.getClaims() : null;
+  const email = session?.data?.claims?.email;
   const home = homePathFor((await cookies()).get(MODE_COOKIE)?.value);
 
   return (
@@ -49,7 +49,7 @@ export default async function SignInPage() {
         ) : (
           <>
             <p className="mt-1 mb-6 text-sm text-ink-3">{t("auth.lede")}</p>
-            <SignInForm />
+            {configured ? <SignInForm /> : <p className="mt-4 text-sm text-ink-2">{t("data.actionUnavailable")}</p>}
           </>
         )}
       </div>
