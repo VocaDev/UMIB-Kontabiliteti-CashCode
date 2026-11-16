@@ -5,6 +5,8 @@
 > **Status (6 Nov 2026):** the first four migrations are in [`../supabase/migrations/`](../supabase/migrations/). They build the tables #52 asks for: users and companies, the chart of accounts and periods, the journal with its hash chain, balances, partners, invoices, bank lines and the audit log. The tables still to build are at the end, in [Next](#next-tables-still-to-build), with Genti's sketch kept as it was.
 >
 > **Status (11 Nov 2026):** the four migrations are applied to the cloud project `kontix` (Frankfurt). The changes agreed in #73 are in [Agreed in #73: what the next migrations add](#agreed-in-73-what-the-next-migrations-add). Where they differ from the sketch at the end, #73 wins.
+>
+> **Status (14 Nov 2026):** migration 5 (`20261114130000_profile_trigger.sql`, #80) gives every user a `profiles` row.
 
 ## How to change and test the schema
 
@@ -12,8 +14,10 @@
 - **Tests** are pgTAP files in [`../supabase/tests/database/`](../supabase/tests/database/):
   - `rls.test.sql`: a user of one company can't read or change anything of another company, and nobody marks an invoice posted by hand (30 tests).
   - `immutability.test.sql`: posted entries, posted invoices and the audit log never change, and the rules below hold for every table (18 tests).
+  - `profiles.test.sql`: every new user gets a profile with safe defaults, and the user's metadata can never make him platform admin (12 tests).
 - **Run them** with `npx supabase@2.121.0 test db` (needs Docker), or without Docker: paste a test file into the SQL Editor of a **test project** and replace its last two lines (`select * from finish(); rollback;`) with `do $$ begin raise exception 'TAP RESULT: % failed', num_failed(); end $$;`. The answer `TAP RESULT: 0 failed` means every test passed, and the error rolls everything back.
 - **Tested on 6 Nov 2026** on an empty Supabase project (PostgreSQL 17.11): the four migrations ran, and both test files reported 0 failed. Breaking a protection on purpose (RLS off, the append-only trigger dropped, a too-wide policy) made the tests fail, so they really check what they say.
+- **Tested on 14 Nov 2026** on the same test project: migration 5 ran, and `profiles.test.sql` and `rls.test.sql` reported 0 failed. The trigger was also tried with unusual sign-up data (no email, metadata that is `null`, an array or a string, a number as the name, a 5 000-character name): it never fails, so it can never block Supabase from creating a user.
 
 ## Rules for every table
 
@@ -83,7 +87,8 @@ erDiagram
 ```
 
 - **`company_role(company_id)`** returns the user's role in a company, or null. Every policy uses it. **`is_platform_admin()`** appears only in the policies of `profiles`, `companies`, `company_members` and platform rows of `audit_log`. Both are `SECURITY DEFINER`, so they don't go through RLS again.
-- The profile is created by a trigger on `auth.users`. **It comes with the test sign-in (#76, built in #80), not with sign-up (#66)**, because every table checks who is signed in. With email confirmation on (later, #66), the user has no session yet when he signs up, so the trigger is the only place that can create the row. A user edits his own name, account type, accountant view and language. He can never set `is_platform_admin`: the column isn't in his rights.
+- The profile is created by a trigger on `auth.users` (`on_auth_user_created`, migration 5). **It comes with the test sign-in (#76, built in #80), not with sign-up (#66)**, because every table checks who is signed in. With email confirmation on (later, #66), the user has no session yet when he signs up, so the trigger is the only place that can create the row. A user edits his own name, account type, accountant view and language. He can never set `is_platform_admin`: the column isn't in his rights.
+- **Defaults.** The test accounts are made by hand in the dashboard, with no metadata. Their name is the part of the email before the @, the account type is `business` (own business, the main mode of version 2), and the language is `sq`. The real sign-up (#66) passes `full_name`, `account_type` and `locale` in the user's metadata, and the trigger takes them only when they are allowed values. It never reads `is_platform_admin` from the metadata, because the user writes it himself. Accounts made before migration 5 got their profile when it ran.
 - `companies.nui` is **not unique** across the platform. If it were, whoever typed a real company's NUI first would block everyone else from adding that company. It has a normal index for search.
 - Members read their companies and see who else is a member. Only the company `admin` changes the company settings. Creating a company and adding members go through `create_company`, `invite_user` and `accept_invitation` (next issue), so there is no insert right on these tables yet.
 - The platform admin reads profiles, companies and memberships, never the books.
@@ -299,6 +304,13 @@ erDiagram
 | `reject_change()` | Trigger: rejects changes to append-only tables (`KX011`) |
 | `guard_account_code()` | Trigger: freezes the code of an account with posted lines (`KX012`) |
 | `reject_posted_invoice_change()` | Trigger: freezes a posted invoice and its lines (`KX010`) |
+
+**Built in #80**
+
+| Function | Does |
+|---|---|
+| `handle_new_user()` | Trigger on `auth.users`: calls `create_profile` for every new user |
+| `create_profile(user_id, email, metadata)` | Makes the user's `profiles` row with the defaults above. Nobody can call it directly; the trigger and migration 5 use it |
 
 **Next issue** (owned by `ledger_owner`, `SECURITY DEFINER`, `set search_path = ''`):
 

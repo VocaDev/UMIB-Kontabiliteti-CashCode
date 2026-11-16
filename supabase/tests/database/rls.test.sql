@@ -13,11 +13,16 @@ insert into auth.users (id, email) values
   ('33333333-3333-3333-3333-333333333333', 'o@test.kontix'),
   ('44444444-4444-4444-4444-444444444444', 'p@test.kontix');
 
+-- The trigger on auth.users already made the profiles; set the values this test needs.
 insert into public.profiles (id, full_name, account_type, is_platform_admin) values
   ('11111111-1111-1111-1111-111111111111', 'Arta', 'accountant', false),
   ('22222222-2222-2222-2222-222222222222', 'Besa', 'business', false),
   ('33333333-3333-3333-3333-333333333333', 'Ora', 'business', false),
-  ('44444444-4444-4444-4444-444444444444', 'Platform', 'accountant', true);
+  ('44444444-4444-4444-4444-444444444444', 'Platform', 'accountant', true)
+on conflict (id) do update
+  set full_name = excluded.full_name,
+      account_type = excluded.account_type,
+      is_platform_admin = excluded.is_platform_admin;
 
 insert into public.companies (id, name, nui) values
   ('aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa', 'Furra Dardania', '811204563'),
