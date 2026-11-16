@@ -4,6 +4,7 @@ import { MODES, type Mode } from "./nav-config";
 // Where the user's choices are kept. Language and the mock mode are cookies, so the
 // server renders the right text. Theme and sidebar are in localStorage and are put on
 // <html> as data-theme and data-sidebar by PRE_PAINT_SCRIPT, before the first paint.
+export const BUSINESS_PERIOD_COOKIE = "kontix-business-period";
 export const LANG_COOKIE = "kontix-lang";
 export const MODE_COOKIE = "kontix-mode";
 export const THEME_KEY = "kontix-theme";

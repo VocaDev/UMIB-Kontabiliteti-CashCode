@@ -3,9 +3,7 @@ import { fromCents, sumCents, toCents } from "../money";
 import type {
   Account,
   AccountBalance,
-  AccountType,
   AmountGroup,
-  BalanceSheet,
   BankLine,
   BankSummary,
   ChainLink,
@@ -18,11 +16,12 @@ import type {
   PartnerLedger,
   PartnerOpenAmount,
   Period,
-  ProfitAndLoss,
   VatDue,
   VatRate,
   Why,
 } from "./types";
+
+export { balanceSheet, profitAndLoss } from "../../modules/ledger/figures";
 
 const ZERO = BigInt(0);
 
@@ -64,36 +63,6 @@ export function accountBalances(accounts: Account[], entries: JournalEntry[], pe
     const s = sums.get(account.code);
     return s ? [{ ...account, ...s, closing: s.opening + s.debit - s.credit }] : [];
   });
-}
-
-function group(balances: AccountBalance[], type: AccountType, amountOf: (b: AccountBalance) => bigint): AmountGroup {
-  const lines = balances
-    .filter((b) => b.type === type)
-    .map((b) => ({ accountCode: b.code, nameSq: b.nameSq, nameEn: b.nameEn, amount: amountOf(b) }))
-    .filter((line) => line.amount !== ZERO);
-  return { total: sumCents(lines.map((line) => line.amount)), lines };
-}
-
-/** Të ardhurat, Shpenzimet, Fitimi: the period's movements on revenue and expense accounts. */
-export function profitAndLoss(balances: AccountBalance[]): ProfitAndLoss {
-  const revenue = group(balances, "revenue", (b) => b.credit - b.debit);
-  const expenses = group(balances, "expense", (b) => b.debit - b.credit);
-  return { revenue, expenses, profit: revenue.total - expenses.total };
-}
-
-/** Çka kam, Çka kam borxh: the closing balances at the end of the period. */
-export function balanceSheet(balances: AccountBalance[]): BalanceSheet {
-  const equity = group(balances, "equity", (b) => -b.closing);
-  // No year has been closed into retained earnings in the demo data, so every
-  // revenue and expense up to the end of the period is this year's profit.
-  const currentProfit = -sumCents(balances.filter((b) => b.type === "revenue" || b.type === "expense").map((b) => b.closing));
-  return {
-    assets: group(balances, "asset", (b) => b.closing),
-    liabilities: group(balances, "liability", (b) => -b.closing),
-    equity,
-    currentProfit,
-    netWorth: equity.total + currentProfit,
-  };
 }
 
 // The bank account of the chart (#72). TODO(#80): from the bank_accounts table and the statements.
