@@ -112,7 +112,8 @@ export function DataTable<T>({
   const showTotals = state === "ready" && sorted.length > 0 && !!totals;
 
   return (
-    <div className="overflow-auto" style={{ maxHeight }}>
+    // On a phone the table scrolls inside its own box, and the first column stays in view.
+    <div className="isolate max-w-full min-w-0 overflow-auto" style={{ maxHeight }}>
       <table
         role="grid"
         tabIndex={0}
@@ -126,7 +127,7 @@ export function DataTable<T>({
         <caption className="sr-only">{caption}</caption>
         <thead>
           <tr>
-            {columns.map((c) => {
+            {columns.map((c, i) => {
               const sortable = !!c.sortValue;
               const dir = sort?.key === c.key ? sort.dir : null;
               return (
@@ -134,7 +135,7 @@ export function DataTable<T>({
                   key={c.key}
                   scope="col"
                   aria-sort={dir ? (dir === "asc" ? "ascending" : "descending") : undefined}
-                  className={`sticky top-0 z-10 border-b border-rule-2 bg-head px-3 py-2 text-xs font-medium text-ink-2 ${alignCls(c)}`}
+                  className={`sticky top-0 ${i === 0 ? "left-0 z-20" : "z-10"} whitespace-nowrap border-b border-rule-2 bg-head px-3 py-2 text-xs font-medium text-ink-2 ${alignCls(c)}`}
                 >
                   {sortable ? (
                     <button
@@ -195,11 +196,11 @@ export function DataTable<T>({
                     setActive(i);
                     onRowOpen?.(row);
                   }}
-                  className={`border-b border-rule ${onRowOpen ? "cursor-pointer" : ""} ${isActive ? "bg-sel" : "hover:bg-hover"}`}
+                  className={`border-b border-rule ${onRowOpen ? "cursor-pointer" : ""} ${isActive ? "bg-sel" : "bg-bg hover:bg-hover"}`}
                   style={{ height: "var(--row)" }}
                 >
-                  {columns.map((c) => (
-                    <td key={c.key} className={`px-3 ${alignCls(c)}`}>
+                  {columns.map((c, ci) => (
+                    <td key={c.key} className={`px-3 ${ci === 0 ? "sticky left-0 z-1 bg-inherit" : ""} ${alignCls(c)}`}>
                       {c.render(row)}
                     </td>
                   ))}
@@ -213,7 +214,7 @@ export function DataTable<T>({
               {columns.map((c, i) => (
                 <td
                   key={c.key}
-                  className={`sticky bottom-0 border-t border-rule-2 bg-bg px-3 py-2 font-medium ${alignCls(c)}`}
+                  className={`sticky bottom-0 ${i === 0 ? "left-0 z-20" : ""} border-t border-rule-2 bg-bg px-3 py-2 font-medium ${alignCls(c)}`}
                 >
                   {totals?.[c.key] ?? (i === 0 ? totalsLabel : null)}
                 </td>

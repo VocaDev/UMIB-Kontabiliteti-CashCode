@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { MONEY_FORMAT, formatMoney, fromCents, moneyParts, sumCents, toCents } from "./money";
+import { MONEY_FORMAT, formatMoney, fromCents, moneyParts, parseMoneyInput, sumCents, toCents } from "./money";
 
 const NBSP = "\u00A0";
 const MINUS = "\u2212";
@@ -102,5 +102,41 @@ describe("fromCents", () => {
     for (const text of ["0.00", "1234.50", "-18420.35", "9999999999999.99"]) {
       expect(fromCents(toCents(text))).toBe(text);
     }
+  });
+});
+
+describe("parseMoneyInput", () => {
+  const c = (n: number) => BigInt(n);
+
+  it("asks about \"1.234\" instead of booking 1,23 €", () => {
+    expect(parseMoneyInput("1.234")).toEqual({ kind: "ambiguous", cents: c(123400) });
+    expect(parseMoneyInput("12.500")).toEqual({ kind: "ambiguous", cents: c(1250000) });
+  });
+
+  it.each([
+    ["1234", 123400],
+    ["1 234,56", 123456],
+    [`1${NBSP}234,56`, 123456],
+    ["1.234,56", 123456],
+    ["1234,5", 123450],
+    ["0,99", 99],
+    ["1.234.567", 123456700],
+    ["12.5", 1250],
+    ["12.50", 1250],
+    ["590 €", 59000],
+  ])("reads %j", (text, cents) => {
+    expect(parseMoneyInput(text)).toEqual({ kind: "ok", cents: c(cents) });
+  });
+
+  it.each(["", "abc", "1,234", "1,2,3", "1.23.4", "0.234", "12.3456", "1e3", ".5", "1,"])(
+    "rejects %j",
+    (bad) => {
+      expect(parseMoneyInput(bad)).toEqual({ kind: "invalid" });
+    },
+  );
+
+  it("rejects a minus unless the field allows it", () => {
+    expect(parseMoneyInput("-5")).toEqual({ kind: "invalid" });
+    expect(parseMoneyInput(`${MINUS}5,10`, { allowNegative: true })).toEqual({ kind: "ok", cents: c(-510) });
   });
 });
