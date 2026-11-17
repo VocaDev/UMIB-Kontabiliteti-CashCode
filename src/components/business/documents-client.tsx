@@ -14,7 +14,8 @@ import {
   checkPostingDate,
   formatDate,
   isPostingAllowed,
-  resolveUploadType,
+  SNIFF_BYTES,
+  sniffUploadType,
   type DateFieldMessages,
   type PostingDateCheck,
 } from "@/components/ui";
@@ -52,22 +53,30 @@ export function DocumentUpload({ companyId }: { companyId: string }) {
       setError(code);
       setState("idle");
     };
-    const mimeType = resolveUploadType(file);
-    const asked = await requestUpload({ companyId, fileName: file.name, mimeType, sizeBytes: file.size });
-    if (!asked.ok) return fail(asked.code);
-    // The file goes straight to Storage. The mock has no Storage, so it skips this step.
-    const target = asked.data.target;
-    if (target) {
-      const { error: stored } = await createClient()
-        .storage.from("documents")
-        .uploadToSignedUrl(target.path, target.token, file, { contentType: mimeType });
-      if (stored) return fail("failed");
+    try {
+      // The type comes from the file's first bytes, not from its name.
+      const mimeType = sniffUploadType(new Uint8Array(await file.slice(0, SNIFF_BYTES).arrayBuffer()));
+      if (!mimeType) return fail("fileType");
+      const details = { companyId, fileName: file.name, mimeType, sizeBytes: file.size };
+      const asked = await requestUpload(details);
+      if (!asked.ok) return fail(asked.code);
+      // The file goes straight to Storage. The mock has no Storage, so it skips this step.
+      const target = asked.data.target;
+      if (target) {
+        const { error: stored } = await createClient()
+          .storage.from("documents")
+          .uploadToSignedUrl(target.path, target.token, file, { contentType: mimeType });
+        if (stored) return fail("failed");
+      }
+      const done = await confirmUpload({ ...details, id: asked.data.documentId });
+      if (!done.ok) return fail(done.code);
+      setState("sent");
+      setRound((r) => r + 1);
+      router.refresh();
+    } catch {
+      // A lost connection, for example. The owner can try again right away.
+      fail("failed");
     }
-    const done = await confirmUpload({ companyId, id: asked.data.documentId });
-    if (!done.ok) return fail(done.code);
-    setState("sent");
-    setRound((r) => r + 1);
-    router.refresh();
   }
 
   return (
@@ -117,24 +126,38 @@ export function DraftCardView({ draft, posting }: { draft: DraftCard; posting: P
   const [busy, startTransition] = useTransition();
   const [editing, setEditing] = useState(false);
   const [error, setError] = useState<DocumentsErrorCode | null>(null);
+  const savedCheck = () => checkPostingDate(formatDate(draft.entryDate), posting);
   const [amount, setAmount] = useState<string | null>(draft.amount);
-  const [check, setCheck] = useState<PostingDateCheck | null>(() => checkPostingDate(formatDate(draft.entryDate), posting));
+  const [check, setCheck] = useState<PostingDateCheck | null>(savedCheck);
 
   const run = (action: () => Promise<{ ok: boolean; code?: DocumentsErrorCode }>, after?: () => void) =>
     startTransition(async () => {
       setError(null);
-      const result = await action();
-      if (!result.ok) return setError(result.code ?? "failed");
+      try {
+        const result = await action();
+        if (!result.ok) return setError(result.code ?? "failed");
+      } catch {
+        // A lost connection, for example: a message next to the button, not the error page.
+        return setError("failed");
+      }
       after?.();
       router.refresh();
     });
 
+  function cancel() {
+    setEditing(false);
+    setError(null);
+    setAmount(draft.amount);
+    setCheck(savedCheck());
+  }
+
   const target = { companyId: draft.companyId, id: draft.id };
   const canSave = amount !== null && check !== null && isPostingAllowed(check);
+  const title = draft.changed ? t("business.documents.draft.changed") : (draft.question ?? draft.partnerName);
 
   return (
     <li className="p-4">
-      <p className="font-medium">{draft.question ?? t("business.documents.draft.changed")}</p>
+      <p className="font-medium">{title}</p>
       <p className="text-sm text-ink-2">
         {t("business.documents.draft.meta", {
           partner: draft.partnerName,
@@ -182,7 +205,7 @@ export function DraftCardView({ draft, posting }: { draft: DraftCard; posting: P
             >
               {busy ? t("business.documents.draft.busy") : t("business.documents.draft.save")}
             </Button>
-            <Button variant="ghost" disabled={busy} onClick={() => setEditing(false)}>
+            <Button variant="ghost" disabled={busy} onClick={cancel}>
               {t("business.documents.draft.cancel")}
             </Button>
           </div>

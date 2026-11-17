@@ -1,5 +1,6 @@
 // Dokumentet: photographs and files the owner sends, the AI's drafts that wait for an answer,
 // and what happened to each document (#110).
+import Link from "next/link";
 import { StatusTag, type Tone } from "@/components/ui";
 import type { MessageKey } from "@/components/shell/messages";
 import { DEMO_COMPANY_ID as COMPANY } from "@/lib/demo";
@@ -24,19 +25,35 @@ const clock = new Intl.DateTimeFormat("de-DE", { ...KOSOVO, hour: "2-digit", min
 export async function DocumentsScreen() {
   const { t } = await serverT();
   // TODO(#109): the company comes from the signed-in user.
-  const { documents, drafts, posting } = await getDocumentsPage(COMPANY);
+  const page = await getDocumentsPage(COMPANY);
+  const header = <PageHeader title={t("nav.businessDocuments")} lede={t("business.documents.lede")} />;
+
+  if (!page) {
+    return (
+      <>
+        {header}
+        <p className="text-ink-2">
+          {t("business.documents.signedOut")}{" "}
+          <Link href="/kycu" className="font-medium text-link underline">
+            {t("auth.submit")}
+          </Link>
+        </p>
+      </>
+    );
+  }
+  const { documents, questions, posting } = page;
 
   return (
     <>
-      <PageHeader title={t("nav.businessDocuments")} lede={t("business.documents.lede")} />
+      {header}
 
       <DocumentUpload companyId={COMPANY} />
       <Note>{t("business.documents.zReport")}</Note>
 
-      <Section title={t("business.documents.drafts")} count={drafts.length}>
-        {drafts.length ? (
+      <Section title={t("business.summary.attention")} count={questions.length}>
+        {questions.length ? (
           <ul className="divide-y divide-rule rounded-(--r-lg) border border-rule">
-            {drafts.map((d) => (
+            {questions.map((d) => (
               <DraftCardView key={d.id} draft={d} posting={posting} />
             ))}
           </ul>
@@ -51,7 +68,7 @@ export async function DocumentsScreen() {
             {documents.map((doc) => {
               const [label, tone] = STATUS[doc.status];
               const sent = new Date(doc.uploadedAt);
-              const draft = drafts.find((d) => d.documentId === doc.id);
+              const draft = questions.find((d) => d.documentId === doc.id);
               return (
                 <Row key={doc.id} aside={<StatusTag tone={tone}>{t(label)}</StatusTag>}>
                   <span className="block font-medium break-all">{doc.fileName}</span>

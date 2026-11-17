@@ -310,8 +310,8 @@
   "state.error.code": "Kodi i gabimit: {code}",
 
   "business.documents.status.rejected": "U refuzua",
-  "business.documents.drafts": "Kërkojnë përgjigjen tuaj",
   "business.documents.noDrafts": "Nuk ka asgjë për të konfirmuar.",
+  "business.documents.signedOut": "Kyçuni për të parë dhe për të dërguar dokumentet.",
   "business.documents.draft.meta": "{partner} · {amount} € · {date}",
   "business.documents.draft.changed": "E ndryshuat. Shtypni «Po» për ta regjistruar.",
   "business.documents.draft.amount": "Shuma",
@@ -327,6 +327,7 @@
   "business.documents.error.fileType": "Ky lloj skedari nuk pranohet. Përdorni JPEG, PNG, WebP ose PDF.",
   "business.documents.error.fileSize": "Skedari është më i madh se 10 MB.",
   "business.documents.error.fileEmpty": "Skedari është bosh.",
+  "business.documents.error.duplicate": "Ky dokument është ngarkuar tashmë.",
   "business.documents.error.signedOut": "Hyni përsëri në llogari për të vazhduar.",
   "business.documents.error.invalid": "Kontrolloni të dhënat dhe provoni përsëri.",
   "business.documents.error.notFound": "Ky dokument nuk gjendet më. Rifreskoni faqen.",
