@@ -2,12 +2,14 @@
 // real tables. Every company starts with a few made-up documents and drafts, dated last month.
 // It lives on the server only and is lost on restart. Delete this file when store.ts
 // points at the database.
-import type { DocumentsStore, NewDocument, PostResult } from "./store";
+import type { AddResult, DocumentsStore, NewDocument, PostResult } from "./store";
 import type { DocumentItem, DraftCard, PostingContext } from "./types";
 
-type Doc = DocumentItem & { visible: boolean };
 type Draft = DraftCard & { status: "draft" | "posted" | "rejected" };
-type Company = { docs: Doc[]; drafts: Draft[] };
+export type MockCompany = { docs: DocumentItem[]; drafts: Draft[] };
+
+/** The company the own-business screens show (DEMO_COMPANY_ID in src/lib/demo). */
+const DEMO_COMPANY = "COMP_02";
 
 const pad = (n: number) => String(n).padStart(2, "0");
 
@@ -32,10 +34,10 @@ export function mockPostingContext(today: string): PostingContext {
   };
 }
 
-function seed(companyId: string, today: string): Company {
+export function defaultSeed(companyId: string, today: string): MockCompany {
   const last = shiftMonth(today.slice(0, 7), -1);
   const at = (day: number, time: string) => `${last}-${pad(day)}T${time}:00+01:00`;
-  const doc = (id: string, fileName: string, mimeType: string, status: Doc["status"], uploadedAt: string): Doc => ({
+  const doc = (id: string, fileName: string, mimeType: string, status: DocumentItem["status"], uploadedAt: string): DocumentItem => ({
     id,
     companyId,
     fileName,
@@ -43,7 +45,13 @@ function seed(companyId: string, today: string): Company {
     sizeBytes: 480_000,
     status,
     uploadedAt,
-    visible: true,
+  });
+  const draft = (d: Omit<Draft, "companyId" | "changed" | "status" | "grp">): Draft => ({
+    ...d,
+    companyId,
+    changed: false,
+    grp: "decide",
+    status: "draft",
   });
   return {
     docs: [
@@ -54,9 +62,8 @@ function seed(companyId: string, today: string): Company {
       doc("doc-1", "foto-e-paqarte.jpg", "image/jpeg", "rejected", at(18, "17:50")),
     ],
     drafts: [
-      {
+      draft({
         id: "draft-4",
-        companyId,
         documentId: "doc-4",
         partnerName: "Pronat Gashi SH.P.K.",
         amount: "120.00",
@@ -64,12 +71,9 @@ function seed(companyId: string, today: string): Company {
         question: "Fatura e qirasë, 120,00 € nga Pronat Gashi SH.P.K.?",
         reason: "E njëjta qira si në dy muajt e kaluar, nga i njëjti furnitor dhe me të njëjtën shumë.",
         confidence: 96,
-        grp: "decide",
-        status: "draft",
-      },
-      {
+      }),
+      draft({
         id: "draft-3",
-        companyId,
         documentId: "doc-3",
         partnerName: "KEDS",
         amount: "221.48",
@@ -77,29 +81,35 @@ function seed(companyId: string, today: string): Company {
         question: "Fatura e rrymës, 221,48 € nga KEDS?",
         reason: "Shuma dhe numri i faturës përputhen. TVSH-ja 8% është lexuar nga fatura.",
         confidence: 88,
-        grp: "decide",
-        status: "draft",
-      },
+      }),
     ],
   };
 }
 
-export function createMockStore(today: () => string = () => kosovoToday()): DocumentsStore {
-  const companies = new Map<string, Company>();
-  let next = 1;
+type Options = {
+  today?: () => string;
+  /** Who belongs to which company. The database store gets this from RLS. */
+  isMember?: (userId: string, companyId: string) => boolean;
+  seed?: (companyId: string, today: string) => MockCompany;
+};
 
-  const company = (id: string) => {
+export function createMockStore({
+  today = () => kosovoToday(),
+  // Until #111 gives the demo accounts their roles, every signed-in user may open the demo company.
+  isMember = (_userId, companyId) => companyId === DEMO_COMPANY,
+  seed = defaultSeed,
+}: Options = {}): DocumentsStore {
+  const companies = new Map<string, MockCompany>();
+
+  /** The company's data, or null when the user isn't a member: the mock's stand-in for RLS. */
+  const company = (userId: string, id: string): MockCompany | null => {
+    if (!isMember(userId, id)) return null;
     let c = companies.get(id);
     if (!c) {
       c = seed(id, today());
       companies.set(id, c);
     }
     return c;
-  };
-  const strip = (d: Doc): DocumentItem => {
-    const { visible, ...item } = d;
-    void visible;
-    return item;
   };
   const card = (d: Draft): DraftCard => {
     const { status, ...item } = d;
@@ -108,50 +118,45 @@ export function createMockStore(today: () => string = () => kosovoToday()): Docu
   };
 
   return {
-    async listDocuments(companyId) {
-      return company(companyId).docs.filter((d) => d.visible).map(strip);
+    async listDocuments(userId, companyId) {
+      return [...(company(userId, companyId)?.docs ?? [])];
     },
-    async listOpenDrafts(companyId) {
-      return company(companyId).drafts.filter((d) => d.status === "draft").map(card);
+    async listQuestions(userId, companyId) {
+      return (company(userId, companyId)?.drafts ?? []).filter((d) => d.status === "draft" && d.grp !== "safe").map(card);
     },
     async postingContext() {
       return mockPostingContext(today());
     },
-    async addDocument(doc: NewDocument) {
-      const id = `upload-${next++}`;
-      company(doc.companyId).docs.unshift({
-        id,
-        companyId: doc.companyId,
-        fileName: doc.fileName,
-        mimeType: doc.mimeType,
-        sizeBytes: doc.sizeBytes,
-        status: "reading",
-        uploadedAt: new Date().toISOString(),
-        visible: false,
-      });
-      return { id, target: null };
+    async prepareUpload(userId, companyId) {
+      if (!company(userId, companyId)) return null;
+      return { id: crypto.randomUUID(), target: null };
     },
-    async markUploaded(companyId, documentId) {
-      const d = company(companyId).docs.find((x) => x.id === documentId);
-      if (!d) return false;
-      d.visible = true;
-      return true;
+    async addDocument(userId, doc: NewDocument): Promise<AddResult> {
+      const c = company(userId, doc.companyId);
+      if (!c) return { ok: false, code: "notFound" };
+      // The database compares file_sha256. The mock has no file, so it compares the name and size.
+      if (c.docs.some((d) => d.fileName === doc.fileName && d.sizeBytes === doc.sizeBytes)) {
+        return { ok: false, code: "duplicate" };
+      }
+      c.docs.unshift({ ...doc, status: "reading", uploadedAt: new Date().toISOString() });
+      return { ok: true };
     },
-    async changeDraft(companyId, draftId, change) {
-      const d = company(companyId).drafts.find((x) => x.id === draftId && x.status === "draft");
+    async changeDraft(userId, companyId, draftId, change) {
+      const d = company(userId, companyId)?.drafts.find((x) => x.id === draftId && x.status === "draft");
       if (!d) return false;
       d.amount = change.amount;
       d.entryDate = change.entryDate;
-      d.question = null;
+      d.changed = true;
       return true;
     },
-    async postDraft(companyId, draftId): Promise<PostResult> {
-      const c = company(companyId);
-      const d = c.drafts.find((x) => x.id === draftId);
-      if (!d) return { ok: false, code: "notFound" };
+    async postDraft(userId, companyId, draftId): Promise<PostResult> {
+      const c = company(userId, companyId);
+      const d = c?.drafts.find((x) => x.id === draftId);
+      if (!c || !d) return { ok: false, code: "notFound" };
       if (d.status === "posted") return { ok: false, code: "posted" };
-      const ctx = mockPostingContext(today());
-      if (ctx.sealedMonths.some((s) => s.month === d.entryDate.slice(0, 7))) return { ok: false, code: "sealed" };
+      if (mockPostingContext(today()).sealedMonths.some((s) => s.month === d.entryDate.slice(0, 7))) {
+        return { ok: false, code: "sealed" };
+      }
       d.status = "posted";
       const doc = c.docs.find((x) => x.id === d.documentId);
       if (doc) doc.status = "done";

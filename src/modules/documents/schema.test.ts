@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { parseDraftChange, parseTarget, parseUploadRequest } from "./schema";
+import { parseDraftChange, parseNewDocument, parseTarget, parseUploadRequest } from "./schema";
 
 const upload = { companyId: "COMP_02", fileName: "fatura.pdf", mimeType: "application/pdf", sizeBytes: 2048 };
 
@@ -51,5 +51,25 @@ describe("parseDraftChange", () => {
     { amount: "", entryDate: "" },
   ])("rejects $amount on $entryDate", (change) => {
     expect(parseDraftChange({ ...base, ...change })).toEqual({ ok: false, code: "invalid" });
+  });
+});
+
+describe("parseNewDocument", () => {
+  it("checks the file again and takes the id from step 1", () => {
+    expect(parseNewDocument({ ...upload, id: "6f1c2a9e-0b7d-4a51-9a0e-3c5d2b1f4e88" })).toEqual({
+      ok: true,
+      data: { ...upload, id: "6f1c2a9e-0b7d-4a51-9a0e-3c5d2b1f4e88" },
+    });
+    expect(parseNewDocument({ ...upload, id: "../x" })).toEqual({ ok: false, code: "invalid" });
+    expect(parseNewDocument({ ...upload, id: "d1", sizeBytes: 0 })).toEqual({ ok: false, code: "fileEmpty" });
+  });
+});
+
+describe("parseDraftChange: the amount fits NUMERIC(18,2)", () => {
+  const base = { companyId: "COMP_02", id: "draft-4", entryDate: "2026-10-27" };
+
+  it("accepts the largest amount and refuses one cent more", () => {
+    expect(parseDraftChange({ ...base, amount: "9999999999999999.99" }).ok).toBe(true);
+    expect(parseDraftChange({ ...base, amount: "10000000000000000.00" })).toEqual({ ok: false, code: "invalid" });
   });
 });

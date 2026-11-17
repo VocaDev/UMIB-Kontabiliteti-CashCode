@@ -29,6 +29,17 @@ export function parseUploadRequest(input: unknown): Parsed<UploadRequest> {
   return { ok: true, data: { companyId, fileName, mimeType, sizeBytes } };
 }
 
+export type NewDocumentInput = UploadRequest & { id: string };
+
+/** Upload step 2: the same file details again (checked again), plus the id from step 1. */
+export function parseNewDocument(input: unknown): Parsed<NewDocumentInput> {
+  const file = parseUploadRequest(input);
+  if (!file.ok) return file;
+  const id = String((input as Record<string, unknown>).id ?? "");
+  if (!ID.test(id)) return { ok: false, code: "invalid" };
+  return { ok: true, data: { ...file.data, id } };
+}
+
 export type Target = { companyId: string; id: string };
 
 export function parseTarget(input: unknown): Parsed<Target> {
@@ -40,6 +51,9 @@ export function parseTarget(input: unknown): Parsed<Target> {
 }
 
 export type DraftChange = Target & { amount: string; entryDate: string };
+
+/** The largest amount NUMERIC(18,2) holds: 9 999 999 999 999 999,99. */
+const MAX_CENTS = BigInt("999999999999999999");
 
 /** "Ndrysho": a new amount (a decimal string from the money field) and a new date. */
 export function parseDraftChange(input: unknown): Parsed<DraftChange> {
@@ -53,6 +67,6 @@ export function parseDraftChange(input: unknown): Parsed<DraftChange> {
   } catch {
     return { ok: false, code: "invalid" };
   }
-  if (!entryDate || cents <= BigInt(0)) return { ok: false, code: "invalid" };
+  if (!entryDate || cents <= BigInt(0) || cents > MAX_CENTS) return { ok: false, code: "invalid" };
   return { ok: true, data: { ...target.data, amount: String(v.amount).trim(), entryDate } };
 }

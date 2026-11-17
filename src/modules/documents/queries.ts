@@ -1,12 +1,17 @@
-// Reads for the Dokumentet page. With the database store they run as the signed-in user,
-// so RLS filters every row.
+// Reads for the Dokumentet page, as the signed-in user (see store.ts).
+import { createClient } from "../../lib/supabase/server";
 import { store } from "./store";
 
+/** The page's data, or null when nobody is signed in. */
 export async function getDocumentsPage(companyId: string) {
-  const [documents, drafts, posting] = await Promise.all([
-    store.listDocuments(companyId),
-    store.listOpenDrafts(companyId),
-    store.postingContext(companyId),
+  const supabase = await createClient();
+  const { data } = await supabase.auth.getUser();
+  const userId = data.user?.id;
+  if (!userId) return null;
+  const [documents, questions, posting] = await Promise.all([
+    store.listDocuments(userId, companyId),
+    store.listQuestions(userId, companyId),
+    store.postingContext(userId, companyId),
   ]);
-  return { documents, drafts, posting };
+  return { documents, questions, posting };
 }

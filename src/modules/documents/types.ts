@@ -28,8 +28,10 @@ export type DraftCard = {
   amount: string;
   /** ISO date. */
   entryDate: string;
-  /** The plain question the AI wrote. Null after the owner changed the draft. */
+  /** The plain question the AI wrote. The database leaves it empty for drafts of accountant companies. */
   question: string | null;
+  /** True after the owner changed the amount or the date with "Ndrysho". */
+  changed: boolean;
   /** "Pse?": the reason from ai_decisions. */
   reason: string;
   /** How sure the AI was, 0 to 100, or null. */
@@ -52,6 +54,7 @@ export type DocumentsErrorCode =
   | "fileType"
   | "fileSize"
   | "fileEmpty"
+  | "duplicate"
   | "posted"
   | "sealed"
   | "failed";
