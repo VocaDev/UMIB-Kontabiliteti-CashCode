@@ -27,6 +27,24 @@ export function checkUploadFile(file: { name: string; type: string; size: number
   return null;
 }
 
+/** How many first bytes sniffUploadType needs. */
+export const SNIFF_BYTES = 12;
+
+const startsWith = (bytes: Uint8Array, sig: number[], at = 0) => sig.every((b, i) => bytes[at + i] === b);
+const ascii = (s: string) => [...s].map((c) => c.charCodeAt(0));
+
+/**
+ * The real type, read from the file's first bytes, or null when it is none of the four.
+ * The name and the browser's type can lie: a renamed .exe is still not a PDF.
+ */
+export function sniffUploadType(bytes: Uint8Array): (typeof UPLOAD_TYPES)[number] | null {
+  if (startsWith(bytes, [0xff, 0xd8, 0xff])) return "image/jpeg";
+  if (startsWith(bytes, [0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a])) return "image/png";
+  if (startsWith(bytes, ascii("RIFF")) && startsWith(bytes, ascii("WEBP"), 8)) return "image/webp";
+  if (startsWith(bytes, ascii("%PDF-"))) return "application/pdf";
+  return null;
+}
+
 /** "2,4 MB" or "830 KB", for showing the chosen file. */
 export function formatFileSize(bytes: number): string {
   if (bytes < 1024 * 1024) return `${Math.max(1, Math.round(bytes / 1024))} KB`;
