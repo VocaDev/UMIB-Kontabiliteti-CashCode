@@ -71,6 +71,7 @@ uvicorn kontix_ai.app:app --host 0.0.0.0 --port ${PORT:-8000}
 - `GET /health` returns `{"status": "ok", "version": "..."}` and nothing else: no config, no secrets. It needs no token.
 - `POST /wake` needs `Authorization: Bearer <AI_SERVICE_TOKEN>` and returns 202. The token is compared in constant time. A missing or wrong token gets 401, and if `AI_SERVICE_TOKEN` is empty, `/wake` refuses every call. There is no `jobs` table yet, so it does nothing else for now (see the TODO in `app.py`).
 - `/docs`, `/redoc` and `/openapi.json` are switched off.
+- The settings are read once at start. A bad `AI_EFFORT` or `AI_VAT_RATES` stops the service ("Application startup failed"), so Render shows the deploy as failed instead of live.
 
 ## Environment variables
 
@@ -81,7 +82,7 @@ uvicorn kontix_ai.app:app --host 0.0.0.0 --port ${PORT:-8000}
 | `AI_EFFORT` | `medium` | No | `low`, `medium`, `high`, `xhigh` or `max`: how much the model thinks. |
 | `AI_VAT_RATES` | `18,8,0` | No | Allowed VAT rates in percent. |
 | `AI_SERVICE_TOKEN` | none | **Yes** | Shared token for `POST /wake`. If empty, `/wake` refuses every call. |
-| `DATABASE_URL` | none | **Yes** | Connection string for the `kontix_worker` role. Not read yet: the job loop that uses it comes with #108. |
+| `DATABASE_URL` | none | **Yes** | Later (#108). Connection string for the `kontix_worker` role. Not read yet: the job loop that uses it comes with #108. |
 
 Put real values in `.env.local` or the Render dashboard, never in the repo.
 
@@ -106,8 +107,8 @@ Environment variables (names only; type the values in the dashboard, never in th
 |---|---|---|
 | `PYTHON_VERSION` | No | `3.12.10`. The pinned versions in `requirements.txt` were tested on Python 3.12. |
 | `ANTHROPIC_API_KEY` | **Yes** | Only this service has it. |
-| `AI_SERVICE_TOKEN` | **Yes** | A long random string. Put the same value in Next.js as `AI_SERVICE_TOKEN`, with the service URL as `AI_SERVICE_URL`. |
-| `DATABASE_URL` | **Yes** | The `kontix_worker` role, never `postgres` or a service key. Not read until the job loop lands. |
+| `AI_SERVICE_TOKEN` | **Yes** | A long random string: generate it with `python -c "import secrets; print(secrets.token_urlsafe(32))"`. Put the same value in Next.js as `AI_SERVICE_TOKEN`, with the service URL as `AI_SERVICE_URL`. |
+| `DATABASE_URL` | **Yes** | Later (#108): leave it unset for now. The `kontix_worker` role, never `postgres` or a service key. Not read until the job loop lands. |
 | `AI_MODEL`, `AI_EFFORT`, `AI_VAT_RATES` | No | Optional. See the table above for the defaults. |
 
 After the first deploy, check from your own terminal (replace the host with the real one):

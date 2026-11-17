@@ -6,14 +6,31 @@ Run locally with:  uvicorn kontix_ai.app:app --port 8000
 from __future__ import annotations
 
 import hmac
+from contextlib import asynccontextmanager
 
 from fastapi import FastAPI, Header, HTTPException, status
 
 from . import __version__
 from .config import Settings
 
+
+@asynccontextmanager
+async def lifespan(_app: FastAPI):
+    # Read the settings once at start: a bad AI_EFFORT or AI_VAT_RATES stops the service,
+    # so Render never marks it live with a /wake that answers 500.
+    Settings.from_env()
+    yield
+
+
 # No /docs, /redoc or /openapi.json: nothing about the service is published.
-app = FastAPI(title="Kontix AI worker", version=__version__, docs_url=None, redoc_url=None, openapi_url=None)
+app = FastAPI(
+    title="Kontix AI worker",
+    version=__version__,
+    docs_url=None,
+    redoc_url=None,
+    openapi_url=None,
+    lifespan=lifespan,
+)
 
 
 def _token_ok(authorization: str | None, expected: str) -> bool:

@@ -111,5 +111,15 @@ def test_the_api_description_is_not_published(client: TestClient, path: str) -> 
     assert client.get(path).status_code == 404
 
 
+@pytest.mark.parametrize("name, value", [("AI_EFFORT", "turbo"), ("AI_VAT_RATES", "18,abc")])
+def test_the_service_does_not_start_with_a_bad_setting(
+    monkeypatch: pytest.MonkeyPatch, name: str, value: str
+) -> None:
+    monkeypatch.setenv(name, value)
+    with pytest.raises(ValueError):
+        with TestClient(app_module.app):  # entering the client runs the startup, as uvicorn does
+            pass
+
+
 def test_wake_is_post_only(client: TestClient) -> None:
     assert client.get("/wake").status_code == 405
