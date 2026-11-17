@@ -3,7 +3,7 @@
 -- Run with: npx supabase test db
 begin;
 create extension if not exists pgtap with schema extensions;
-select plan(25);
+select plan(29);
 
 select ok(not has_function_privilege('anon', 'public.setup_demo_accounts()', 'execute')
   and not has_function_privilege('authenticated', 'public.setup_demo_accounts()', 'execute')
@@ -22,6 +22,22 @@ select is((select count(*)::int from public.companies
            where name in ('Arberia Tech Sh.p.k.', 'Dardania Logistics Sh.p.k.')), 0,
   'Without Genti or Arianiti no company is made');
 
+-- A stranger makes a company with the same name and NUI (NUIs are not unique) and posts into it.
+insert into auth.users (id, email) values ('b2000000-0000-0000-0000-000000000001', 'stranger@example.com');
+set local role authenticated;
+select set_config('request.jwt.claims', '{"sub":"b2000000-0000-0000-0000-000000000001"}', true);
+select lives_ok($$
+  select set_config('test.stranger',
+    public.create_company('Arberia Tech Sh.p.k.', '300123456', null, true, null, 2026)::text, true);
+  select public.post_entry(current_setting('test.stranger')::uuid, '2026-10-01', 'E huaja',
+    jsonb_build_array(
+      jsonb_build_object('account_id', (select account_id from public.posting_accounts
+        where company_id = current_setting('test.stranger')::uuid and purpose = 'bank'), 'debit', '5.00'),
+      jsonb_build_object('account_id', (select account_id from public.posting_accounts
+        where company_id = current_setting('test.stranger')::uuid and purpose = 'cash'), 'credit', '5.00')))$$,
+  'A stranger makes a same-name company and posts into it');
+reset role;
+
 -- ---------------------------------------------------------------------------
 -- Five of the six exist (Learti doesn't yet)
 -- ---------------------------------------------------------------------------
@@ -33,13 +49,23 @@ insert into auth.users (id, email) values
   ('a1000000-0000-0000-0000-000000000005', 'edonik@kontix.com');
 
 select lives_ok($$select public.setup_demo_accounts()$$, 'It runs with five of the six users');
-select set_config('test.arberia', (select id::text from public.companies where name = 'Arberia Tech Sh.p.k.'), true);
-select set_config('test.dardania', (select id::text from public.companies where name = 'Dardania Logistics Sh.p.k.'), true);
+select set_config('test.arberia', (select id::text from public.companies
+  where name = 'Arberia Tech Sh.p.k.' and created_by = 'a1000000-0000-0000-0000-000000000001'), true);
+select set_config('test.dardania', (select id::text from public.companies
+  where name = 'Dardania Logistics Sh.p.k.' and created_by = 'a1000000-0000-0000-0000-000000000001'), true);
 
 select is((select count(*)::int from public.companies
            where name in ('Arberia Tech Sh.p.k.', 'Dardania Logistics Sh.p.k.')
              and created_by = 'a1000000-0000-0000-0000-000000000001'), 2,
   'Genti makes the two demo companies');
+select is((select string_agg(u.email, ',') from public.company_members m join auth.users u on u.id = m.user_id
+           where m.company_id = current_setting('test.stranger')::uuid),
+  'stranger@example.com', 'The stranger''s same-name company gets no demo members');
+select is(
+  (select string_agg(split_part(u.email, '@', 1) || '=' || p.account_type, ',' order by lower(u.email))
+   from public.profiles p join auth.users u on u.id = p.id where lower(u.email) like '%@kontix.com'),
+  'albatrit=accountant,albert=accountant,Arianit=accountant,edonik=business,gentian=business',
+  'The freelancers get the accountant mode, the others own business');
 select is((select count(*)::int from public.periods where company_id = current_setting('test.arberia')::uuid and year = 2026)
         + (select count(*)::int from public.accounts where company_id = current_setting('test.dardania')::uuid)
         + (select count(*)::int from public.chain_heads
@@ -63,8 +89,8 @@ select is((select string_agg(split_part(u.email, '@', 1), ',') from public.profi
 insert into auth.users (id, email) values ('a1000000-0000-0000-0000-000000000006', 'leart@kontix.com');
 select lives_ok($$select public.setup_demo_accounts()$$, 'It runs again');
 select is((select count(*)::int from public.companies
-           where name in ('Arberia Tech Sh.p.k.', 'Dardania Logistics Sh.p.k.')), 2,
-  'Running again makes no new company');
+           where name in ('Arberia Tech Sh.p.k.', 'Dardania Logistics Sh.p.k.')), 3,
+  'Running again makes no new company (the two demo ones and the stranger''s)');
 select is((select count(*)::int from public.company_members
            where user_id = 'a1000000-0000-0000-0000-000000000006' and role = 'owner'
              and company_id in (current_setting('test.arberia')::uuid, current_setting('test.dardania')::uuid)), 2,
@@ -129,6 +155,8 @@ select throws_ok($$
   'P0001', 'KX006', 'Edoniki (owner) can''t post');
 select is((select count(*)::int from public.journal_entries where company_id = current_setting('test.arberia')::uuid), 1,
   'Edoniki (owner) reads the books');
+select is((select count(*)::int from public.journal_entries where company_id = current_setting('test.stranger')::uuid), 0,
+  'Edoniki reads none of the stranger''s entries');
 
 select set_config('request.jwt.claims', '{"sub":"a1000000-0000-0000-0000-000000000001"}', true);
 select is(public.verify_chain(current_setting('test.arberia')::uuid), null::bigint, 'The demo company''s chain is whole');
