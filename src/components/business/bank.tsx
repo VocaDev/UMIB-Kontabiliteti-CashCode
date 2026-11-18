@@ -4,7 +4,7 @@ import { Button } from "@/components/ui";
 import { DEMO_COMPANY_ID as COMPANY, DEMO_PERIOD as PERIOD, getBankSummary, type BankLineView } from "@/lib/demo";
 import { formatMoney } from "@/lib/money";
 import { formatDate, pick, serverT, type T } from "./i18n";
-import { Eur, List, Note, PageHeader, Row, Section, Tile, Tiles, Why } from "./parts";
+import { Eur, LinkButton, List, Note, PageHeader, Row, Section, Tile, Tiles, Why } from "./parts";
 import type { Lang } from "@/components/shell/messages";
 
 function Lines({ lines, t, lang }: { lines: BankLineView[]; t: T; lang: Lang }) {
@@ -31,6 +31,7 @@ export async function BankScreen() {
   return (
     <>
       <PageHeader title={t("nav.businessBank")} lede={t("business.bank.lede")}>
+        <LinkButton href="/business-bank/new?kind=cash">{t("business.bank.cash")}</LinkButton>
         <Button disabledReason={t("business.reason.database")}>{t("business.bank.import")}</Button>
       </PageHeader>
 

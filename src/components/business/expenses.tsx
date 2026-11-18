@@ -25,6 +25,7 @@ export async function ExpensesScreen() {
     <>
       <PageHeader title={t("nav.expenses")} lede={t("business.expenses.lede", { month: monthName(t, PERIOD) })}>
         <LinkButton href="/business-documents">{t("business.expenses.add")}</LinkButton>
+        <LinkButton href="/expenses/new">{t("business.expenses.manual")}</LinkButton>
       </PageHeader>
 
       <div className="grid gap-x-8 lg:grid-cols-2">
