@@ -1,7 +1,7 @@
 // MOCK ONLY, until #116 is merged. The form's data (categories, VAT codes, suppliers, the open
 // months) in the shapes of the tables, and an in-memory list of the drafts it saves.
 // Delete this file and mock-actions.ts when the pages use src/modules/ledger.
-import type { Direction, FormData, PlainDraftInput, PostingContext } from "./plain-draft";
+import type { CategoryDirection, FormData, PlainDraftInput, PostingContext } from "./plain-draft";
 
 const pad = (n: number) => String(n).padStart(2, "0");
 
@@ -28,16 +28,20 @@ export function mockPosting(today: string): PostingContext {
 
 const VAT_CODES = ["in_18", "in_8", "in_vat_free", "out_18", "out_8", "out_exempt"].map((code) => ({ id: `vat-${code}`, code }));
 
+// A few of the category templates of the database (20261114150000_companies_periods.sql):
+// "in" is a purchase or an expense, "out" is a sale or income.
 const CATEGORIES: FormData["categories"] = [
-  { id: "cat-rent", direction: "out", labelSq: "Qiraja", labelEn: "Rent", defaultVatCodeId: "vat-in_18" },
-  { id: "cat-power", direction: "out", labelSq: "Rryma dhe uji", labelEn: "Electricity and water", defaultVatCodeId: "vat-in_8" },
-  { id: "cat-goods", direction: "out", labelSq: "Mall për shitje", labelEn: "Goods for sale", defaultVatCodeId: "vat-in_18" },
-  { id: "cat-fuel", direction: "out", labelSq: "Karburant", labelEn: "Fuel", defaultVatCodeId: "vat-in_18" },
-  { id: "cat-phone", direction: "out", labelSq: "Telefoni dhe interneti", labelEn: "Phone and internet", defaultVatCodeId: "vat-in_18" },
-  { id: "cat-other-out", direction: "out", labelSq: "Tjetër shpenzim", labelEn: "Other expense", defaultVatCodeId: null },
-  { id: "cat-sales", direction: "in", labelSq: "Shitje me para në dorë", labelEn: "Cash sales", defaultVatCodeId: "vat-out_18" },
-  { id: "cat-owner", direction: "in", labelSq: "Para nga pronari", labelEn: "Money from the owner", defaultVatCodeId: null },
-  { id: "cat-other-in", direction: "in", labelSq: "Tjetër hyrje", labelEn: "Other money in", defaultVatCodeId: null },
+  { id: "cat-goods", direction: "in", labelSq: "Mallra për rishitje", labelEn: "Goods for resale", defaultVatCodeId: "vat-in_18" },
+  { id: "cat-rent", direction: "in", labelSq: "Qiraja", labelEn: "Rent", defaultVatCodeId: "vat-in_18" },
+  { id: "cat-power", direction: "in", labelSq: "Rryma", labelEn: "Electricity", defaultVatCodeId: "vat-in_8" },
+  { id: "cat-water", direction: "in", labelSq: "Uji", labelEn: "Water", defaultVatCodeId: "vat-in_8" },
+  { id: "cat-fuel", direction: "in", labelSq: "Karburanti dhe transporti", labelEn: "Fuel and transport", defaultVatCodeId: "vat-in_18" },
+  { id: "cat-phone", direction: "in", labelSq: "Telefoni dhe interneti", labelEn: "Telephone and internet", defaultVatCodeId: "vat-in_18" },
+  { id: "cat-bank", direction: "in", labelSq: "Komisione bankare", labelEn: "Bank charges", defaultVatCodeId: null },
+  { id: "cat-other-in", direction: "in", labelSq: "Shpenzime të tjera", labelEn: "Other expenses", defaultVatCodeId: "vat-in_18" },
+  { id: "cat-sales", direction: "out", labelSq: "Shitje produktesh", labelEn: "Product sales", defaultVatCodeId: "vat-out_18" },
+  { id: "cat-services", direction: "out", labelSq: "Shërbime", labelEn: "Services", defaultVatCodeId: "vat-out_18" },
+  { id: "cat-other-out", direction: "out", labelSq: "Të ardhura të tjera", labelEn: "Other income", defaultVatCodeId: null },
 ];
 
 const PARTNERS = [
@@ -47,8 +51,8 @@ const PARTNERS = [
   { id: "part-4", name: "IPKO" },
 ];
 
-/** The form's data for one company. `direction` limits the categories (Shpenzimet: "out" only). */
-export function mockFormData(companyId: string, directions: Direction[], today = kosovoToday()): FormData {
+/** The form's data for one company. `directions` limits the categories (Shpenzimet: "in" only). */
+export function mockFormData(companyId: string, directions: CategoryDirection[] = ["in", "out"], today = kosovoToday()): FormData {
   return {
     companyId,
     categories: CATEGORIES.filter((c) => directions.includes(c.direction)),

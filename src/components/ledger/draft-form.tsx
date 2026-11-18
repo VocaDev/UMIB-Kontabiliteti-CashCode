@@ -4,7 +4,7 @@
 // - "plain" (#118, here): the owner's form in plain words, for an expense or for cash in and out.
 // - "lines" (#117, Alberti): the accountant's journal entry with lines. It reuses the shared parts.
 // The form only shows and checks; it saves and posts through the actions it gets as props
-// (#116's saveDraft and postDraft, a mock until then).
+// (#116's savePlainDraft and postDraft, a mock until then).
 import Link from "next/link";
 import { useId, useState, useTransition, type ReactNode } from "react";
 import { useI18n } from "@/components/shell/i18n";
@@ -21,16 +21,17 @@ import {
 } from "@/components/ui";
 import { formatMoney } from "@/lib/money";
 import {
+  FLOW_DIRECTION,
   checkPlainDraft,
   defaultVat,
+  describe,
   vatChoices,
-  type Direction,
-  type DraftResult,
+  type ActionResult,
+  type Flow,
   type FormData,
+  type LedgerErrorCode,
   type PaidBy,
-  type PlainDraftError,
   type PlainDraftInput,
-  type PostResult,
 } from "./plain-draft";
 
 type T = ReturnType<typeof useI18n>["t"];
@@ -48,6 +49,22 @@ export function dateMessages(t: T): DateFieldMessages {
     invalid: t("ledger.date.invalid"),
     useDate: (date) => t("ledger.date.use", { date }),
   };
+}
+
+/**
+ * The message for a code from the ledger actions.
+ * TODO(#116): use errorMessageKey(code) from @/modules/ledger, which has a text for every code.
+ */
+export function ledgerErrorKey(code: LedgerErrorCode): MessageKey {
+  const known: Partial<Record<LedgerErrorCode, string>> = {
+    signedOut: "signedOut",
+    invalid: "invalid",
+    vat: "vat",
+    KX004: "sealed",
+    KX005: "date",
+    KX007: "amount",
+  };
+  return `ledger.plain.blocked.${known[code] ?? "failed"}` as MessageKey;
 }
 
 export function moneyLabels(t: T) {
@@ -99,8 +116,11 @@ type PlainProps = {
   /** "expense": money out, paid by cash, bank or not yet. "cash": cash in or out, through the till. */
   mode: "expense" | "cash";
   data: FormData;
-  saveDraft: (input: PlainDraftInput) => Promise<DraftResult>;
-  postDraft: (draftId: string) => Promise<PostResult>;
+  /** #116's savePlainDraft and postDraft (a mock until it is merged). */
+  savePlainDraft: (input: PlainDraftInput) => Promise<ActionResult<{ draftId: string }>>;
+  postDraft: (input: { draftId: string }) => Promise<ActionResult<{ entryId: string }>>;
+  /** The photographed document this is typed from ("Plotëso me dorë" on Dokumentet). */
+  documentId?: string | null;
   /** Where "Kthehu" goes after recording. */
   backHref: string;
 };
@@ -113,19 +133,20 @@ export function DraftForm(props: DraftFormProps) {
   return <PlainForm key={round} {...props} onAnother={() => setRound((r) => r + 1)} />;
 }
 
-function PlainForm({ mode, data, saveDraft, postDraft, backHref, onAnother }: PlainProps & { onAnother: () => void }) {
+function PlainForm({ mode, data, savePlainDraft, postDraft, documentId = null, backHref, onAnother }: PlainProps & { onAnother: () => void }) {
   const { t, lang } = useI18n();
   const [busy, startTransition] = useTransition();
-  const [direction, setDirection] = useState<Direction>("out");
+  const [flow, setFlow] = useState<Flow>("moneyOut");
   const [categoryId, setCategoryId] = useState("");
   const [partnerId, setPartnerId] = useState("");
-  const [gross, setGross] = useState<string | null>(null);
+  const [amount, setAmount] = useState<string | null>(null);
   const [vatCodeId, setVatCodeId] = useState<string | null>(null);
   const [date, setDate] = useState<PostingDateCheck | null>(() => checkPostingDate(formatDate(data.posting.today), data.posting));
   const [paidBy, setPaidBy] = useState<PaidBy | null>(mode === "cash" ? "cash" : null);
-  const [error, setError] = useState<PlainDraftError | null>(null);
+  const [error, setError] = useState<LedgerErrorCode | null>(null);
   const [done, setDone] = useState<string | null>(null);
 
+  const direction = FLOW_DIRECTION[flow];
   const categories = data.categories.filter((c) => c.direction === direction);
   const category = categories.find((c) => c.id === categoryId);
   const label = (c: (typeof categories)[number]) => (lang === "en" && c.labelEn) || c.labelSq;
@@ -134,35 +155,37 @@ function PlainForm({ mode, data, saveDraft, postDraft, backHref, onAnother }: Pl
     setCategoryId(id);
     setVatCodeId(defaultVat(data.categories.find((c) => c.id === id), data.vatCodes));
   }
-  function chooseDirection(d: Direction) {
-    setDirection(d);
+  function chooseFlow(f: Flow) {
+    setFlow(f);
     setCategoryId("");
     setVatCodeId(null);
   }
 
+  const partner = data.partners.find((p) => p.id === partnerId);
   const input: PlainDraftInput = {
+    id: null,
     companyId: data.companyId,
-    source: "manual",
-    direction,
-    categoryId,
-    partnerId: partnerId || null,
-    gross: gross ?? "",
-    vatCodeId,
     entryDate: date && "date" in date ? date.date : "",
+    description: category ? describe(category, partner) : "",
+    categoryId,
+    amount: amount ?? "",
+    vatCodeId,
     paidBy: paidBy ?? ("" as PaidBy),
+    partnerId: partner ? partner.id : null,
+    documentId,
   };
   const check = checkPlainDraft(input, data);
-  const blocked = check.ok ? undefined : t(`ledger.plain.blocked.${check.code}` as MessageKey);
+  const blocked = check.ok ? undefined : t(`ledger.plain.blocked.${check.problem}` as MessageKey);
 
   function record() {
     startTransition(async () => {
       setError(null);
       try {
-        const saved = await saveDraft(input);
+        const saved = await savePlainDraft(input);
         if (!saved.ok) return setError(saved.code);
-        const posted = await postDraft(saved.draftId);
+        const posted = await postDraft({ draftId: saved.data.draftId });
         if (!posted.ok) return setError(posted.code);
-        setDone(t("ledger.plain.done", { category: category ? label(category) : "", amount: formatMoney(input.gross), date: formatDate(input.entryDate) }));
+        setDone(t("ledger.plain.done", { category: category ? label(category) : "", amount: formatMoney(input.amount), date: formatDate(input.entryDate) }));
       } catch {
         // A lost connection, for example: a message next to the button, not the error page.
         setError("failed");
@@ -200,24 +223,24 @@ function PlainForm({ mode, data, saveDraft, postDraft, backHref, onAnother }: Pl
       {mode === "cash" && (
         <Choices
           legend={t("ledger.plain.direction")}
-          value={direction}
-          onChange={chooseDirection}
+          value={flow}
+          onChange={chooseFlow}
           options={[
-            { value: "out", label: t("ledger.plain.out") },
-            { value: "in", label: t("ledger.plain.in") },
+            { value: "moneyOut", label: t("ledger.plain.out") },
+            { value: "moneyIn", label: t("ledger.plain.in") },
           ]}
         />
       )}
       {field(
         <SelectField
-          label={t(direction === "out" ? "ledger.plain.category.out" : "ledger.plain.category.in")}
+          label={t(flow === "moneyOut" ? "ledger.plain.category.out" : "ledger.plain.category.in")}
           placeholder={t("ledger.plain.pick")}
           value={categoryId}
           onChange={(e) => chooseCategory(e.target.value)}
           options={categories.map((c) => ({ value: c.id, label: label(c) }))}
         />,
       )}
-      {direction === "out" &&
+      {flow === "moneyOut" &&
         field(
           <SelectField
             label={t("ledger.plain.partner")}
@@ -229,10 +252,10 @@ function PlainForm({ mode, data, saveDraft, postDraft, backHref, onAnother }: Pl
         )}
       {field(
         <MoneyField
-          label={t(direction === "out" ? "ledger.plain.amount.out" : "ledger.plain.amount.in")}
+          label={t(flow === "moneyOut" ? "ledger.plain.amount.out" : "ledger.plain.amount.in")}
           hint={t("ledger.plain.amountHint")}
-          value={gross}
-          onChange={setGross}
+          value={amount}
+          onChange={setAmount}
           labels={moneyLabels(t)}
         />,
       )}
@@ -274,7 +297,7 @@ function PlainForm({ mode, data, saveDraft, postDraft, backHref, onAnother }: Pl
         </Button>
         {error && (
           <p role="alert" className="mt-2 text-sm text-bad">
-            {t(`ledger.plain.blocked.${error}` as MessageKey)}
+            {t(ledgerErrorKey(error))}
           </p>
         )}
       </div>

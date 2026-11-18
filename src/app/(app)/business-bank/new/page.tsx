@@ -2,7 +2,7 @@ import { notFound } from "next/navigation";
 import { pageMetadata, serverT } from "@/components/business/i18n";
 import { PageHeader } from "@/components/business/parts";
 import { DraftForm } from "@/components/ledger/draft-form";
-import { postDraftMock, saveDraftMock } from "@/components/ledger/mock-actions";
+import { postDraftMock, savePlainDraftMock } from "@/components/ledger/mock-actions";
 import { mockFormData } from "@/components/ledger/mock-data";
 import { DEMO_COMPANY_ID as COMPANY } from "@/lib/demo";
 
@@ -16,7 +16,7 @@ export default async function NewBankEntryPage({ searchParams }: { searchParams:
   return (
     <>
       <PageHeader title={t("ledger.plain.titleCash")} lede={t("ledger.plain.ledeCash")} />
-      <DraftForm layout="plain" mode="cash" data={mockFormData(COMPANY, ["in", "out"])} saveDraft={saveDraftMock} postDraft={postDraftMock} backHref="/business-bank" />
+      <DraftForm layout="plain" mode="cash" data={mockFormData(COMPANY)} savePlainDraft={savePlainDraftMock} postDraft={postDraftMock} backHref="/business-bank" />
     </>
   );
 }

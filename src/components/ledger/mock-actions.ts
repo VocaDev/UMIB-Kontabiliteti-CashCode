@@ -1,43 +1,43 @@
 "use server";
 
-// MOCK ONLY, until #116 is merged: stand-ins for saveDraft and postDraft of src/modules/ledger,
-// with the same steps (the user, the checks, the work, { ok } or a code). Nothing reaches the
-// books: the drafts stay in memory. Delete this file when the pages use src/modules/ledger.
-// Relative imports, so the tests can load this file (vitest has no "@/" alias).
+// MOCK ONLY, until #116 is merged: stand-ins for savePlainDraft and postDraft of
+// src/modules/ledger (PR #142), with the same inputs, results and error codes. Nothing reaches
+// the books: the drafts stay in memory. Delete this file when the pages import from
+// @/modules/ledger. Relative imports, so the tests can load it (vitest has no "@/" alias).
 import { createClient } from "../../lib/supabase/server";
 import { mockDrafts, mockFormData } from "./mock-data";
-import { checkPlainDraft, type DraftResult, type PlainDraftInput, type PostResult } from "./plain-draft";
+import { PROBLEM_CODE, checkPlainDraft, type ActionResult, type PlainDraftInput } from "./plain-draft";
 
-async function signedIn(): Promise<boolean> {
-  const supabase = await createClient();
-  const { data } = await supabase.auth.getUser();
-  return !!data.user;
-}
-
-export async function saveDraftMock(input: PlainDraftInput): Promise<DraftResult> {
+async function asUser<T>(work: () => Promise<ActionResult<T>>): Promise<ActionResult<T>> {
   try {
-    if (!(await signedIn())) return { ok: false, code: "signedOut" };
-    const checked = checkPlainDraft(input, mockFormData(input.companyId, ["in", "out"]));
-    if (!checked.ok) return checked;
-    if (checked.date.kind === "invalid") return { ok: false, code: "date" };
-    const id = crypto.randomUUID();
-    mockDrafts.set(id, { ...input, entryDate: checked.date.date, id, status: "draft" });
-    return { ok: true, draftId: id };
+    const supabase = await createClient();
+    const { data } = await supabase.auth.getUser();
+    if (!data.user) return { ok: false, code: "signedOut" };
+    return await work();
   } catch (error) {
-    console.error("saveDraft (mock) failed", error);
+    console.error("ledger action (mock) failed", error);
     return { ok: false, code: "failed" };
   }
 }
 
-export async function postDraftMock(draftId: string): Promise<PostResult> {
-  try {
-    if (!(await signedIn())) return { ok: false, code: "signedOut" };
-    const draft = mockDrafts.get(draftId);
-    if (!draft || draft.status !== "draft") return { ok: false, code: "invalid" };
+export async function savePlainDraftMock(input: PlainDraftInput): Promise<ActionResult<{ draftId: string }>> {
+  return asUser(async () => {
+    if (!input.description?.trim()) return { ok: false, code: "invalid" };
+    const checked = checkPlainDraft(input, mockFormData(input.companyId));
+    if (!checked.ok) return { ok: false, code: PROBLEM_CODE[checked.problem] };
+    if (checked.date.kind === "invalid") return { ok: false, code: "KX005" };
+    const id = input.id ?? crypto.randomUUID();
+    mockDrafts.set(id, { ...input, id, entryDate: checked.date.date, status: "draft" });
+    return { ok: true, data: { draftId: id } };
+  });
+}
+
+export async function postDraftMock(input: { draftId: string }): Promise<ActionResult<{ entryId: string }>> {
+  return asUser(async () => {
+    const draft = mockDrafts.get(input.draftId);
+    if (!draft) return { ok: false, code: "invalid" };
+    if (draft.status === "posted") return { ok: false, code: "KX010" };
     draft.status = "posted";
-    return { ok: true };
-  } catch (error) {
-    console.error("postDraft (mock) failed", error);
-    return { ok: false, code: "failed" };
-  }
+    return { ok: true, data: { entryId: crypto.randomUUID() } };
+  });
 }

@@ -348,6 +348,8 @@
   "ledger.plain.blocked.date": "Pick a date that can be recorded.",
   "ledger.plain.blocked.sealed": "The month is closed. Pick a date in an open month.",
   "ledger.plain.blocked.paidBy": "Choose how it was paid.",
+  "ledger.plain.blocked.vat": "Choose a VAT rate that fits this category.",
+  "ledger.plain.blocked.partner": "This supplier isn't there. Choose another one.",
   "ledger.plain.blocked.invalid": "Check the details and try again.",
   "ledger.plain.blocked.signedOut": "Sign in again to continue.",
   "ledger.plain.blocked.failed": "It wasn't recorded. Try again.",
