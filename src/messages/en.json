@@ -301,5 +301,23 @@
   "books.verify.prev": "Previous hash: {hash}",
   "books.verify.data": "The hashed data",
 
+  "ledger.error.KX001": "Debit and credit are not equal. Check the amounts.",
+  "ledger.error.KX002": "An entry needs at least 2 lines.",
+  "ledger.error.KX003": "The account doesn't exist, isn't active or is a group. Choose another account.",
+  "ledger.error.KX004": "The month is sealed. Choose a date in an open month.",
+  "ledger.error.KX005": "There is no accounting period for this date.",
+  "ledger.error.KX006": "Your role can't do this.",
+  "ledger.error.KX007": "The amount is wrong: it must be above zero, on one side only, with at most 2 decimals.",
+  "ledger.error.KX008": "Earlier months must be sealed first.",
+  "ledger.error.KX009": "The month's close checklist is not complete.",
+  "ledger.error.KX010": "This entry has already been posted.",
+  "ledger.error.KX011": "Posted entries never change. Correct it with a reversing entry.",
+  "ledger.error.KX012": "An account's code can't change once it has posted lines.",
+  "ledger.error.KX013": "This month's VAT return is filed. Lines with VAT can't be added.",
+  "ledger.error.signedOut": "Sign in again to continue.",
+  "ledger.error.invalid": "The details are missing or not valid.",
+  "ledger.error.vat": "The VAT doesn't match the rate for this date.",
+  "ledger.error.failed": "Something went wrong. Try again.",
+
   "placeholder.lede": "This page isn't built yet."
 }

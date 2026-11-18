@@ -301,5 +301,23 @@
   "books.verify.prev": "Hash-i i mëparshëm: {hash}",
   "books.verify.data": "Të dhënat e hash-uara",
 
+  "ledger.error.KX001": "Debia dhe krediti nuk janë të barabarta. Kontrolloni shumat.",
+  "ledger.error.KX002": "Regjistrimi duhet të ketë të paktën 2 rreshta.",
+  "ledger.error.KX003": "Llogaria nuk ekziston, nuk është aktive ose është grup. Zgjidhni një llogari tjetër.",
+  "ledger.error.KX004": "Muaji është mbyllur. Zgjidhni një datë në një muaj të hapur.",
+  "ledger.error.KX005": "Nuk ka periudhë kontabël për këtë datë.",
+  "ledger.error.KX006": "Roli juaj nuk lejon këtë veprim.",
+  "ledger.error.KX007": "Shuma është e gabuar: duhet të jetë mbi zero, në njërën anë dhe me më së shumti 2 shifra pas presjes.",
+  "ledger.error.KX008": "Muajt e mëparshëm duhet të mbyllen së pari.",
+  "ledger.error.KX009": "Lista e mbylljes së muajit nuk është e plotë.",
+  "ledger.error.KX010": "Ky regjistrim është postuar tashmë.",
+  "ledger.error.KX011": "Regjistrimet e postuara nuk ndryshohen. Korrigjojeni me një regjistrim kundërveprues.",
+  "ledger.error.KX012": "Kodi i llogarisë nuk ndryshon pasi ajo ka rreshta të postuar.",
+  "ledger.error.KX013": "TVSH-ja e këtij muaji është dorëzuar. Nuk mund të shtohen rreshta me TVSH.",
+  "ledger.error.signedOut": "Hyni përsëri për të vazhduar.",
+  "ledger.error.invalid": "Të dhënat nuk janë të plota ose nuk janë të sakta.",
+  "ledger.error.vat": "TVSH-ja nuk përputhet me normën për këtë datë.",
+  "ledger.error.failed": "Diçka shkoi keq. Provoni përsëri.",
+
   "placeholder.lede": "Kjo faqe ende nuk është ndërtuar."
 }
