@@ -75,16 +75,25 @@ python -m kontix_ai.evaluate                 # all 50
 python -m kontix_ai.evaluate --report my-report.json
 ```
 
-It prints the accuracy per field and overall, and writes a JSON report (by default to your temp folder, outside the repo). Strings match after ignoring case and extra spaces, money and rates match as decimals (`"18"` equals `"18.00"`), dates must match exactly. Line items are compared by position, the VAT summary by rate. A full run at effort `medium` should cost a few US dollars (an estimate; the report prints the measured cost).
+The real run (all 50 documents, calls the Claude API, **costs credits**, needs `ANTHROPIC_API_KEY` in the shell or `.env.local`):
+
+```bash
+cd services/ai
+python -m kontix_ai.evaluate --report eval-report.json
+```
+
+It prints the accuracy per field and overall as a Markdown table (paste it into the PR as it is), and writes a JSON report (by default to your temp folder, outside the repo). Strings match after ignoring case and extra spaces, money and rates match as decimals (`"18"` equals `"18.00"`), dates must match exactly. Line items are compared by position, the VAT summary by rate. A full run at effort `medium` should cost a few US dollars (an estimate; the report prints the measured cost).
 
 ## Run the service
 
 ```bash
-uvicorn kontix_ai.app:app --port 8000
+uvicorn kontix_ai.app:app --host 0.0.0.0 --port ${PORT:-8000}
 ```
 
-- `GET /health` returns `{"status": "ok"}`.
-- `POST /wake` needs `Authorization: Bearer <AI_SERVICE_TOKEN>` and returns 202. There is no `jobs` table yet, so it does nothing else for now (see the TODO in `app.py`).
+- `GET /health` returns `{"status": "ok", "version": "..."}` and nothing else: no config, no secrets. It needs no token.
+- `POST /wake` needs `Authorization: Bearer <AI_SERVICE_TOKEN>` and returns 202. The token is compared in constant time. A missing or wrong token gets 401, and if `AI_SERVICE_TOKEN` is empty, `/wake` refuses every call. With the right token it answers at once and starts a pass of the job loop in the background (see "The job loop"). Without `DATABASE_URL`, `SUPABASE_URL` and `SUPABASE_SECRET_KEY` there is no loop: `/wake` still answers 202 and the log says why nothing runs.
+- `/docs`, `/redoc` and `/openapi.json` are switched off.
+- The settings are read once at start. A bad `AI_EFFORT` or `AI_VAT_RATES` stops the service ("Application startup failed"), so Render shows the deploy as failed instead of live.
 
 ## Environment variables
 
@@ -95,8 +104,58 @@ uvicorn kontix_ai.app:app --port 8000
 | `AI_EFFORT` | `medium` | No | `low`, `medium`, `high`, `xhigh` or `max`: how much the model thinks. |
 | `AI_VAT_RATES` | `18,8,0` | No | Allowed VAT rates in percent. |
 | `AI_SERVICE_TOKEN` | none | **Yes** | Shared token for `POST /wake`. If empty, `/wake` refuses every call. |
+| `AI_DAILY_LIMIT` | `50` | No | Document reads per company per day (`ai_usage`). Over it, the job fails with `daily_limit`. |
+| `DATABASE_URL` | none | **Yes** | Connection string for the `kontix_worker` role (never `postgres`). Needs the database driver, see "The job loop". |
+| `SUPABASE_URL` | none | No | The project URL, for downloading the uploaded file. |
+| `SUPABASE_SECRET_KEY` | none | **Yes** | A Storage key, used only to read the file a job points to. It can read every bucket, so it stays in the Render dashboard. |
 
 Put real values in `.env.local` or the Render dashboard, never in the repo.
+
+## Deploy on Render
+
+One Render **Web Service** for this folder. Everything is set in the Render dashboard (there is no `render.yaml`).
+
+| Setting | Value |
+|---|---|
+| Root Directory | `services/ai` |
+| Region | Frankfurt (EU Central) |
+| Runtime | Python 3 |
+| Build Command | `pip install -r requirements.txt` |
+| Start Command | `uvicorn kontix_ai.app:app --host 0.0.0.0 --port $PORT` |
+| Health Check Path | `/health` |
+
+Render sets `$PORT` itself. Bind `0.0.0.0` and `$PORT`, or the service is never marked live.
+
+Environment variables (names only; type the values in the dashboard, never in the repo, an issue, a PR or the chat):
+
+| Name | Secret | Note |
+|---|---|---|
+| `PYTHON_VERSION` | No | `3.12.10`. The pinned versions in `requirements.txt` were tested on Python 3.12. |
+| `ANTHROPIC_API_KEY` | **Yes** | Only this service has it. |
+| `AI_SERVICE_TOKEN` | **Yes** | A long random string: generate it with `python -c "import secrets; print(secrets.token_urlsafe(32))"`. Put the same value in Next.js as `AI_SERVICE_TOKEN`, with the service URL as `AI_SERVICE_URL`. |
+| `DATABASE_URL` | **Yes** | The `kontix_worker` role, never `postgres` or a service key. Use the pooler URL (Supabase, "Connect"). Unset means the job loop is off. |
+| `SUPABASE_URL` | No | `https://<project>.supabase.co`. |
+| `SUPABASE_SECRET_KEY` | **Yes** | Storage access to download uploads. Only this service has it. |
+| `AI_DAILY_LIMIT` | No | Optional. Document reads per company per day. |
+| `AI_MODEL`, `AI_EFFORT`, `AI_VAT_RATES` | No | Optional. See the table above for the defaults. |
+
+After the first deploy, check from your own terminal (replace the host with the real one):
+
+```bash
+curl https://<service>.onrender.com/health
+curl -i -X POST https://<service>.onrender.com/wake -H "Authorization: Bearer wrong"   # must be 401
+```
+
+On the free plan the service sleeps after a while, and the first request wakes it (about a minute). That is fine for `/wake`; a paid instance stays up.
+
+## The job loop
+
+`POST /wake` starts a pass (`jobs.py`): take the next `read_document` job (`FOR UPDATE SKIP LOCKED`), download the file from Storage, read it with the model (`extract.py`), let **our code** build the draft (`drafting.py`), and save the draft, its lines, the `ai_decisions` row and the job result in one transaction. Then the next job, until the queue is empty. The service also looks once when it starts, so a job whose wake was lost while the service slept is still read.
+
+- **Our code decides** the account (the supplier's confirmed account, else the company's catch-all expense category), the VAT code (the category's, else an input code with the document's rate) and the group (`safe` only for a supplier the owner confirmed, with nothing to flag; the database trigger can still turn it into `decide`). Text on the document never reaches these choices.
+- **It never posts.** `repository.py` is the whole list of what the loop can do, and there is no posting method; the database role has no rights on the journal either.
+- **Errors** are a code on the job (`error_code`), never a message. A failed API call or download goes back to the queue, up to 3 attempts. A file over the limits, a refusal or a bad company setup fails at once.
+- **Database access:** `repository.py` is the interface (tests use a fake), `pg_repository.py` is the only SQL, written for plain DB-API, so it runs with any psycopg connection. The driver is `psycopg[binary]` (pinned in `requirements.txt`); `worker.py` imports it only when a pass starts.
 
 ## Model settings
 
