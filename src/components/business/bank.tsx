@@ -1,10 +1,9 @@
 // Banka: the bank movements, what the AI matched, and the bank's balance next to the books'.
 import Link from "next/link";
-import { Button } from "@/components/ui";
 import { DEMO_COMPANY_ID as COMPANY, DEMO_PERIOD as PERIOD, getBankSummary, type BankLineView } from "@/lib/demo";
 import { formatMoney } from "@/lib/money";
 import { formatDate, pick, serverT, type T } from "./i18n";
-import { Eur, List, Note, PageHeader, Row, Section, Tile, Tiles, Why } from "./parts";
+import { Eur, LinkButton, List, Note, PageHeader, Row, Section, Tile, Tiles, Why } from "./parts";
 import type { Lang } from "@/components/shell/messages";
 
 function Lines({ lines, t, lang }: { lines: BankLineView[]; t: T; lang: Lang }) {
@@ -31,7 +30,7 @@ export async function BankScreen() {
   return (
     <>
       <PageHeader title={t("nav.businessBank")} lede={t("business.bank.lede")}>
-        <Button disabledReason={t("business.reason.database")}>{t("business.bank.import")}</Button>
+        <LinkButton href="/business-bank/import">{t("business.bank.import")}</LinkButton>
       </PageHeader>
 
       <Tiles>

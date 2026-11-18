@@ -1,7 +1,7 @@
 // Plani kontabël: the Kosovo chart of accounts from the seed (#72), with each account's balance.
 import type { MessageKey } from "@/components/shell/messages";
 import { formatDate, serverT } from "@/components/business/i18n";
-import { DisabledActions, PageHeader, Section } from "@/components/business/parts";
+import { DisabledActions, LinkButton, PageHeader, Section } from "@/components/business/parts";
 import { Money } from "@/components/ui";
 import { DEMO_COMPANY_ID as COMPANY, DEMO_PERIOD as PERIOD, getAccountBalances, getAccounts, periodEnd, type AccountType } from "@/lib/demo";
 
@@ -21,7 +21,8 @@ export async function ChartScreen() {
   return (
     <>
       <PageHeader title={t("nav.chartOfAccounts")} lede={t("books.coa.lede", { count: accounts.length, date: formatDate(periodEnd(PERIOD)) })}>
-        <DisabledActions labels={[t("books.coa.new"), t("books.coa.import")]} reason={t("business.reason.database")} primary={false} />
+        <LinkButton href="/chart-of-accounts/import">{t("books.coa.import")}</LinkButton>
+        <DisabledActions labels={[t("books.coa.new")]} reason={t("business.reason.database")} primary={false} />
       </PageHeader>
 
       {TYPES.map(([type, label]) => (
