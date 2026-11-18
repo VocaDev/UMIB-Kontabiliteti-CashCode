@@ -3,21 +3,27 @@ import { formatDate, serverT } from "@/components/business/i18n";
 import { Disclosure, Note, PageHeader, Section } from "@/components/business/parts";
 import { Button } from "@/components/ui";
 import { DEMO_COMPANY_ID, getHashChain } from "@/lib/demo";
+import { getChain } from "@/modules/ledger";
+import { VerifyButton } from "./verify-button";
 
 const short = (hash: string) => `${hash.slice(0, 10)}…${hash.slice(-10)}`;
 
-export async function VerificationScreen({ companyId = DEMO_COMPANY_ID }: { companyId?: string }) {
+// real is the id of the company in the database (#117): then the stored hashes are shown and "Verify now" asks the database.
+export async function VerificationScreen({ companyId = DEMO_COMPANY_ID, real }: { companyId?: string; real?: string }) {
   const { t } = await serverT();
-  const chain = await getHashChain(companyId);
+  const chain = real ? await getChain(real) : await getHashChain(companyId);
   const head = chain.at(-1)?.hash;
 
   return (
     <>
-      <PageHeader title={t("nav.verification")} lede={t("books.verify.lede")}>
-        {/* TODO(#80): verify_chain recomputes the chain in the database and compares it. */}
-        <Button variant="primary" disabledReason={t("books.verify.reason")}>
-          {t("books.verify.now")}
-        </Button>
+      <PageHeader title={t("nav.verification")} lede={t(real ? "ledger.verify.lede" : "books.verify.lede")}>
+        {real ? (
+          <VerifyButton companyId={real} count={chain.length} />
+        ) : (
+          <Button variant="primary" disabledReason={t("books.verify.reason")}>
+            {t("books.verify.now")}
+          </Button>
+        )}
       </PageHeader>
 
       <dl className="grid gap-3 sm:grid-cols-2">
@@ -30,7 +36,7 @@ export async function VerificationScreen({ companyId = DEMO_COMPANY_ID }: { comp
           <dd className="mt-1 font-mono text-sm break-all">{head ?? "–"}</dd>
         </div>
       </dl>
-      <Note>{t("books.verify.demo")}</Note>
+      <Note>{t(real ? "ledger.verify.real" : "books.verify.demo")}</Note>
 
       <Section title={t("books.verify.chain")} count={chain.length}>
         <ol className="divide-y divide-rule rounded-(--r-lg) border border-rule">
@@ -41,9 +47,11 @@ export async function VerificationScreen({ companyId = DEMO_COMPANY_ID }: { comp
               </span>
               <span className="block font-mono text-xs break-all">{short(link.hash)}</span>
               <span className="block text-xs text-ink-2">{t("books.verify.prev", { hash: short(link.prevHash) })}</span>
-              <Disclosure label={t("books.verify.data")}>
-                <pre className="font-mono text-xs break-all whitespace-pre-wrap">{link.text}</pre>
-              </Disclosure>
+              {link.text && (
+                <Disclosure label={t("books.verify.data")}>
+                  <pre className="font-mono text-xs break-all whitespace-pre-wrap">{link.text}</pre>
+                </Disclosure>
+              )}
             </li>
           ))}
         </ol>

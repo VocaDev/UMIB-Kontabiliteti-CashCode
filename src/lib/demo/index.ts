@@ -4,5 +4,5 @@
 export * from "./queries";
 export type * from "./types";
 export { DEMO_COMPANY_ID, DEMO_PERIOD } from "./demo-only";
-export { periodEnd } from "./books";
+export { balanceSheet, periodEnd, profitAndLoss } from "./books";
 export * from "./firm";

@@ -3,8 +3,9 @@
 import { formatDate, monthName, serverT, type T } from "@/components/business/i18n";
 import { AccountLines, Eur, List, Note, PageHeader, Row, Section } from "@/components/business/parts";
 import { Button, Money, StatusTag } from "@/components/ui";
-import { DEMO_PERIOD as PERIOD, getAccountBalances, getBalanceSheet, getProfitAndLoss, periodEnd } from "@/lib/demo";
+import { DEMO_PERIOD as PERIOD, balanceSheet, getAccountBalances, getBalanceSheet, getProfitAndLoss, periodEnd, profitAndLoss } from "@/lib/demo";
 import { sumCents } from "@/lib/money";
+import { getAccountBalances as getRealBalances, getAccounts as getRealAccounts, today } from "@/modules/ledger";
 
 const ZERO = BigInt(0);
 
@@ -72,10 +73,15 @@ function TrialBalance({ rows, lang, t }: { rows: Awaited<ReturnType<typeof getAc
   );
 }
 
-export async function ReportsScreen({ companyId }: { companyId: string }) {
+// real is the id of the company in the database (#117): then everything is added up from its account balances, to date.
+export async function ReportsScreen({ companyId, real }: { companyId: string; real?: string }) {
   const { lang, t } = await serverT();
-  const [balances, pl, balance] = await Promise.all([getAccountBalances(companyId, PERIOD), getProfitAndLoss(companyId, PERIOD), getBalanceSheet(companyId, PERIOD)]);
-  const end = formatDate(periodEnd(PERIOD));
+  const realBalances = real ? await getRealBalances(real, await getRealAccounts(real)) : null;
+  const [balances, pl, balance] = realBalances
+    ? [realBalances, profitAndLoss(realBalances), balanceSheet(realBalances)]
+    : await Promise.all([getAccountBalances(companyId, PERIOD), getProfitAndLoss(companyId, PERIOD), getBalanceSheet(companyId, PERIOD)]);
+  const end = formatDate(real ? today() : periodEnd(PERIOD));
+  const month = real ? t("ledger.toDate") : monthName(t, PERIOD);
   const total = (label: string, value: bigint, strong = false) => (
     <Row aside={<Eur value={value} className={strong ? "font-semibold" : ""} />}>
       <span className={strong ? "font-semibold" : "font-medium"}>{label}</span>
@@ -84,7 +90,7 @@ export async function ReportsScreen({ companyId }: { companyId: string }) {
 
   return (
     <>
-      <PageHeader title={t("nav.reports")} lede={t("firm.reports.lede", { month: monthName(t, PERIOD) })}>
+      <PageHeader title={t("nav.reports")} lede={t("firm.reports.lede", { month })}>
         <Button disabledReason={t("business.reason.statements")}>{t("business.reports.official")}</Button>
       </PageHeader>
 
@@ -93,7 +99,7 @@ export async function ReportsScreen({ companyId }: { companyId: string }) {
       </Section>
 
       <div className="grid gap-x-8 lg:grid-cols-2">
-        <Section title={t("firm.reports.pl", { month: monthName(t, PERIOD) })}>
+        <Section title={t("firm.reports.pl", { month })}>
           <List>
             {total(t("business.figures.revenue"), pl.revenue.total)}
             <li className="p-4 text-sm">

@@ -4,6 +4,7 @@ import { formatDate, serverT } from "@/components/business/i18n";
 import { DisabledActions, PageHeader, Section } from "@/components/business/parts";
 import { Money } from "@/components/ui";
 import { DEMO_COMPANY_ID, DEMO_PERIOD as PERIOD, getAccountBalances, getAccounts, periodEnd, type AccountType } from "@/lib/demo";
+import { getAccountBalances as getRealBalances, getAccounts as getRealAccounts } from "@/modules/ledger";
 
 const TYPES: [AccountType, MessageKey][] = [
   ["asset", "books.type.asset"],
@@ -13,14 +14,17 @@ const TYPES: [AccountType, MessageKey][] = [
   ["expense", "books.type.expense"],
 ];
 
-export async function ChartScreen({ companyId = DEMO_COMPANY_ID }: { companyId?: string }) {
+// real is the id of the company in the database (#117): then the accounts and balances come from there.
+export async function ChartScreen({ companyId = DEMO_COMPANY_ID, real }: { companyId?: string; real?: string }) {
   const { lang, t } = await serverT();
-  const [accounts, balances] = await Promise.all([getAccounts(companyId), getAccountBalances(companyId, PERIOD)]);
+  const realAccounts = real ? await getRealAccounts(real) : null;
+  const accounts = realAccounts ?? (await getAccounts(companyId));
+  const balances = realAccounts ? await getRealBalances(real!, realAccounts) : await getAccountBalances(companyId, PERIOD);
   const closing = new Map(balances.map((b) => [b.code, b.closing]));
 
   return (
     <>
-      <PageHeader title={t("nav.chartOfAccounts")} lede={t("books.coa.lede", { count: accounts.length, date: formatDate(periodEnd(PERIOD)) })}>
+      <PageHeader title={t("nav.chartOfAccounts")} lede={real ? t("ledger.coa.lede", { count: accounts.length }) : t("books.coa.lede", { count: accounts.length, date: formatDate(periodEnd(PERIOD)) })}>
         <DisabledActions labels={[t("books.coa.new"), t("books.coa.import")]} reason={t("business.reason.database")} primary={false} />
       </PageHeader>
 

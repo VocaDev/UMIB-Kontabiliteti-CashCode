@@ -3,10 +3,14 @@ import { formatDate, monthName, serverT } from "@/components/business/i18n";
 import { PageHeader } from "@/components/business/parts";
 import { Button, Money, StatusTag } from "@/components/ui";
 import { DEMO_COMPANY_ID, DEMO_PERIOD as PERIOD, getAccounts, getJournal } from "@/lib/demo";
+import { getAccounts as getRealAccounts, getJournal as getRealJournal } from "@/modules/ledger";
 
-export async function JournalScreen({ companyId = DEMO_COMPANY_ID }: { companyId?: string }) {
+// real is the id of the company in the database (#117): then the journal is read from there, newest first.
+export async function JournalScreen({ companyId = DEMO_COMPANY_ID, real }: { companyId?: string; real?: string }) {
   const { lang, t } = await serverT();
-  const [entries, accounts] = await Promise.all([getJournal(companyId, PERIOD), getAccounts(companyId)]);
+  const realAccounts = real ? await getRealAccounts(real) : null;
+  const accounts = realAccounts ?? (await getAccounts(companyId));
+  const entries = realAccounts ? await getRealJournal(real!, realAccounts) : await getJournal(companyId, PERIOD);
   const accountName = (code: string) => {
     const account = accounts.find((a) => a.code === code);
     return account ? (lang === "sq" ? account.nameSq : account.nameEn) : "";
@@ -15,7 +19,7 @@ export async function JournalScreen({ companyId = DEMO_COMPANY_ID }: { companyId
   return (
     <>
       {/* No single-letter shortcut (such as "N" for a new entry) in the owner's view: plan 2.6. */}
-      <PageHeader title={t("nav.journal")} lede={t("books.journal.lede", { month: monthName(t, PERIOD) })}>
+      <PageHeader title={t("nav.journal")} lede={real ? t("ledger.journal.lede") : t("books.journal.lede", { month: monthName(t, PERIOD) })}>
         <Button disabledReason={t("business.reason.database")}>{t("books.journal.new")}</Button>
       </PageHeader>
       <p className="mb-4 text-sm text-ink-2">{t("books.journal.count", { count: entries.length })}</p>
@@ -76,7 +80,7 @@ export async function JournalScreen({ companyId = DEMO_COMPANY_ID }: { companyId
           ))}
         </ul>
       ) : (
-        <p className="text-ink-2">{t("books.journal.none")}</p>
+        <p className="text-ink-2">{t(real ? "ledger.journal.none" : "books.journal.none")}</p>
       )}
     </>
   );
