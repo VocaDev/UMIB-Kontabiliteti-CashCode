@@ -4,6 +4,7 @@ Pure functions: bytes in, a `ParseResult` out. No database, no network. See
 `common.py` for the output shape and `services/ai/README.md` for how to use it.
 """
 
+from .bank import parse_bank_statement
 from .common import ImportRefused, ParsedRow, ParseResult, RowError, line_hash
 
-__all__ = ["ImportRefused", "ParseResult", "ParsedRow", "RowError", "line_hash"]
+__all__ = ["ImportRefused", "ParseResult", "ParsedRow", "RowError", "line_hash", "parse_bank_statement"]
