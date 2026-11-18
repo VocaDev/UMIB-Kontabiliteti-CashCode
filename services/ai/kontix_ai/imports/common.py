@@ -7,8 +7,8 @@ writes. They only produce a *draft* of what the file contains; confirming it
 Conventions every parser follows:
 - Money is a decimal *string* with two decimals (`"-1234.50"`), never a float.
 - Dates are ISO strings (`"2026-11-02"`).
-- `row_no` is the row's place in the file: the physical line of a CSV, the row of
-  a sheet, the entry number of a camt.053. Row 0 means "the whole file".
+- `row_no` is the row's place in the file: the physical line of the CSV file. Row 0
+  means "the whole file".
 - A bad row never stops the file: it becomes a `RowError` with a stable `code`.
 - A file that must not be read at all (formulas, an XML entity bomb, a wrong
   header, too big) raises `ImportRefused`.

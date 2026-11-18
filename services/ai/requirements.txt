@@ -5,9 +5,6 @@ fastapi==0.162.4
 uvicorn==0.54.0
 pillow==13.0.0
 pypdf==7.0.1
-# Imports (#123): read .xlsx bank statements and charts; parse camt.053 XML without entity attacks
-openpyxl==3.1.5
-defusedxml==0.7.1
 
 # Tests only (httpx is needed by FastAPI's TestClient)
 pytest==9.2.0

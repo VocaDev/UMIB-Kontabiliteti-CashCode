@@ -16,17 +16,19 @@ Pure parsers for the `import_bank` and `import_excel` jobs: bytes in, a `ParseRe
 
 | Function | Reads | Kind |
 |---|---|---|
-| `parse_bank_statement(data)` | CSV (`;` `,` tab or `\|`), `.xlsx` or camt.053 XML, told apart by the file's bytes | `bank_statement` |
-| `parse_chart_of_accounts(data)` | CSV or `.xlsx` with `code, name_sq, name_en, type[, parent]` | `chart_of_accounts` |
-| `parse_opening_balances(data)` | CSV or `.xlsx` with `code, debit, credit[, partner_nui]` | `opening_balances` |
+| `parse_bank_statement(data)` | CSV (`;` `,` tab or `\|`) | `bank_statement` |
+| `parse_chart_of_accounts(data)` | CSV with `code, name_sq, name_en, type[, parent]` | `chart_of_accounts` |
+| `parse_opening_balances(data)` | CSV with `code, debit, credit[, partner_nui]` | `opening_balances` |
 
-`ParseResult` has `rows` (good rows: `row_no` and `fields`), `errors` (`row_no`, `code`, `message`, `field`, `raw`) and a `summary`. `to_import_rows()` gives the `import_rows` shape: `{row_no, fields, error_code}`. `row_no` is the physical line of a CSV, the sheet row of an `.xlsx` or the entry number of a camt.053; 0 means the whole file.
+`ParseResult` has `rows` (good rows: `row_no` and `fields`), `errors` (`row_no`, `code`, `message`, `field`, `raw`) and a `summary`. `to_import_rows()` gives the `import_rows` shape: `{row_no, fields, error_code}`. `row_no` is the physical line of the CSV; 0 means the whole file.
 
 - **Bank line `fields`:** `booking_date`, `value_date`, `amount` (`"-12.30"`, plus is money in), `currency`, `counterparty`, `reference`, `description`, `balance`, `line_hash`. `line_hash` is a hash of the file, the row number and the bank reference, so two equal 2,00 coffees on one day stay two lines and the same file twice gives the same hashes.
 - **Bank `summary`:** `opening_balance`, `closing_balance` (strings, or null when a CSV has no balance column), `currency`, `iban`, `from_date`, `to_date`, `line_count`, `order`.
 - **Money** is a decimal string with two decimals, read from `1.234,56`, `1,234.56`, `(12,30)`, `12,30-` and the like. If every line has its balance after it, the running balance must add up (oldest or newest first), and a line that breaks it is an error.
 - **A bad row** is an error with a code (`bad_date`, `bad_amount`, `zero_amount`, `balance_mismatch`, ...) and the other rows are still parsed.
-- **A file is refused as a whole** (`ImportRefused`, with a `code`) for a wrong header, a formula (`=`, `@`, `+cmd|...` in any cell, or an Excel formula), macros, a zip that expands past 100 MB, more than 10 MB or 20000 rows, an old `.xls`, or XML with a DTD or entities (billion laughs, external entities), through `defusedxml`.
+- **A file is refused as a whole** (`ImportRefused`, with a `code`) for a wrong header, a formula (`=`, `@` or `+cmd|...` in any cell), more than 10 MB or 20000 rows, or a file that is not CSV (`.xlsx`, `.xls`, XML).
+
+**Not yet:** Excel (`.xlsx`) needs `openpyxl` and camt.053 XML needs `defusedxml`. Both are new dependencies and wait for the TeamLead's yes; until then those files are refused with `unsupported_file`.
 
 The job runner that calls these (and writes `import_rows`) comes with the `jobs` table.
 

@@ -2,11 +2,9 @@
 
 from __future__ import annotations
 
-import io
 from pathlib import Path
 
 import pytest
-from openpyxl import Workbook
 
 from kontix_ai.imports import ImportRefused, parse_chart_of_accounts, parse_opening_balances
 
@@ -16,15 +14,6 @@ CHART_HEADER = "code,name_sq,name_en,type,parent\n"
 
 def errors_by_row(result) -> dict[int, str]:
     return {e.row_no: e.code for e in result.errors}
-
-
-def xlsx(rows: list[list]) -> bytes:
-    wb = Workbook()
-    for row in rows:
-        wb.active.append(row)
-    out = io.BytesIO()
-    wb.save(out)
-    return out.getvalue()
 
 
 # --- chart of accounts ---------------------------------------------------------
@@ -84,11 +73,6 @@ def test_chart_without_a_type_column_is_refused() -> None:
     assert refused.value.code == "bad_header"
 
 
-def test_chart_from_excel_with_numeric_codes() -> None:
-    result = parse_chart_of_accounts(xlsx([["code", "name_sq", "name_en", "type"], [1200, "Pajisjet", "Equipment", "asset"], [1210.0, "Automjetet", "Vehicles", "asset"]]))
-    assert [r.fields["code"] for r in result.rows] == ["1200", "1210"]  # 1200 is a code, not a number with a decimal point
-
-
 def test_chart_with_a_formula_is_refused() -> None:
     with pytest.raises(ImportRefused) as refused:
         parse_chart_of_accounts((CHART_HEADER + '1200,"=1+1",Equipment,asset,\n').encode())
@@ -144,9 +128,3 @@ def test_opening_balances_need_both_columns() -> None:
     with pytest.raises(ImportRefused) as refused:
         parse_opening_balances(b"code,debit\n2610,1.00\n")
     assert refused.value.code == "bad_header"
-
-
-def test_opening_balances_from_excel() -> None:
-    result = parse_opening_balances(xlsx([["code", "debit", "credit", "partner_nui"], [2610, 1000.5, None, None], [3100, None, "1.000,50", None]]))
-    assert result.ok
-    assert result.summary["balanced"] is True

@@ -1,4 +1,4 @@
-"""The chart of accounts and the opening balances, from a CSV or an .xlsx.
+"""The chart of accounts and the opening balances, from a CSV file.
 
 Chart of accounts (`import_excel`, kind `chart_of_accounts`), columns like
 `data/seed/chart-of-accounts.csv`. Each good row's `fields`:

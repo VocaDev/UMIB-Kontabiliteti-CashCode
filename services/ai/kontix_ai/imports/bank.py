@@ -1,4 +1,5 @@
-"""Bank statements: a CSV or .xlsx table, or a camt.053 XML (see camt.py).
+"""Bank statements from a CSV file. Excel and camt.053 XML are follow-ups: they need
+openpyxl and defusedxml, new dependencies that wait for the TeamLead's yes (#123).
 
 Each good row becomes a `ParsedRow` whose `fields` match `bank_lines` (#122):
 
@@ -35,7 +36,7 @@ from .common import (
     parse_money,
     sha256_hex,
 )
-from .table import Table, kind_of, read_table
+from .table import read_table
 
 # Normalised header names (lower case, no accents, letters and digits only).
 COLUMNS: dict[str, set[str]] = {
@@ -59,11 +60,7 @@ def _has_columns(mapping: dict[str, int]) -> bool:
 
 
 def parse_bank_statement(data: bytes) -> ParseResult:
-    """Read a bank statement: camt.053 XML, .xlsx or CSV, told apart by the file's bytes."""
-    if kind_of(data) == "xml":
-        from .camt import parse_camt053
-
-        return parse_camt053(data)
+    """Read a bank statement from a CSV file. Other formats raise `ImportRefused("unsupported_file")`."""
     return _parse_table(data)
 
 

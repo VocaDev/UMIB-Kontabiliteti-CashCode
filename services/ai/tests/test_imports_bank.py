@@ -1,15 +1,12 @@
-"""Bank statements as CSV and .xlsx (#123). Camt.053 is in test_imports_camt.py."""
+"""Bank statements as CSV (#123). Excel and camt.053 wait for their dependencies."""
 
 from __future__ import annotations
 
 import csv
 import io
-import zipfile
-from datetime import datetime
 from pathlib import Path
 
 import pytest
-from openpyxl import Workbook
 
 from kontix_ai.imports import ImportRefused, parse_bank_statement
 from kontix_ai.imports import table as table_module
@@ -28,16 +25,6 @@ def amounts(result) -> list[str]:
 
 def errors_by_row(result) -> dict[int, str]:
     return {e.row_no: e.code for e in result.errors}
-
-
-def xlsx(rows: list[list]) -> bytes:
-    wb = Workbook()
-    ws = wb.active
-    for row in rows:
-        ws.append(row)
-    out = io.BytesIO()
-    wb.save(out)
-    return out.getvalue()
 
 
 # --- the sample files -------------------------------------------------------
@@ -226,55 +213,15 @@ def test_too_big_and_too_many_rows_are_refused(monkeypatch: pytest.MonkeyPatch) 
     assert refused.value.code == "too_many_rows"
 
 
-# --- .xlsx ------------------------------------------------------------------
+# --- other formats are not read yet -----------------------------------------
 
 
-def test_xlsx_with_dates_floats_and_text_amounts() -> None:
-    data = xlsx(
-        [
-            [],  # an empty first row: row numbers are still the sheet's
-            ["Date", "Description", "Reference", "Amount", "Balance"],
-            [datetime(2026, 11, 2), "Kafe", "R1", 12.3, 1000.1],  # numbers stored as numbers
-            ["03.11.2026", "Qira", "R2", "-1.234,50", None],  # text cells typed the Kosovo way
-            [datetime(2026, 11, 4, 9, 30), "Kafe", "R3", -2, None],
-        ]
-    )
-    result = parse_bank_statement(data)
-
-    assert result.ok
-    assert [r.row_no for r in result.rows] == [3, 4, 5]
-    assert amounts(result) == ["12.30", "-1234.50", "-2.00"]  # never 12.299999
-    assert [r.fields["booking_date"] for r in result.rows] == ["2026-11-02", "2026-11-03", "2026-11-04"]
-    assert result.rows[0].fields["balance"] == "1000.10"
-
-
-def test_xlsx_with_a_formula_is_refused() -> None:
-    data = xlsx([["Date", "Description", "Amount"], [datetime(2026, 11, 2), "Kafe", 5], [datetime(2026, 11, 3), "Total", "=SUM(C2:C2)"]])
+@pytest.mark.parametrize(
+    "data",
+    [b"PK\x03\x04 an xlsx workbook", b"<?xml version='1.0'?><Document/>", b"\xef\xbb\xbf  <Document/>"],
+    ids=["xlsx", "xml", "xml with BOM"],
+)
+def test_excel_and_xml_are_refused_until_their_dependencies_are_approved(data: bytes) -> None:
     with pytest.raises(ImportRefused) as refused:
         parse_bank_statement(data)
-    assert refused.value.code == "formula_refused"
-
-
-def test_xlsx_with_macros_is_refused() -> None:
-    plain = xlsx([["Date", "Amount"], [datetime(2026, 11, 2), 5]])
-    out = io.BytesIO()
-    with zipfile.ZipFile(io.BytesIO(plain)) as source, zipfile.ZipFile(out, "w") as target:
-        for item in source.infolist():
-            target.writestr(item, source.read(item.filename))
-        target.writestr("xl/vbaProject.bin", b"fake macro")
-    with pytest.raises(ImportRefused) as refused:
-        parse_bank_statement(out.getvalue())
-    assert refused.value.code == "macros_refused"
-
-
-def test_a_workbook_that_expands_too_much_is_refused(monkeypatch: pytest.MonkeyPatch) -> None:
-    monkeypatch.setattr(table_module, "MAX_UNZIPPED_BYTES", 100)
-    with pytest.raises(ImportRefused) as refused:
-        parse_bank_statement(xlsx([["Date", "Amount"], [datetime(2026, 11, 2), 5]]))
-    assert refused.value.code == "file_too_large"
-
-
-def test_a_broken_zip_is_refused() -> None:
-    with pytest.raises(ImportRefused) as refused:
-        parse_bank_statement(b"PK\x03\x04 this is not a workbook")
-    assert refused.value.code == "bad_xlsx"
+    assert refused.value.code == "unsupported_file"

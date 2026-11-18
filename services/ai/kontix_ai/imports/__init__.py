@@ -6,7 +6,6 @@ Pure functions: bytes in, a `ParseResult` out. No database, no network. See
 
 from .accounts import parse_chart_of_accounts, parse_opening_balances
 from .bank import parse_bank_statement
-from .camt import parse_camt053
 from .common import ImportRefused, ParsedRow, ParseResult, RowError, line_hash
 
 __all__ = [
@@ -16,7 +15,6 @@ __all__ = [
     "RowError",
     "line_hash",
     "parse_bank_statement",
-    "parse_camt053",
     "parse_chart_of_accounts",
     "parse_opening_balances",
 ]
