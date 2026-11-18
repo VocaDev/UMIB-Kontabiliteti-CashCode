@@ -133,7 +133,7 @@ On the free plan the service sleeps after a while, and the first request wakes i
 - **Our code decides** the account (the supplier's confirmed account, else the company's catch-all expense category), the VAT code (the category's, else an input code with the document's rate) and the group (`safe` only for a supplier the owner confirmed, with nothing to flag; the database trigger can still turn it into `decide`). Text on the document never reaches these choices.
 - **It never posts.** `repository.py` is the whole list of what the loop can do, and there is no posting method; the database role has no rights on the journal either.
 - **Errors** are a code on the job (`error_code`), never a message. A failed API call or download goes back to the queue, up to 3 attempts. A file over the limits, a refusal or a bad company setup fails at once.
-- **Database access:** `repository.py` is the interface (tests use a fake), `pg_repository.py` is the only SQL, written for plain DB-API, so it runs with any psycopg connection. **No database driver is in `requirements.txt` yet**: `worker.py` imports `psycopg` only when a pass starts. Add `psycopg[binary]` (pinned) before deploying the loop.
+- **Database access:** `repository.py` is the interface (tests use a fake), `pg_repository.py` is the only SQL, written for plain DB-API, so it runs with any psycopg connection. The driver is `psycopg[binary]` (pinned in `requirements.txt`); `worker.py` imports it only when a pass starts.
 
 ## Model settings
 
