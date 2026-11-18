@@ -1,6 +1,6 @@
 // Regjistrimet, in the accountant view: the real double-entry books under the owner's screens. Read only.
 import { formatDate, monthName, serverT } from "@/components/business/i18n";
-import { PageHeader } from "@/components/business/parts";
+import { LinkButton, PageHeader } from "@/components/business/parts";
 import { Button, Money, StatusTag } from "@/components/ui";
 import { DEMO_COMPANY_ID, DEMO_PERIOD as PERIOD, getAccounts, getJournal } from "@/lib/demo";
 import { getAccounts as getRealAccounts, getJournal as getRealJournal } from "@/modules/ledger";
@@ -20,7 +20,7 @@ export async function JournalScreen({ companyId = DEMO_COMPANY_ID, real }: { com
     <>
       {/* No single-letter shortcut (such as "N" for a new entry) in the owner's view: plan 2.6. */}
       <PageHeader title={t("nav.journal")} lede={real ? t("ledger.journal.lede") : t("books.journal.lede", { month: monthName(t, PERIOD) })}>
-        <Button disabledReason={t("business.reason.database")}>{t("books.journal.new")}</Button>
+        {real ? <LinkButton href="/journal/new">{t("books.journal.new")}</LinkButton> : <Button disabledReason={t("business.reason.database")}>{t("books.journal.new")}</Button>}
       </PageHeader>
       <p className="mb-4 text-sm text-ink-2">{t("books.journal.count", { count: entries.length })}</p>
 

@@ -1,10 +1,33 @@
 "use server";
 
+import { revalidatePath } from "next/cache";
+import { redirect } from "next/navigation";
 import { createClient } from "@/lib/supabase/server";
 import type { LedgerErrorCode } from "./errors";
-import { verifyBooks } from "./post";
+import { postManualEntry, verifyBooks } from "./post";
+import { parseEntryForm } from "./schema";
 
+export type PostState = { code?: LedgerErrorCode };
 export type VerifyState = { checked?: boolean; brokenAt?: number | null; code?: LedgerErrorCode };
+
+// Every page that shows the books.
+const BOOK_PAGES = ["/journal", "/chart-of-accounts", "/reports", "/verification"];
+
+/** The "new entry" form: the five steps of notes/architecture.md, section 5. */
+export async function postEntry(_previous: PostState, form: FormData): Promise<PostState> {
+  const supabase = await createClient();
+  const { data } = await supabase.auth.getUser();
+  if (!data.user) return { code: "auth" };
+
+  const parsed = parseEntryForm(form);
+  if (!parsed.ok) return { code: parsed.code };
+
+  const result = await postManualEntry(supabase, parsed.data);
+  if (!result.ok) return { code: result.code };
+
+  BOOK_PAGES.forEach((path) => revalidatePath(path));
+  redirect("/journal");
+}
 
 /** "Verifiko tani": the database rebuilds every hash of the company's chain and compares. */
 export async function verifyNow(_previous: VerifyState, form: FormData): Promise<VerifyState> {
