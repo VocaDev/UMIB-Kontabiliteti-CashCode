@@ -26,7 +26,7 @@ def no_real_client(monkeypatch: pytest.MonkeyPatch) -> None:
         raise AssertionError("tests must not create a real Anthropic client")
 
     monkeypatch.setattr(anthropic, "Anthropic", forbidden)
-    for name in ("ANTHROPIC_API_KEY", "AI_MODEL", "AI_EFFORT", "AI_VAT_RATES", "AI_SERVICE_TOKEN"):
+    for name in ("ANTHROPIC_API_KEY", "AI_MODEL", "AI_EFFORT", "AI_VAT_RATES", "AI_SERVICE_TOKEN", "AI_DAILY_LIMIT", "DATABASE_URL", "SUPABASE_URL", "SUPABASE_SECRET_KEY"):
         monkeypatch.delenv(name, raising=False)
 
 
