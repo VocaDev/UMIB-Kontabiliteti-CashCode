@@ -4,19 +4,20 @@ import { useRouter } from "next/navigation";
 import { useCallback, useEffect, useRef, useState, type ReactNode } from "react";
 import { flushSync } from "react-dom";
 import { CLIENTS, COMPANY, OWN_BUSINESS } from "./mock-data";
+import { OpenClientContext } from "./open-client";
 import { ModeSwitcher } from "./mode-switcher";
 import { HOME, type Mode } from "./nav-config";
-import { MODE_COOKIE, THEME_KEY, readStorage, toggleSidebar, writeCookie } from "./preferences";
+import { CLIENT_COOKIE, MODE_COOKIE, THEME_KEY, readStorage, toggleSidebar, writeCookie } from "./preferences";
 import { Sidebar } from "./sidebar";
 import { TopBar } from "./top-bar";
 import "./shell.css";
 
 // The app frame: sidebar, top bar and the page. `initialMode` comes from readMode()
 // in server.ts; the components below get the mode as a prop and never read it.
-export function AppShell({ initialMode, children }: { initialMode: Mode; children: ReactNode }) {
+export function AppShell({ initialMode, initialClientId, children }: { initialMode: Mode; initialClientId: string; children: ReactNode }) {
   const router = useRouter();
   const [mode, setMode] = useState(initialMode);
-  const [clientId, setClientId] = useState(COMPANY.id);
+  const [clientId, setClientId] = useState(initialClientId);
   const [drawerOpen, setDrawerOpen] = useState(false);
   const menuButtonRef = useRef<HTMLButtonElement>(null);
 
@@ -69,6 +70,12 @@ export function AppShell({ initialMode, children }: { initialMode: Mode; childre
     return () => document.removeEventListener("keydown", onKeyDown);
   }, [drawerOpen, closeDrawer]);
 
+  // The open client is also a cookie, so the server pages read that client's books.
+  const openClient = useCallback((id: string) => {
+    setClientId(id);
+    writeCookie(CLIENT_COOKIE, id);
+  }, []);
+
   // Only the mock mode switcher changes the mode.
   // TODO(#66): remove after auth. The mode will come from profiles.account_type and the user's role.
   const changeMode = (next: Mode) => {
@@ -78,6 +85,7 @@ export function AppShell({ initialMode, children }: { initialMode: Mode; childre
   };
 
   return (
+    <OpenClientContext value={openClient}>
     <div className="shell">
       <Sidebar mode={mode} client={client} open={drawerOpen} onNavigate={() => setDrawerOpen(false)} />
       {drawerOpen && <div className="shell-scrim" onClick={closeDrawer} aria-hidden="true" />}
@@ -85,7 +93,7 @@ export function AppShell({ initialMode, children }: { initialMode: Mode; childre
         <TopBar
           mode={mode}
           client={client}
-          onClientChange={setClientId}
+          onClientChange={openClient}
           drawerOpen={drawerOpen}
           onOpenMenu={() => setDrawerOpen(true)}
           menuButtonRef={menuButtonRef}
@@ -94,5 +102,6 @@ export function AppShell({ initialMode, children }: { initialMode: Mode; childre
         <ModeSwitcher mode={mode} onChange={changeMode} />
       </div>
     </div>
+    </OpenClientContext>
   );
 }

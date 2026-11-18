@@ -10,6 +10,7 @@ import type { Client } from "./mock-data";
 import { FIRM_LEVEL, sectionFromPath, type Mode } from "./nav-config";
 import { PeriodPicker } from "./period-picker";
 import { setTheme } from "./preferences";
+import { signOut } from "@/modules/tenancy/actions";
 
 type Props = {
   mode: Mode;
@@ -45,6 +46,7 @@ export function TopBar({ mode, client, onClientChange, drawerOpen, onOpenMenu, m
         {!firmLevel && mode !== "admin" && <PeriodPicker showWarning={mode !== "owner"} />}
         <ThemeButton />
         <LanguageButton />
+        <SignOutButton />
       </div>
     </header>
   );
@@ -135,5 +137,17 @@ function LanguageButton() {
     <button type="button" className="shell-tool" aria-label={label} title={label} onClick={() => setLang(lang === "sq" ? "en" : "sq")}>
       {t("lang.code")}
     </button>
+  );
+}
+
+function SignOutButton() {
+  const t = useT();
+  const label = t("auth.signOut");
+  return (
+    <form action={signOut}>
+      <button type="submit" className="shell-tool" aria-label={label} title={label}>
+        <Icon name="signOut" />
+      </button>
+    </form>
   );
 }

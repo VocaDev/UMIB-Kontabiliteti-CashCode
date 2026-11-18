@@ -2,11 +2,11 @@
 import { formatDate, monthName, serverT } from "@/components/business/i18n";
 import { PageHeader } from "@/components/business/parts";
 import { Button, Money, StatusTag } from "@/components/ui";
-import { DEMO_COMPANY_ID as COMPANY, DEMO_PERIOD as PERIOD, getAccounts, getJournal } from "@/lib/demo";
+import { DEMO_COMPANY_ID, DEMO_PERIOD as PERIOD, getAccounts, getJournal } from "@/lib/demo";
 
-export async function JournalScreen() {
+export async function JournalScreen({ companyId = DEMO_COMPANY_ID }: { companyId?: string }) {
   const { lang, t } = await serverT();
-  const [entries, accounts] = await Promise.all([getJournal(COMPANY, PERIOD), getAccounts(COMPANY)]);
+  const [entries, accounts] = await Promise.all([getJournal(companyId, PERIOD), getAccounts(companyId)]);
   const accountName = (code: string) => {
     const account = accounts.find((a) => a.code === code);
     return account ? (lang === "sq" ? account.nameSq : account.nameEn) : "";

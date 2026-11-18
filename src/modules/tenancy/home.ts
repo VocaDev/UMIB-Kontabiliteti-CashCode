@@ -1,11 +1,46 @@
 import { HOME, MODES, type Mode } from "../../components/shell/nav-config";
 
-// The home page of a mode, from the raw value of the mode cookie.
-// An unknown or missing value falls back to firm, the default mode in
-// parseMode (shell/preferences.ts). That file isn't imported here because its
-// "@/" imports don't resolve in Vitest.
-// TODO(#66): the mode will come from profiles.account_type and the user's role.
+// Where a user lands after signing in (#66). The account type chosen at sign-up
+// (profiles.account_type) picks the mode: an accountant gets the freelance screens,
+// everyone else the own-business screens, the default in the profile trigger.
+export function modeForAccountType(accountType: unknown): Mode {
+  return accountType === "accountant" ? "firm" : "business";
+}
+
+export function homeForAccountType(accountType: unknown): string {
+  return `/${HOME[modeForAccountType(accountType)]}`;
+}
+
+// The home page of a mode, from the raw value of the mode cookie. The cookie is set
+// at sign-in from the account type. An unknown or missing value falls back to firm,
+// the default mode in parseMode (shell/preferences.ts). That file isn't imported here
+// because its "@/" imports don't resolve in Vitest.
 export function homePathFor(modeCookie: string | undefined): string {
   const mode: Mode = MODES.find((m) => m === modeCookie) ?? "firm";
   return `/${HOME[mode]}`;
+}
+
+// The pages a signed-out visitor may open: the website, the auth pages, and the
+// links in the auth emails. Every other page needs a signed-in user.
+export const SIGN_IN_PATH = "/kycu";
+export const SIGN_UP_PATH = "/regjistrohu";
+export const FORGOT_PATH = "/harruat-fjalekalimin";
+export const RESET_PATH = "/fjalekalim-i-ri";
+export const CONFIRM_PATH = "/auth/confirm";
+
+// The forms a signed-in user has no reason to see: they go to their home instead.
+export const SIGNED_OUT_ONLY = [SIGN_IN_PATH, SIGN_UP_PATH, FORGOT_PATH];
+
+export function isPublicPath(pathname: string): boolean {
+  if (pathname === "/") return true;
+  return [...SIGNED_OUT_ONLY, RESET_PATH, CONFIRM_PATH].some((path) => pathname === path || pathname.startsWith(`${path}/`));
+}
+
+// The page to open after signing in, from ?next=. Only a page of this app: a path
+// starting with one "/", so "//evil.example" or "https://…" can't send the user away.
+export function safeNext(next: unknown): string | undefined {
+  if (typeof next !== "string" || next.length > 512) return undefined;
+  if (!next.startsWith("/") || next.startsWith("//") || /[\\\s]/.test(next)) return undefined;
+  if (isPublicPath(next.split(/[?#]/)[0])) return undefined;
+  return next;
 }
