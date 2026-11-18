@@ -7,7 +7,7 @@ import type { BankSummary, ImportError, ImportKind, ImportRow } from "./types";
 
 export type MockParseResult =
   | { ok: true; rows: ImportRow[]; errors: ImportError[]; summary: BankSummary | null }
-  | { ok: false; code: "bad_header" | "empty_file" };
+  | { ok: false; code: "bad_header" | "empty_file" | "no_rows" };
 
 const HEADERS: Record<ImportKind, Record<string, string[]>> = {
   bank_statement: {
@@ -61,7 +61,8 @@ export function mockParse(kind: ImportKind, text: string): MockParseResult {
     } else {
       const code = get("code");
       const type = TYPES[get("type").toLowerCase()];
-      if (!/^\d{3,6}$/.test(code)) fail("bad_code", "code");
+      if (!code) fail("missing_code", "code");
+      else if (!/^\d{3,6}$/.test(code)) fail("bad_account_code", "code");
       else if (seen.has(code)) fail("duplicate_row", "code");
       else if (!get("name_sq")) fail("missing_name", "name_sq");
       else if (!type) fail("bad_type", "type");
@@ -71,6 +72,8 @@ export function mockParse(kind: ImportKind, text: string): MockParseResult {
       }
     }
   }
+
+  if (!rows.length && !errors.length) return { ok: false, code: "no_rows" };
 
   let summary: BankSummary | null = null;
   if (kind === "bank_statement") {

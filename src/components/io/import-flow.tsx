@@ -23,9 +23,13 @@ type ImportFlowProps = {
   backHref: string;
 };
 
-// The parser's codes (#138) that have their own text; any other code gets the general one.
-const ROW_ERRORS = ["bad_date", "bad_amount", "zero_amount", "both_in_out", "balance_mismatch", "duplicate_row", "bad_code", "missing_name", "bad_type"];
-const REFUSED = ["bad_header", "empty_file", "unsupported_file", "too_large", "formula"];
+// The codes of the parser (services/ai/kontix_ai/imports, #138) that have their own text.
+// Any other code gets the general one, so a new code never shows a missing text.
+const ROW_ERRORS = [
+  "bad_date", "bad_amount", "missing_amount", "zero_amount", "negative_amount", "both_in_out", "bad_currency", "bad_balance",
+  "balance_mismatch", "duplicate_row", "missing_code", "bad_account_code", "missing_name", "name_too_long", "bad_type", "bad_parent", "bad_nui",
+];
+const REFUSED = ["bad_header", "bad_csv", "empty_file", "no_rows", "unsupported_file", "file_too_large", "too_many_rows", "formula_refused"];
 const known = (list: string[], code: string | null) => (code && list.includes(code) ? code : "other");
 
 const POLL_MS = 2000;
@@ -226,7 +230,7 @@ function Preview({
   const columns: Column<ImportRow>[] = bank
     ? [
         { key: "date", header: t("io.col.date"), render: (r) => formatDate(r.fields.booking_date ?? "") },
-        { key: "description", header: t("io.col.description"), render: (r) => r.fields.description },
+        { key: "description", header: t("io.col.description"), render: (r) => r.fields.description || r.fields.counterparty },
         { key: "amount", header: t("io.col.amount"), align: "right", render: (r) => <Money value={r.fields.amount} /> },
         { key: "balance", header: t("io.col.balance"), align: "right", render: (r) => <Money value={r.fields.balance} /> },
       ]
