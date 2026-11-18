@@ -1,45 +1,81 @@
 "use client";
 
 import Link from "next/link";
-import { useActionState, useId, useState, type FormEvent, type InputHTMLAttributes, type ReactNode } from "react";
+import {
+  useActionState,
+  useEffect,
+  useId,
+  useRef,
+  useState,
+  useTransition,
+  type FocusEvent,
+  type FormEvent,
+  type InputHTMLAttributes,
+  type ReactNode,
+} from "react";
 import { useTheme } from "@/components/shell/hooks";
 import { useI18n, useT } from "@/components/shell/i18n";
 import { Icon } from "@/components/shell/icons";
 import type { MessageKey } from "@/components/shell/messages";
 import { setTheme } from "@/components/shell/preferences";
-import { PASSWORD_MAX, PASSWORD_MIN, type FieldErrors } from "@/modules/tenancy";
-import type { FormState } from "@/modules/tenancy/actions";
+import { PASSWORD_MAX, PASSWORD_MIN, SIGN_IN_PATH, type FieldErrors } from "@/modules/tenancy";
+import { resendEmail, type FormError, type FormState } from "@/modules/tenancy/actions";
 
 // The shared parts of the auth pages (#66). Every tap target is at least 44 px,
 // and inputs use 16 px text so phones don't zoom in on focus.
 
 const LIMITS = { min: PASSWORD_MIN, max: PASSWORD_MAX };
 
-// One form's state. The same checks as the server run in the browser first, so the
-// errors show at once; the server still checks everything. An error goes away as
-// soon as its field is edited.
+function focusFirst(form: HTMLFormElement | null, errors: Record<string, unknown>) {
+  const first = Object.keys(errors).find((name) => errors[name]);
+  if (first) form?.querySelector<HTMLInputElement>(`[name="${first}"]`)?.focus();
+}
+
+// One form's state. The server's checks also run in the browser: a field is checked
+// when the user leaves it (if something was typed) and all fields on submit, never
+// while typing. An error goes away as soon as its field is edited. After a check
+// fails, in the browser or on the server, the first wrong field gets the focus.
 export function useAuthForm<F extends string>(
   action: (state: FormState<F>, form: FormData) => Promise<FormState<F>>,
   parse: (form: FormData) => { ok: true } | { ok: false; fields: FieldErrors<F> },
 ) {
+  const ref = useRef<HTMLFormElement>(null);
   const [state, formAction, pending] = useActionState(action, {});
   const [local, setLocal] = useState<{ after: FormState<F>; fields: FieldErrors<F> } | null>(null);
   const fields: FieldErrors<F> = local && local.after === state ? local.fields : (state.fields ?? {});
+
+  // The server's answer: field errors from Supabase (a weak password, a used email).
+  useEffect(() => {
+    if (state.fields) focusFirst(ref.current, state.fields);
+  }, [state]);
 
   function onSubmit(event: FormEvent<HTMLFormElement>) {
     const parsed = parse(new FormData(event.currentTarget));
     if (parsed.ok) return setLocal(null);
     event.preventDefault();
     setLocal({ after: state, fields: parsed.fields });
-    const first = Object.keys(parsed.fields)[0];
-    event.currentTarget.querySelector<HTMLInputElement>(`[name="${first}"]`)?.focus();
+    focusFirst(event.currentTarget, parsed.fields);
+  }
+
+  function onBlur(event: FocusEvent<HTMLFormElement>) {
+    const input = event.target;
+    if (!(input instanceof HTMLInputElement) || input.type === "radio" || input.type === "hidden") return;
+    // Pasted emails often carry spaces.
+    if (input.type === "email") input.value = input.value.trim();
+    // Leaving an empty field, or moving to its own show-password button, isn't "done".
+    if (!input.value || input.parentElement?.contains(event.relatedTarget)) return;
+    const parsed = parse(new FormData(event.currentTarget));
+    const name = input.name as F;
+    const error = parsed.ok ? undefined : parsed.fields[name];
+    if (error !== fields[name]) setLocal({ after: state, fields: { ...fields, [name]: error } });
   }
 
   function clear(name: F) {
     if (fields[name]) setLocal({ after: state, fields: { ...fields, [name]: undefined } });
   }
 
-  return { state, formAction, pending, fields, onSubmit, clear };
+  const form = { ref, action: formAction, onSubmit, onBlur, noValidate: true };
+  return { state, form, pending, fields, clear };
 }
 
 export function AuthHeading({ title, lede }: { title: string; lede?: ReactNode }) {
@@ -61,8 +97,7 @@ export function FormAlert({ error }: { error?: MessageKey }) {
   );
 }
 
-const INPUT =
-  "h-11 w-full rounded-(--r) border bg-field px-3.5 text-base text-ink placeholder:text-ink-3 aria-invalid:border-bad";
+const INPUT = "h-11 w-full rounded-(--r) border bg-field px-3.5 text-base text-ink placeholder:text-ink-3";
 
 type FieldProps = {
   label: string;
@@ -71,14 +106,18 @@ type FieldProps = {
   hint?: string;
   aside?: ReactNode;
   onEdit?: () => void;
+  // Shown under the field, with a link: "This email already has an account. Sign in".
+  errorAction?: ReactNode;
 } & Omit<InputHTMLAttributes<HTMLInputElement>, "name">;
 
-export function AuthField({ label, name, error, hint, aside, onEdit, type = "text", ...rest }: FieldProps) {
+export function AuthField({ label, name, error, hint, aside, onEdit, errorAction, type = "text", ...rest }: FieldProps) {
   const t = useT();
   const id = useId();
   const [shown, setShown] = useState(false);
   const isPassword = type === "password";
-  const message = error ? t(error, LIMITS) : hint;
+  const isEmail = type === "email";
+  // The hint (the password rule) shows before typing; an error takes its place.
+  const describedBy = error ? `${id}-err` : hint ? `${id}-hint` : undefined;
 
   return (
     <div className="flex flex-col gap-1.5">
@@ -94,9 +133,10 @@ export function AuthField({ label, name, error, hint, aside, onEdit, type = "tex
           name={name}
           type={isPassword && shown ? "text" : type}
           aria-invalid={error ? true : undefined}
-          aria-describedby={message ? `${id}-msg` : undefined}
+          aria-describedby={describedBy}
           className={`${INPUT} ${error ? "border-bad" : "border-input"} ${isPassword ? "pr-12" : ""}`}
           onChange={onEdit}
+          {...(isEmail || isPassword ? { autoCapitalize: "none", autoCorrect: "off", spellCheck: false } : {})}
           {...rest}
         />
         {isPassword && (
@@ -115,12 +155,26 @@ export function AuthField({ label, name, error, hint, aside, onEdit, type = "tex
           </button>
         )}
       </div>
-      {message && (
-        <p id={`${id}-msg`} className={`text-[13px] ${error ? "text-bad" : "text-ink-3"}`}>
-          {message}
+      {error && (
+        <p id={`${id}-err`} className="text-[13px] text-bad">
+          {t(error, LIMITS)} {errorAction}
+        </p>
+      )}
+      {hint && !error && (
+        <p id={`${id}-hint`} className="text-[13px] text-ink-3">
+          {hint}
         </p>
       )}
     </div>
+  );
+}
+
+function Spinner() {
+  return (
+    <svg className="h-4 w-4 flex-none motion-safe:animate-spin" viewBox="0 0 24 24" fill="none" aria-hidden="true">
+      <circle cx="12" cy="12" r="9" stroke="currentColor" strokeOpacity=".3" strokeWidth="2.5" />
+      <path d="M21 12a9 9 0 00-9-9" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" />
+    </svg>
   );
 }
 
@@ -129,9 +183,9 @@ export function SubmitButton({ pending, label, pendingLabel }: { pending: boolea
     <button
       type="submit"
       disabled={pending}
-      aria-disabled={pending}
-      className="mt-2 inline-flex h-11 w-full items-center justify-center rounded-(--r) bg-primary px-4 text-[15px] font-medium text-primary-ink transition-opacity hover:opacity-90 disabled:cursor-wait disabled:opacity-60"
+      className="mt-2 inline-flex h-11 w-full items-center justify-center gap-2.5 rounded-(--r) bg-primary px-4 text-[15px] font-medium text-primary-ink transition-opacity hover:opacity-90 disabled:cursor-wait disabled:opacity-70"
     >
+      {pending && <Spinner />}
       {pending ? pendingLabel : label}
     </button>
   );
@@ -141,8 +195,7 @@ export function SubmitButton({ pending, label, pendingLabel }: { pending: boolea
 export function SwitchLine({ text, href, link }: { text: string; href: string; link: string }) {
   return (
     <p className="mt-8 text-sm text-ink-2">
-      {text}{" "}
-      <TextLink href={href}>{link}</TextLink>
+      {text} <TextLink href={href}>{link}</TextLink>
     </p>
   );
 }
@@ -155,10 +208,36 @@ export function TextLink({ href, children }: { href: string; children: ReactNode
   );
 }
 
-// "Check your email": shown in place of the form once a link was sent.
-export function SentState({ text, email }: { text: MessageKey; email: string }) {
+// Supabase sends one auth email per address per minute (its default), so "send it
+// again" waits that long, with a countdown, instead of failing.
+const RESEND_WAIT_MS = 60_000;
+
+// "Check your email": shown in place of the form once a link was sent, with a way
+// to send it again.
+export function SentState({ text, email, kind }: { text: MessageKey; email: string; kind: "signup" | "reset" }) {
   const t = useT();
+  const [pending, startTransition] = useTransition();
+  const [result, setResult] = useState<{ ok: true } | { ok: false; error: FormError } | null>(null);
+  const [readyAt, setReadyAt] = useState(() => Date.now() + RESEND_WAIT_MS);
+  const [now, setNow] = useState(() => Date.now());
   const [before, after] = t(text).split("{email}");
+  const wait = Math.max(0, Math.ceil((readyAt - now) / 1000));
+
+  useEffect(() => {
+    const timer = setInterval(() => setNow(Date.now()), 1000);
+    return () => clearInterval(timer);
+  }, []);
+
+  const resend = () =>
+    startTransition(async () => {
+      const answer = await resendEmail(kind, email);
+      // Updates after an await need their own transition to land with it.
+      startTransition(() => {
+        setResult(answer);
+        if (answer.ok) setReadyAt(Date.now() + RESEND_WAIT_MS);
+      });
+    });
+
   return (
     <div>
       <span className="mb-6 flex h-11 w-11 items-center justify-center rounded-(--r) bg-soft text-ink">
@@ -175,8 +254,21 @@ export function SentState({ text, email }: { text: MessageKey; email: string }) 
         }
       />
       <p className="-mt-4 text-sm text-ink-3">{t("auth.sent.hint")}</p>
-      <p className="mt-6">
-        <TextLink href="/kycu">{t("auth.sent.back")}</TextLink>
+
+      <div className="mt-6 flex flex-wrap items-center gap-x-6">
+        <button
+          type="button"
+          onClick={resend}
+          disabled={pending || wait > 0}
+          className="inline-flex min-h-11 items-center gap-2 font-medium text-link underline-offset-4 hover:underline disabled:cursor-default disabled:text-ink-3 disabled:no-underline"
+        >
+          {pending && <Spinner />}
+          {pending ? t("auth.sent.resending") : wait > 0 ? t("auth.sent.resendIn", { s: wait }) : t("auth.sent.resend")}
+        </button>
+        <TextLink href={SIGN_IN_PATH}>{t("auth.sent.back")}</TextLink>
+      </div>
+      <p role="status" className={`mt-2 text-sm ${result && !result.ok ? "text-bad" : "text-ok"}`}>
+        {result && (result.ok ? t("auth.sent.resent") : t(result.error))}
       </p>
     </div>
   );

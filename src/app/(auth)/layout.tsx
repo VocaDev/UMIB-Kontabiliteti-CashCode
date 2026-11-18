@@ -9,6 +9,7 @@ import "./auth.css";
 
 // The frame of every auth page (#66): the form on the right, and from 1024 px a calm
 // panel on the left with one real-looking journal entry, the thing Kontix is about.
+// The page's only headline is the form's.
 export default async function AuthLayout({ children }: { children: ReactNode }) {
   const lang = await readLang();
   const t = (key: Parameters<typeof translate>[1]) => translate(lang, key);
@@ -24,10 +25,9 @@ export default async function AuthLayout({ children }: { children: ReactNode }) 
         </Link>
 
         <div className="my-auto max-w-[420px] py-12">
-          <h2 className="text-[28px] leading-[1.2] font-semibold tracking-[-0.01em] text-ink">{t("auth.panel.title")}</h2>
-          <p className="mt-3 text-[15px] text-ink-2">{t("auth.panel.lede")}</p>
+          <p className="text-[15px] text-ink-2">{t("auth.panel.lede")}</p>
 
-          <figure className="mt-10 overflow-hidden rounded-(--r-lg) border border-rule bg-bg" aria-hidden="true">
+          <figure className="mt-6 overflow-hidden rounded-(--r-lg) border border-rule bg-bg" aria-hidden="true">
             <figcaption className="border-b border-rule bg-head px-4 py-2.5 text-xs font-medium text-ink-3">{t("auth.panel.entry")}</figcaption>
             <div className="grid grid-cols-[1fr_auto_auto] gap-x-6 px-4 py-3 text-[13px] tabular-nums">
               <span className="pb-2 text-xs text-ink-3" />

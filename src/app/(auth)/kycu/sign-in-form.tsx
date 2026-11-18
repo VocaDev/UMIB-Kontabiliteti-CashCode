@@ -8,11 +8,11 @@ import { AuthField, FormAlert, SubmitButton, SwitchLine, useAuthForm } from "../
 
 export function SignInForm({ next }: { next?: string }) {
   const t = useT();
-  const { state, formAction, pending, fields, onSubmit, clear } = useAuthForm(signIn, parseSignIn);
+  const { state, form, pending, fields, clear } = useAuthForm(signIn, parseSignIn);
 
   return (
     <>
-      <form action={formAction} onSubmit={onSubmit} className="flex flex-col gap-5" noValidate>
+      <form {...form} className="flex flex-col gap-5">
         {next && <input type="hidden" name="next" value={next} />}
         <AuthField
           label={t("auth.email")}

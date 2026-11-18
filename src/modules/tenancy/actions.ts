@@ -34,6 +34,8 @@ export type FormState<F extends string> = {
   error?: FormError;
   values?: Record<string, string>;
   sentTo?: string;
+  // After a new password: the home page to continue to.
+  done?: string;
 };
 
 const typed = (form: FormData, ...names: string[]) =>
@@ -86,12 +88,15 @@ export async function signUp(_previous: FormState<SignUpField>, form: FormData):
 
   if (error) {
     if (error.code === "weak_password") return { fields: { password: "auth.err.weakPassword" }, values };
-    // Only possible with email confirmation off. Same answer as a new account,
-    // so the form never tells which emails exist.
-    if (error.code === "user_already_exists" || error.code === "email_exists") return { sentTo: email };
+    // With email confirmation off, Supabase says so directly.
+    if (error.code === "user_already_exists" || error.code === "email_exists") return { fields: { email: "auth.err.emailTaken" }, values };
     return { error: fromAuthError(error.code), values };
   }
 
+  // With email confirmation on, a confirmed email gets a stand-in user with no
+  // identities and no email. Saying so is the plain answer the user needs; the
+  // cost is that the form shows which emails have an account. Asked for in #66.
+  if (data.user && data.user.identities?.length === 0) return { fields: { email: "auth.err.emailTaken" }, values };
   // With email confirmation off, the user is signed in at once.
   if (data.session) redirect(await landingFor(supabase));
   return { sentTo: email };
@@ -124,7 +129,22 @@ export async function updatePassword(_previous: FormState<ResetField>, form: For
     return { error: fromAuthError(error.code) };
   }
 
-  redirect(await landingFor(supabase));
+  return { done: await landingFor(supabase) };
+}
+
+// "Send it again" on the check-your-email screen.
+export async function resendEmail(kind: "signup" | "reset", rawEmail: string): Promise<{ ok: true } | { ok: false; error: FormError }> {
+  const input = parseForgot({ get: () => rawEmail });
+  if (!input.ok) return { ok: false, error: "auth.err.failed" };
+  const { email } = input.data;
+
+  const supabase = await createClient();
+  const origin = await siteOrigin();
+  const { error } =
+    kind === "signup"
+      ? await supabase.auth.resend({ type: "signup", email, options: { emailRedirectTo: `${origin}${CONFIRM_PATH}` } })
+      : await supabase.auth.resetPasswordForEmail(email, { redirectTo: `${origin}${CONFIRM_PATH}?next=${RESET_PATH}` });
+  return error ? { ok: false, error: fromAuthError(error.code) } : { ok: true };
 }
 
 export async function signOut() {
