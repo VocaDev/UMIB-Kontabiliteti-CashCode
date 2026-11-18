@@ -54,7 +54,7 @@ async function Content<Context>({
       <PageHeader title={title} />
       <p role={status === "error" ? "alert" : undefined} className={status === "error" ? "text-bad" : "text-ink-2"}>
         {t(`data.${status}`)}
-        {status === "signedOut" && <> <Link className="text-link underline" href="/kycu">{t("auth.title")}</Link></>}
+        {status === "signedOut" && <> <Link className="text-link underline" href="/kycu">{t("auth.signIn.title")}</Link></>}
       </p>
     </>
   );

@@ -1,8 +1,8 @@
-import { toCents } from "@/lib/money";
-import { readRows } from "@/lib/supabase/read";
-import { getPostingAccounts } from "@/modules/ledger/queries";
-import { periodEnd } from "@/modules/periods/calendar";
-import type { PeriodContext } from "@/modules/periods/queries";
+import { toCents } from "../../lib/money";
+import { readRows } from "../../lib/supabase/read";
+import { getPostingAccounts } from "../ledger/queries";
+import { periodEnd } from "../periods/calendar";
+import type { PeriodContext } from "../periods/queries";
 
 type PartnerLine = { partner_id: string | null; account_id: string; debit: string; credit: string; partner: { name: string } | null };
 

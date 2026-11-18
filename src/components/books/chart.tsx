@@ -1,11 +1,12 @@
 import type { MessageKey } from "@/components/shell/messages";
 import { PeriodPage } from "@/components/business/data-page";
-import { formatDate } from "@/components/business/i18n";
-import { PageHeader, Section } from "@/components/business/parts";
+import { formatDate, serverT } from "@/components/business/i18n";
+import { DisabledActions, PageHeader, Section } from "@/components/business/parts";
 import { Money } from "@/components/ui";
-import type { AccountType } from "@/modules/ledger/figures";
+import { DEMO_PERIOD, getAccountBalances, getAccounts } from "@/lib/demo";
+import type { Account, AccountType } from "@/modules/ledger/figures";
 import { getChart } from "@/modules/ledger/queries";
-import { periodEnd } from "@/modules/periods/calendar";
+import { periodEnd, type Period } from "@/modules/periods/calendar";
 
 const TYPES: [AccountType, MessageKey][] = [
   ["asset", "books.type.asset"],
@@ -18,8 +19,24 @@ const TYPES: [AccountType, MessageKey][] = [
 export function ChartScreen() {
   return <PeriodPage titleKey="nav.chartOfAccounts" render={async (context, { lang, t }) => {
     const { balances } = await getChart(context);
-    return <>
-      <PageHeader title={t("nav.chartOfAccounts")} lede={t("books.coa.lede", { count: balances.length, date: formatDate(periodEnd(context.period)) })} />
+    return <ChartView balances={balances} period={context.period} lang={lang} t={t} />;
+  }} />;
+}
+
+export async function DemoChartScreen({ companyId }: { companyId: string }) {
+  const [{ lang, t }, accounts, amounts] = await Promise.all([serverT(), getAccounts(companyId), getAccountBalances(companyId, DEMO_PERIOD)]);
+  const closing = new Map(amounts.map((row) => [row.code, row.closing]));
+  const balances = accounts.map((account) => ({ ...account, closing: closing.get(account.code) ?? BigInt(0) }));
+  return <ChartView balances={balances} period={DEMO_PERIOD} lang={lang} t={t} demo />;
+}
+
+function ChartView({ balances, period, lang, t, demo }: Awaited<ReturnType<typeof serverT>> & {
+  balances: (Account & { closing: bigint })[]; period: Period; demo?: boolean;
+}) {
+  return <>
+      <PageHeader title={t("nav.chartOfAccounts")} lede={t("books.coa.lede", { count: balances.length, date: formatDate(periodEnd(period)) })}>
+        {demo && <DisabledActions labels={[t("books.coa.new"), t("books.coa.import")]} reason={t("business.reason.database")} primary={false} />}
+      </PageHeader>
       {!balances.length && <p className="text-ink-2">{t("data.noAccounts")}</p>}
       {TYPES.map(([type, label]) => {
         const accounts = balances.filter((account) => account.type === type);
@@ -46,6 +63,5 @@ export function ChartScreen() {
           </Section>
         );
       })}
-    </>;
-  }} />;
+  </>;
 }

@@ -11,5 +11,6 @@ export async function getVerification({ db, company }: CompanyContext) {
   // The scalar RPC returns null when the chain is intact.
   const seq = data;
   if (seq !== null && (!Number.isSafeInteger(seq) || seq < 1)) return { chain, result: { status: "error" } } as const;
-  return { chain, result: seq !== null ? { status: "broken", seq: String(seq) } as const : { status: "valid" } as const };
+  if (seq !== null) return { chain, result: { status: "broken", seq: String(seq) } } as const;
+  return { chain, result: { status: chain.length > 0 ? "valid" : "empty" } } as const;
 }

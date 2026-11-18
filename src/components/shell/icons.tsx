@@ -56,6 +56,7 @@ const PATHS = {
     </>
   ),
   menu: <path d="M4 6h16M4 12h16M4 18h16" />,
+  signOut: <path d="M9 4H6a2 2 0 00-2 2v12a2 2 0 002 2h3M14 16l4-4-4-4M18 12H9" />,
   pin: <path d="M9 4h6l-1 6 3 3v2H7v-2l3-3zM12 15v5" />,
   search: (
     <>

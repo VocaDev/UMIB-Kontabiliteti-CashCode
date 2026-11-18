@@ -1,8 +1,8 @@
-import { toCents } from "@/lib/money";
-import { readRows } from "@/lib/supabase/read";
-import { getPostingAccounts } from "@/modules/ledger/queries";
-import { periodEnd, periodStart, vatDeadline } from "@/modules/periods/calendar";
-import type { PeriodContext } from "@/modules/periods/queries";
+import { toCents } from "../../lib/money";
+import { readRows } from "../../lib/supabase/read";
+import { getPostingAccounts } from "../ledger/queries";
+import { periodEnd, periodStart, vatDeadline } from "../periods/calendar";
+import type { PeriodContext } from "../periods/queries";
 
 type InvoiceKind = "sales" | "purchase";
 type InvoiceRow = { id: string; number: string; issue_date: string; due_date: string | null; gross_total: string; partner_id: string;

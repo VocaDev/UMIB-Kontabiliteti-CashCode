@@ -1,16 +1,38 @@
 // Regjistrimet, in the accountant view: the real double-entry books under the owner's screens. Read only.
-import { formatDate, monthName } from "@/components/business/i18n";
+import { formatDate, monthName, serverT } from "@/components/business/i18n";
 import { PageHeader } from "@/components/business/parts";
-import { Money, StatusTag } from "@/components/ui";
+import { Button, Money, StatusTag } from "@/components/ui";
+import { DEMO_PERIOD, getAccounts, getJournal as getDemoJournal } from "@/lib/demo";
+import type { Period } from "@/modules/periods/calendar";
 import { getJournal } from "@/modules/ledger/queries";
 import { PeriodPage } from "@/components/business/data-page";
 
 export function JournalScreen() {
   return <PeriodPage titleKey="nav.journal" render={async (context, { lang, t }) => {
-    const entries = await getJournal(context);
-    return (
+    return <JournalView entries={await getJournal(context)} period={context.period} lang={lang} t={t} />;
+  }} />;
+}
+
+export async function DemoJournalScreen({ companyId }: { companyId: string }) {
+  const [{ lang, t }, journal, chart] = await Promise.all([serverT(), getDemoJournal(companyId, DEMO_PERIOD), getAccounts(companyId)]);
+  const accounts = new Map(chart.map((a) => [a.code, a]));
+  const entries = journal.map((entry) => ({ ...entry, entry_no: entry.entryNo, entry_date: entry.entryDate,
+    lines: entry.lines.map((line) => {
+      const account = accounts.get(line.accountCode);
+      return { ...line, account: { code: line.accountCode, name_sq: account?.nameSq ?? "", name_en: account?.nameEn ?? null } };
+    }),
+  }));
+  return <JournalView entries={entries} period={DEMO_PERIOD} lang={lang} t={t} demo />;
+}
+
+function JournalView({ entries, period, lang, t, demo }: Awaited<ReturnType<typeof serverT>> & {
+  entries: Awaited<ReturnType<typeof getJournal>>; period: Period; demo?: boolean;
+}) {
+  return (
       <>
-        <PageHeader title={t("nav.journal")} lede={t("books.journal.lede", { month: monthName(t, context.period) })} />
+        <PageHeader title={t("nav.journal")} lede={t("books.journal.lede", { month: monthName(t, period) })}>
+          {demo && <Button disabledReason={t("business.reason.database")}>{t("books.journal.new")}</Button>}
+        </PageHeader>
         <p className="mb-4 text-sm text-ink-2">{t("books.journal.count", { count: entries.length })}</p>
 
         {entries.length ? (
@@ -72,6 +94,5 @@ export function JournalScreen() {
           <p className="text-ink-2">{t("books.journal.none")}</p>
         )}
       </>
-    );
-  }} />;
+  );
 }

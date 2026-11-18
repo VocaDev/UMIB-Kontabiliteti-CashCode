@@ -11,10 +11,11 @@ import type { Client } from "./mock-data";
 import { FIRM_LEVEL, sectionFromPath, type Mode } from "./nav-config";
 import { PeriodPicker } from "./period-picker";
 import { setTheme } from "./preferences";
+import { signOut } from "@/modules/tenancy/actions";
 
 type Props = {
   mode: Mode;
-  business: { role: string; period: AccountingPeriod; periods: AccountingPeriod[] } | null;
+  business: { role: string; companies: { id: string; name: string }[]; period: AccountingPeriod | null; periods: AccountingPeriod[] } | null;
   client: Client;
   onClientChange: (clientId: string) => void;
   drawerOpen: boolean;
@@ -40,15 +41,16 @@ export function TopBar({ mode, business, client, onClientChange, drawerOpen, onO
       >
         <Icon name="menu" />
       </button>
-      <ClientSwitcher mode={mode} client={client} firmLevel={firmLevel} readOnly={business?.role === "owner"} onChange={onClientChange} />
+      <ClientSwitcher mode={mode} client={client} firmLevel={firmLevel} readOnly={business?.role === "owner"} companies={business?.companies} onChange={onClientChange} />
       <SearchBox />
       <div className="shell-tools">
         {/* The platform admin can't see anyone's books, so there is no period to pick. */}
         {mode === "business"
-          ? business && <PeriodPicker showWarning={business.role !== "owner"} selected={business.period} periods={business.periods} />
+          ? business?.period && <PeriodPicker showWarning={business.role !== "owner"} selected={business.period} periods={business.periods} />
           : !firmLevel && mode !== "admin" && <PeriodPicker showWarning={mode !== "owner"} />}
         <ThemeButton />
         <LanguageButton />
+        <SignOutButton />
       </div>
     </header>
   );
@@ -139,5 +141,17 @@ function LanguageButton() {
     <button type="button" className="shell-tool" aria-label={label} title={label} onClick={() => setLang(lang === "sq" ? "en" : "sq")}>
       {t("lang.code")}
     </button>
+  );
+}
+
+function SignOutButton() {
+  const t = useT();
+  const label = t("auth.signOut");
+  return (
+    <form action={signOut}>
+      <button type="submit" className="shell-tool" aria-label={label} title={label}>
+        <Icon name="signOut" />
+      </button>
+    </form>
   );
 }

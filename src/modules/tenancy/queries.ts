@@ -1,3 +1,6 @@
+import { cookies } from "next/headers";
+import { BUSINESS_COMPANY_COOKIE } from "../../components/shell/preferences";
+import { readRows } from "../../lib/supabase/read";
 import { cache } from "react";
 import { createClient } from "../../lib/supabase/server";
 
@@ -8,6 +11,8 @@ export type CompanyContext = {
   company: Company;
   role: "admin" | "accountant" | "owner";
 };
+
+type Membership = Pick<CompanyContext, "company" | "role">;
 
 export const getBusinessSession = cache(async () => {
   if (!process.env.NEXT_PUBLIC_SUPABASE_URL || !process.env.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY) {
@@ -20,24 +25,24 @@ export const getBusinessSession = cache(async () => {
   return user ? { db, user } : null;
 });
 
-// Own-business mode has no company switcher. Choose the earliest membership,
-// with a stable tie-breaker when demo memberships were created together.
+// Own-business users normally belong to one company. Demo users may belong to both.
 export const resolveCompany = cache(async (): Promise<
-  { status: "signedOut" | "noCompany" } | ({ status: "ready" } & CompanyContext)
+  { status: "signedOut" | "noCompany" } | ({ status: "ready"; memberships: Membership[] } & CompanyContext)
 > => {
   const session = await getBusinessSession();
   if (!session) return { status: "signedOut" };
   const { db, user } = session;
 
-  const { data, error } = await db.from("company_members")
+  const memberships = await readRows<Membership>((from, to) => db.from("company_members")
     .select("role, company:companies!inner(id,name,nui,color,vat_registered)")
     .eq("user_id", user.id)
     .order("created_at")
     .order("company_id")
-    .limit(1)
-    .maybeSingle()
-    .overrideTypes<{ role: CompanyContext["role"]; company: Company }, { merge: false }>();
-  if (error) throw error;
-  if (!data) return { status: "noCompany" };
-  return { status: "ready", db, ...data };
+    .range(from, to)
+    .overrideTypes<Membership[], { merge: false }>());
+  const first = memberships[0];
+  if (!first) return { status: "noCompany" };
+  const selected = (await cookies()).get(BUSINESS_COMPANY_COOKIE)?.value;
+  const membership = memberships.find(({ company }) => company.id === selected) ?? first;
+  return { status: "ready", db, memberships, ...membership };
 });

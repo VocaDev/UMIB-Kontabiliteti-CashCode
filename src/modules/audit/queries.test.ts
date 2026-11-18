@@ -5,6 +5,7 @@ import type { CompanyContext } from "../tenancy/queries";
 
 it.each([
   { response: null, http: 200, status: "valid" },
+  { response: null, http: 200, status: "empty" },
   { response: 4, http: 200, status: "broken", seq: "4" },
   { response: { message: "unavailable" }, http: 400, status: "error" },
 ])("renders $status from the database verification result", async ({ response, http, status, seq }) => {
@@ -19,7 +20,7 @@ it.each([
           return Response.json(response, { status: http });
         }
         expect(url.searchParams.get("company_id")).toBe("eq.authorized-company");
-        return Response.json([{ seq: "1", entry_no: "RK-2026-0001" }]);
+        return Response.json(status === "empty" ? [] : [{ seq: "1", entry_no: "RK-2026-0001" }]);
       },
     },
   });

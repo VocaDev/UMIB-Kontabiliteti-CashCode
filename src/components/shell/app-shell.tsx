@@ -5,9 +5,10 @@ import { useCallback, useEffect, useRef, useState, type ReactNode } from "react"
 import { flushSync } from "react-dom";
 import type { AccountingPeriod } from "@/modules/periods/calendar";
 import { CLIENTS, COMPANY } from "./mock-data";
+import { OpenClientContext } from "./open-client";
 import { ModeSwitcher } from "./mode-switcher";
 import { HOME, type Mode } from "./nav-config";
-import { MODE_COOKIE, THEME_KEY, readStorage, toggleSidebar, writeCookie } from "./preferences";
+import { CLIENT_COOKIE, MODE_COOKIE, THEME_KEY, readStorage, toggleSidebar, writeCookie } from "./preferences";
 import { Sidebar } from "./sidebar";
 import { TopBar } from "./top-bar";
 import "./shell.css";
@@ -17,18 +18,19 @@ import "./shell.css";
 type BusinessContext = {
   company: { id: string; name: string; nui: string | null; color: string | null };
   role: "admin" | "accountant" | "owner";
-  period: AccountingPeriod;
+  companies: { id: string; name: string }[];
+  period: AccountingPeriod | null;
   periods: AccountingPeriod[];
 };
 
-export function AppShell({ initialMode, business, children }: { initialMode: Mode; business: BusinessContext | null; children: ReactNode }) {
+export function AppShell({ initialMode, initialClientId, business, children }: { initialMode: Mode; initialClientId: string; business: BusinessContext | null; children: ReactNode }) {
   const router = useRouter();
   const [mode, setMode] = useState(initialMode);
-  const [clientId, setClientId] = useState(COMPANY.id);
+  const [clientId, setClientId] = useState(initialClientId);
   const [drawerOpen, setDrawerOpen] = useState(false);
   const menuButtonRef = useRef<HTMLButtonElement>(null);
 
-  // Only a firm switches between clients; the other modes see their own company.
+  // The freelance preview and own-business memberships have separate selections.
   const ownBusiness = {
     id: business?.company.id ?? "",
     short: business?.company.name ?? "",
@@ -84,6 +86,11 @@ export function AppShell({ initialMode, business, children }: { initialMode: Mod
     return () => document.removeEventListener("keydown", onKeyDown);
   }, [drawerOpen, closeDrawer]);
 
+  const openClient = useCallback((id: string) => {
+    setClientId(id);
+    writeCookie(CLIENT_COOKIE, id);
+  }, []);
+
   // Only the mock mode switcher changes the mode.
   // TODO(#66): remove after auth. The mode will come from profiles.account_type and the user's role.
   const changeMode = (next: Mode) => {
@@ -94,6 +101,7 @@ export function AppShell({ initialMode, business, children }: { initialMode: Mod
   };
 
   return (
+    <OpenClientContext value={openClient}>
     <div className="shell">
       <Sidebar mode={mode} client={client} open={drawerOpen} onNavigate={() => setDrawerOpen(false)} />
       {drawerOpen && <div className="shell-scrim" onClick={closeDrawer} aria-hidden="true" />}
@@ -102,7 +110,7 @@ export function AppShell({ initialMode, business, children }: { initialMode: Mod
           mode={mode}
           client={client}
           business={mode === "business" ? business : null}
-          onClientChange={setClientId}
+          onClientChange={openClient}
           drawerOpen={drawerOpen}
           onOpenMenu={() => setDrawerOpen(true)}
           menuButtonRef={menuButtonRef}
@@ -111,5 +119,6 @@ export function AppShell({ initialMode, business, children }: { initialMode: Mod
         <ModeSwitcher mode={mode} onChange={changeMode} />
       </div>
     </div>
+    </OpenClientContext>
   );
 }
