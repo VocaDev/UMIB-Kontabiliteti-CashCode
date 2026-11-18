@@ -6,8 +6,8 @@ export const generateMetadata = () => pageMetadata("nav.journal");
 
 export default function JournalPage() {
   return (
-    <ForModes modes={["business"]} titleKey="nav.journal">
-      <JournalScreen />
+    <ForModes modes={["business", "firm"]} titleKey="nav.journal">
+      {(companyId) => <JournalScreen companyId={companyId} />}
     </ForModes>
   );
 }

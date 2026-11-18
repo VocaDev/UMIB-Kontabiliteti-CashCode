@@ -2,13 +2,13 @@
 import { formatDate, serverT } from "@/components/business/i18n";
 import { Disclosure, Note, PageHeader, Section } from "@/components/business/parts";
 import { Button } from "@/components/ui";
-import { DEMO_COMPANY_ID as COMPANY, getHashChain } from "@/lib/demo";
+import { DEMO_COMPANY_ID, getHashChain } from "@/lib/demo";
 
 const short = (hash: string) => `${hash.slice(0, 10)}…${hash.slice(-10)}`;
 
-export async function VerificationScreen() {
+export async function VerificationScreen({ companyId = DEMO_COMPANY_ID }: { companyId?: string }) {
   const { t } = await serverT();
-  const chain = await getHashChain(COMPANY);
+  const chain = await getHashChain(companyId);
   const head = chain.at(-1)?.hash;
 
   return (
