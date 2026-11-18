@@ -3,7 +3,7 @@ import type { MessageKey } from "@/components/shell/messages";
 import { formatDate, serverT } from "@/components/business/i18n";
 import { DisabledActions, LinkButton, PageHeader, Section } from "@/components/business/parts";
 import { Money } from "@/components/ui";
-import { DEMO_COMPANY_ID as COMPANY, DEMO_PERIOD as PERIOD, getAccountBalances, getAccounts, periodEnd, type AccountType } from "@/lib/demo";
+import { DEMO_COMPANY_ID, DEMO_PERIOD as PERIOD, getAccountBalances, getAccounts, periodEnd, type AccountType } from "@/lib/demo";
 
 const TYPES: [AccountType, MessageKey][] = [
   ["asset", "books.type.asset"],
@@ -13,9 +13,9 @@ const TYPES: [AccountType, MessageKey][] = [
   ["expense", "books.type.expense"],
 ];
 
-export async function ChartScreen() {
+export async function ChartScreen({ companyId = DEMO_COMPANY_ID }: { companyId?: string }) {
   const { lang, t } = await serverT();
-  const [accounts, balances] = await Promise.all([getAccounts(COMPANY), getAccountBalances(COMPANY, PERIOD)]);
+  const [accounts, balances] = await Promise.all([getAccounts(companyId), getAccountBalances(companyId, PERIOD)]);
   const closing = new Map(balances.map((b) => [b.code, b.closing]));
 
   return (

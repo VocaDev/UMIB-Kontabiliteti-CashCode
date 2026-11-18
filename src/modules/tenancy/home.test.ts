@@ -1,5 +1,20 @@
 import { describe, expect, it } from "vitest";
-import { homePathFor } from "./home";
+import { homeForAccountType, homePathFor, isPublicPath, modeForAccountType, safeNext } from "./home";
+
+describe("homeForAccountType", () => {
+  it("sends an accountant to the firm home and a business owner to the summary", () => {
+    expect(modeForAccountType("accountant")).toBe("firm");
+    expect(homeForAccountType("accountant")).toBe("/clients");
+    expect(modeForAccountType("business")).toBe("business");
+    expect(homeForAccountType("business")).toBe("/business-summary");
+  });
+
+  it("treats a missing or unknown account type as own business, like the profile trigger", () => {
+    for (const value of [undefined, null, "", "admin", "Accountant"]) {
+      expect(homeForAccountType(value)).toBe("/business-summary");
+    }
+  });
+});
 
 describe("homePathFor", () => {
   it("returns the home page of each mode", () => {
@@ -13,5 +28,33 @@ describe("homePathFor", () => {
     expect(homePathFor(undefined)).toBe("/clients");
     expect(homePathFor("auditor")).toBe("/clients");
     expect(homePathFor("")).toBe("/clients");
+  });
+});
+
+describe("isPublicPath", () => {
+  it("opens the website, the auth pages and the email links", () => {
+    for (const path of ["/", "/kycu", "/regjistrohu", "/harruat-fjalekalimin", "/fjalekalim-i-ri", "/auth/confirm"]) {
+      expect(isPublicPath(path)).toBe(true);
+    }
+  });
+
+  it("keeps every app page closed, including look-alikes", () => {
+    for (const path of ["/clients", "/business-summary", "/journal", "/settings", "/kycu-x", "/auth", "/components"]) {
+      expect(isPublicPath(path)).toBe(false);
+    }
+  });
+});
+
+describe("safeNext", () => {
+  it("allows a page of the app, with its query", () => {
+    expect(safeNext("/journal")).toBe("/journal");
+    expect(safeNext("/sales/42?tab=open")).toBe("/sales/42?tab=open");
+  });
+
+  it("refuses anything that could leave the app or loop back to a form", () => {
+    for (const next of ["https://evil.example", "//evil.example", "/\\evil.example", "journal", "", "/kycu", "/regjistrohu?mode=business", "/", 42, undefined]) {
+      expect(safeNext(next)).toBeUndefined();
+    }
+    expect(safeNext(`/${"a".repeat(600)}`)).toBeUndefined();
   });
 });
