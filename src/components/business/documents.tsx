@@ -6,6 +6,7 @@ import type { MessageKey } from "@/components/shell/messages";
 import { DEMO_COMPANY_ID as COMPANY } from "@/lib/demo";
 import { formatMoney } from "@/lib/money";
 import { getDocumentsPage, type DocumentStatus } from "@/modules/documents";
+import { SIGN_IN_PATH } from "@/modules/tenancy";
 import { DocumentUpload, DraftCardView, RefreshWhileReading } from "./documents-client";
 import { serverT } from "./i18n";
 import { List, Note, PageHeader, Row, Section } from "./parts";
@@ -34,8 +35,8 @@ export async function DocumentsScreen() {
         {header}
         <p className="text-ink-2">
           {t("business.documents.signedOut")}{" "}
-          <Link href="/kycu" className="font-medium text-link underline">
-            {t("auth.submit")}
+          <Link href={SIGN_IN_PATH} className="font-medium text-link underline">
+            {t("auth.signIn.submit")}
           </Link>
         </p>
       </>
