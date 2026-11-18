@@ -6,6 +6,8 @@ import { MODES, type Mode } from "./nav-config";
 // <html> as data-theme and data-sidebar by PRE_PAINT_SCRIPT, before the first paint.
 export const LANG_COOKIE = "kontix-lang";
 export const MODE_COOKIE = "kontix-mode";
+// The client the freelance accountant has open. A cookie, so the server pages know whose books to read.
+export const CLIENT_COOKIE = "kontix-client";
 export const THEME_KEY = "kontix-theme";
 export const SIDEBAR_KEY = "kontix-sidebar";
 
