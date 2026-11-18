@@ -7,7 +7,8 @@ import { useActionState, useEffect, useRef, useState } from "react";
 import { useT } from "@/components/shell/i18n";
 import type { MessageKey } from "@/components/shell/messages";
 import { Button, DateField, MoneyField, SelectField, TextField, formatMoney, sumCents, type DateFieldMessages, type MoneyFieldLabels } from "@/components/ui";
-import { postEntry, type PostState } from "@/modules/ledger/actions";
+import { postEntry, type PostState } from "@/modules/ledger/entry-actions";
+import { errorMessageKey } from "@/modules/ledger/errors";
 
 export type EntryFormAccount = { id: string; label: string };
 type Line = { key: number; account: string; debit: string | null; credit: string | null };
@@ -169,7 +170,7 @@ export function EntryForm({
 
       {state.code && (
         <p role="alert" className="rounded-(--r) bg-bad-bg px-3 py-2 text-sm text-bad">
-          {t(`errors.${state.code}` as MessageKey)} {state.code.startsWith("KX") && <span className="text-xs opacity-70">({state.code})</span>}
+          {t(errorMessageKey(state.code))} {state.code.startsWith("KX") && <span className="text-xs opacity-70">({state.code})</span>}
         </p>
       )}
 
