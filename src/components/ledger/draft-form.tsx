@@ -20,6 +20,7 @@ import {
   type PostingDateCheck,
 } from "@/components/ui";
 import { formatMoney } from "@/lib/money";
+import { errorMessageKey } from "@/modules/ledger";
 import {
   FLOW_DIRECTION,
   checkPlainDraft,
@@ -49,22 +50,6 @@ export function dateMessages(t: T): DateFieldMessages {
     invalid: t("ledger.date.invalid"),
     useDate: (date) => t("ledger.date.use", { date }),
   };
-}
-
-/**
- * The message for a code from the ledger actions.
- * TODO(#116): use errorMessageKey(code) from @/modules/ledger, which has a text for every code.
- */
-export function ledgerErrorKey(code: LedgerErrorCode): MessageKey {
-  const known: Partial<Record<LedgerErrorCode, string>> = {
-    signedOut: "signedOut",
-    invalid: "invalid",
-    vat: "vat",
-    KX004: "sealed",
-    KX005: "date",
-    KX007: "amount",
-  };
-  return `ledger.plain.blocked.${known[code] ?? "failed"}` as MessageKey;
 }
 
 export function moneyLabels(t: T) {
@@ -297,7 +282,7 @@ function PlainForm({ mode, data, savePlainDraft, postDraft, documentId = null, b
         </Button>
         {error && (
           <p role="alert" className="mt-2 text-sm text-bad">
-            {t(ledgerErrorKey(error))}
+            {t(errorMessageKey(error))}
           </p>
         )}
       </div>

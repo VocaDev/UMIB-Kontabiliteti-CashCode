@@ -580,9 +580,6 @@
   "ledger.plain.blocked.paidBy": "Zgjidhni si u pagua.",
   "ledger.plain.blocked.vat": "Zgjidhni një normë TVSH-je që vlen për këtë kategori.",
   "ledger.plain.blocked.partner": "Ky furnitor nuk gjendet. Zgjidhni një tjetër.",
-  "ledger.plain.blocked.invalid": "Kontrolloni të dhënat dhe provoni përsëri.",
-  "ledger.plain.blocked.signedOut": "Kyçuni përsëri për të vazhduar.",
-  "ledger.plain.blocked.failed": "Nuk u regjistrua. Provoni përsëri.",
   "ledger.plain.done": "U regjistrua: {category}, {amount} €, më {date}.",
   "ledger.plain.another": "Shto një tjetër",
   "ledger.plain.back": "Kthehu"

@@ -1,10 +1,12 @@
-// The owner's plain draft (#118): what the form asks, and the checks it shares with the server.
-// The shapes follow #116 (src/modules/ledger, PRs #141 and #142): PlainDraftInput is what
-// savePlainDraft receives, and the server's build-lines turns it into balanced journal lines.
-// TODO(#116): import PlainDraftInput, ActionResult and LedgerErrorCode from @/modules/ledger
-// once it is merged, and delete the copies here.
+// The owner's plain draft (#118): what the form asks, and the checks it shows before sending.
+// PlainDraftInput is what the ledger module's savePlainDraft receives (#116); its parsePlainDraft
+// and build-lines check it again on the server and turn it into balanced journal lines.
+// Type-only import from the ledger module's index, so the tests don't load its server code.
+import type { ActionResult, LedgerErrorCode, PaidBy, PlainDraftInput } from "../../modules/ledger";
 import { checkPostingDate, isPostingAllowed, type PostingDateCheck } from "../ui/postingDate";
 import { toCents } from "../../lib/money";
+
+export type { ActionResult, LedgerErrorCode, PaidBy, PlainDraftInput };
 
 /**
  * categories.direction, as in the database's category templates:
@@ -14,8 +16,6 @@ export type CategoryDirection = "in" | "out";
 /** What the owner sees: money went out (an expense) or came in (a sale, income). */
 export type Flow = "moneyOut" | "moneyIn";
 export const FLOW_DIRECTION: Record<Flow, CategoryDirection> = { moneyOut: "in", moneyIn: "out" };
-
-export type PaidBy = "cash" | "bank" | "unpaid";
 
 export type FormCategory = {
   id: string;
@@ -36,32 +36,6 @@ export type FormData = {
   partners: FormPartner[];
   posting: PostingContext;
 };
-
-/** A copy of PlainDraftInput from #141. */
-export type PlainDraftInput = {
-  /** Null for a new draft. */
-  id: string | null;
-  companyId: string;
-  /** ISO date. */
-  entryDate: string;
-  description: string;
-  categoryId: string;
-  /** What was paid, VAT included, as on the receipt: a decimal string ("120.00"). */
-  amount: string;
-  /** Null when there is no VAT. */
-  vatCodeId: string | null;
-  paidBy: PaidBy;
-  partnerId: string | null;
-  /** The photographed document this draft is typed from ("Plotëso me dorë"), if any. */
-  documentId: string | null;
-};
-
-/** A copy of LedgerErrorCode and ActionResult from #141. */
-export type LedgerErrorCode =
-  | "KX001" | "KX002" | "KX003" | "KX004" | "KX005" | "KX006" | "KX007"
-  | "KX008" | "KX009" | "KX010" | "KX011" | "KX012" | "KX013"
-  | "signedOut" | "invalid" | "vat" | "failed";
-export type ActionResult<T> = { ok: true; data: T } | { ok: false; code: LedgerErrorCode };
 
 /** Why the form can't be sent yet. Shown next to "Regjistro"; never sent to the server. */
 export type FormProblem = "category" | "amount" | "date" | "sealed" | "paidBy" | "vat" | "partner";
@@ -110,7 +84,7 @@ const PAID_BY: PaidBy[] = ["cash", "bank", "unpaid"];
 
 /**
  * Checks a draft against the form's data. The form uses it to say why "Regjistro" is
- * blocked; the mock server runs it again (#141's parsePlainDraft and build-lines do it for real).
+ * blocked; the ledger module's parsePlainDraft and build-lines check it again on the server.
  */
 export function checkPlainDraft(
   input: PlainDraftInput,
@@ -136,7 +110,7 @@ export function checkPlainDraft(
   return { ok: true, date };
 }
 
-/** What a form problem becomes when the server finds it (the mock uses #141's codes). */
+/** The ledger code a form problem becomes when the server finds it (the mock actions use these). */
 export const PROBLEM_CODE: Record<FormProblem, LedgerErrorCode> = {
   category: "invalid",
   partner: "invalid",

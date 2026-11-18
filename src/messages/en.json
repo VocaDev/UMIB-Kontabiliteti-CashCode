@@ -580,9 +580,6 @@
   "ledger.plain.blocked.paidBy": "Choose how it was paid.",
   "ledger.plain.blocked.vat": "Choose a VAT rate that fits this category.",
   "ledger.plain.blocked.partner": "This supplier isn't there. Choose another one.",
-  "ledger.plain.blocked.invalid": "Check the details and try again.",
-  "ledger.plain.blocked.signedOut": "Sign in again to continue.",
-  "ledger.plain.blocked.failed": "It wasn't recorded. Try again.",
   "ledger.plain.done": "Recorded: {category}, {amount} €, on {date}.",
   "ledger.plain.another": "Add another",
   "ledger.plain.back": "Go back"

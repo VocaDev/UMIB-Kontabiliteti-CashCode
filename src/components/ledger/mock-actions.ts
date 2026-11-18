@@ -1,7 +1,8 @@
 "use server";
 
-// MOCK ONLY, until #116 is merged: stand-ins for savePlainDraft and postDraft of
-// src/modules/ledger (PR #142), with the same inputs, results and error codes. Nothing reaches
+// MOCK ONLY: stand-ins for savePlainDraft and postDraft of src/modules/ledger, with the same
+// inputs, results and error codes, until save_draft is in the database (#149) and the pages know
+// the user's company (#109). Nothing reaches
 // the books: the drafts stay in memory. Delete this file when the pages import from
 // @/modules/ledger. Relative imports, so the tests can load it (vitest has no "@/" alias).
 import { createClient } from "../../lib/supabase/server";

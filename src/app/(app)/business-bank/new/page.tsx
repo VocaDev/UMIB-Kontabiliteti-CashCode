@@ -9,7 +9,7 @@ import { DEMO_COMPANY_ID as COMPANY } from "@/lib/demo";
 export const generateMetadata = () => pageMetadata("ledger.plain.titleCash");
 
 // "Para në dorë" (#118): cash in or out of the till, with the same plain form.
-// Only ?kind=cash exists for now. TODO(#116, #109): real data and actions, and the user's company.
+// Only ?kind=cash exists for now. TODO: savePlainDraft and postDraft from @/modules/ledger once save_draft is in the database (#149), and the user's company (#109).
 export default async function NewBankEntryPage({ searchParams }: { searchParams: Promise<{ kind?: string }> }) {
   if ((await searchParams).kind !== "cash") notFound();
   const { t } = await serverT();
