@@ -35,6 +35,19 @@ def _parse_rates(raw: str) -> frozenset[Decimal]:
     return frozenset(rates)
 
 
+def _positive_int(name: str, default: int) -> int:
+    raw = os.environ.get(name, "").strip()
+    if not raw:
+        return default
+    try:
+        value = int(raw)
+    except ValueError as exc:
+        raise ValueError(f"{name} must be a whole number, got {raw!r}") from exc
+    if value < 1:
+        raise ValueError(f"{name} must be at least 1")
+    return value
+
+
 @dataclass(frozen=True)
 class Settings:
     model: str = DEFAULT_MODEL
@@ -52,6 +65,13 @@ class Settings:
     max_output_tokens: int = 16000
     # Shared token for POST /wake. Empty means /wake refuses every call.
     service_token: str = ""
+    # Document reads per company per day (each one costs money); the worker counts in ai_usage.
+    daily_limit: int = 50
+    # A draft is "safe" only if every key field was read with at least this confidence.
+    safe_min_confidence: float = 0.9
+    # The catch-all expense account (chart template: 6840 "Shpenzime të tjera") used for a
+    # supplier whose category nobody has confirmed yet.
+    fallback_account_code: str = "6840"
 
     @classmethod
     def from_env(cls) -> "Settings":
@@ -65,4 +85,5 @@ class Settings:
             # Stripped: a token pasted into a dashboard often carries a trailing newline,
             # and a whitespace-only value must count as "not configured".
             service_token=os.environ.get("AI_SERVICE_TOKEN", "").strip(),
+            daily_limit=_positive_int("AI_DAILY_LIMIT", cls.daily_limit),
         )

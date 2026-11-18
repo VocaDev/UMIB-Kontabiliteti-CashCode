@@ -123,3 +123,18 @@ def test_the_service_does_not_start_with_a_bad_setting(
 
 def test_wake_is_post_only(client: TestClient) -> None:
     assert client.get("/wake").status_code == 405
+
+
+def test_wake_starts_a_pass_and_a_wrong_token_does_not(client: TestClient, monkeypatch: pytest.MonkeyPatch) -> None:
+    woken: list[int] = []
+
+    class FakeRunner:
+        def wake(self) -> bool:
+            woken.append(1)
+            return True
+
+    monkeypatch.setattr(app_module, "get_runner", lambda: FakeRunner())
+    assert client.post("/wake", headers={"Authorization": "Bearer wrong"}).status_code == 401
+    assert woken == []
+    assert client.post("/wake", headers={"Authorization": f"Bearer {TOKEN}"}).status_code == 202
+    assert woken == [1]

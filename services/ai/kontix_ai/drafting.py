@@ -1,0 +1,195 @@
+"""Turn a checked extraction into a draft. This is where OUR code decides.
+
+The model only copied fields off the page. The account, the VAT code and the group come
+from the company's own data (categories, posting accounts, VAT codes) and from rules here,
+never from text on the document. The database still has the last word: a trigger turns
+`safe` into `decide` for the cases the architecture lists as "never safe".
+"""
+
+from __future__ import annotations
+
+from datetime import date
+from decimal import Decimal
+
+from .config import Settings
+from .extract import ExtractionResult
+from .repository import Category, CompanyContext, DraftLine, NewDraft, SupplierInfo, VatCode
+from .validate import parse_money
+
+# The fields a wrong read of which would put a wrong amount, date or supplier in the books.
+KEY_CONFIDENCE_FIELDS = ("supplier_nui", "date", "currency", "totals_by_rate", "total_gross")
+
+
+class DraftError(Exception):
+    """The company's data can't support a draft. `code` goes to the job's error_code."""
+
+    def __init__(self, code: str) -> None:
+        super().__init__(code)
+        self.code = code
+
+
+def _pick_category(ctx: CompanyContext, supplier: SupplierInfo | None, settings: Settings) -> tuple[Category, bool]:
+    """The supplier's confirmed category if there is one, else the company's catch-all expense."""
+    if supplier and supplier.confirmed_account_id:
+        for category in ctx.categories:
+            if category.account_id == supplier.confirmed_account_id:
+                return category, True
+    for category in ctx.categories:
+        if category.account_code == settings.fallback_account_code:
+            return category, False
+    raise DraftError("no_default_category")
+
+
+def _vat_code_for(rate: Decimal, preferred: VatCode | None, ctx: CompanyContext) -> tuple[VatCode | None, bool]:
+    """(code, exact): the preferred code when its rate fits, else any input code of that rate."""
+    if preferred is not None and preferred.rate == rate:
+        return preferred, True
+    for code in sorted(ctx.input_vat_codes, key=lambda c: c.code):
+        if code.rate == rate:
+            return code, False
+    return None, False
+
+
+def _money(value: Decimal) -> Decimal:
+    return value.quantize(Decimal("0.01"))
+
+
+def _format_amount(value: Decimal | None, currency: str | None) -> str:
+    if value is None:
+        return "shuma e panjohur"
+    return f"{value:.2f}".replace(".", ",") + f" {'€' if currency in (None, 'EUR') else currency}"
+
+
+def parse_date(value: str | None) -> date | None:
+    try:
+        return date.fromisoformat(value) if value else None
+    except ValueError:
+        return None
+
+
+def build_draft(
+    *,
+    company_id: str,
+    document_id: str,
+    result: ExtractionResult,
+    ctx: CompanyContext,
+    supplier: SupplierInfo | None,
+    duplicate: bool,
+    settings: Settings,
+    today: date,
+) -> NewDraft:
+    ex = result.extraction
+    assert ex is not None  # the caller only builds a draft from a usable extraction
+    why: list[str] = []  # Albanian reasons a person must look at this one
+    unbalanced: str | None = None
+
+    category, confirmed = _pick_category(ctx, supplier, settings)
+    if not confirmed:
+        why.append(f"furnitor i ri ose pa kategori të konfirmuar, kategoria \"{category.label_sq}\" është propozim")
+    if result.warnings:
+        why.append("leximi ka paralajmërime (" + ", ".join(sorted({w.code for w in result.warnings})) + ")")
+    low = [f for f in KEY_CONFIDENCE_FIELDS if getattr(ex.confidence, f) < settings.safe_min_confidence]
+    if low:
+        why.append("besueshmëri e ulët në " + ", ".join(low))
+    if duplicate:
+        why.append("mund të jetë dublikat i një dokumenti tjetër")
+    if ex.currency != settings.home_currency:
+        why.append(f"valuta është {ex.currency or 'e panjohur'}, jo {settings.home_currency}")
+
+    entry_date = parse_date(ex.date)
+    if entry_date is None:
+        why.append("data nuk u lexua, u vendos data e sotme")
+        entry_date = today
+    elif (entry_date.year, entry_date.month) < (today.year, today.month):
+        why.append("data është në një muaj të mëparshëm")
+
+    # ---- lines: every amount comes from the document, every account from the company ----
+    lines: list[DraftLine] = []
+    gross_sum: Decimal | None = None
+    if ex.document_kind == "z_report":
+        unbalanced = "z_report_not_supported"  # Z reports book sales; they come with step 4 (z_reports)
+    else:
+        parts: list[tuple[Decimal, Decimal, Decimal]] = []  # (rate, net, vat)
+        for total in ex.totals_by_rate:
+            net, vat = parse_money(total.net), parse_money(total.vat)
+            try:
+                rate = Decimal(total.vat_rate)
+            except ArithmeticError:
+                rate = None  # type: ignore[assignment]
+            if net is None or vat is None or rate is None:
+                parts = []
+                break
+            parts.append((rate, net, vat))
+        if not parts:
+            unbalanced = "amounts_missing"
+        elif any(net < 0 or vat < 0 for _, net, vat in parts):
+            unbalanced = "negative_amounts"  # a credit note: it needs a person
+        elif any(rate not in settings.vat_rates for rate, _, _ in parts):
+            unbalanced = "unknown_vat_rate"
+        else:
+            gross_sum = sum((net + vat for _, net, vat in parts), Decimal("0"))
+            stated = parse_money(ex.total_gross)
+            if stated is not None and abs(gross_sum - stated) > settings.money_tolerance:
+                unbalanced = "totals_mismatch"
+    if unbalanced:
+        why.append(f"shumat nuk u kthyen në regjistrim ({unbalanced})")
+    elif gross_sum is not None:
+        credit_purpose = {"cash": "cash", "card": "bank"}.get(ex.payment_method or "", "payables")
+        credit_account = ctx.posting_accounts.get(credit_purpose)
+        vat_account = ctx.posting_accounts.get("vat_input")
+        if credit_account is None or (ctx.vat_registered and vat_account is None):
+            raise DraftError("no_posting_account")
+        preferred = category.vat_code
+        if confirmed and supplier and supplier.confirmed_vat_code_id:
+            preferred = next((c for c in ctx.input_vat_codes if c.id == supplier.confirmed_vat_code_id), preferred)
+        label = " ".join(p for p in (ex.supplier_name, ex.document_number) if p) or "Dokument"
+        conf = float(min(getattr(ex.confidence, f) for f in KEY_CONFIDENCE_FIELDS))
+        for rate, net, vat in parts:
+            if not ctx.vat_registered:
+                # No input VAT credit: the VAT is part of the cost.
+                lines.append(DraftLine(category.account_id, _money(net + vat), Decimal(0), label, confidence=conf))
+                continue
+            code, exact = _vat_code_for(rate, preferred, ctx)
+            if code is None or not exact:
+                why.append(f"TVSH {rate}%: kodi është propozim" if code else f"TVSH {rate}%: nuk ka kod të përshtatshëm")
+            if net > 0:
+                lines.append(DraftLine(category.account_id, _money(net), Decimal(0), label,
+                                       code.id if code else None, "base" if code else None, confidence=conf))
+            if vat > 0:
+                lines.append(DraftLine(vat_account, _money(vat), Decimal(0), label,  # type: ignore[arg-type]
+                                       code.id if code else None, "tax" if code else None, confidence=conf))
+        owed_to = supplier.partner_id if supplier and credit_purpose == "payables" else None
+        lines.append(DraftLine(credit_account, Decimal(0), _money(gross_sum), label, confidence=conf, partner_id=owed_to))
+        if sum(l.debit for l in lines) != sum(l.credit for l in lines) or len(lines) < 2:
+            lines, unbalanced = [], "amounts_missing"  # should not happen; never offer an unbalanced draft
+
+    total = parse_money(ex.total_gross)
+    limit = ctx.safe_limit
+    if limit is not None and total is not None and total > limit:
+        why.append("shuma kalon kufirin e kompanisë për \"të sigurt\"")
+
+    safe = not why and bool(lines)
+    grp = "safe" if safe else ("ask_owner" if ctx.own_business else "decide")
+    if safe:
+        reason = "Furnitori ka kategori të konfirmuar; shuma, TVSH dhe data përputhen me dokumentin."
+    else:
+        reason = "Kërkon kontroll: " + "; ".join(why) + "."
+    question = None
+    if grp == "ask_owner":
+        question = f"{ex.supplier_name or 'Furnitori'}, {_format_amount(total, ex.currency)}: e regjistrojmë te \"{category.label_sq}\"?"
+
+    return NewDraft(
+        company_id=company_id,
+        document_id=document_id,
+        entry_date=entry_date,
+        description=" ".join(p for p in (ex.supplier_name, ex.document_number) if p) or "Dokument i lexuar nga AI",
+        partner_id=supplier.partner_id if supplier else None,
+        category_id=category.id,
+        grp=grp,
+        reason=reason,
+        question=question,
+        unbalanced_reason=unbalanced,
+        ai_fields={"fields": ex.model_dump(mode="json", exclude={"confidence"}), "confidence": ex.confidence.model_dump()},
+        lines=lines,
+        model_version=result.model_used or result.model_requested,
+    )
