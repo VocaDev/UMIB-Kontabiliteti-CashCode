@@ -4,6 +4,7 @@ import { PageHeader } from "@/components/business/parts";
 import { ImportFlow } from "@/components/io/import-flow";
 import { DEMO_COMPANY_ID as COMPANY } from "@/lib/demo";
 import { getBankAccounts } from "@/modules/io";
+import { SIGN_IN_PATH } from "@/modules/tenancy";
 
 export const generateMetadata = () => pageMetadata("io.title.bank_statement");
 
@@ -19,8 +20,8 @@ export default async function BankImportPage() {
       ) : (
         <p className="text-ink-2">
           {t("io.signedOut")}{" "}
-          <Link href="/kycu" className="font-medium text-link underline">
-            {t("auth.submit")}
+          <Link href={SIGN_IN_PATH} className="font-medium text-link underline">
+            {t("auth.signIn.submit")}
           </Link>
         </p>
       )}

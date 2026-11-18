@@ -70,6 +70,12 @@ describe("mockParse", () => {
     ]);
     expect(result.ok && result.errors.map((e) => e.code)).toEqual(["duplicate_row", "bad_type"]);
   });
+
+  it("uses the parser's codes for a missing or bad account code, and for a file with no rows", () => {
+    const result = mockParse("chart_of_accounts", "code;name_sq;type\n;Pa kod;asset\n26A;Kod i gabuar;asset");
+    expect(result.ok && result.errors.map((e) => e.code)).toEqual(["missing_code", "bad_account_code"]);
+    expect(mockParse("bank_statement", "date,description,amount\n")).toEqual({ ok: false, code: "no_rows" });
+  });
 });
 
 describe("mock import store", () => {
