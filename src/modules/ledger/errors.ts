@@ -1,14 +1,32 @@
-// The errors a posting can end with: the database's KX codes (notes/architecture.md, section 13)
-// and the few the form and the action find first. Each one has a message `errors.<code>` in
-// sq.json and en.json.
+// The error codes of the ledger actions (notes/architecture.md, section 13).
+// KX001 to KX013 come from the database. The others are raised by this module before the database is called.
 
-export const DB_ERRORS = ["KX001", "KX002", "KX003", "KX004", "KX005", "KX006", "KX007", "KX008", "KX009", "KX010", "KX011", "KX012", "KX013"] as const;
-export const FORM_ERRORS = ["form.company", "form.request", "form.date", "form.description"] as const;
+export const DB_ERROR_CODES = [
+  "KX001", "KX002", "KX003", "KX004", "KX005", "KX006", "KX007",
+  "KX008", "KX009", "KX010", "KX011", "KX012", "KX013",
+] as const;
+export type DbErrorCode = (typeof DB_ERROR_CODES)[number];
 
-export type LedgerErrorCode = (typeof DB_ERRORS)[number] | (typeof FORM_ERRORS)[number] | "auth" | "unknown";
+/** Raised here: nobody is signed in, the input is not a draft, the VAT does not match the rate, or anything unexpected. */
+export const LOCAL_ERROR_CODES = ["signedOut", "invalid", "vat", "failed"] as const;
+export type LocalErrorCode = (typeof LOCAL_ERROR_CODES)[number];
 
-/** The KX code inside a database error ("KX001"), or "unknown" for any other failure. */
-export function errorCodeOf(error: { message?: string } | null | undefined): LedgerErrorCode {
-  const found = /KX0(?:0[1-9]|1[0-3])/.exec(error?.message ?? "");
-  return (found?.[0] as LedgerErrorCode | undefined) ?? "unknown";
+export type LedgerErrorCode = DbErrorCode | LocalErrorCode;
+
+export type ActionResult<T> = { ok: true; data: T } | { ok: false; code: LedgerErrorCode };
+
+/** The key of the message in sq.json and en.json for a code. */
+export function errorMessageKey(code: LedgerErrorCode) {
+  return `ledger.error.${code}` as const;
+}
+
+const KX = /\bKX\d{3}\b/;
+
+/**
+ * The database raises `raise exception 'KX010'`, so the code is the message of the error.
+ * Anything else (a network error, a missing function) becomes "failed" and its text is not passed on.
+ */
+export function fromDbError(error: { message?: string } | null | undefined): LedgerErrorCode {
+  const found = KX.exec(error?.message ?? "")?.[0];
+  return (DB_ERROR_CODES as readonly string[]).includes(found ?? "") ? (found as DbErrorCode) : "failed";
 }
