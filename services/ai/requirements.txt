@@ -5,6 +5,8 @@ fastapi==0.162.4
 uvicorn==0.54.0
 pillow==13.0.0
 pypdf==7.0.1
+# The job loop's database driver (kontix_worker connection). Imported only when a pass starts.
+psycopg[binary]==3.3.9
 
 # Tests only (httpx is needed by FastAPI's TestClient)
 pytest==9.2.0

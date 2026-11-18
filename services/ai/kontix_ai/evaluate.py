@@ -166,10 +166,12 @@ def live_run(cases: list[Case], settings: Settings, workers: int) -> dict[str, A
 
 def print_summary(report: dict[str, Any]) -> None:
     s = report["summary"]
+    # A Markdown table, so the output can be pasted into a PR as it is.
     print()
-    print(f"{'field':<26}{'correct':>9}{'total':>7}{'accuracy':>10}")
+    print(f"| {'field':<26} | {'correct':>7} | {'total':>5} | {'accuracy':>8} |")
+    print(f"|{'-' * 28}|{'-' * 9}:|{'-' * 7}:|{'-' * 9}:|")
     for name, f in s["per_field"].items():
-        print(f"{name:<26}{f['correct']:>9}{f['total']:>7}{f['accuracy']:>10.1%}")
+        print(f"| {name:<26} | {f['correct']:>7} | {f['total']:>5} | {f['accuracy']:>8.1%} |")
     print()
     print(f"overall accuracy: {s['overall_accuracy']:.2%} ({s['fields_correct']}/{s['fields_total']} fields)")
     print(f"documents fully correct: {s['documents_perfect']}/{s['documents']}")

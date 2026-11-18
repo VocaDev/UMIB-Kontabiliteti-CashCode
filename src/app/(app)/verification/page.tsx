@@ -8,8 +8,8 @@ export const generateMetadata = () => pageMetadata("nav.verification");
 // books, not the CEO's company, so owner mode keeps the placeholder for now.
 export default function VerificationPage() {
   return (
-    <ForModes modes={["business"]} titleKey="nav.verification">
-      <VerificationScreen />
+    <ForModes modes={["business", "firm"]} titleKey="nav.verification">
+      {(companyId) => <VerificationScreen companyId={companyId} />}
     </ForModes>
   );
 }
