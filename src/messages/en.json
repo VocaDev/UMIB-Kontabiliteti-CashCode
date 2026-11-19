@@ -531,5 +531,11 @@
   "firm.invoices.purchases": "Purchase invoices",
   "firm.invoices.none": "No invoice this month.",
   "firm.invoices.open": "Unpaid",
-  "firm.invoices.accounts": "Account {account}"
+  "firm.invoices.accounts": "Account {account}",
+
+  "state.loading": "Loading…",
+  "state.error.title": "This page didn't open",
+  "state.error.body": "Something went wrong while loading. Your data is safe. Try again, or come back later.",
+  "state.error.retry": "Try again",
+  "state.error.code": "Error code: {code}"
 }
