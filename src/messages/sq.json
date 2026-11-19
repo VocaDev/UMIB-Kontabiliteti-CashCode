@@ -752,5 +752,6 @@
   "io.error.fileEmpty": "Skedari është bosh.",
   "io.error.hasErrors": "Skedari ka gabime. Rregullojini dhe ngarkojeni përsëri.",
   "io.error.done": "Ky import është përfunduar tashmë.",
-  "io.error.failed": "Nuk u krye. Provoni përsëri."
+  "io.error.failed": "Nuk u krye. Provoni përsëri.",
+  "io.rowError.mixed_currency": "një ekstrakt ka vetëm një monedhë, ky ka disa."
 }

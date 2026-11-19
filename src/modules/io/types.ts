@@ -13,16 +13,22 @@ export type BatchStatus = "uploading" | "reading" | "ready" | "failed" | "confir
 /** One row as the parser read it. Money is a decimal string, dates are ISO (as in #138). */
 export type ImportRow = { rowNo: number; fields: Record<string, string | null> };
 
-/** A bad row. rowNo 0 means the whole file. The code is #138's (bad_date, bad_amount, ...). */
-export type ImportError = { rowNo: number; code: string; field: string | null; raw: string | null };
+/**
+ * A bad row. rowNo 0 means the whole file. The code is #138's (bad_date, bad_amount, ...), and
+ * raw are the row's cells as read (RowError.raw, stored as fields.raw in import_rows).
+ */
+export type ImportError = { rowNo: number; code: string; field: string | null; raw: Record<string, string> | null };
 
 /** #138's bank summary. Null fields were not in the file. */
 export type BankSummary = {
   openingBalance: string | null;
   closingBalance: string | null;
+  currency: string | null;
+  iban: string | null;
   fromDate: string | null;
   toDate: string | null;
   lineCount: number;
+  order: "oldest_first" | "newest_first";
 };
 
 export type BatchView = {

@@ -752,5 +752,6 @@
   "io.error.fileEmpty": "The file is empty.",
   "io.error.hasErrors": "The file has errors. Fix them and upload it again.",
   "io.error.done": "This import is already finished.",
-  "io.error.failed": "It didn't work. Try again."
+  "io.error.failed": "It didn't work. Try again.",
+  "io.rowError.mixed_currency": "one statement has one currency, this one has several."
 }
