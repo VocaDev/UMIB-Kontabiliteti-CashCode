@@ -27,6 +27,8 @@ export async function savePlainDraftMock(input: PlainDraftInput): Promise<Action
     const checked = checkPlainDraft(input, mockFormData(input.companyId));
     if (!checked.ok) return { ok: false, code: PROBLEM_CODE[checked.problem] };
     if (checked.date.kind === "invalid") return { ok: false, code: "KX005" };
+    // As save_draft: an id replaces that draft while it is still a draft, KX010 once posted.
+    if (input.id && mockDrafts.get(input.id)?.status === "posted") return { ok: false, code: "KX010" };
     const id = input.id ?? crypto.randomUUID();
     mockDrafts.set(id, { ...input, id, entryDate: checked.date.date, status: "draft" });
     return { ok: true, data: { draftId: id } };

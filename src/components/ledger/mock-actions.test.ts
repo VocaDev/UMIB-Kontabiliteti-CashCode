@@ -38,6 +38,7 @@ describe("savePlainDraftMock and postDraftMock (the shapes of #142)", () => {
     expect(posted.ok).toBe(true);
     expect(await postDraftMock({ draftId: saved.data.draftId })).toEqual({ ok: false, code: "KX010" });
     expect(mockDrafts.get(saved.data.draftId)?.status).toBe("posted");
+    expect(await savePlainDraftMock({ ...rent, id: saved.data.draftId })).toEqual({ ok: false, code: "KX010" });
   });
 
   it("posts nothing into a sealed month (KX004)", async () => {

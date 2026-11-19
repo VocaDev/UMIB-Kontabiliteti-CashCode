@@ -26,12 +26,13 @@ import {
   checkPlainDraft,
   defaultVat,
   describe,
+  saveAndPost,
   vatChoices,
-  type ActionResult,
   type Flow,
   type FormData,
   type LedgerErrorCode,
   type PaidBy,
+  type PlainActions,
   type PlainDraftInput,
 } from "./plain-draft";
 
@@ -101,9 +102,9 @@ type PlainProps = {
   /** "expense": money out, paid by cash, bank or not yet. "cash": cash in or out, through the till. */
   mode: "expense" | "cash";
   data: FormData;
-  /** #116's savePlainDraft and postDraft (a mock until it is merged). */
-  savePlainDraft: (input: PlainDraftInput) => Promise<ActionResult<{ draftId: string }>>;
-  postDraft: (input: { draftId: string }) => Promise<ActionResult<{ entryId: string }>>;
+  /** savePlainDraft and postDraft of @/modules/ledger (a mock until the pages switch). */
+  savePlainDraft: PlainActions["savePlainDraft"];
+  postDraft: PlainActions["postDraft"];
   /** The photographed document this is typed from ("Plotëso me dorë" on Dokumentet). */
   documentId?: string | null;
   /** Where "Kthehu" goes after recording. */
@@ -130,6 +131,8 @@ function PlainForm({ mode, data, savePlainDraft, postDraft, documentId = null, b
   const [paidBy, setPaidBy] = useState<PaidBy | null>(mode === "cash" ? "cash" : null);
   const [error, setError] = useState<LedgerErrorCode | null>(null);
   const [done, setDone] = useState<string | null>(null);
+  // The draft saved by an earlier click whose post failed.
+  const [draftId, setDraftId] = useState<string | null>(null);
 
   const direction = FLOW_DIRECTION[flow];
   const categories = data.categories.filter((c) => c.direction === direction);
@@ -165,16 +168,11 @@ function PlainForm({ mode, data, savePlainDraft, postDraft, documentId = null, b
   function record() {
     startTransition(async () => {
       setError(null);
-      try {
-        const saved = await savePlainDraft(input);
-        if (!saved.ok) return setError(saved.code);
-        const posted = await postDraft({ draftId: saved.data.draftId });
-        if (!posted.ok) return setError(posted.code);
-        setDone(t("ledger.plain.done", { category: category ? label(category) : "", amount: formatMoney(input.amount), date: formatDate(input.entryDate) }));
-      } catch {
-        // A lost connection, for example: a message next to the button, not the error page.
-        setError("failed");
-      }
+      const result = await saveAndPost(input, draftId, { savePlainDraft, postDraft });
+      // Kept for the next click, so a retry after a failed post doesn't make a second draft.
+      setDraftId(result.draftId);
+      if (!result.ok) return setError(result.code);
+      setDone(t("ledger.plain.done", { category: category ? label(category) : "", amount: formatMoney(input.amount), date: formatDate(input.entryDate) }));
     });
   }
 

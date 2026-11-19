@@ -1,5 +1,5 @@
 import { describe as group, expect, it } from "vitest";
-import { FLOW_DIRECTION, checkPlainDraft, defaultVat, describe, vatChoices, type FormCategory, type PlainDraftInput } from "./plain-draft";
+import { FLOW_DIRECTION, checkPlainDraft, defaultVat, describe, saveAndPost, vatChoices, type FormCategory, type PlainDraftInput } from "./plain-draft";
 
 const vatCodes = ["in_18", "in_8", "in_vat_free", "in_invest_18", "out_18", "out_8", "out_exempt"].map((code) => ({ id: `v-${code}`, code }));
 // As in the database: "in" is a purchase or an expense, "out" is a sale or income.
@@ -83,5 +83,45 @@ group("checkPlainDraft", () => {
   it("takes a sale with output VAT", () => {
     expect(checkPlainDraft({ ...rent, categoryId: "sales", vatCodeId: "v-out_18", paidBy: "cash" }, data).ok).toBe(true);
     expect(checkPlainDraft({ ...rent, categoryId: "sales", vatCodeId: "v-in_18" }, data)).toEqual({ ok: false, problem: "vat" });
+  });
+});
+
+group("saveAndPost", () => {
+  function actions(postResults: ("ok" | "KX004" | "throw")[]) {
+    const saves: (string | null)[] = [];
+    let n = 0;
+    return {
+      saves,
+      savePlainDraft: async (input: PlainDraftInput) => {
+        saves.push(input.id);
+        return { ok: true as const, data: { draftId: input.id ?? `d${++n}` } };
+      },
+      postDraft: async () => {
+        const r = postResults.shift();
+        if (r === "throw") throw new Error("offline");
+        return r === "ok" ? { ok: true as const, data: { entryId: "e1" } } : { ok: false as const, code: "KX004" as const };
+      },
+    };
+  }
+
+  it("saves and posts", async () => {
+    const a = actions(["ok"]);
+    expect(await saveAndPost(rent, null, a)).toEqual({ ok: true, draftId: "d1", entryId: "e1" });
+    expect(a.saves).toEqual([null]);
+  });
+
+  it("keeps the draft id when the post fails, and the retry saves into the same draft", async () => {
+    const a = actions(["KX004", "throw", "ok"]);
+    const first = await saveAndPost(rent, null, a);
+    expect(first).toEqual({ ok: false, code: "KX004", draftId: "d1" });
+    const second = await saveAndPost(rent, first.draftId, a);
+    expect(second).toEqual({ ok: false, code: "failed", draftId: "d1" });
+    expect(await saveAndPost(rent, second.draftId, a)).toEqual({ ok: true, draftId: "d1", entryId: "e1" });
+    expect(a.saves).toEqual([null, "d1", "d1"]);
+  });
+
+  it("has no draft id when the first save fails", async () => {
+    const a = { savePlainDraft: async () => ({ ok: false as const, code: "KX005" as const }), postDraft: async () => ({ ok: true as const, data: { entryId: "e" } }) };
+    expect(await saveAndPost(rent, null, a)).toEqual({ ok: false, code: "KX005", draftId: null });
   });
 });
