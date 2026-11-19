@@ -92,9 +92,10 @@ export function Disclosure({ label, children }: { label: string; children: React
 }
 
 /** A link that looks like a soft button, for moving to another page. */
-export function LinkButton({ href, children }: { href: string; children: ReactNode }) {
+export function LinkButton({ href, children, primary = false }: { href: string; children: ReactNode; primary?: boolean }) {
   return (
-    <Link href={href} className="inline-flex h-9 items-center rounded-(--r) bg-soft px-3.5 text-sm font-medium text-ink hover:bg-soft-2">
+    <Link href={href} className={`inline-flex h-9 items-center rounded-(--r) px-3.5 text-sm font-medium ${primary
+      ? "bg-primary text-primary-ink hover:opacity-90" : "bg-soft text-ink hover:bg-soft-2"}`}>
       {children}
     </Link>
   );

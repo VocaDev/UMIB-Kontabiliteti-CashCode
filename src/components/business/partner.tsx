@@ -23,7 +23,7 @@ export function PartnerScreen({ partnerId }: { partnerId: string }) {
       getPartnerBalances(context, partnerId),
     ]);
     const groups = [
-      { invoices: sales, open: balances.receivables, title: t("business.sales.issued") },
+      { invoices: sales, open: balances.receivables, title: t("business.sales.issued"), salesDetails: true },
       { invoices: purchases, open: balances.payables, title: t("data.purchaseInvoices") },
     ];
     const kind = t(both ? "data.partnerBoth" : hasSales ? "business.partner.customer" : "business.partner.supplier");
@@ -33,7 +33,7 @@ export function PartnerScreen({ partnerId }: { partnerId: string }) {
       <>
         <p className="mb-2 text-sm"><Link href="/sales" className="text-link underline">{t("business.partner.back")}</Link></p>
         <PageHeader title={partner.name} lede={`${kind} · ${nui}`} />
-        {groups.map(({ invoices, open, title }) => {
+        {groups.map(({ invoices, open, title, salesDetails }) => {
           if (!invoices) return null;
           const totals = (
             <Tiles>
@@ -48,7 +48,7 @@ export function PartnerScreen({ partnerId }: { partnerId: string }) {
               {!both && totals}
               <Section title={both ? title : t("business.partner.invoices")} count={invoices.length}>
                 {both && <div className="mb-4">{totals}</div>}
-                <PostedInvoices invoices={invoices} empty={t("data.noPartnerInvoices")} t={t} />
+                <PostedInvoices invoices={invoices} empty={t("data.noPartnerInvoices")} t={t} salesDetails={salesDetails} />
               </Section>
             </Fragment>
           );

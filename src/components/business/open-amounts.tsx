@@ -25,7 +25,9 @@ export function LedgerOpenAmounts({ rows, empty, t, linked, extra, hasExtra }: {
   );
 }
 
-export function PostedInvoices({ invoices, empty, t, linked }: { invoices: PostedInvoice[]; empty: string; t: T; linked?: boolean }) {
+export function PostedInvoices({ invoices, empty, t, linked, salesDetails }: {
+  invoices: PostedInvoice[]; empty: string; t: T; linked?: boolean; salesDetails?: boolean;
+}) {
   if (!invoices.length) return <p className="text-ink-2">{empty}</p>;
   return (
     <List>
@@ -36,7 +38,9 @@ export function PostedInvoices({ invoices, empty, t, linked }: { invoices: Poste
             {invoice.dueDate && <span className="block text-xs text-ink-2">{t("business.dueOn", { date: formatDate(invoice.dueDate) })}</span>}
           </>
         }>
-          <span className="block font-medium wrap-anywhere">{invoice.number}</span>
+          {salesDetails
+            ? <Link href={`/sales/new?invoice=${invoice.id}`} className="block font-medium wrap-anywhere text-link underline">{invoice.number}</Link>
+            : <span className="block font-medium wrap-anywhere">{invoice.number}</span>}
           <span className="block text-sm wrap-anywhere text-ink-2">
             {linked ? <Link href={`/sales/${invoice.partnerId}`} className="text-link underline">{invoice.partnerName}</Link> : invoice.partnerName}
             {" · "}{formatDate(invoice.issueDate)}
