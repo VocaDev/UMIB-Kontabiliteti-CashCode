@@ -7,6 +7,8 @@
 > **Status (11 Nov 2026):** the four migrations are applied to the cloud project `kontix` (Frankfurt). The changes agreed in #73 are in [Agreed in #73: what the next migrations add](#agreed-in-73-what-the-next-migrations-add). Where they differ from the sketch at the end, #73 wins.
 >
 > **Status (14 Nov 2026):** migration 5 (`20261114130000_profile_trigger.sql`, #80) gives every user a `profiles` row. Migration 6 (`20261114140000_ledger_core.sql`, #80) builds the ledger core: VAT codes on journal lines, `ledger_post_entry` and the user's door `post_entry`, `reverse_entry`, `correct_entry`, `verify_chain`, and entry numbers that restart each year. Migration 7 (`20261114150000_companies_periods.sql`, #80) adds `create_company`, the templates, `categories` and `posting_accounts`.
+>
+> **Status (18 Nov 2026):** step 3 of #73 is built in #108: migrations 8 to 10 add `documents`, `jobs`, `ai_usage`, the Storage bucket, `entry_drafts`, `entry_draft_lines`, `ai_decisions`, the "never safe" trigger, `save_draft`, `post_draft`, `reject_draft` and `approve_drafts` (section 6).
 
 ## How to change and test the schema
 
@@ -17,6 +19,9 @@
   - `profiles.test.sql`: every new user gets a profile with safe defaults, and the user's metadata can never make him platform admin (12 tests).
   - `ledger.test.sql`: `post_entry` and every error it raises, the hash format v2 rebuilt by hand, amounts such as `NaN`, `Infinity` and `1e20` rejected, no double posting, a user can't post a fake reversal or an invoice entry, Storno, "Kam gabuar" that nothing can block, entry numbers that restart each year, `verify_chain` finding one changed cent, and that nothing writes the journal except the ledger functions, for any role (63 tests). Two postings at the very same moment can't be tested with one connection; the lock on the chain head (`SELECT … FOR UPDATE`) is what keeps their numbers without gaps.
   - `companies.test.sql`: `create_company` makes a working company (the caller as admin, 12 open months, the 45 accounts of the chart, the categories, the posting accounts, the chain head) that can post at once; who may change categories and posting accounts; company B sees nothing of A's (42 tests).
+  - `documents.test.sql`: the private bucket and its limits, `add_document` (type and size from the stored object, the same file twice rejected, a missing file rejected), the Storage policies per company, what the worker may change in jobs and documents, and the daily AI limit (31 tests).
+  - `drafts.test.sql`: every "never safe" case, run as the real `kontix_worker` role; what the worker may not do; the decision log is append-only and a posted draft frozen; company B sees none of A's drafts, lines or decisions (30 tests).
+  - `draft_functions.test.sql`: `save_draft`, `post_draft` (kept, frozen, a second post is `KX010`, also through the ledger's unique index), `reject_draft`, `approve_drafts` (one bad draft doesn't block the others), the roles, and that the worker can't call any of them (36 tests).
 - **Run them** with `npx supabase@2.121.0 test db` (needs Docker), or without Docker: paste a test file into the SQL Editor of a **test project** and replace its last two lines (`select * from finish(); rollback;`) with `do $$ begin raise exception 'TAP RESULT: % failed', num_failed(); end $$;`. The answer `TAP RESULT: 0 failed` means every test passed, and the error rolls everything back.
 - The tests pass on an empty database and on one with the demo data of `seed.sql`, because their fixtures touch only their own companies.
 - **Tested on 6 Nov 2026** on an empty Supabase project (PostgreSQL 17.11): the four migrations ran, and both test files reported 0 failed. Breaking a protection on purpose (RLS off, the append-only trigger dropped, a too-wide policy) made the tests fail, so they really check what they say.
@@ -39,6 +44,7 @@
 |---|---|
 | `KX011` | The row is append-only: a posted entry, a journal line or an audit log row can't be updated or deleted |
 | `KX012` | The account code can't change after the account has posted lines |
+| `KX014` | `approve_drafts`: the draft isn't `safe`, so it is approved only on its own with `post_draft` (#108) |
 
 `KX010` (already posted) from `architecture.md` is used for posted invoices. **To do (Genti):** add `KX011` and `KX012` to `architecture.md`, section 13.
 
@@ -49,7 +55,7 @@
 | `anon` (signed out) | Nothing on any table |
 | `authenticated` (every signed-in user) | Reads through RLS. Writes only what the table allows (accounts, partners, invoices, bank accounts, his own profile). **Never** writes the journal, balances, periods or the audit log |
 | `ledger_owner` | No login. Owns the ledger functions (`SECURITY DEFINER`, migration 6). The only role that writes the journal, balances, chain heads and the audit log. Its policies are `using (true)`, because the functions check the caller's role themselves. It has `CREATE` on `public` only so that functions can be handed over to it |
-| `kontix_worker` | No login yet: the password is set in the dashboard when the Python service starts, never in the repo. Reads accounts, categories, the templates, partners and bank accounts, imports bank lines, writes audit rows as `ai`. **No rights on the journal, balances, periods or invoices** |
+| `kontix_worker` | No login yet: the password is set in the dashboard when the Python service starts, never in the repo. Reads accounts, categories, the templates, partners and bank accounts, imports bank lines, writes audit rows as `ai`. Since #108: reads documents, jobs, drafts, the posting accounts, `companies (id, vat_registered, safe_limit)` and `profiles (id, account_type)`; inserts AI drafts, their lines and the decisions; moves jobs, marks documents `waiting` or `rejected`, counts `ai_usage`. **No rights on the journal, balances, periods or invoices, and no EXECUTE on the draft functions** |
 | `service_role` | Supabase's own key, used only to invite users. Supabase gives it every right on new tables, so migration 6 takes away its rights on the journal, balances, chain heads, entry counters and audit log: it can't write them, and the trigger would stop a change anyway. It also loses EXECUTE on the internal ledger functions. Migration 7 does the same on its five new tables |
 
 ## 1. Users and companies (migration 1, `20261106130000_tenancy.sql`)
@@ -364,6 +370,26 @@ erDiagram
 - **Posting accounts** say which account each kind of posting uses: `receivables` 2410, `payables` 4010, `vat_output` 4720, `vat_input` 4710, `bank` 2610, `cash` 2650, `retained_earnings` 3400, `current_year_result` 3500. `post_invoice`, the bank and year end read them. Only the admin changes them, and only to an account of the same company.
 - **Categories:** members read them, the admin and the accountant add and edit them, nobody deletes them (an unused one is switched off with `is_active`). The AI worker reads them to make drafts. A category has a usual **VAT code** (`vat_codes`), not a VAT rate as in the sketch: the code also says the ATK box, and it is what a journal line carries.
 
+## 6. Documents, drafts and the AI log (migrations 8 to 10, #108)
+
+Migration 8 `20261118100000_documents_jobs.sql`, migration 9 `20261118100100_drafts_decisions.sql`, migration 10 `20261118100200_draft_functions.sql`. The contracts of #116 (PR #142), #107 (PR #143) and #113 are matched; the choices are listed in the PRs of #108.
+
+| Table | Columns | Who writes |
+|---|---|---|
+| `documents` | `storage_path` (`documents/{company_id}/{id}`), `file_name`, `file_sha256` (unique per company), `mime_type` (JPEG, PNG, WebP, PDF), `size_bytes` (up to 10 MB), `pages` (up to 10), `kind`, `status` (`reading`, `waiting`, `done`, `rejected`), `uploaded_by` | `add_document`; the worker sets `waiting`/`rejected`; `post_draft` sets `done` |
+| `jobs` | `type` (`read_document`), `status` (`queued`, `running`, `done`, `failed`), `target_id`, `error_code` (a code, `^[a-z0-9_]{1,64}$`), `attempts`, `created_by`, `updated_at` (moved by a trigger) | `add_document` queues; the worker moves it |
+| `ai_usage` | `company_id`, `day`, `count`, unique per company and day | the worker |
+| `entry_drafts` | `source` (`manual`, `opening`, `ai`, `import`), `status` (`draft`, `posted`, `rejected`), `entry_date`, `description`, `document_id`, `partner_id`, `category_id`, `grp` (AI only), `reason`, `question`, `unbalanced_reason`, `ai_fields`, `changed`, `entry_id`, `posted_by`, `posted_at` | the worker inserts AI drafts; people only through the functions |
+| `entry_draft_lines` | `line_no`, `account_id`, `partner_id`, `debit`, `credit`, `description`, `vat_code_id`, `vat_role`, `confidence` | the same |
+| `ai_decisions` | `draft_id`, `model_version`, `fields`, `confidence` (jsonb), `grp`, `reason`, `approved_by`, `approved_at` | the worker inserts; `post_draft` appends the approval row |
+
+- `companies.safe_limit numeric(18,2)`, default 1000.00 (to confirm), set by the admin.
+- **Storage:** the private bucket `documents` takes only the four types, at most 10 MB. Members of a company read and upload objects named `{company_id}/{document_id}`; nobody changes or deletes a stored file.
+- **`add_document(company_id, document_id, file_name, file_sha256)`** is upload step 2: it reads the type and the size from the stored object, never from the browser, and writes the document and its `read_document` job in one transaction. Any member may upload. Errors: `KX006`, `P0002` (the file isn't in Storage), `23505` (the same file is already there), `23514` (a type or size the table doesn't take).
+- **A draft is kept after posting** with `status = 'posted'` and `entry_id`. A posted or rejected draft and its lines are frozen (`KX010`).
+- **`ai_decisions` is append-only** (`KX011`). An approval is a new row with `approved_by` and `approved_at`, never an edit of the AI's row.
+- **"Never safe" is a trigger.** `safe` becomes `decide` for an unknown supplier or one with fewer than 3 posted drafts and purchase invoices, a currency other than EUR (or none), a reverse-charge or import VAT code on a line, a credit note (a negative total or VAT summary), a date in an earlier month, or a total above `safe_limit` (or one that can't be read). The lines are inserted after the draft, so their trigger checks again, and a decision never says `safe` for a draft that isn't.
+
 ## Functions
 
 **Built in #52**
@@ -390,7 +416,17 @@ erDiagram
 | `ledger_canonical_text`, `ledger_hash`, `ledger_escape`, `current_user_id` | Internal: the canonical text v2 and its SHA-256, shared by `ledger_post_entry` and `verify_chain`, and the signed-in user's id for `ledger_owner` | nobody |
 | `create_company(name, nui, business_kind, vat_registered, vat_number, year)` | Creates the company, its 12 periods, chart of accounts, categories and posting accounts from the templates, and makes the caller `admin` (section 5) | any signed-in user |
 
-The ledger functions are owned by `ledger_owner`, `SECURITY DEFINER`, with `set search_path = ''`. `create_company` is `SECURITY DEFINER` with `set search_path = ''` too, but owned by the migration owner (section 5).
+**Built in #108**
+
+| Function | Does | Who may call it |
+|---|---|---|
+| `add_document(company_id, document_id, file_name, file_sha256)` | Upload step 2: the document and its job, from the stored object (section 6) | admin, accountant, owner |
+| `save_draft(draft jsonb)` | Writes a new `manual` or `opening` draft, or replaces a draft's fields and lines while it is a draft. A changed AI draft keeps `source = 'ai'` and gets `changed = true`. Returns the draft id | admin, accountant |
+| `post_draft(draft_id)` | Posts the saved lines through `ledger_post_entry` with `source_id` = the draft id, keeps and freezes the draft, appends the approval to `ai_decisions`, marks the document `done`. Returns the entry id | admin, accountant |
+| `reject_draft(draft_id)` | `draft` becomes `rejected`, the document too; one audit row | admin, accountant |
+| `approve_drafts(draft_ids)` | Bulk approval of `safe` drafts, each in its own sub-transaction. Returns only the failed ones: `(draft_id, code)` | admin, accountant |
+
+The ledger functions are owned by `ledger_owner`, `SECURITY DEFINER`, with `set search_path = ''`. `post_draft`, `reject_draft` and `approve_drafts` are ledger functions too. `save_draft` and `add_document` are owned by the migration owner, like `create_company`. `create_company` is `SECURITY DEFINER` with `set search_path = ''` too, but owned by the migration owner (section 5).
 
 **Next issues** (owned by `ledger_owner`, `SECURITY DEFINER`, `set search_path = ''`):
 
