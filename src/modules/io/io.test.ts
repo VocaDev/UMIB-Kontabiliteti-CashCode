@@ -1,5 +1,7 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
+import { readFileSync } from "node:fs";
 import { mockParse } from "./mock-parse";
+import { fromParserOutput, rawText, type ParserImportRow, type ParserSummary } from "./parser-shape";
 import { createMockImportStore } from "./mock-store";
 import { parseBatchTarget, parseStartImport } from "./schema";
 
@@ -32,49 +34,80 @@ describe("parseStartImport", () => {
   });
 });
 
-describe("mockParse", () => {
-  it("reads a statement, with amounts as strings and the balances", () => {
-    expect(mockParse("bank_statement", STATEMENT)).toEqual({
-      ok: true,
-      rows: [
-        { rowNo: 2, fields: { booking_date: "2026-11-01", description: "Qiraja", amount: "-120.00", balance: "880.00" } },
-        { rowNo: 3, fields: { booking_date: "2026-11-03", description: "Pagesë nga Market Fusha", amount: "1240.00", balance: "2120.00" } },
-      ],
-      errors: [],
-      summary: { openingBalance: "1000.00", closingBalance: "2120.00", fromDate: "2026-11-01", toDate: "2026-11-03", lineCount: 2 },
+// The real parser's output (services/ai/kontix_ai/imports) on the CSV files in fixtures/.
+// Regenerate the .parsed.json files when the parser changes (fixtures/make_fixtures.py).
+const fixture = (name: string) => ({
+  csv: readFileSync(new URL(`./fixtures/${name}.csv`, import.meta.url), "utf8"),
+  parsed: JSON.parse(readFileSync(new URL(`./fixtures/${name}.parsed.json`, import.meta.url), "utf8")) as { import_rows: ParserImportRow[]; summary: ParserSummary },
+});
+const bank = fixture("bank-statement");
+const chart = fixture("chart-of-accounts");
+// The parser's messages are for logs; the screen shows its own text for the code.
+const noMessages = (rows: ParserImportRow[]) => rows.map((r) => (r.error_code === null ? r : { ...r, fields: { ...r.fields, message: "" } }));
+
+describe("fromParserOutput, on the real parser's output", () => {
+  it("shows a statement's good rows, bad rows with their cells, and the summary with the currency", () => {
+    const view = fromParserOutput(bank.parsed.import_rows, bank.parsed.summary);
+    expect(view.rows.map((r) => [r.rowNo, r.fields.amount, r.fields.counterparty])).toEqual([
+      [2, "-120.00", "Pronat Gashi SH.P.K."],
+      [3, "350.50", "Klienti Berisha"],
+      [4, "-2.00", null],
+    ]);
+    expect(view.errors.map((e) => [e.rowNo, e.code, rawText(e)])).toEqual([
+      [5, "bad_date", "xx.11.2026"],
+      [6, "missing_amount", "05.11.2026 · 05.11.2026 · Pa shumë · REF-005 · 2.223,50"],
+    ]);
+    expect(view.summary).toEqual({
+      openingBalance: "2000.00",
+      closingBalance: "2228.50",
+      currency: "EUR",
+      iban: null,
+      fromDate: "2026-11-02",
+      toDate: "2026-11-03",
+      lineCount: 3,
+      order: "oldest_first",
     });
   });
 
-  it("keeps the good rows and gives each bad row its code", () => {
-    const text = ["date,description,amount", "31.11.2026,X,5.00", "2026-11-02,Y,abc", "2026-11-03,Z,0", "2026-11-04,OK,-3.50"].join("\n");
-    const result = mockParse("bank_statement", text);
-    expect(result.ok && result.errors.map((e) => [e.rowNo, e.code])).toEqual([
-      [2, "bad_date"],
-      [3, "bad_amount"],
-      [4, "zero_amount"],
+  it("reads a chart of accounts with dotted codes and parents, and has no summary for it", () => {
+    const view = fromParserOutput(chart.parsed.import_rows, chart.parsed.summary);
+    expect(view.rows.map((r) => [r.fields.code, r.fields.type, r.fields.parent])).toEqual([
+      ["1000", "asset", null],
+      ["1200.1", "asset", "1000"],
+      ["5100", "expense", null],
     ]);
-    expect(result.ok && result.rows.map((r) => r.rowNo)).toEqual([5]);
+    expect(view.errors.map((e) => e.code)).toEqual(["missing_code", "bad_account_code"]);
+    expect(view.summary).toBeNull();
+  });
+});
+
+describe("mockParse", () => {
+  it("gives the same rows, codes, cells and summary as the real parser on the fixtures", () => {
+    for (const [kind, f] of [["bank_statement", bank], ["chart_of_accounts", chart]] as const) {
+      const result = mockParse(kind, f.csv);
+      expect(result.ok).toBe(true);
+      if (!result.ok) return;
+      expect(noMessages(result.importRows)).toEqual(noMessages(f.parsed.import_rows));
+      expect(result.summary).toEqual(f.parsed.summary);
+    }
   });
 
-  it("refuses a file with the wrong header, or an empty one", () => {
+  it("flags a balance that doesn't add up, and reads a statement listed newest first", () => {
+    const broken = mockParse("bank_statement", "data;shuma;gjendja\n01.11.2026;-10,00;90,00\n02.11.2026;-10,00;70,00");
+    expect(broken.ok && broken.importRows.map((r) => [r.row_no, r.error_code])).toEqual([[2, null], [3, "balance_mismatch"]]);
+    const newest = mockParse("bank_statement", "data;shuma;gjendja\n02.11.2026;-10,00;80,00\n01.11.2026;-10,00;90,00");
+    expect(newest.ok && newest.summary).toMatchObject({ order: "newest_first", opening_balance: "100.00", closing_balance: "80.00" });
+  });
+
+  it("refuses a file with the wrong header, an empty one, or one with no rows", () => {
     expect(mockParse("bank_statement", "a;b;c\n1;2;3")).toEqual({ ok: false, code: "bad_header" });
     expect(mockParse("chart_of_accounts", "\n \n")).toEqual({ ok: false, code: "empty_file" });
-  });
-
-  it("reads a chart of accounts and refuses duplicates and unknown types", () => {
-    const text = ["code;name_sq;name_en;type", "2610;Banka ProCredit;ProCredit bank;asset", "2610;Dyfish;;asset", "6020;Qiraja;;shpenzim", "7010;Shitje;;other"].join("\n");
-    const result = mockParse("chart_of_accounts", text);
-    expect(result.ok && result.rows.map((r) => [r.fields.code, r.fields.type])).toEqual([
-      ["2610", "asset"],
-      ["6020", "expense"],
-    ]);
-    expect(result.ok && result.errors.map((e) => e.code)).toEqual(["duplicate_row", "bad_type"]);
-  });
-
-  it("uses the parser's codes for a missing or bad account code, and for a file with no rows", () => {
-    const result = mockParse("chart_of_accounts", "code;name_sq;type\n;Pa kod;asset\n26A;Kod i gabuar;asset");
-    expect(result.ok && result.errors.map((e) => e.code)).toEqual(["missing_code", "bad_account_code"]);
     expect(mockParse("bank_statement", "date,description,amount\n")).toEqual({ ok: false, code: "no_rows" });
+  });
+
+  it("refuses duplicate codes and unknown types in a chart of accounts", () => {
+    const result = mockParse("chart_of_accounts", "code;name_sq;type\n2610;Banka;asset\n2610;Dyfish;asset\n7010;Shitje;other");
+    expect(result.ok && result.importRows.map((r) => r.error_code)).toEqual([null, "duplicate_row", "bad_type"]);
   });
 });
 
@@ -148,5 +181,25 @@ describe("import actions", () => {
     const { confirmImport, startImport } = await import("./actions");
     expect(await startImport(bankFile)).toEqual({ ok: false, code: "signedOut" });
     expect(await confirmImport({ companyId: C, batchId: "b1" })).toEqual({ ok: false, code: "signedOut" });
+  });
+
+  it("wake the worker after the job is queued, and not for a batch that isn't there", async () => {
+    vi.resetModules();
+    const after = vi.fn();
+    vi.doMock("next/cache", () => ({ revalidatePath: vi.fn() }));
+    vi.doMock("next/server", () => ({ after }));
+    vi.doMock("../../lib/supabase/server", () => ({
+      createClient: async () => ({ auth: { getUser: async () => ({ data: { user: { id: ME } } }) } }),
+    }));
+    const { wakeWorker } = await import("../ai/wake");
+    const { mockImportStore } = await import("./mock-store");
+    const { finishUpload } = await import("./actions");
+    const target = { companyId: C, batchId: "6f1c2a9e-0b7d-4a51-9a0e-3c5d2b1f4e88" };
+    expect(await finishUpload(target)).toEqual({ ok: false, code: "notFound" });
+    expect(after).not.toHaveBeenCalled();
+
+    vi.spyOn(mockImportStore, "fileUploaded").mockResolvedValue(true);
+    expect(await finishUpload(target)).toEqual({ ok: true, data: null });
+    expect(after).toHaveBeenCalledWith(wakeWorker);
   });
 });

@@ -11,6 +11,7 @@ import { Button, DataTable, Money, SelectField, formatDate, type Column } from "
 import { createClient } from "@/lib/supabase/client";
 import { cancelImport, confirmImport, finishUpload, readImport, startImport, uploadToMockStorage } from "@/modules/io/actions";
 import type { BankAccountOption, BatchView, ImportKind, ImportRow, IoErrorCode } from "@/modules/io";
+import { rawText } from "@/modules/io/parser-shape";
 
 type Step = "choose" | "sending" | "reading" | "preview" | "confirmed" | "cancelled";
 
@@ -26,7 +27,7 @@ type ImportFlowProps = {
 // The codes of the parser (services/ai/kontix_ai/imports, #138) that have their own text.
 // Any other code gets the general one, so a new code never shows a missing text.
 const ROW_ERRORS = [
-  "bad_date", "bad_amount", "missing_amount", "zero_amount", "negative_amount", "both_in_out", "bad_currency", "bad_balance",
+  "bad_date", "bad_amount", "missing_amount", "zero_amount", "negative_amount", "both_in_out", "bad_currency", "mixed_currency", "bad_balance",
   "balance_mismatch", "duplicate_row", "missing_code", "bad_account_code", "missing_name", "name_too_long", "bad_type", "bad_parent", "bad_nui",
 ];
 const REFUSED = ["bad_header", "bad_csv", "empty_file", "no_rows", "unsupported_file", "file_too_large", "too_many_rows", "formula_refused"];
@@ -251,7 +252,7 @@ function Preview({
             {s.fromDate && s.toDate ? t("io.period", { from: formatDate(s.fromDate), to: formatDate(s.toDate) }) : null}{" "}
             {s.openingBalance !== null && s.closingBalance !== null && (
               <>
-                {t("io.balances")} <Money value={s.openingBalance} /> → <Money value={s.closingBalance} /> €
+                {t("io.balances")} <Money value={s.openingBalance} /> → <Money value={s.closingBalance} /> {s.currency}
               </>
             )}
           </p>
@@ -267,7 +268,7 @@ function Preview({
             {batch.errors.map((e, i) => (
               <li key={`${e.rowNo}-${i}`}>
                 {t("io.errorRow", { row: e.rowNo })} {t(`io.rowError.${known(ROW_ERRORS, e.code)}` as MessageKey)}
-                {e.raw && <span className="text-ink-2"> («{e.raw}»)</span>}
+                {rawText(e) && <span className="text-ink-2"> («{rawText(e)}»)</span>}
               </li>
             ))}
           </ul>

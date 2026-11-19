@@ -574,6 +574,7 @@
   "io.rowError.negative_amount": "the amount can't be negative here.",
   "io.rowError.bad_currency": "the currency isn't known.",
   "io.rowError.bad_balance": "the balance can't be read.",
+  "io.rowError.mixed_currency": "one statement has one currency, this one has several.",
   "io.rowError.missing_code": "the account code is missing.",
   "io.rowError.bad_account_code": "the account code isn't valid.",
   "io.rowError.name_too_long": "the name is too long.",

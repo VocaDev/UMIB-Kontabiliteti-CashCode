@@ -574,6 +574,7 @@
   "io.rowError.negative_amount": "shuma nuk mund të jetë negative këtu.",
   "io.rowError.bad_currency": "monedha nuk njihet.",
   "io.rowError.bad_balance": "gjendja nuk lexohet.",
+  "io.rowError.mixed_currency": "një ekstrakt ka vetëm një monedhë, ky ka disa.",
   "io.rowError.missing_code": "mungon kodi i llogarisë.",
   "io.rowError.bad_account_code": "kodi i llogarisë nuk është i saktë.",
   "io.rowError.name_too_long": "emri është shumë i gjatë.",

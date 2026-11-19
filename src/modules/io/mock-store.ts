@@ -2,6 +2,7 @@
 // import_batches and import_rows. The mock keeps the uploaded text itself (no Storage) and
 // "runs the job" at once with mock-parse.ts. Delete this file with mock-parse.ts.
 import { mockParse } from "./mock-parse";
+import { fromParserOutput } from "./parser-shape";
 import type { ConfirmResult, ImportStore } from "./store";
 import type { StartImport } from "./schema";
 import type { BankAccountOption, BatchView } from "./types";
@@ -76,7 +77,7 @@ export function createMockImportStore({
       if (!b || b.status !== "uploading" || text === undefined) return false;
       // The real job runs in the Python worker and takes a few seconds; the mock reads at once.
       const parsed = mockParse(b.kind, text);
-      if (parsed.ok) Object.assign(b, { status: "ready", rows: parsed.rows, errors: parsed.errors, summary: parsed.summary });
+      if (parsed.ok) Object.assign(b, { status: "ready", ...fromParserOutput(parsed.importRows, parsed.summary) });
       else Object.assign(b, { status: "failed", failureCode: parsed.code });
       files.delete(batchId);
       return true;

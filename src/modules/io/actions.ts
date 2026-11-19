@@ -5,7 +5,9 @@
 // "failed", so the screen shows a message instead of the error page.
 // Relative imports, so the tests can load this file (vitest has no "@/" alias).
 import { revalidatePath } from "next/cache";
+import { after } from "next/server";
 import { createClient } from "../../lib/supabase/server";
+import { wakeWorker } from "../ai/wake";
 import { mockImportStore } from "./mock-store";
 import { IMPORT_MAX_BYTES, parseBatchTarget, parseStartImport } from "./schema";
 import { store, type ImportTarget } from "./store";
@@ -52,7 +54,10 @@ export async function finishUpload(input: unknown): Promise<ActionResult> {
     const parsed = parseBatchTarget(input);
     if (!parsed.ok) return parsed;
     const queued = await store.fileUploaded(userId, parsed.data.companyId, parsed.data.batchId);
-    return queued ? { ok: true, data: null } : { ok: false, code: "notFound" };
+    if (!queued) return { ok: false, code: "notFound" };
+    // The job is saved: wake the worker after the response, so the user doesn't wait for it.
+    after(wakeWorker);
+    return { ok: true, data: null };
   });
 }
 
