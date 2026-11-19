@@ -538,6 +538,7 @@
   "state.error.body": "Something went wrong while loading. Your data is safe. Try again, or come back later.",
   "state.error.retry": "Try again",
   "state.error.code": "Error code: {code}",
+
   "business.documents.status.rejected": "Rejected",
   "business.documents.noDrafts": "Nothing to confirm.",
   "business.documents.signedOut": "Sign in to see and send your documents.",
