@@ -1,8 +1,10 @@
+import { headers } from "next/headers";
 import Link from "next/link";
 import { unstable_rethrow } from "next/navigation";
 import { Suspense, type ReactNode } from "react";
 import type { MessageKey } from "@/components/shell/messages";
 import { resolveBusinessPeriod, type PeriodContext } from "@/modules/periods/queries";
+import { BUSINESS_RETURN_TO_HEADER, safeNext, SIGN_IN_PATH } from "@/modules/tenancy/home";
 import { resolveCompany, type CompanyContext } from "@/modules/tenancy/queries";
 import { serverT } from "./i18n";
 import { PageHeader } from "./parts";
@@ -49,12 +51,14 @@ async function Content<Context>({
     console.error("Could not load business data", typeof error === "object" && error && "code" in error ? error.code : undefined);
     status = "error";
   }
+  const next = status === "signedOut" ? safeNext((await headers()).get(BUSINESS_RETURN_TO_HEADER)) : undefined;
+  const signIn = next ? { pathname: SIGN_IN_PATH, query: { next } } : SIGN_IN_PATH;
   return (
     <>
       <PageHeader title={title} />
       <p role={status === "error" ? "alert" : undefined} className={status === "error" ? "text-bad" : "text-ink-2"}>
         {t(`data.${status}`)}
-        {status === "signedOut" && <> <Link className="text-link underline" href="/kycu">{t("auth.signIn.title")}</Link></>}
+        {status === "signedOut" && <> <Link className="text-link underline" href={signIn}>{t("auth.signIn.title")}</Link></>}
       </p>
     </>
   );

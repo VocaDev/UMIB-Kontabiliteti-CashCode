@@ -62,7 +62,8 @@ describe("safeNext", () => {
 it("lets only #109 read-only pages show their own sign-in message", () => {
   expect(isBusinessReadPath("/business-summary")).toBe(true);
   expect(isBusinessReadPath("/chart-of-accounts")).toBe(true);
-  expect(isBusinessReadPath("/sales/partner-id")).toBe(true);
+  expect(isBusinessReadPath("/sales/10900000-0000-0000-0000-000000000001")).toBe(true);
+  expect(isBusinessReadPath("/sales/new")).toBe(false);
   expect(isBusinessReadPath("/today")).toBe(false);
   expect(isBusinessReadPath("/sales-archive")).toBe(false);
   expect(isBusinessReadPath("/sales/partner-id/edit")).toBe(false);

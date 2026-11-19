@@ -149,6 +149,6 @@ export async function resendEmail(kind: "signup" | "reset", rawEmail: string): P
 
 export async function signOut() {
   const supabase = await createClient();
-  await supabase.auth.signOut({ scope: "local" });
+  await supabase.auth.signOut();
   redirect(SIGN_IN_PATH);
 }

@@ -16,7 +16,7 @@ type Membership = Pick<CompanyContext, "company" | "role">;
 
 export const getBusinessSession = cache(async () => {
   if (!process.env.NEXT_PUBLIC_SUPABASE_URL || !process.env.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY) {
-    return null;
+    throw new Error("Supabase server configuration is missing");
   }
   const db = await createClient();
   const { data: { user }, error } = await db.auth.getUser();

@@ -39,9 +39,9 @@ export function SummaryScreen() {
         <div className="mt-8">
           {!chart.hasMovements && <p className="mb-3 text-ink-2">{t("data.noBalances")}</p>}
           <Tiles>
-            <Tile label={t("business.figures.revenue")} value={pl.revenue.total} sub={t("business.figures.toDate", { date: end })} />
-            <Tile label={t("business.figures.expenses")} value={pl.expenses.total} sub={t("business.figures.toDate", { date: end })} />
-            <Tile label={t("business.figures.profit")} value={pl.profit} sub={t("business.figures.toDate", { date: end })} />
+            <Tile label={t("business.figures.revenue")} value={pl.revenue.total} sub={t("data.forMonth", { month })} />
+            <Tile label={t("business.figures.expenses")} value={pl.expenses.total} sub={t("data.forMonth", { month })} />
+            <Tile label={t("business.figures.profit")} value={pl.profit} sub={t("data.forMonth", { month })} />
             <Tile label={t("business.figures.cash")} value={cash} sub={t(cash === null ? "data.unavailable" : "business.figures.perBooks", { date: end })} />
           </Tiles>
         </div>

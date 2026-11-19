@@ -50,6 +50,14 @@ describe("resolveCompany", () => {
     expect(await resolveCompany()).toMatchObject({ status: "ready", company: member.company });
   });
 
+
+  it.each(["NEXT_PUBLIC_SUPABASE_URL", "NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY"])("fails the read if %s is missing", async (name) => {
+    vi.stubEnv(name, undefined);
+    vi.mocked(createClient).mockClear();
+    await expect(resolveCompany()).rejects.toThrow("Supabase server configuration is missing");
+    expect(createClient).not.toHaveBeenCalled();
+  });
+
   it("avoids database reads when signed out", async () => {
     const fetch = stubApi(null);
     expect(await resolveCompany()).toEqual({ status: "signedOut" });
