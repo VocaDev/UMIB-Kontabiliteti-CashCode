@@ -533,6 +533,12 @@
   "firm.invoices.open": "Unpaid",
   "firm.invoices.accounts": "Account {account}",
 
+  "state.loading": "Loading…",
+  "state.error.title": "This page didn't open",
+  "state.error.body": "Something went wrong while loading. Your data is safe. Try again, or come back later.",
+  "state.error.retry": "Try again",
+  "state.error.code": "Error code: {code}",
+
   "io.title.bank_statement": "Import a bank statement",
   "io.lede.bank_statement": "Before every import you see the rows and the errors. Nothing is saved until you confirm.",
   "io.title.chart_of_accounts": "Import the chart of accounts",
