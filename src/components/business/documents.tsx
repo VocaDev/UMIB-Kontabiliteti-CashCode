@@ -42,7 +42,7 @@ export async function DocumentsScreen() {
       </>
     );
   }
-  const { documents, questions, posting } = page;
+  const { documents, questions, canPost } = page;
 
   return (
     <>
@@ -55,7 +55,7 @@ export async function DocumentsScreen() {
         {questions.length ? (
           <ul className="divide-y divide-rule rounded-(--r-lg) border border-rule">
             {questions.map((d) => (
-              <DraftCardView key={d.id} draft={d} posting={posting} />
+              <DraftCardView key={d.id} draft={d} canPost={canPost} />
             ))}
           </ul>
         ) : (

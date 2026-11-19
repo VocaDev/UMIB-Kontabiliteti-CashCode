@@ -1,5 +1,6 @@
-// The shapes of the documents module. They follow the tables of #108 (notes/database.md,
-// "Agreed in #73", row 3), so the mock and the database store return the same thing.
+// The shapes of the documents module. They follow the tables of #108 (documents, entry_drafts,
+// ai_decisions), so the mock and the database store return the same thing.
+import type { LedgerErrorCode } from "../ledger";
 
 /** documents.status: being read, waiting for the owner, recorded, rejected. */
 export type DocumentStatus = "reading" | "waiting" | "done" | "rejected";
@@ -30,20 +31,13 @@ export type DraftCard = {
   entryDate: string;
   /** The plain question the AI wrote. The database leaves it empty for drafts of accountant companies. */
   question: string | null;
-  /** True after the owner changed the amount or the date with "Ndrysho". */
+  /** entry_drafts.changed: a person changed the AI's draft. */
   changed: boolean;
-  /** "Pse?": the reason from ai_decisions. */
+  /** "Pse?": entry_drafts.reason. */
   reason: string;
-  /** How sure the AI was, 0 to 100, or null. */
+  /** How sure the AI was, 0 to 100 (its least sure line), or null. */
   confidence: number | null;
   grp: DraftGroup;
-};
-
-/** What the date field needs to guard the posting date. */
-export type PostingContext = {
-  today: string;
-  openMonths: string[];
-  sealedMonths: { month: string; sealedBy: string }[];
 };
 
 /** Error codes a documents action can return. The screen turns each into a translated message. */
@@ -55,8 +49,16 @@ export type DocumentsErrorCode =
   | "fileSize"
   | "fileEmpty"
   | "duplicate"
-  | "posted"
-  | "sealed"
   | "failed";
 
-export type ActionResult<T = null> = { ok: true; data: T } | { ok: false; code: DocumentsErrorCode };
+/** "Po" posts through the ledger's postDraft, so it returns the ledger's codes (KX010 posted, KX004/KX005 a closed month...). */
+export type ApproveErrorCode = DocumentsErrorCode | LedgerErrorCode;
+
+export type ActionResult<T = null, C = DocumentsErrorCode> = { ok: true; data: T } | { ok: false; code: C };
+
+/** What the Dokumentet page needs. canPost: post_draft is for admins and accountants only. */
+export type DocumentsPage = {
+  documents: DocumentItem[];
+  questions: DraftCard[];
+  canPost: boolean;
+};

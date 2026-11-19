@@ -8,4 +8,4 @@ export { MoneyField, type MoneyFieldLabels } from "./MoneyField";
 export { DateField, type DateFieldMessages } from "./DateField";
 export { PhotoUpload, type PhotoUploadLabels } from "./PhotoUpload";
 export { checkPostingDate, formatDate, isPostingAllowed, parseDateInput, type PostingDateCheck, type SealedMonth } from "./postingDate";
-export { SNIFF_BYTES, UPLOAD_MAX_BYTES, UPLOAD_TYPES, checkUploadFile, resolveUploadType, sniffUploadType, type UploadProblem } from "./uploadCheck";
+export { SNIFF_BYTES, UPLOAD_MAX_BYTES, UPLOAD_TYPES, checkUploadFile, resolveUploadType, sha256Hex, sniffUploadType, type UploadProblem } from "./uploadCheck";

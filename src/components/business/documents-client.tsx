@@ -6,29 +6,21 @@ import { useRouter } from "next/navigation";
 import { useEffect, useState, useTransition } from "react";
 import { useT } from "@/components/shell/i18n";
 import type { MessageKey } from "@/components/shell/messages";
-import {
-  Button,
-  DateField,
-  MoneyField,
-  PhotoUpload,
-  checkPostingDate,
-  formatDate,
-  isPostingAllowed,
-  SNIFF_BYTES,
-  sniffUploadType,
-  type DateFieldMessages,
-  type PostingDateCheck,
-} from "@/components/ui";
+import { Button, PhotoUpload, formatDate, SNIFF_BYTES, sha256Hex, sniffUploadType } from "@/components/ui";
 import { formatMoney } from "@/lib/money";
 import { createClient } from "@/lib/supabase/client";
-import { approveDraft, changeDraft, confirmUpload, requestUpload } from "@/modules/documents/actions";
-import type { DocumentsErrorCode, DraftCard, PostingContext } from "@/modules/documents";
+import { approveDraft, confirmUpload, requestUpload } from "@/modules/documents/actions";
+import type { ApproveErrorCode, DocumentsErrorCode, DraftCard } from "@/modules/documents";
+import { errorMessageKey, type LedgerErrorCode } from "@/modules/ledger";
 import { Disclosure } from "./parts";
 
 type T = ReturnType<typeof useT>;
-const errorText = (t: T, code: DocumentsErrorCode) => t(`business.documents.error.${code}` as MessageKey);
+const OWN_CODES: readonly string[] = ["signedOut", "invalid", "notFound", "fileType", "fileSize", "fileEmpty", "duplicate", "failed"] satisfies DocumentsErrorCode[];
+/** The module's own codes have their texts here; the ledger's (KX…, from "Po") have theirs under ledger.error. */
+const errorText = (t: T, code: ApproveErrorCode) =>
+  OWN_CODES.includes(code) ? t(`business.documents.error.${code}` as MessageKey) : t(errorMessageKey(code as LedgerErrorCode));
 
-function ErrorLine({ code }: { code: DocumentsErrorCode | null }) {
+function ErrorLine({ code }: { code: ApproveErrorCode | null }) {
   const t = useT();
   if (!code) return null;
   return (
@@ -55,20 +47,23 @@ export function DocumentUpload({ companyId }: { companyId: string }) {
     };
     try {
       // The type comes from the file's first bytes, not from its name.
-      const mimeType = sniffUploadType(new Uint8Array(await file.slice(0, SNIFF_BYTES).arrayBuffer()));
+      const bytes = new Uint8Array(await file.arrayBuffer());
+      const mimeType = sniffUploadType(bytes.subarray(0, SNIFF_BYTES));
       if (!mimeType) return fail("fileType");
-      const details = { companyId, fileName: file.name, mimeType, sizeBytes: file.size };
-      const asked = await requestUpload(details);
+      const asked = await requestUpload({ companyId, fileName: file.name, mimeType, sizeBytes: file.size });
       if (!asked.ok) return fail(asked.code);
-      // The file goes straight to Storage. The mock has no Storage, so it skips this step.
+      // The file goes straight to the bucket: members may upload to {companyId}/{documentId}.
+      // The mock has no Storage, so it skips this step.
       const target = asked.data.target;
       if (target) {
         const { error: stored } = await createClient()
-          .storage.from("documents")
-          .uploadToSignedUrl(target.path, target.token, file, { contentType: mimeType });
+          .storage.from(target.bucket)
+          .upload(target.path, file, { contentType: mimeType, upsert: false });
         if (stored) return fail("failed");
       }
-      const done = await confirmUpload({ ...details, id: asked.data.documentId });
+      // The hash finds the same file sent twice (add_document refuses it).
+      const fileSha256 = await sha256Hex(bytes);
+      const done = await confirmUpload({ companyId, id: asked.data.documentId, fileName: file.name, fileSha256 });
       if (!done.ok) return fail(done.code);
       setState("sent");
       setRound((r) => r + 1);
@@ -107,52 +102,30 @@ export function DocumentUpload({ companyId }: { companyId: string }) {
   );
 }
 
-function dateMessages(t: T): DateFieldMessages {
-  const month = (ym: string) => t(`month.${Number(ym.slice(5, 7))}` as MessageKey);
-  return {
-    previous: (c) => t("field.date.previous", { month: month(c.month) }),
-    future: (c) => t("field.date.future", { month: month(c.month) }),
-    sealed: (c) => t("field.date.sealed", { month: month(c.month) }),
-    wrongYear: (c) => t("field.date.wrongYear", { date: formatDate(c.suggestion) }),
-    outOfRange: () => t("field.date.outOfRange"),
-    invalid: t("field.date.invalid"),
-    useDate: (date) => t("field.date.use", { date }),
-  };
-}
-
-export function DraftCardView({ draft, posting }: { draft: DraftCard; posting: PostingContext }) {
+/**
+ * One AI draft that waits for an answer. "Po" posts it (admins and accountants only, as
+ * post_draft). TODO(#118): "Ndrysho" opens the plain form with the draft's data and saves it
+ * with savePlainDraft and the draft's id, once that form is merged (PR #144).
+ */
+export function DraftCardView({ draft, canPost }: { draft: DraftCard; canPost: boolean }) {
   const t = useT();
   const router = useRouter();
   const [busy, startTransition] = useTransition();
-  const [editing, setEditing] = useState(false);
-  const [error, setError] = useState<DocumentsErrorCode | null>(null);
-  const savedCheck = () => checkPostingDate(formatDate(draft.entryDate), posting);
-  const [amount, setAmount] = useState<string | null>(draft.amount);
-  const [check, setCheck] = useState<PostingDateCheck | null>(savedCheck);
+  const [error, setError] = useState<ApproveErrorCode | null>(null);
 
-  const run = (action: () => Promise<{ ok: boolean; code?: DocumentsErrorCode }>, after?: () => void) =>
+  const approve = () =>
     startTransition(async () => {
       setError(null);
       try {
-        const result = await action();
-        if (!result.ok) return setError(result.code ?? "failed");
+        const result = await approveDraft({ companyId: draft.companyId, id: draft.id });
+        if (!result.ok) return setError(result.code);
       } catch {
         // A lost connection, for example: a message next to the button, not the error page.
         return setError("failed");
       }
-      after?.();
       router.refresh();
     });
 
-  function cancel() {
-    setEditing(false);
-    setError(null);
-    setAmount(draft.amount);
-    setCheck(savedCheck());
-  }
-
-  const target = { companyId: draft.companyId, id: draft.id };
-  const canSave = amount !== null && check !== null && isPostingAllowed(check);
   const title = draft.changed ? t("business.documents.draft.changed") : (draft.question ?? draft.partnerName);
 
   return (
@@ -171,54 +144,14 @@ export function DraftCardView({ draft, posting }: { draft: DraftCard; posting: P
         <small className="mt-1 block">{t("business.why.log")}</small>
       </Disclosure>
 
-      {editing ? (
-        <div className="mt-4 grid gap-4 sm:grid-cols-2">
-          <MoneyField
-            label={t("business.documents.draft.amount")}
-            value={amount}
-            onChange={setAmount}
-            labels={{
-              invalid: t("field.money.invalid"),
-              question: (a) => t("field.money.question", { amount: a }),
-              yes: t("business.yes"),
-              no: t("field.no"),
-            }}
-          />
-          <DateField
-            label={t("business.documents.draft.date")}
-            placeholder={t("field.date.placeholder")}
-            defaultValue={draft.entryDate}
-            today={posting.today}
-            openMonths={posting.openMonths}
-            sealedMonths={posting.sealedMonths}
-            messages={dateMessages(t)}
-            onCheck={setCheck}
-          />
-          <div className="flex flex-wrap items-center gap-2 sm:col-span-2">
-            <Button
-              variant="primary"
-              disabledReason={canSave ? undefined : t("business.documents.draft.saveBlocked")}
-              disabled={busy}
-              onClick={() =>
-                check && "date" in check && amount && run(() => changeDraft({ ...target, amount, entryDate: check.date }), () => setEditing(false))
-              }
-            >
-              {busy ? t("business.documents.draft.busy") : t("business.documents.draft.save")}
-            </Button>
-            <Button variant="ghost" disabled={busy} onClick={cancel}>
-              {t("business.documents.draft.cancel")}
-            </Button>
-          </div>
-        </div>
-      ) : (
+      {canPost ? (
         <div className="mt-3 flex flex-wrap gap-2">
-          <Button variant="primary" disabled={busy} onClick={() => run(() => approveDraft(target))}>
+          <Button variant="primary" disabled={busy} onClick={approve}>
             {busy ? t("business.documents.draft.busy") : t("business.yes")}
           </Button>
-          <Button disabled={busy} onClick={() => setEditing(true)}>
-            {t("business.change")}
-          </Button>
         </div>
+      ) : (
+        <p className="mt-3 text-sm text-ink-2">{t("business.documents.draft.accountantPosts")}</p>
       )}
       <ErrorLine code={error} />
     </li>

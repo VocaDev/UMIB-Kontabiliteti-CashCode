@@ -1,10 +1,11 @@
 import { describe, expect, it } from "vitest";
-import { createMockStore, defaultSeed, kosovoToday, mockPostingContext } from "./mock-store";
+import { kosovoToday } from "./dates";
+import { createMockStore, defaultSeed, mockPostingContext } from "./mock-store";
 
 const TODAY = "2026-11-16";
 const C = "COMP_02";
 const ME = "user-1";
-const file = { companyId: C, fileName: "a.pdf", mimeType: "application/pdf", sizeBytes: 10 };
+const file = { companyId: C, fileName: "a.pdf", fileSha256: "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa" };
 const make = (extra: Parameters<typeof createMockStore>[0] = {}) =>
   createMockStore({ today: () => TODAY, isMember: () => true, ...extra });
 
@@ -41,36 +42,32 @@ describe("mock documents store", () => {
     expect(docs[0]).toMatchObject({ id: prepared!.id, status: "reading", fileName: "a.pdf" });
   });
 
-  it("refuses the same document twice", async () => {
+  it("refuses the same file (its SHA-256) twice in one company, not in another", async () => {
     const store = make();
     expect(await store.addDocument(ME, { ...file, id: "d1" })).toEqual({ ok: true });
-    expect(await store.addDocument(ME, { ...file, id: "d2" })).toEqual({ ok: false, code: "duplicate" });
+    expect(await store.addDocument(ME, { ...file, id: "d2", fileName: "other-name.pdf" })).toEqual({ ok: false, code: "duplicate" });
+    expect(await store.addDocument(ME, { ...file, id: "d3", fileSha256: "b".repeat(64) })).toEqual({ ok: true });
+    expect(await store.addDocument(ME, { ...file, id: "d4", companyId: "COMP_01" })).toEqual({ ok: true });
   });
 
   it("posts a draft once and records its document", async () => {
     const store = make();
-    expect(await store.postDraft(ME, C, "draft-4")).toEqual({ ok: true });
-    expect(await store.postDraft(ME, C, "draft-4")).toEqual({ ok: false, code: "posted" });
-    expect(await store.postDraft(ME, C, "nope")).toEqual({ ok: false, code: "notFound" });
+    expect(await store.postDraft(ME, C, "draft-4")).toMatchObject({ ok: true });
+    expect(await store.postDraft(ME, C, "draft-4")).toEqual({ ok: false, code: "KX010" });
+    expect(await store.postDraft(ME, C, "nope")).toEqual({ ok: false, code: "KX006" });
     expect((await store.listQuestions(ME, C)).map((d) => d.id)).toEqual(["draft-3"]);
     expect((await store.listDocuments(ME, C)).find((d) => d.id === "doc-4")?.status).toBe("done");
   });
 
-  it("changes a draft's amount and date, and marks it as changed", async () => {
-    const store = make();
-    expect(await store.changeDraft(ME, C, "draft-3", { amount: "230.00", entryDate: "2026-11-02" })).toBe(true);
-    expect((await store.listQuestions(ME, C)).find((d) => d.id === "draft-3")).toMatchObject({
-      amount: "230.00",
-      entryDate: "2026-11-02",
-      changed: true,
-      question: "Fatura e rrymës, 221,48 € nga KEDS?",
+  it("refuses to post into a sealed month with the ledger's KX004", async () => {
+    const store = make({
+      seed: (id, today) => {
+        const c = defaultSeed(id, today);
+        c.drafts[1] = { ...c.drafts[1], entryDate: "2026-09-30" };
+        return c;
+      },
     });
-  });
-
-  it("refuses to post into a sealed month", async () => {
-    const store = make();
-    await store.changeDraft(ME, C, "draft-3", { amount: "230.00", entryDate: "2026-09-30" });
-    expect(await store.postDraft(ME, C, "draft-3")).toEqual({ ok: false, code: "sealed" });
+    expect(await store.postDraft(ME, C, "draft-3")).toEqual({ ok: false, code: "KX004" });
   });
 
   it("keeps companies apart", async () => {
@@ -86,8 +83,8 @@ describe("mock documents store", () => {
     expect(await store.listQuestions(OTHER, C)).toEqual([]);
     expect(await store.prepareUpload(OTHER, C)).toBeNull();
     expect(await store.addDocument(OTHER, { ...file, id: "d1" })).toEqual({ ok: false, code: "notFound" });
-    expect(await store.changeDraft(OTHER, C, "draft-3", { amount: "1.00", entryDate: "2026-11-02" })).toBe(false);
-    expect(await store.postDraft(OTHER, C, "draft-4")).toEqual({ ok: false, code: "notFound" });
+    expect(await store.role(OTHER, C)).toBeNull();
+    expect(await store.postDraft(OTHER, C, "draft-4")).toEqual({ ok: false, code: "KX006" });
     // The member still sees the draft, untouched.
     expect((await store.listQuestions(ME, C)).map((d) => d.id)).toEqual(["draft-4", "draft-3"]);
   });
@@ -96,6 +93,7 @@ describe("mock documents store", () => {
     const store = createMockStore({ today: () => TODAY });
     expect((await store.listDocuments(ME, C)).length).toBeGreaterThan(0);
     expect(await store.listDocuments(ME, "COMP_01")).toEqual([]);
+    expect(await store.role(ME, C)).toBe("admin");
   });
 });
 

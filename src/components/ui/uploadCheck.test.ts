@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { UPLOAD_MAX_BYTES, checkUploadFile, formatFileSize, resolveUploadType, sniffUploadType } from "./uploadCheck";
+import { UPLOAD_MAX_BYTES, checkUploadFile, formatFileSize, resolveUploadType, sha256Hex, sniffUploadType } from "./uploadCheck";
 
 const file = (name: string, type: string, size = 1000) => ({ name, type, size });
 
@@ -78,5 +78,12 @@ describe("sniffUploadType", () => {
     ["an empty file", new Uint8Array()],
   ])("rejects %s", (_name, head) => {
     expect(sniffUploadType(head)).toBeNull();
+  });
+});
+
+describe("sha256Hex", () => {
+  it("gives the 64 hex characters the documents table checks", async () => {
+    expect(await sha256Hex(new TextEncoder().encode("abc"))).toBe("ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad");
+    expect(await sha256Hex(new Uint8Array(0))).toMatch(/^[0-9a-f]{64}$/);
   });
 });

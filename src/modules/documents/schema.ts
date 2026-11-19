@@ -1,12 +1,13 @@
 // Input checks for the documents actions. Only the shape: the store and the database
 // check the rest (rights, the period, the 10-page limit).
 import { checkUploadFile, resolveUploadType } from "../../components/ui/uploadCheck";
-import { parseDateInput } from "../../components/ui/postingDate";
-import { toCents } from "../../lib/money";
+import type { NewDocument } from "./store";
 import type { DocumentsErrorCode } from "./types";
 
 type Parsed<T> = { ok: true; data: T } | { ok: false; code: DocumentsErrorCode };
 
+// TODO(#109): the UUID check of src/modules/ledger/schema.ts once the store is the database
+// (the mock's ids, like "COMP_02", aren't UUIDs). For "Po", the ledger's postDraft checks it already.
 const ID = /^[A-Za-z0-9_-]{1,64}$/;
 const MAX_NAME = 200;
 
@@ -29,15 +30,20 @@ export function parseUploadRequest(input: unknown): Parsed<UploadRequest> {
   return { ok: true, data: { companyId, fileName, mimeType, sizeBytes } };
 }
 
-export type NewDocumentInput = UploadRequest & { id: string };
+const SHA256 = /^[0-9a-f]{64}$/;
 
-/** Upload step 2: the same file details again (checked again), plus the id from step 1. */
-export function parseNewDocument(input: unknown): Parsed<NewDocumentInput> {
-  const file = parseUploadRequest(input);
-  if (!file.ok) return file;
-  const id = String((input as Record<string, unknown>).id ?? "");
-  if (!ID.test(id)) return { ok: false, code: "invalid" };
-  return { ok: true, data: { ...file.data, id } };
+/**
+ * Upload step 2: the id from step 1, the file name and the file's SHA-256 (hashed in the
+ * browser). add_document reads the type and the size from the stored file.
+ */
+export function parseNewDocument(input: unknown): Parsed<NewDocument> {
+  const v = (input ?? {}) as Record<string, unknown>;
+  const companyId = String(v.companyId ?? "");
+  const id = String(v.id ?? "");
+  const fileName = String(v.fileName ?? "").trim().slice(0, MAX_NAME);
+  const fileSha256 = String(v.fileSha256 ?? "").toLowerCase();
+  if (!ID.test(companyId) || !ID.test(id) || !fileName || !SHA256.test(fileSha256)) return { ok: false, code: "invalid" };
+  return { ok: true, data: { companyId, id, fileName, fileSha256 } };
 }
 
 export type Target = { companyId: string; id: string };
@@ -48,25 +54,4 @@ export function parseTarget(input: unknown): Parsed<Target> {
   const id = String(v.id ?? "");
   if (!ID.test(companyId) || !ID.test(id)) return { ok: false, code: "invalid" };
   return { ok: true, data: { companyId, id } };
-}
-
-export type DraftChange = Target & { amount: string; entryDate: string };
-
-/** The largest amount NUMERIC(18,2) holds: 9 999 999 999 999 999,99. */
-const MAX_CENTS = BigInt("999999999999999999");
-
-/** "Ndrysho": a new amount (a decimal string from the money field) and a new date. */
-export function parseDraftChange(input: unknown): Parsed<DraftChange> {
-  const target = parseTarget(input);
-  if (!target.ok) return target;
-  const v = input as Record<string, unknown>;
-  const entryDate = parseDateInput(String(v.entryDate ?? ""));
-  let cents: bigint;
-  try {
-    cents = toCents(String(v.amount ?? ""));
-  } catch {
-    return { ok: false, code: "invalid" };
-  }
-  if (!entryDate || cents <= BigInt(0) || cents > MAX_CENTS) return { ok: false, code: "invalid" };
-  return { ok: true, data: { ...target.data, amount: String(v.amount).trim(), entryDate } };
 }
