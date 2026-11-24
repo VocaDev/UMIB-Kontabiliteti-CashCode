@@ -110,17 +110,6 @@ export function checkPlainDraft(
   return { ok: true, date };
 }
 
-/** The ledger code a form problem becomes when the server finds it (the mock actions use these). */
-export const PROBLEM_CODE: Record<FormProblem, LedgerErrorCode> = {
-  category: "invalid",
-  partner: "invalid",
-  amount: "KX007",
-  vat: "vat",
-  sealed: "KX004",
-  date: "KX005",
-  paidBy: "invalid",
-};
-
 export type PlainActions = {
   savePlainDraft: (input: PlainDraftInput) => Promise<ActionResult<{ draftId: string }>>;
   postDraft: (input: { draftId: string }) => Promise<ActionResult<{ entryId: string }>>;

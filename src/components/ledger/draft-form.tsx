@@ -4,7 +4,7 @@
 // - "plain" (#118, here): the owner's form in plain words, for an expense or for cash in and out.
 // - "lines" (#117, Alberti): the accountant's journal entry with lines. It reuses the shared parts.
 // The form only shows and checks; it saves and posts through the actions it gets as props
-// (#116's savePlainDraft and postDraft, a mock until then).
+// (savePlainDraft and postDraft of @/modules/ledger).
 import Link from "next/link";
 import { useId, useState, useTransition, type ReactNode } from "react";
 import { useI18n } from "@/components/shell/i18n";
@@ -102,7 +102,7 @@ type PlainProps = {
   /** "expense": money out, paid by cash, bank or not yet. "cash": cash in or out, through the till. */
   mode: "expense" | "cash";
   data: FormData;
-  /** savePlainDraft and postDraft of @/modules/ledger (a mock until the pages switch). */
+  /** savePlainDraft and postDraft of @/modules/ledger. */
   savePlainDraft: PlainActions["savePlainDraft"];
   postDraft: PlainActions["postDraft"];
   /** The photographed document this is typed from ("Plotëso me dorë" on Dokumentet). */
