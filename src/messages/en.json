@@ -649,6 +649,5 @@
   "opening.link.help": "Bank, cash and debts, before you post anything else.",
   "opening.error.exists": "The opening balances are already posted. To change them, use Storno in the Journal.",
   "opening.error.noAmounts": "Enter at least one amount above zero.",
-  "company.current": "Company: {name}",
   "company.list": "Your companies ({count})"
 }

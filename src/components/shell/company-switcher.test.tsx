@@ -46,12 +46,14 @@ describe("company switcher in the top bar", () => {
     expect(html).not.toContain("<select");
     expect(html).toContain('aria-haspopup="listbox"');
     expect(html).toContain('aria-expanded="false"');
-    expect(html).toContain('aria-label="Company: Arberia Tech Sh.p.k."');
     expect(html).toContain("shell-chevron");
   });
 
-  it("keeps the view-only tag inside the button for the owner", () => {
-    expect(render(companies, true)).toContain("View only");
+  it("keeps the view-only tag inside the button, so screen readers hear it too", () => {
+    const button = /<button[^>]*aria-haspopup="listbox"[^>]*>([\s\S]*?)<\/button>/.exec(render(companies, true));
+    expect(button?.[0]).not.toContain("aria-label=");
+    expect(button?.[1]).toContain("Arberia Tech Sh.p.k.");
+    expect(button?.[1]).toContain("View only");
   });
 
   it("shows a single company without a dropdown", () => {

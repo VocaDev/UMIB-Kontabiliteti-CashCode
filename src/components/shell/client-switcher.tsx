@@ -54,7 +54,7 @@ export function ClientSwitcher({ mode, client, firmLevel, readOnly, companies, o
 
   if (mode === "business" && companies && companies.length > 1) {
     return (
-      <CompanySwitcher companies={companies} currentId={client.id} currentName={client.name}>
+      <CompanySwitcher companies={companies} currentId={client.id}>
         {current}
         {readOnly && <span className="shell-read-only">{t("shell.readOnly")}</span>}
       </CompanySwitcher>

@@ -27,8 +27,8 @@ export function moveInList(key: string, index: number, count: number): number | 
 
 // The business user's companies, as a list under the company name in the top bar.
 // Picking one stores it in a cookie and reloads the server data, as before.
-export function CompanySwitcher({ companies, currentId, currentName, children }: {
-  companies: Company[]; currentId: string; currentName: string; children: ReactNode;
+export function CompanySwitcher({ companies, currentId, children }: {
+  companies: Company[]; currentId: string; children: ReactNode;
 }) {
   const t = useT();
   const router = useRouter();
@@ -79,7 +79,6 @@ export function CompanySwitcher({ companies, currentId, currentName, children }:
         className="shell-context shell-company"
         aria-haspopup="listbox"
         aria-expanded={open}
-        aria-label={t("company.current", { name: currentName })}
         title={t("data.chooseCompany")}
         onClick={toggle}
         onKeyDown={onButtonKey}
