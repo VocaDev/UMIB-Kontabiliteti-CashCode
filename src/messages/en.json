@@ -619,5 +619,7 @@
   "state.error.title": "This page didn't open",
   "state.error.body": "Something went wrong while loading. Your data is safe. Try again, or come back later.",
   "state.error.retry": "Try again",
-  "state.error.code": "Error code: {code}"
+  "state.error.code": "Error code: {code}",
+  "company.current": "Company: {name}",
+  "company.list": "Your companies ({count})"
 }
