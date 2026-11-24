@@ -1,5 +1,5 @@
-import en from "@/messages/en.json";
-import sq from "@/messages/sq.json";
+import en from "../../messages/en.json";
+import sq from "../../messages/sq.json";
 
 export const LANGS = ["sq", "en"] as const;
 export type Lang = (typeof LANGS)[number];

@@ -4,7 +4,7 @@
 -- Run with: npx supabase test db
 begin;
 create extension if not exists pgtap with schema extensions;
-select plan(42);
+select plan(44);
 
 -- Fixture, as the migration owner. A and B are two users who don't share any company.
 insert into auth.users (id, email) values
@@ -42,11 +42,14 @@ select is((select created_by from public.companies where id = current_setting('t
   '11111111-1111-1111-1111-111111111111'::uuid, 'The company remembers who created it');
 select is(public.company_role(current_setting('test.furra')::uuid), 'admin', 'The caller is the admin of the new company');
 
-select is((select count(*)::int from public.periods where company_id = current_setting('test.furra')::uuid), 12,
-  'The company has 12 periods');
+select is((select count(*)::int from public.periods where company_id = current_setting('test.furra')::uuid), 24,
+  'The company has 24 periods: the chosen year and the year after (#154)');
 select is((select string_agg(month::text, ',' order by month) from public.periods
            where company_id = current_setting('test.furra')::uuid and year = 2027 and status = 'open'),
-  '1,2,3,4,5,6,7,8,9,10,11,12', 'The 12 periods are the open months of the chosen year');
+  '1,2,3,4,5,6,7,8,9,10,11,12', 'The 12 periods of the chosen year are open');
+select is((select string_agg(month::text, ',' order by month) from public.periods
+           where company_id = current_setting('test.furra')::uuid and year = 2028 and status = 'open'),
+  '1,2,3,4,5,6,7,8,9,10,11,12', 'The 12 periods of the year after are open too');
 
 select is((select count(*)::int from public.accounts where company_id = current_setting('test.furra')::uuid), 45,
   'The company has the 45 accounts of the chart');
@@ -106,8 +109,19 @@ select lives_ok(
   $$select set_config('test.second', public.create_company('Market Fusha', '', null, false, ' ')::text, true)$$,
   'A creates a second company without a year');
 select is((select min(year) || '-' || max(year) from public.periods where company_id = current_setting('test.second')::uuid),
-  extract(year from current_date)::int || '-' || extract(year from current_date)::int,
-  'Without a year, the periods are the months of the current year');
+  extract(year from current_date)::int || '-' || extract(year from current_date)::int + 1,
+  'Without a year, the periods are the months of the current year and the next');
+-- The case of #154: a company made today posts on 4 January of next year.
+select lives_ok($$
+  select public.post_entry(current_setting('test.second')::uuid,
+    make_date(extract(year from current_date)::int + 1, 1, 4), 'Shitje në janar',
+    jsonb_build_array(
+      jsonb_build_object('account_id', (select account_id from public.posting_accounts
+        where company_id = current_setting('test.second')::uuid and purpose = 'cash'), 'debit', '20.00'),
+      jsonb_build_object('account_id', (select account_id from public.categories
+        where company_id = current_setting('test.second')::uuid and label_sq = 'Shërbime'), 'credit', '20.00')),
+    'manual')$$,
+  'A new company posts on 4 January of next year');
 select is((select coalesce(nui, 'null') || ' ' || coalesce(vat_number, 'null') from public.companies
            where id = current_setting('test.second')::uuid),
   'null null', 'An empty NUI and VAT number are stored as null');

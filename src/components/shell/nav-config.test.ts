@@ -1,5 +1,4 @@
 import { describe, expect, it } from "vitest";
-import { DEMO_COMPANY_ID, getOwnerQuestions } from "../../lib/demo";
 import en from "../../messages/en.json";
 import sq from "../../messages/sq.json";
 import { BADGES } from "./mock-data";
@@ -179,7 +178,7 @@ describe("menuBadge", () => {
     expect(menuBadge(item("business", "business-documents"), BADGES.business, false)).toBe(2);
   });
 
-  it("keeps the summary badge equal to the AI's open questions in the demo data", async () => {
-    expect(BADGES.business["business-summary"]).toBe((await getOwnerQuestions(DEMO_COMPANY_ID)).length);
+  it("does not show a count for unavailable business questions", () => {
+    expect(BADGES.business["business-summary"]).toBeUndefined();
   });
 });

@@ -65,6 +65,7 @@ const PATHS = {
     </>
   ),
   chevronDown: <path d="M7 10l5 5 5-5" />,
+  check: <path d="M5 12.5l4.5 4.5L19 7.5" />,
   calendar: <path d="M6 5h12a2 2 0 012 2v11a2 2 0 01-2 2H6a2 2 0 01-2-2V7a2 2 0 012-2zM4 10h16M9 3v4M15 3v4" />,
   moon: <path d="M20 14.5A8 8 0 019.5 4a8 8 0 1010.5 10.5z" />,
   sun: (

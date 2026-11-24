@@ -2,14 +2,16 @@
 
 import { cookies } from "next/headers";
 import { redirect } from "next/navigation";
-import { LANG_COOKIE, parseLang } from "@/components/shell/preferences";
+import { BUSINESS_COMPANY_COOKIE, LANG_COOKIE, parseLang } from "@/components/shell/preferences";
 import { createClient } from "@/lib/supabase/server";
-import { CONFIRM_PATH, RESET_PATH, SIGN_IN_PATH, safeNext } from "./home";
+import { COMPANY_SETUP_PATH, CONFIRM_PATH, RESET_PATH, SIGN_IN_PATH, safeNext } from "./home";
 import {
+  parseCompany,
   parseForgot,
   parseReset,
   parseSignIn,
   parseSignUp,
+  type CompanyField,
   type FieldErrors,
   type ForgotField,
   type ResetField,
@@ -27,7 +29,8 @@ export type FormError =
   | "auth.err.rateLimited"
   | "auth.err.signUpClosed"
   | "auth.err.linkFailed"
-  | "auth.err.failed";
+  | "auth.err.failed"
+  | "company.err.failed";
 
 export type FormState<F extends string> = {
   fields?: FieldErrors<F>;
@@ -100,6 +103,32 @@ export async function signUp(_previous: FormState<SignUpField>, form: FormData):
   // With email confirmation off, the user is signed in at once.
   if (data.session) redirect(await landingFor(supabase));
   return { sentTo: email };
+}
+
+// The new company (#154). create_company runs as the signed-in user, never with a service key:
+// it makes the caller the company's admin, with the chart, the categories and two years of months.
+export async function createCompany(_previous: FormState<CompanyField>, form: FormData): Promise<FormState<CompanyField>> {
+  const values = typed(form, "name", "nui", "businessKind", "vatRegistered");
+  const input = parseCompany(form);
+  if (!input.ok) return { fields: input.fields, values };
+  const { name, nui, businessKind, vatRegistered } = input.data;
+
+  const supabase = await createClient();
+  const { data, error } = await supabase.rpc("create_company", {
+    p_name: name,
+    p_nui: nui,
+    p_business_kind: businessKind,
+    p_vat_registered: vatRegistered,
+  });
+  if (error || typeof data !== "string") {
+    // KX006: the session ended while the form was open.
+    if (error?.message === "KX006") redirect(`${SIGN_IN_PATH}?next=${COMPANY_SETUP_PATH}`);
+    return { error: "company.err.failed", values };
+  }
+
+  // Open the new company, also for a user who already belongs to another one.
+  (await cookies()).set(BUSINESS_COMPANY_COOKIE, data, { path: "/", maxAge: 60 * 60 * 24 * 365, sameSite: "lax" });
+  redirect(await landingFor(supabase));
 }
 
 export async function requestPasswordReset(_previous: FormState<ForgotField>, form: FormData): Promise<FormState<ForgotField>> {

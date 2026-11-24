@@ -1,0 +1,119 @@
+import { cache } from "react";
+import { sumCents, toCents } from "@/lib/money";
+import { readRows } from "@/lib/supabase/read";
+import type { CompanyContext } from "@/modules/tenancy/queries";
+import type { PeriodContext } from "@/modules/periods/queries";
+import type { AccountBalance, AccountType, AmountLine } from "./figures";
+import { linkReversals, type Reversal } from "./storno";
+
+const zero = BigInt(0);
+type BalanceRow = { account_id: string; period_id: string; debit: string; credit: string };
+
+export async function getChart({ db, company, period, periods }: PeriodContext) {
+  const [accounts, movements] = await Promise.all([
+    readRows<{ id: string; code: string; name_sq: string; name_en: string | null; type: AccountType }>((from, to) =>
+      db.from("accounts").select("id,code,name_sq,name_en,type").eq("company_id", company.id).order("code").range(from, to)),
+    readRows<BalanceRow>((from, to) => db.from("account_balances")
+      .select("account_id,period_id,debit::text,credit::text,periods!inner(year,month)")
+      .eq("company_id", company.id)
+      .or(`year.lt.${period.year},and(year.eq.${period.year},month.lte.${period.month})`, { referencedTable: "periods" })
+      .order("account_id").order("period_id").range(from, to)),
+  ]);
+  const periodIds = new Set(periods.filter((row) => row.year < period.year || (row.year === period.year && row.month <= period.month)).map((row) => row.id));
+  const totals = new Map<string, Pick<AccountBalance, "opening" | "debit" | "credit">>();
+  for (const line of movements) {
+    if (!periodIds.has(line.period_id)) continue;
+    const total = totals.get(line.account_id) ?? { opening: zero, debit: zero, credit: zero };
+    const debit = toCents(line.debit);
+    const credit = toCents(line.credit);
+    if (line.period_id === period.id) {
+      total.debit += debit;
+      total.credit += credit;
+    } else {
+      total.opening += debit - credit;
+    }
+    totals.set(line.account_id, total);
+  }
+  return {
+    hasMovements: totals.size > 0,
+    balances: accounts.map((account) => {
+      const { opening, debit, credit } = totals.get(account.id) ?? { opening: zero, debit: zero, credit: zero };
+      return {
+        id: account.id, code: account.code, type: account.type,
+        nameSq: account.name_sq, nameEn: account.name_en ?? account.name_sq,
+        opening, debit, credit, closing: opening + debit - credit,
+      };
+    }),
+  };
+}
+
+export type Chart = Awaited<ReturnType<typeof getChart>>;
+export type PostingPurpose = "receivables" | "payables" | "vat_output" | "vat_input" | "bank" | "cash" | "retained_earnings" | "current_year_result";
+
+export const getPostingAccounts = cache(async ({ db, company }: CompanyContext) => {
+  const { data, error } = await db.from("posting_accounts").select("purpose,account_id").eq("company_id", company.id);
+  if (error) throw error;
+  return new Map<PostingPurpose, string>(data.map(({ purpose, account_id }) => [purpose, account_id]));
+});
+
+type EntryRow = { id: string; entry_no: string; entry_date: string; description: string };
+type JournalRow = EntryRow & { source: string; reversal_of: string | null };
+type LineRow = { entry_id: string; line_no: number; debit: string; credit: string; account: { code: string; name_sq: string; name_en: string | null } };
+
+export async function getJournal({ db, company, period }: PeriodContext) {
+  const [entries, lines, reversals] = await Promise.all([
+    readRows<JournalRow>((from, to) => db.from("journal_entries")
+      .select("id,entry_no,entry_date,description,source,reversal_of").eq("company_id", company.id).eq("period_id", period.id)
+      .order("entry_date").order("seq").range(from, to)),
+    readRows<LineRow>((from, to) => db.from("journal_lines")
+      .select("entry_id,line_no,debit::text,credit::text,account:accounts!inner(code,name_sq,name_en),journal_entries!inner(period_id)")
+      .eq("company_id", company.id).eq("journal_entries.period_id", period.id)
+      .order("entry_id").order("line_no").range(from, to).overrideTypes<LineRow[], { merge: false }>()),
+    // Every reversal of the company, in any month: an entry and its Storno can be in different months.
+    readRows<Reversal>((from, to) => db.from("journal_entries")
+      .select("id,entry_no,reversal_of").eq("company_id", company.id).eq("source", "reversal")
+      .order("seq").range(from, to).overrideTypes<Reversal[], { merge: false }>()),
+  ]);
+  const wanted = new Set(entries.flatMap((entry) => (entry.reversal_of ? [entry.reversal_of] : [])));
+  const originals = wanted.size
+    ? await readRows<{ id: string; entry_no: string }>((from, to) => db.from("journal_entries")
+      .select("id,entry_no").eq("company_id", company.id).in("id", [...wanted]).order("seq").range(from, to))
+    : [];
+  const byEntry = new Map<string, { lineNo: number; account: LineRow["account"]; debit: bigint; credit: bigint }[]>();
+  for (const line of lines) {
+    const list = byEntry.get(line.entry_id) ?? [];
+    list.push({ lineNo: line.line_no, account: line.account, debit: toCents(line.debit), credit: toCents(line.credit) });
+    byEntry.set(line.entry_id, list);
+  }
+  return linkReversals(entries, reversals, originals).map((entry) => {
+    const entryLines = byEntry.get(entry.id);
+    if (!entryLines || entryLines.length < 2) throw new Error("Incomplete journal entry");
+    return {
+      ...entry, lines: entryLines,
+      totalDebit: sumCents(entryLines.map((line) => line.debit)),
+      totalCredit: sumCents(entryLines.map((line) => line.credit)),
+    };
+  });
+}
+
+type Category = { account_id: string; label_sq: string; label_en: string | null };
+
+export async function getExpenseCategories({ db, company }: PeriodContext, chart: Chart, lines: AmountLine[]) {
+  const categories = await readRows<Category>((from, to) => db.from("categories")
+    .select("account_id,label_sq,label_en").eq("company_id", company.id).eq("direction", "in").eq("is_active", true)
+    .order("id").range(from, to));
+  const labels = new Map<string, Category | null>();
+  for (const category of categories) {
+    const code = chart.balances.find((account) => account.id === category.account_id)?.code;
+    if (code) labels.set(code, labels.has(code) ? null : category);
+  }
+  // Multiple categories can point to one account. In that case the ledger's
+  // account balance is the most specific amount available.
+  return lines.map((line) => ({ line, category: labels.get(line.accountCode) }));
+}
+
+export function getAiActivity({ db, company, period }: PeriodContext) {
+  return readRows<Pick<EntryRow, "id" | "entry_no" | "entry_date" | "description">>((from, to) => db.from("journal_entries")
+    .select("id,entry_no,entry_date,description").eq("company_id", company.id).eq("period_id", period.id).eq("source", "ai")
+    .order("entry_date", { ascending: false }).order("seq", { ascending: false }).range(from, to));
+}

@@ -3,7 +3,8 @@
 import { useRouter } from "next/navigation";
 import { useCallback, useEffect, useRef, useState, type ReactNode } from "react";
 import { flushSync } from "react-dom";
-import { CLIENTS, COMPANY, OWN_BUSINESS } from "./mock-data";
+import type { AccountingPeriod } from "@/modules/periods/calendar";
+import { CLIENTS, COMPANY } from "./mock-data";
 import { OpenClientContext } from "./open-client";
 import { ModeSwitcher } from "./mode-switcher";
 import { HOME, type Mode } from "./nav-config";
@@ -14,16 +15,31 @@ import "./shell.css";
 
 // The app frame: sidebar, top bar and the page. `initialMode` comes from readMode()
 // in server.ts; the components below get the mode as a prop and never read it.
-export function AppShell({ initialMode, initialClientId, children }: { initialMode: Mode; initialClientId: string; children: ReactNode }) {
+type BusinessContext = {
+  company: { id: string; name: string; nui: string | null; color: string | null };
+  role: "admin" | "accountant" | "owner";
+  companies: { id: string; name: string }[];
+  period: AccountingPeriod | null;
+  periods: AccountingPeriod[];
+};
+
+export function AppShell({ initialMode, initialClientId, business, children }: { initialMode: Mode; initialClientId: string; business: BusinessContext | null; children: ReactNode }) {
   const router = useRouter();
   const [mode, setMode] = useState(initialMode);
   const [clientId, setClientId] = useState(initialClientId);
   const [drawerOpen, setDrawerOpen] = useState(false);
   const menuButtonRef = useRef<HTMLButtonElement>(null);
 
-  // Only a firm switches between clients; the other modes see their own company.
+  // The freelance preview and own-business memberships have separate selections.
+  const ownBusiness = {
+    id: business?.company.id ?? "",
+    short: business?.company.name ?? "",
+    name: business?.company.name ?? "",
+    nui: business?.company.nui ?? "",
+    color: business?.company.color ?? "var(--link)",
+  };
   const client =
-    mode === "firm" ? (CLIENTS.find((c) => c.id === clientId) ?? COMPANY) : mode === "business" ? OWN_BUSINESS : COMPANY;
+    mode === "firm" ? (CLIENTS.find((c) => c.id === clientId) ?? COMPANY) : mode === "business" ? ownBusiness : COMPANY;
 
   useEffect(() => {
     // Until the user picks a theme, follow the OS setting, also when it changes.
@@ -70,7 +86,6 @@ export function AppShell({ initialMode, initialClientId, children }: { initialMo
     return () => document.removeEventListener("keydown", onKeyDown);
   }, [drawerOpen, closeDrawer]);
 
-  // The open client is also a cookie, so the server pages read that client's books.
   const openClient = useCallback((id: string) => {
     setClientId(id);
     writeCookie(CLIENT_COOKIE, id);
@@ -82,6 +97,7 @@ export function AppShell({ initialMode, initialClientId, children }: { initialMo
     setMode(next);
     writeCookie(MODE_COOKIE, next);
     router.push(`/${HOME[next]}`);
+    router.refresh();
   };
 
   return (
@@ -93,6 +109,7 @@ export function AppShell({ initialMode, initialClientId, children }: { initialMo
         <TopBar
           mode={mode}
           client={client}
+          business={mode === "business" ? business : null}
           onClientChange={openClient}
           drawerOpen={drawerOpen}
           onOpenMenu={() => setDrawerOpen(true)}
