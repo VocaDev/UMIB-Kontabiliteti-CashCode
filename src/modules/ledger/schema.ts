@@ -176,3 +176,14 @@ export function toDbDraft(d: DraftInput) {
     })),
   };
 }
+
+const MAX_REASON = 200;
+
+/** Storno: the entry to reverse, the date of the reversing entry and the reason, which is required. */
+export function parseReversal(input: unknown): Parsed<{ entryId: string; entryDate: string; reason: string }> {
+  if (!isObject(input)) return bad;
+  const entryId = uuid(input.entryId);
+  const entryDate = typeof input.entryDate === "string" ? parseDateInput(input.entryDate) : null;
+  const reason = text(input.reason, MAX_REASON);
+  return entryId && entryDate && reason ? { ok: true, data: { entryId, entryDate, reason } } : bad;
+}
