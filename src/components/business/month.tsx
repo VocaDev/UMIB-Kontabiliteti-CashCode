@@ -3,6 +3,7 @@ import { Button } from "@/components/ui";
 import type { MessageKey } from "@/components/shell/messages";
 import { formatMoney } from "@/lib/money";
 import { getInvoices, getVatDue } from "@/modules/invoices/queries";
+import { getActiveOpening } from "@/modules/ledger/opening-queries";
 import { PeriodPage } from "./data-page";
 import { formatDate, monthName, type T } from "./i18n";
 import { List, Note, PageHeader, Row, Section } from "./parts";
@@ -21,7 +22,7 @@ function UnavailableCheck({ label, t }: { label: MessageKey; t: T }) {
 export function MonthScreen() {
   return <PeriodPage titleKey="nav.month" render={async (context, { t }) => {
     const { period } = context;
-    const [vat, purchases] = await Promise.all([getVatDue(context), getInvoices(context, "purchase")]);
+    const [vat, purchases, opening] = await Promise.all([getVatDue(context), getInvoices(context, "purchase"), getActiveOpening(context.db, context.company.id)]);
     const month = monthName(t, period);
     const missingNuis = [...new Set(purchases.filter((invoice) => !invoice.nui).map((invoice) => invoice.partnerName))];
     return (
@@ -35,6 +36,10 @@ export function MonthScreen() {
 
         <Section title={t("business.month.checklist")}>
           <List>
+            {!opening && <Row>
+              <Link href="/opening-balances" className="font-medium text-link underline">{t("opening.link")}</Link>
+              <span className="block text-sm text-ink-2">{t("opening.link.help")}</span>
+            </Row>}
             <UnavailableCheck label="nav.businessDocuments" t={t} />
             <UnavailableCheck label="business.summary.attention" t={t} />
             <UnavailableCheck label="nav.businessBank" t={t} />

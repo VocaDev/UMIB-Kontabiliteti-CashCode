@@ -37,7 +37,8 @@ export function SummaryScreen() {
           {period.status === "open" && <Note tone="warn">{t("business.monthOpen", { month })}</Note>}
         </Section>
         <div className="mt-8">
-          {!chart.hasMovements && <p className="mb-3 text-ink-2">{t("data.noBalances")}</p>}
+          {!chart.hasMovements && <p className="mb-3 text-ink-2">{t("data.noBalances")}{" "}
+            <Link href="/opening-balances" className="font-medium text-link underline">{t("opening.link")}</Link></p>}
           <Tiles>
             <Tile label={t("business.figures.revenue")} value={pl.revenue.total} sub={t("data.forMonth", { month })} />
             <Tile label={t("business.figures.expenses")} value={pl.expenses.total} sub={t("data.forMonth", { month })} />
