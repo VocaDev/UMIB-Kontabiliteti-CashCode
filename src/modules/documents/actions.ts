@@ -17,13 +17,13 @@ const PAGE = "/business-documents";
 
 /** C is the action's error codes; both lists have "signedOut" and "failed". */
 async function asUser<T, C extends ApproveErrorCode = DocumentsErrorCode>(
-  work: (userId: string) => Promise<ActionResult<T, C>>,
+  work: () => Promise<ActionResult<T, C>>,
 ): Promise<ActionResult<T, C | "signedOut" | "failed">> {
   try {
     const supabase = await createClient();
     const { data } = await supabase.auth.getUser();
     if (!data.user) return { ok: false, code: "signedOut" };
-    return await work(data.user.id);
+    return await work();
   } catch (error) {
     // Only the error goes to the server log, never the document's data.
     console.error("documents action failed", error);
@@ -33,10 +33,10 @@ async function asUser<T, C extends ApproveErrorCode = DocumentsErrorCode>(
 
 /** Upload step 1: checks the file details and the company, and returns where to upload. */
 export async function requestUpload(input: unknown): Promise<ActionResult<{ documentId: string; target: UploadTarget }>> {
-  return asUser(async (userId) => {
+  return asUser(async () => {
     const parsed = parseUploadRequest(input);
     if (!parsed.ok) return parsed;
-    const prepared = await store.prepareUpload(userId, parsed.data.companyId);
+    const prepared = await store.prepareUpload(parsed.data.companyId);
     if (!prepared) return { ok: false, code: "notFound" };
     return { ok: true, data: { documentId: prepared.id, target: prepared.target } };
   });
@@ -44,10 +44,10 @@ export async function requestUpload(input: unknown): Promise<ActionResult<{ docu
 
 /** Upload step 2: the file is in Storage. add_document writes the document and its job; then the worker is woken. */
 export async function confirmUpload(input: unknown): Promise<ActionResult> {
-  return asUser(async (userId) => {
+  return asUser(async () => {
     const parsed = parseNewDocument(input);
     if (!parsed.ok) return parsed;
-    const added = await store.addDocument(userId, parsed.data);
+    const added = await store.addDocument(parsed.data);
     if (!added.ok) return added;
     // After the response, so the owner doesn't wait for the worker (see src/modules/ai/wake.ts).
     after(wakeWorker);
@@ -58,10 +58,10 @@ export async function confirmUpload(input: unknown): Promise<ActionResult> {
 
 /** "Po": posts the draft through the ledger's postDraft, and returns the ledger's error codes. */
 export async function approveDraft(input: unknown): Promise<ActionResult<null, ApproveErrorCode>> {
-  return asUser<null, ApproveErrorCode>(async (userId) => {
+  return asUser<null, ApproveErrorCode>(async () => {
     const parsed = parseTarget(input);
     if (!parsed.ok) return parsed;
-    const result = await store.postDraft(userId, parsed.data.companyId, parsed.data.id);
+    const result = await store.postDraft(parsed.data.id);
     if (!result.ok) return { ok: false, code: result.code };
     revalidatePath(PAGE);
     return { ok: true, data: null };

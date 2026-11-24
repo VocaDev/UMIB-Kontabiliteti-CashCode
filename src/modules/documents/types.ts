@@ -1,6 +1,6 @@
 // The shapes of the documents module. They follow the tables of #108 (documents, entry_drafts,
 // ai_decisions), so the mock and the database store return the same thing.
-import type { LedgerErrorCode } from "../ledger";
+import type { LedgerErrorCode, PaidBy } from "../ledger";
 
 /** documents.status: being read, waiting for the owner, recorded, rejected. */
 export type DocumentStatus = "reading" | "waiting" | "done" | "rejected";
@@ -38,6 +38,8 @@ export type DraftCard = {
   /** How sure the AI was, 0 to 100 (its least sure line), or null. */
   confidence: number | null;
   grp: DraftGroup;
+  /** False when the AI couldn't read the amounts: there is nothing to post, only "Ndrysho". */
+  hasLines: boolean;
 };
 
 /** Error codes a documents action can return. The screen turns each into a translated message. */
@@ -61,4 +63,16 @@ export type DocumentsPage = {
   documents: DocumentItem[];
   questions: DraftCard[];
   canPost: boolean;
+};
+
+/** A draft as "Ndrysho" opens it in the plain form (the form's PlainInitial). */
+export type DraftPrefill = {
+  draftId: string;
+  categoryId: string;
+  partnerId: string | null;
+  amount: string | null;
+  vatCodeId: string | null;
+  entryDate: string;
+  paidBy: PaidBy | null;
+  documentId: string | null;
 };

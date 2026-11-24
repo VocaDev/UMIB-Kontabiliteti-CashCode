@@ -8,7 +8,6 @@ vi.mock("../../lib/supabase/server", () => ({ createClient: async () => ({}) }))
 const { addError, createSupabaseStore, toCard } = await import("./supabase-store");
 
 const C = "11111111-1111-4111-8111-111111111111";
-const ME = "user-1";
 
 /** A fake client: every query records its calls and returns `result`; rpc answers from `rpc`. */
 function fakeClient(result: { data: unknown; error: unknown }, rpc: Record<string, { data: unknown; error: unknown }> = {}) {
@@ -66,12 +65,14 @@ describe("toCard", () => {
       reason: "E njëjta qira si muajin e kaluar.",
       confidence: 88,
       grp: "decide",
+      hasLines: true,
     });
   });
 
   it("uses the description without a partner, and no confidence without one", () => {
     const card = toCard({ ...draftRow, partner: null, reason: null, lines: [{ debit: "5.00", confidence: null }] } as never);
-    expect(card).toMatchObject({ partnerName: "Qiraja", reason: "", confidence: null, amount: "5.00" });
+    expect(card).toMatchObject({ partnerName: "Qiraja", reason: "", confidence: null, amount: "5.00", hasLines: true });
+    expect(toCard({ ...draftRow, lines: [] } as never)).toMatchObject({ amount: "0.00", hasLines: false });
   });
 });
 
@@ -91,7 +92,7 @@ describe("addError", () => {
 describe("the Supabase documents store", () => {
   it("asks only for the company's open AI drafts that aren't safe, with amounts as text", async () => {
     const fake = fakeClient({ data: [draftRow], error: null });
-    const cards = await createSupabaseStore({ client: fake.client }).listQuestions(ME, C);
+    const cards = await createSupabaseStore({ client: fake.client }).listQuestions(C);
     expect(cards.map((c) => c.amount)).toEqual(["120.00"]);
     expect(fake.calls).toContainEqual(["from", "entry_drafts"]);
     expect(fake.calls).toContainEqual(["eq", "company_id", C]);
@@ -105,7 +106,7 @@ describe("the Supabase documents store", () => {
   it("lists the company's documents, newest first", async () => {
     const row = { id: "doc1", company_id: C, file_name: "a.pdf", mime_type: "application/pdf", size_bytes: "2048", status: "reading", created_at: "2026-11-03T09:00:00Z" };
     const fake = fakeClient({ data: [row], error: null });
-    expect(await createSupabaseStore({ client: fake.client }).listDocuments(ME, C)).toEqual([
+    expect(await createSupabaseStore({ client: fake.client }).listDocuments(C)).toEqual([
       { id: "doc1", companyId: C, fileName: "a.pdf", mimeType: "application/pdf", sizeBytes: 2048, status: "reading", uploadedAt: "2026-11-03T09:00:00Z" },
     ]);
     expect(fake.calls).toContainEqual(["order", "created_at", { ascending: false }]);
@@ -113,32 +114,32 @@ describe("the Supabase documents store", () => {
 
   it("throws a read error without its details, so the page shows the error page", async () => {
     const fake = fakeClient({ data: null, error: { code: "42501", message: "secret details" } });
-    await expect(createSupabaseStore({ client: fake.client }).listDocuments(ME, C)).rejects.toThrow("documents read failed (42501)");
+    await expect(createSupabaseStore({ client: fake.client }).listDocuments(C)).rejects.toThrow("documents read failed (42501)");
   });
 
   it("gives an upload path {companyId}/{documentId} in the documents bucket, only to members", async () => {
     const member = fakeClient({ data: null, error: null }, { company_role: { data: "owner", error: null } });
-    const prepared = await createSupabaseStore({ client: member.client }).prepareUpload(ME, C);
+    const prepared = await createSupabaseStore({ client: member.client }).prepareUpload(C);
     expect(prepared?.target).toEqual({ bucket: "documents", path: `${C}/${prepared?.id}` });
     expect(prepared?.id).toMatch(/^[0-9a-f-]{36}$/);
 
     const outsider = fakeClient({ data: null, error: null }, { company_role: { data: null, error: null } });
-    expect(await createSupabaseStore({ client: outsider.client }).prepareUpload(ME, C)).toBeNull();
+    expect(await createSupabaseStore({ client: outsider.client }).prepareUpload(C)).toBeNull();
   });
 
   it("adds the document through add_document with the file's hash", async () => {
     const fake = fakeClient({ data: null, error: null }, { add_document: { data: "doc1", error: null } });
     const doc = { companyId: C, id: "doc1", fileName: "a.pdf", fileSha256: "a".repeat(64) };
-    expect(await createSupabaseStore({ client: fake.client }).addDocument(ME, doc)).toEqual({ ok: true });
+    expect(await createSupabaseStore({ client: fake.client }).addDocument(doc)).toEqual({ ok: true });
     expect(fake.calls).toContainEqual(["rpc", "add_document", { p_company_id: C, p_document_id: "doc1", p_file_name: "a.pdf", p_file_sha256: "a".repeat(64) }]);
 
     const dup = fakeClient({ data: null, error: null }, { add_document: { data: null, error: { code: "23505" } } });
-    expect(await createSupabaseStore({ client: dup.client }).addDocument(ME, doc)).toEqual({ ok: false, code: "duplicate" });
+    expect(await createSupabaseStore({ client: dup.client }).addDocument(doc)).toEqual({ ok: false, code: "duplicate" });
   });
 
   it("posts through the ledger's postDraft with the draft id only", async () => {
     const fake = fakeClient({ data: null, error: null });
-    expect(await createSupabaseStore({ client: fake.client }).postDraft(ME, C, "d1")).toEqual({ ok: true, data: { entryId: "entry-of-d1" } });
+    expect(await createSupabaseStore({ client: fake.client }).postDraft("d1")).toEqual({ ok: true, data: { entryId: "entry-of-d1" } });
     expect(postDraft).toHaveBeenCalledWith({ draftId: "d1" });
   });
 });

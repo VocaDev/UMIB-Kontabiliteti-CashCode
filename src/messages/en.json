@@ -659,7 +659,7 @@
   "business.documents.draft.busy": "Saving…",
   "business.documents.draft.accountantPosts": "Your accountant records this.",
   "business.documents.upload.sending": "Sending…",
-  "business.documents.upload.sent": "Sent. The AI is reading it.",
+  "business.documents.upload.sent": "Sent.",
   "business.documents.upload.dropHere": "or drag the file here",
   "business.documents.upload.remove": "Remove",
   "business.documents.error.fileType": "This file type isn't accepted. Use JPEG, PNG, WebP or PDF.",
@@ -726,5 +726,9 @@
   "ledger.plain.ledeIncome": "For a sale without an invoice, e.g. paid in cash. It goes into the books right away.",
   "ledger.plain.receivedBy": "How were you paid?",
   "ledger.plain.receivedBy.bank": "Into the bank",
-  "business.sales.manual": "Write by hand"
+  "business.sales.manual": "Write by hand",
+  "business.documents.draft.noLines": "The AI couldn't read the amounts. Tap “Change” to fill them in.",
+  "business.documents.aiOff": "AI reading isn't on yet. The document is saved; fill it in by hand.",
+  "business.documents.editTitle": "Change the draft",
+  "business.documents.editLede": "Check what the AI read, change what's needed, and record it."
 }

@@ -659,7 +659,7 @@
   "business.documents.draft.busy": "Duke u ruajtur…",
   "business.documents.draft.accountantPosts": "Kontabilisti juaj e regjistron këtë.",
   "business.documents.upload.sending": "Duke u dërguar…",
-  "business.documents.upload.sent": "U dërgua. AI-ja po e lexon.",
+  "business.documents.upload.sent": "U dërgua.",
   "business.documents.upload.dropHere": "ose tërhiqeni skedarin këtu",
   "business.documents.upload.remove": "Hiqe",
   "business.documents.error.fileType": "Ky lloj skedari nuk pranohet. Përdorni JPEG, PNG, WebP ose PDF.",
@@ -726,5 +726,9 @@
   "ledger.plain.ledeIncome": "Për një shitje pa faturë, p.sh. me para në dorë. Regjistrohet menjëherë në libra.",
   "ledger.plain.receivedBy": "Si u pagove?",
   "ledger.plain.receivedBy.bank": "Në bankë",
-  "business.sales.manual": "Shkruaj me dorë"
+  "business.sales.manual": "Shkruaj me dorë",
+  "business.documents.draft.noLines": "AI-ja nuk i lexoi dot shumat. Shtyp “Ndrysho” për t'i plotësuar.",
+  "business.documents.aiOff": "Leximi me AI nuk është ndezur ende. Dokumenti ruhet; plotësoje me dorë.",
+  "business.documents.editTitle": "Ndrysho draftin",
+  "business.documents.editLede": "Kontrollo atë që lexoi AI-ja, ndrysho çfarë duhet dhe regjistroje."
 }

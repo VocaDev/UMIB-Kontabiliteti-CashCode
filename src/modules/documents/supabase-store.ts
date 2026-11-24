@@ -42,6 +42,7 @@ export function toCard(d: DraftRow): DraftCard {
     reason: d.reason ?? "",
     confidence: sure.length ? Math.round(Math.min(...sure) * 100) : null,
     grp: d.grp,
+    hasLines: d.lines.length > 0,
   };
 }
 
@@ -62,7 +63,7 @@ export function createSupabaseStore({ client = createClient } = {}): DocumentsSt
   }
 
   return {
-    async listDocuments(_userId, companyId) {
+    async listDocuments(companyId) {
       const db = await client();
       const { data, error } = await db
         .from("documents")
@@ -82,7 +83,7 @@ export function createSupabaseStore({ client = createClient } = {}): DocumentsSt
       }));
     },
 
-    async listQuestions(_userId, companyId) {
+    async listQuestions(companyId) {
       const db = await client();
       const { data, error } = await db
         .from("entry_drafts")
@@ -99,15 +100,13 @@ export function createSupabaseStore({ client = createClient } = {}): DocumentsSt
     },
 
 
-    role: (_userId, companyId) => role(companyId),
-
-    async prepareUpload(_userId, companyId) {
+    async prepareUpload(companyId) {
       if (!(await role(companyId))) return null;
       const id = crypto.randomUUID();
       return { id, target: { bucket: "documents", path: `${companyId}/${id}` } };
     },
 
-    async addDocument(_userId, doc) {
+    async addDocument(doc) {
       const db = await client();
       const { error } = await db.rpc("add_document", {
         p_company_id: doc.companyId,
@@ -118,7 +117,7 @@ export function createSupabaseStore({ client = createClient } = {}): DocumentsSt
       return error ? addError(error) : { ok: true };
     },
 
-    async postDraft(_userId, _companyId, draftId) {
+    async postDraft(draftId) {
       // post_draft checks the role and the draft's company itself.
       return postDraft({ draftId });
     },

@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { parseNewDocument, parseTarget, parseUploadRequest } from "./schema";
 
-const upload = { companyId: "COMP_02", fileName: "fatura.pdf", mimeType: "application/pdf", sizeBytes: 2048 };
+const upload = { companyId: "11111111-1111-4111-8111-111111111111", fileName: "fatura.pdf", mimeType: "application/pdf", sizeBytes: 2048 };
 
 describe("parseUploadRequest", () => {
   it("accepts a PDF, JPEG, PNG or WebP up to 10 MB", () => {
@@ -28,13 +28,14 @@ describe("parseUploadRequest", () => {
 
 describe("parseTarget", () => {
   it("accepts simple ids only", () => {
-    expect(parseTarget({ companyId: "COMP_02", id: "draft-4" }).ok).toBe(true);
-    expect(parseTarget({ companyId: "COMP_02", id: "x'; drop" }).ok).toBe(false);
+    expect(parseTarget({ companyId: "11111111-1111-4111-8111-111111111111", id: "33333333-3333-4333-8333-333333333333" }).ok).toBe(true);
+    expect(parseTarget({ companyId: "11111111-1111-4111-8111-111111111111", id: "draft-4" }).ok).toBe(false);
+    expect(parseTarget({ companyId: "11111111-1111-4111-8111-111111111111", id: "x'; drop" }).ok).toBe(false);
   });
 });
 
 describe("parseNewDocument", () => {
-  const doc = { companyId: "COMP_02", id: "6f1c2a9e-0b7d-4a51-9a0e-3c5d2b1f4e88", fileName: " fatura.pdf ", fileSha256: "AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA" };
+  const doc = { companyId: "11111111-1111-4111-8111-111111111111", id: "6f1c2a9e-0b7d-4a51-9a0e-3c5d2b1f4e88", fileName: " fatura.pdf ", fileSha256: "AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA" };
   it("takes the id from step 1, the name and the file's SHA-256 in lower case", () => {
     expect(parseNewDocument(doc)).toEqual({ ok: true, data: { ...doc, fileName: "fatura.pdf", fileSha256: "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa" } });
   });

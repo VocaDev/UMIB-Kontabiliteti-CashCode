@@ -3,7 +3,7 @@
 // The interactive parts of Dokumentet: the upload, the AI draft cards, and the refresh while
 // the AI reads. Texts come from the translation files; the data from the documents module.
 import { useRouter } from "next/navigation";
-import { useEffect, useState, useTransition } from "react";
+import { useState, useTransition } from "react";
 import { useT } from "@/components/shell/i18n";
 import type { MessageKey } from "@/components/shell/messages";
 import { Button, PhotoUpload, formatDate, SNIFF_BYTES, sha256Hex, sniffUploadType } from "@/components/ui";
@@ -12,7 +12,7 @@ import { createClient } from "@/lib/supabase/client";
 import { approveDraft, confirmUpload, requestUpload } from "@/modules/documents/actions";
 import type { ApproveErrorCode, DocumentsErrorCode, DraftCard } from "@/modules/documents";
 import { errorMessageKey, type LedgerErrorCode } from "@/modules/ledger";
-import { Disclosure } from "./parts";
+import { Disclosure, LinkButton } from "./parts";
 
 type T = ReturnType<typeof useT>;
 const OWN_CODES: readonly string[] = ["signedOut", "invalid", "notFound", "fileType", "fileSize", "fileEmpty", "duplicate", "failed"] satisfies DocumentsErrorCode[];
@@ -53,14 +53,11 @@ export function DocumentUpload({ companyId }: { companyId: string }) {
       const asked = await requestUpload({ companyId, fileName: file.name, mimeType, sizeBytes: file.size });
       if (!asked.ok) return fail(asked.code);
       // The file goes straight to the bucket: members may upload to {companyId}/{documentId}.
-      // The mock has no Storage, so it skips this step.
       const target = asked.data.target;
-      if (target) {
-        const { error: stored } = await createClient()
-          .storage.from(target.bucket)
-          .upload(target.path, file, { contentType: mimeType, upsert: false });
-        if (stored) return fail("failed");
-      }
+      const { error: stored } = await createClient()
+        .storage.from(target.bucket)
+        .upload(target.path, file, { contentType: mimeType, upsert: false });
+      if (stored) return fail("failed");
       // The hash finds the same file sent twice (add_document refuses it).
       const fileSha256 = await sha256Hex(bytes);
       const done = await confirmUpload({ companyId, id: asked.data.documentId, fileName: file.name, fileSha256 });
@@ -103,9 +100,9 @@ export function DocumentUpload({ companyId }: { companyId: string }) {
 }
 
 /**
- * One AI draft that waits for an answer. "Po" posts it (admins and accountants only, as
- * post_draft). TODO(#118): "Ndrysho" opens the plain form with the draft's data and saves it
- * with savePlainDraft and the draft's id, once that form is merged (PR #144).
+ * One AI draft that waits for an answer. "Po" posts it and "Ndrysho" opens the plain form with
+ * the draft's data (admins and accountants only, as save_draft and post_draft). A draft without
+ * lines has nothing to post, so it shows why and offers only "Ndrysho".
  */
 export function DraftCardView({ draft, canPost }: { draft: DraftCard; canPost: boolean }) {
   const t = useT();
@@ -145,10 +142,11 @@ export function DraftCardView({ draft, canPost }: { draft: DraftCard; canPost: b
       </Disclosure>
 
       {canPost ? (
-        <div className="mt-3 flex flex-wrap gap-2">
-          <Button variant="primary" disabled={busy} onClick={approve}>
+        <div className="mt-3 flex flex-wrap items-center gap-2">
+          <Button variant="primary" disabled={busy} disabledReason={draft.hasLines ? undefined : t("business.documents.draft.noLines")} onClick={approve}>
             {busy ? t("business.documents.draft.busy") : t("business.yes")}
           </Button>
+          <LinkButton href={`/business-documents/${draft.id}`}>{t("business.change")}</LinkButton>
         </div>
       ) : (
         <p className="mt-3 text-sm text-ink-2">{t("business.documents.draft.accountantPosts")}</p>
@@ -156,19 +154,4 @@ export function DraftCardView({ draft, canPost }: { draft: DraftCard; canPost: b
       <ErrorLine code={error} />
     </li>
   );
-}
-
-/** While the AI reads a document, the page checks again every 2 seconds, for up to 2 minutes. */
-export function RefreshWhileReading({ active }: { active: boolean }) {
-  const router = useRouter();
-  useEffect(() => {
-    if (!active) return;
-    let left = 60;
-    const timer = setInterval(() => {
-      if (--left <= 0) clearInterval(timer);
-      router.refresh();
-    }, 2000);
-    return () => clearInterval(timer);
-  }, [active, router]);
-  return null;
 }

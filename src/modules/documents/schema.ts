@@ -6,9 +6,8 @@ import type { DocumentsErrorCode } from "./types";
 
 type Parsed<T> = { ok: true; data: T } | { ok: false; code: DocumentsErrorCode };
 
-// TODO(#109): the UUID check of src/modules/ledger/schema.ts once the store is the database
-// (the mock's ids, like "COMP_02", aren't UUIDs). For "Po", the ledger's postDraft checks it already.
-const ID = /^[A-Za-z0-9_-]{1,64}$/;
+// Company, document and draft ids are UUIDs, as in the database.
+const ID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const MAX_NAME = 200;
 
 export type UploadRequest = { companyId: string; fileName: string; mimeType: string; sizeBytes: number };
