@@ -4,6 +4,7 @@ import { readRows } from "@/lib/supabase/read";
 import type { CompanyContext } from "@/modules/tenancy/queries";
 import type { PeriodContext } from "@/modules/periods/queries";
 import type { AccountBalance, AccountType, AmountLine } from "./figures";
+import { linkReversals, type Reversal } from "./storno";
 
 const zero = BigInt(0);
 type BalanceRow = { account_id: string; period_id: string; debit: string; credit: string };
@@ -56,25 +57,35 @@ export const getPostingAccounts = cache(async ({ db, company }: CompanyContext) 
 });
 
 type EntryRow = { id: string; entry_no: string; entry_date: string; description: string };
+type JournalRow = EntryRow & { source: string; reversal_of: string | null };
 type LineRow = { entry_id: string; line_no: number; debit: string; credit: string; account: { code: string; name_sq: string; name_en: string | null } };
 
 export async function getJournal({ db, company, period }: PeriodContext) {
-  const [entries, lines] = await Promise.all([
-    readRows<EntryRow>((from, to) => db.from("journal_entries")
-      .select("id,entry_no,entry_date,description").eq("company_id", company.id).eq("period_id", period.id)
+  const [entries, lines, reversals] = await Promise.all([
+    readRows<JournalRow>((from, to) => db.from("journal_entries")
+      .select("id,entry_no,entry_date,description,source,reversal_of").eq("company_id", company.id).eq("period_id", period.id)
       .order("entry_date").order("seq").range(from, to)),
     readRows<LineRow>((from, to) => db.from("journal_lines")
       .select("entry_id,line_no,debit::text,credit::text,account:accounts!inner(code,name_sq,name_en),journal_entries!inner(period_id)")
       .eq("company_id", company.id).eq("journal_entries.period_id", period.id)
       .order("entry_id").order("line_no").range(from, to).overrideTypes<LineRow[], { merge: false }>()),
+    // Every reversal of the company, in any month: an entry and its Storno can be in different months.
+    readRows<Reversal>((from, to) => db.from("journal_entries")
+      .select("id,entry_no,reversal_of").eq("company_id", company.id).eq("source", "reversal")
+      .order("seq").range(from, to).overrideTypes<Reversal[], { merge: false }>()),
   ]);
+  const wanted = new Set(entries.flatMap((entry) => (entry.reversal_of ? [entry.reversal_of] : [])));
+  const originals = wanted.size
+    ? await readRows<{ id: string; entry_no: string }>((from, to) => db.from("journal_entries")
+      .select("id,entry_no").eq("company_id", company.id).in("id", [...wanted]).order("seq").range(from, to))
+    : [];
   const byEntry = new Map<string, { lineNo: number; account: LineRow["account"]; debit: bigint; credit: bigint }[]>();
   for (const line of lines) {
     const list = byEntry.get(line.entry_id) ?? [];
     list.push({ lineNo: line.line_no, account: line.account, debit: toCents(line.debit), credit: toCents(line.credit) });
     byEntry.set(line.entry_id, list);
   }
-  return entries.map((entry) => {
+  return linkReversals(entries, reversals, originals).map((entry) => {
     const entryLines = byEntry.get(entry.id);
     if (!entryLines || entryLines.length < 2) throw new Error("Incomplete journal entry");
     return {

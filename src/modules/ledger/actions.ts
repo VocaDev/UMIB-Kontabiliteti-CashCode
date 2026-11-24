@@ -10,7 +10,7 @@ import { revalidatePath } from "next/cache";
 import { createClient } from "../../lib/supabase/server";
 import { buildLines, checkVat, resolveVat, type PostingAccounts, type VatCodeRow, type VatRateRow } from "./build-lines";
 import { fromDbError, type ActionResult } from "./errors";
-import { parseDraft, parseDraftId, parsePlainDraft, toDbDraft, type DraftInput } from "./schema";
+import { parseDraft, parseDraftId, parsePlainDraft, parseReversal, toDbDraft, type DraftInput } from "./schema";
 
 type Supabase = Awaited<ReturnType<typeof createClient>>;
 
@@ -141,5 +141,23 @@ export async function rejectDraft(input: unknown): Promise<ActionResult<null>> {
     if (error) return { ok: false, code: fromDbError(error) };
     refresh();
     return { ok: true, data: null };
+  });
+}
+
+/**
+ * Storno: a reversing entry for a posted entry, dated in an open month, with a required reason.
+ * The database checks the role (KX006), the month (KX004, KX005) and "reversed once" (KX010).
+ */
+export async function reverseEntry(input: unknown): Promise<ActionResult<{ entryId: string }>> {
+  const parsed = parseReversal(input);
+  if (!parsed.ok) return { ok: false, code: parsed.code };
+  const { entryId, entryDate, reason } = parsed.data;
+
+  return asUser(async (supabase) => {
+    const { data, error } = await supabase.rpc("reverse_entry", { p_entry_id: entryId, p_entry_date: entryDate, p_reason: reason });
+    if (error) return { ok: false, code: fromDbError(error) };
+    if (typeof data !== "string") return { ok: false, code: "failed" };
+    refresh();
+    return { ok: true, data: { entryId: data } };
   });
 }
