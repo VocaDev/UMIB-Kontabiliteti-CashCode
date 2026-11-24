@@ -4,7 +4,7 @@ import { unstable_rethrow } from "next/navigation";
 import { Suspense, type ReactNode } from "react";
 import type { MessageKey } from "@/components/shell/messages";
 import { resolveBusinessPeriod, type PeriodContext } from "@/modules/periods/queries";
-import { BUSINESS_RETURN_TO_HEADER, safeNext, SIGN_IN_PATH } from "@/modules/tenancy/home";
+import { BUSINESS_RETURN_TO_HEADER, COMPANY_SETUP_PATH, safeNext, SIGN_IN_PATH } from "@/modules/tenancy/home";
 import { resolveCompany, type CompanyContext } from "@/modules/tenancy/queries";
 import { serverT } from "./i18n";
 import { PageHeader } from "./parts";
@@ -59,6 +59,7 @@ async function Content<Context>({
       <p role={status === "error" ? "alert" : undefined} className={status === "error" ? "text-bad" : "text-ink-2"}>
         {t(`data.${status}`)}
         {status === "signedOut" && <> <Link className="text-link underline" href={signIn}>{t("auth.signIn.title")}</Link></>}
+        {status === "noCompany" && <> <Link className="text-link underline" href={COMPANY_SETUP_PATH}>{t("company.new.cta")}</Link></>}
       </p>
     </>
   );
