@@ -4,19 +4,20 @@ import Link from "next/link";
 import { useId, type ReactNode } from "react";
 import type { Lang } from "@/components/shell/messages";
 import { Button, Money } from "@/components/ui";
-import type { AmountLine, Why as WhyData } from "@/lib/demo";
+import type { Why as WhyData } from "@/lib/demo";
+import type { AmountLine } from "@/modules/ledger/figures";
 import type { T } from "./i18n";
 
 // The currency symbol is the same in both languages, like the minus sign in MONEY_FORMAT.
 // TODO: a currency option on <Money> (Albatriti, src/components/ui).
 const EURO = "€";
 
-export function Eur({ value, className = "" }: { value: bigint; className?: string }) {
+export function Eur({ value, className = "" }: { value: bigint | null; className?: string }) {
   return (
     <span className={`whitespace-nowrap ${className}`}>
       <Money value={value} />
       {" "}
-      {EURO}
+      {value !== null && EURO}
     </span>
   );
 }
@@ -64,7 +65,7 @@ export function Tiles({ children }: { children: ReactNode }) {
   return <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-4">{children}</div>;
 }
 
-export function Tile({ label, value, sub }: { label: string; value: bigint; sub?: string }) {
+export function Tile({ label, value, sub }: { label: string; value: bigint | null; sub?: string }) {
   return (
     <div className="rounded-(--r-lg) border border-rule p-4">
       <div className="text-[13px] text-ink-2">{label}</div>

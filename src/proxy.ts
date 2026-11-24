@@ -1,18 +1,21 @@
 import type { NextRequest } from "next/server";
 import { SIGNED_OUT_ONLY, SIGN_IN_PATH, homePathFor, isPublicPath } from "@/modules/tenancy";
+import { BUSINESS_RETURN_TO_HEADER, isBusinessReadPath } from "@/modules/tenancy/home";
 import { MODE_COOKIE } from "@/components/shell/preferences";
 import { redirectKeepingSession, updateSession } from "@/lib/supabase/proxy";
 
 // Runs before every page. It keeps the session fresh and:
-// - sends a signed-out visitor from any app page to sign-in, and back after it (#66);
+// - sends signed-out visitors to sign-in. The #109 read-only routes render their own sign-in link;
 // - sends a signed-in user from "/" and the sign-in and sign-up forms to the home
 //   page of their mode, so "/" stays free for the public website (#67).
 // This only decides redirects. The data is protected by Row Level Security.
 export async function proxy(request: NextRequest) {
-  const { response, signedIn } = await updateSession(request);
   const { pathname, search } = request.nextUrl;
+  const businessRead = isBusinessReadPath(pathname);
+  if (businessRead) request.headers.set(BUSINESS_RETURN_TO_HEADER, `${pathname}${search}`);
+  const { response, signedIn } = await updateSession(request);
 
-  if (!signedIn && !isPublicPath(pathname)) {
+  if (!signedIn && !isPublicPath(pathname) && !businessRead) {
     const to = request.nextUrl.clone();
     to.pathname = SIGN_IN_PATH;
     to.search = "";

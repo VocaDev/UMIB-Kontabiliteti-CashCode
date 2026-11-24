@@ -6,13 +6,12 @@ import type { Mode } from "@/components/shell/nav-config";
 import { PlaceholderPage } from "@/components/shell/placeholder-page";
 import { readMode } from "@/components/shell/server";
 import { DEMO_COMPANY_ID } from "@/lib/demo";
+import { getBusinessSession } from "@/modules/tenancy/queries";
 
 /**
  * journal, chart-of-accounts and verification are in the menu of several modes, and a real page
- * takes over the URL for all of them. The own business and the freelance accountant's open client
- * have their books in the demo data; the other modes keep the placeholder until their screens
- * are built. The children can be a function of the company whose books to show: the own business
- * company, or in freelance mode the open client's company, under a note that says it is demo data.
+ * takes over the URL for all of them. Freelance demo pages can use the open client under a note
+ * that says it is demo data. Other modes keep their placeholders.
  */
 export async function ForModes({
   modes,
@@ -34,4 +33,13 @@ export async function ForModes({
       {children(companyId)}
     </>
   );
+}
+
+// These URLs are shared by the own-business and freelance menus.
+export async function BooksByMode({ titleKey, children, demo }: {
+  titleKey: MessageKey; children: ReactNode; demo: (companyId: string) => ReactNode;
+}) {
+  const mode = await readMode();
+  if (mode === "business" || !(await getBusinessSession().catch(() => null))) return children;
+  return <ForModes modes={["firm"]} titleKey={titleKey}>{demo}</ForModes>;
 }

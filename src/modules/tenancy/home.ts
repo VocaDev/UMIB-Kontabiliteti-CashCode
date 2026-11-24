@@ -27,6 +27,8 @@ export const SIGN_UP_PATH = "/regjistrohu";
 export const FORGOT_PATH = "/harruat-fjalekalimin";
 export const RESET_PATH = "/fjalekalim-i-ri";
 export const CONFIRM_PATH = "/auth/confirm";
+// Where a signed-in user with no company makes one (#154).
+export const COMPANY_SETUP_PATH = "/kompania-e-re";
 
 // The forms a signed-in user has no reason to see: they go to their home instead.
 export const SIGNED_OUT_ONLY = [SIGN_IN_PATH, SIGN_UP_PATH, FORGOT_PATH];
@@ -34,6 +36,16 @@ export const SIGNED_OUT_ONLY = [SIGN_IN_PATH, SIGN_UP_PATH, FORGOT_PATH];
 export function isPublicPath(pathname: string): boolean {
   if (pathname === "/") return true;
   return [...SIGNED_OUT_ONLY, RESET_PATH, CONFIRM_PATH].some((path) => pathname === path || pathname.startsWith(`${path}/`));
+}
+
+export const BUSINESS_RETURN_TO_HEADER = "x-kontix-business-return-to";
+
+const BUSINESS_READ_PATHS = new Set(["/business-summary", "/sales", "/expenses", "/business-bank", "/month",
+  "/business-reports", "/journal", "/chart-of-accounts", "/verification"]);
+
+// The #109 pages check the user on the server before rendering any records.
+export function isBusinessReadPath(pathname: string): boolean {
+  return BUSINESS_READ_PATHS.has(pathname) || /^\/sales\/[\da-f]{8}-(?:[\da-f]{4}-){3}[\da-f]{12}$/i.test(pathname);
 }
 
 // The page to open after signing in, from ?next=. Only a page of this app: a path
