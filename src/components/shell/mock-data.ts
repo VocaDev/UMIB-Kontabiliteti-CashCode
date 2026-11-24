@@ -21,9 +21,6 @@ export const CLIENTS: Client[] = [
 // The one company of a client's CEO.
 export const COMPANY = CLIENTS[0];
 
-// The company of the own-business screens: the same one as DEMO_COMPANY_ID in src/lib/demo (#79).
-export const OWN_BUSINESS: Client = { id: "COMP_02", name: "Dardania Logistics Sh.p.k.", short: "Dardania Logistics", nui: "300654321", color: "#2B5FA8" };
-
 // What the platform admin sees in the top bar.
 export const PLATFORM = { userCount: 38, companyCount: 64 };
 
@@ -35,11 +32,11 @@ export const USERS: Record<Mode, { name: string; initials: string; role: Message
 };
 
 // The badges in the menu, as in the prototype. Firm: the clients, the drafts to approve, the new
-// documents, the bank lines to reconcile, and a VAT deadline that is today. Own business: the AI's
-// open questions (as many as getOwnerQuestions in src/lib/demo returns) and the Z reports to finish.
+// documents, the bank lines to reconcile, and a VAT deadline that is today. Own business: the
+// Z reports to finish.
 export const BADGES: Record<Mode, Badges> = {
   firm: { clients: FIRM.clientCount, approve: 12, documents: 10, reconciliation: 5, vat: "today" },
-  business: { "business-summary": 3, "daily-till": 2 },
+  business: { "daily-till": 2 },
   owner: {},
   admin: {},
 };

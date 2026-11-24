@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { homeForAccountType, homePathFor, isPublicPath, modeForAccountType, safeNext } from "./home";
+import { homeForAccountType, homePathFor, isBusinessReadPath, isPublicPath, modeForAccountType, safeNext } from "./home";
 
 describe("homeForAccountType", () => {
   it("sends an accountant to the firm home and a business owner to the summary", () => {
@@ -57,4 +57,15 @@ describe("safeNext", () => {
     }
     expect(safeNext(`/${"a".repeat(600)}`)).toBeUndefined();
   });
+});
+
+it("lets only #109 read-only pages show their own sign-in message", () => {
+  expect(isBusinessReadPath("/business-summary")).toBe(true);
+  expect(isBusinessReadPath("/chart-of-accounts")).toBe(true);
+  expect(isBusinessReadPath("/sales/10900000-0000-0000-0000-000000000001")).toBe(true);
+  expect(isBusinessReadPath("/sales/new")).toBe(false);
+  expect(isBusinessReadPath("/today")).toBe(false);
+  expect(isBusinessReadPath("/sales-archive")).toBe(false);
+  expect(isBusinessReadPath("/sales/partner-id/edit")).toBe(false);
+  expect(safeNext("/business-summary")).toBe("/business-summary");
 });

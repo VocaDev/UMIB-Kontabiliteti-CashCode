@@ -36,6 +36,16 @@ export function isPublicPath(pathname: string): boolean {
   return [...SIGNED_OUT_ONLY, RESET_PATH, CONFIRM_PATH].some((path) => pathname === path || pathname.startsWith(`${path}/`));
 }
 
+export const BUSINESS_RETURN_TO_HEADER = "x-kontix-business-return-to";
+
+const BUSINESS_READ_PATHS = new Set(["/business-summary", "/sales", "/expenses", "/business-bank", "/month",
+  "/business-reports", "/journal", "/chart-of-accounts", "/verification"]);
+
+// The #109 pages check the user on the server before rendering any records.
+export function isBusinessReadPath(pathname: string): boolean {
+  return BUSINESS_READ_PATHS.has(pathname) || /^\/sales\/[\da-f]{8}-(?:[\da-f]{4}-){3}[\da-f]{12}$/i.test(pathname);
+}
+
 // The page to open after signing in, from ?next=. Only a page of this app: a path
 // starting with one "/", so "//evil.example" or "https://…" can't send the user away.
 export function safeNext(next: unknown): string | undefined {

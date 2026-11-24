@@ -1,15 +1,13 @@
-import { ForModes } from "@/components/books/shared-url";
-import { VerificationScreen } from "@/components/books/verification";
+import { BooksByMode } from "@/components/books/shared-url";
+import { VerificationScreen, DemoVerificationScreen } from "@/components/books/verification";
 import { pageMetadata } from "@/components/business/i18n";
 
 export const generateMetadata = () => pageMetadata("nav.verification");
 
-// The client's CEO (owner mode) links here too, but the demo data has only the own business's
-// books, not the CEO's company, so owner mode keeps the placeholder for now.
 export default function VerificationPage() {
   return (
-    <ForModes modes={["business", "firm"]} titleKey="nav.verification">
-      {(companyId) => <VerificationScreen companyId={companyId} />}
-    </ForModes>
+    <BooksByMode titleKey="nav.verification" demo={(companyId) => <DemoVerificationScreen companyId={companyId} />}>
+      <VerificationScreen />
+    </BooksByMode>
   );
 }
