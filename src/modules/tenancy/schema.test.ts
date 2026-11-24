@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { parseAccountType, parseForgot, parseReset, parseSignIn, parseSignUp } from "./schema";
+import { parseAccountType, parseCompany, parseForgot, parseReset, parseSignIn, parseSignUp } from "./schema";
 
 const form = (values: Record<string, string>) => new Map(Object.entries(values));
 
@@ -107,5 +107,44 @@ describe("parseAccountType", () => {
     expect(parseAccountType("business")).toBe("business");
     expect(parseAccountType("admin")).toBeUndefined();
     expect(parseAccountType(null)).toBeUndefined();
+  });
+});
+
+describe("parseCompany", () => {
+  const valid = { name: "  Furra   Dardania ", nui: "811 234 567", businessKind: "trade", vatRegistered: "yes" };
+
+  it("accepts the four answers, tidies the name and drops the spaces in the NUI", () => {
+    expect(parseCompany(form(valid))).toEqual({
+      ok: true,
+      data: { name: "Furra Dardania", nui: "811234567", businessKind: "trade", vatRegistered: true },
+    });
+    expect(parseCompany(form({ ...valid, vatRegistered: "no" }))).toMatchObject({ ok: true, data: { vatRegistered: false } });
+  });
+
+  it("names every missing answer at once", () => {
+    expect(parseCompany(form({}))).toEqual({
+      ok: false,
+      fields: {
+        name: "company.err.nameMissing",
+        nui: "company.err.nuiMissing",
+        businessKind: "company.err.kindMissing",
+        vatRegistered: "company.err.vatMissing",
+      },
+    });
+  });
+
+  it("accepts only a 9-digit NUI", () => {
+    for (const nui of ["81123456", "8112345678", "81123456A", "811-234-567", "８１１２３４５６７"]) {
+      expect(parseCompany(form({ ...valid, nui }))).toEqual({ ok: false, fields: { nui: "company.err.badNui" } });
+    }
+  });
+
+  it("accepts only the listed kinds and a plain yes or no", () => {
+    expect(parseCompany(form({ ...valid, businessKind: "bank" }))).toEqual({ ok: false, fields: { businessKind: "company.err.kindMissing" } });
+    expect(parseCompany(form({ ...valid, vatRegistered: "true" }))).toEqual({ ok: false, fields: { vatRegistered: "company.err.vatMissing" } });
+  });
+
+  it("rejects an overlong name", () => {
+    expect(parseCompany(form({ ...valid, name: "a".repeat(161) }))).toEqual({ ok: false, fields: { name: "company.err.nameLong" } });
   });
 });

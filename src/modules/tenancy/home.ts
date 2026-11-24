@@ -27,6 +27,8 @@ export const SIGN_UP_PATH = "/regjistrohu";
 export const FORGOT_PATH = "/harruat-fjalekalimin";
 export const RESET_PATH = "/fjalekalim-i-ri";
 export const CONFIRM_PATH = "/auth/confirm";
+// Where a signed-in user with no company makes one (#154).
+export const COMPANY_SETUP_PATH = "/kompania-e-re";
 
 // The forms a signed-in user has no reason to see: they go to their home instead.
 export const SIGNED_OUT_ONLY = [SIGN_IN_PATH, SIGN_UP_PATH, FORGOT_PATH];
