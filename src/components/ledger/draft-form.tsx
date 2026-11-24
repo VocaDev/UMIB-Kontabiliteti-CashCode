@@ -99,8 +99,11 @@ function Choices<V extends string>({
 
 type PlainProps = {
   layout: "plain";
-  /** "expense": money out, paid by cash, bank or not yet. "cash": cash in or out, through the till. */
-  mode: "expense" | "cash";
+  /**
+   * "expense": money out, paid by cash, bank or not yet. "income": a sale paid in cash or into the bank.
+   * "cash": cash in or out, through the till.
+   */
+  mode: "expense" | "income" | "cash";
   data: FormData;
   /** savePlainDraft and postDraft of @/modules/ledger. */
   savePlainDraft: PlainActions["savePlainDraft"];
@@ -122,7 +125,7 @@ export function DraftForm(props: DraftFormProps) {
 function PlainForm({ mode, data, savePlainDraft, postDraft, documentId = null, backHref, onAnother }: PlainProps & { onAnother: () => void }) {
   const { t, lang } = useI18n();
   const [busy, startTransition] = useTransition();
-  const [flow, setFlow] = useState<Flow>("moneyOut");
+  const [flow, setFlow] = useState<Flow>(mode === "income" ? "moneyIn" : "moneyOut");
   const [categoryId, setCategoryId] = useState("");
   const [partnerId, setPartnerId] = useState("");
   const [amount, setAmount] = useState<string | null>(null);
@@ -271,6 +274,17 @@ function PlainForm({ mode, data, savePlainDraft, postDraft, documentId = null, b
             { value: "cash", label: t("ledger.plain.paidBy.cash") },
             { value: "bank", label: t("ledger.plain.paidBy.bank") },
             { value: "unpaid", label: t("ledger.plain.paidBy.unpaid") },
+          ]}
+        />
+      )}
+      {mode === "income" && (
+        <Choices
+          legend={t("ledger.plain.receivedBy")}
+          value={paidBy}
+          onChange={setPaidBy}
+          options={[
+            { value: "cash", label: t("ledger.plain.paidBy.cash") },
+            { value: "bank", label: t("ledger.plain.receivedBy.bank") },
           ]}
         />
       )}
