@@ -721,5 +721,10 @@
   "ledger.plain.done": "U regjistrua: {category}, {amount} €, më {date}.",
   "ledger.plain.another": "Shto një tjetër",
   "ledger.plain.back": "Kthehu",
-  "ledger.plain.noRole": "Vetëm administratori ose kontabilisti mund të regjistrojë. Pyete kontabilistin tënd."
+  "ledger.plain.noRole": "Vetëm administratori ose kontabilisti mund të regjistrojë. Pyete kontabilistin tënd.",
+  "ledger.plain.titleIncome": "Shkruaj një shitje me dorë",
+  "ledger.plain.ledeIncome": "Për një shitje pa faturë, p.sh. me para në dorë. Regjistrohet menjëherë në libra.",
+  "ledger.plain.receivedBy": "Si u pagove?",
+  "ledger.plain.receivedBy.bank": "Në bankë",
+  "business.sales.manual": "Shkruaj me dorë"
 }
