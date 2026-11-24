@@ -2,12 +2,12 @@
 
 import { useRouter } from "next/navigation";
 import { useState } from "react";
+import { CompanySwitcher } from "./company-switcher";
 import { usePopover } from "./hooks";
 import { useT } from "./i18n";
 import { Icon } from "./icons";
 import { CLIENTS, FIRM, PLATFORM, type Client } from "./mock-data";
 import type { Mode } from "./nav-config";
-import { BUSINESS_COMPANY_COOKIE, writeCookie } from "./preferences";
 
 type Props = {
   mode: Mode;
@@ -54,20 +54,10 @@ export function ClientSwitcher({ mode, client, firmLevel, readOnly, companies, o
 
   if (mode === "business" && companies && companies.length > 1) {
     return (
-      <div className="shell-context">
-        <select
-          className="shell-context-name min-w-0 bg-bg"
-          aria-label={t("data.chooseCompany")}
-          value={client.id}
-          onChange={(event) => {
-            writeCookie(BUSINESS_COMPANY_COOKIE, event.target.value);
-            router.refresh();
-          }}
-        >
-          {companies.map((company) => <option key={company.id} value={company.id}>{company.name}</option>)}
-        </select>
+      <CompanySwitcher companies={companies} currentId={client.id}>
+        {current}
         {readOnly && <span className="shell-read-only">{t("shell.readOnly")}</span>}
-      </div>
+      </CompanySwitcher>
     );
   }
 

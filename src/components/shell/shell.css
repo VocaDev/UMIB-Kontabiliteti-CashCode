@@ -618,6 +618,51 @@ html[data-theme="dark"] .shell-moon {
   font-size: 12px;
 }
 
+/* The business user's company list: options instead of links, the open one ticked. */
+.shell-company[aria-expanded="true"] {
+  background: var(--soft-2);
+}
+
+.shell-company[aria-expanded="true"] .shell-chevron {
+  transform: rotate(180deg);
+}
+
+/* When space runs out, the NUI gives way before the company name. */
+.shell-company .shell-context-sub {
+  flex-shrink: 10;
+}
+
+.shell-company-list {
+  max-height: min(320px, 60vh);
+  overflow-y: auto;
+}
+
+.shell-company-list .shell-item {
+  cursor: pointer;
+}
+
+.shell-company-list .shell-item:focus-visible {
+  outline-offset: -2px;
+}
+
+.shell-company-list .shell-item:focus,
+.shell-company-list .shell-item[aria-selected="true"] {
+  background: var(--hover);
+  color: var(--ink);
+}
+
+.shell-company-list .shell-item[aria-selected="true"] {
+  font-weight: 500;
+}
+
+.shell-check {
+  width: 14px;
+  height: 14px;
+  margin-left: auto;
+  color: var(--link);
+  stroke-width: 2;
+}
+
 .shell-sep {
   height: 1px;
   margin: 4px -6px;

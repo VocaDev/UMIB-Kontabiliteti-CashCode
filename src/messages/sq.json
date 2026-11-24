@@ -648,5 +648,6 @@
   "opening.link": "Vendos gjendjen fillestare",
   "opening.link.help": "Bankën, arkën dhe borxhet para se të regjistrosh të tjerat.",
   "opening.error.exists": "Gjendja fillestare është regjistruar tashmë. Për ta ndryshuar, bëje Storno te Ditari.",
-  "opening.error.noAmounts": "Shkruaj të paktën një shumë mbi zero."
+  "opening.error.noAmounts": "Shkruaj të paktën një shumë mbi zero.",
+  "company.list": "Kompanitë tuaja ({count})"
 }
