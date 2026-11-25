@@ -150,6 +150,7 @@ export async function getPlainFormData(
     })),
     vatCodes,
     partners,
+    vatRegistered: company.vat_registered,
     posting: {
       today,
       openMonths: periods.filter((p) => p.status === "open").map(monthKey),
