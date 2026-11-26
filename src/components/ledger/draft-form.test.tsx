@@ -19,11 +19,11 @@ const data = (vatRegistered: boolean): FormData => ({
   posting: { today: "2026-11-25", openMonths: ["2026-11"], sealedMonths: [] },
   vatRegistered,
 });
-const render = (vatRegistered: boolean) =>
+const render = (vatRegistered: boolean, billsOn = false) =>
   renderToStaticMarkup(
     <I18nProvider initialLang="sq">
       <DraftForm layout="plain" mode="expense" data={data(vatRegistered)} backHref="/expenses"
-        savePlainDraft={vi.fn()} postDraft={vi.fn()} />
+        savePlainDraft={vi.fn()} postDraft={vi.fn()} saveUnpaidBill={billsOn ? vi.fn() : undefined} />
     </I18nProvider>,
   );
 
@@ -32,6 +32,10 @@ it("offers cash or bank, but not \"not paid yet\" until payments are live (#155)
   expect(html).toContain("Para në dorë");
   expect(html).toContain("Nga banka");
   expect(html).not.toContain("Ende s");
+});
+
+it("offers \"not paid yet\" once the payment functions are on the database (#157, part C)", () => {
+  expect(render(true, true)).toContain("Ende s&#x27;e kam paguar");
 });
 
 it("asks about VAT only when the company is VAT-registered", () => {
