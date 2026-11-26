@@ -932,5 +932,21 @@
   "ledger.plain.ledeIncome": "For a sale without an invoice, e.g. paid in cash. It goes into the books right away.",
   "ledger.plain.receivedBy": "How was it paid?",
   "ledger.plain.receivedBy.bank": "Into the bank",
-  "business.sales.manual": "Write by hand"
+  "business.sales.manual": "Write by hand",
+
+  "ledger.plain.paidBy.unpaid": "Not paid yet",
+  "ledger.plain.partnerRequired": "Supplier",
+  "ledger.plain.amount.net": "How much without VAT?",
+  "ledger.plain.amountHint.net": "As on the supplier's bill. The VAT is added for you.",
+  "ledger.plain.billNumber": "Bill number",
+  "ledger.plain.billNumberHint": "As written on the supplier's bill.",
+  "ledger.plain.blocked.supplier": "Choose the supplier.",
+  "ledger.plain.blocked.number": "Type the bill number.",
+  "ledger.plain.doneBill": "Bill {number} from {partner} is recorded. It stays under \"Unpaid bills\" on Expenses until you pay it.",
+  "business.bills.title": "Unpaid bills",
+  "business.bills.none": "You have no unpaid bills.",
+  "business.bills.pay": "Pay",
+  "business.bills.confirm": "Pay €{amount}",
+  "business.bills.cancel": "Cancel",
+  "business.bills.busy": "Paying…"
 }

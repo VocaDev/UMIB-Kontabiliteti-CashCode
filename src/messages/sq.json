@@ -932,5 +932,21 @@
   "ledger.plain.ledeIncome": "Për një shitje pa faturë, p.sh. me para në dorë. Regjistrohet menjëherë në libra.",
   "ledger.plain.receivedBy": "Si u paguat?",
   "ledger.plain.receivedBy.bank": "Në bankë",
-  "business.sales.manual": "Shkruaj me dorë"
+  "business.sales.manual": "Shkruaj me dorë",
+
+  "ledger.plain.paidBy.unpaid": "Ende s'e kam paguar",
+  "ledger.plain.partnerRequired": "Furnitori",
+  "ledger.plain.amount.net": "Sa është pa TVSH?",
+  "ledger.plain.amountHint.net": "Si në faturën e furnitorit. TVSH-ja llogaritet vetë.",
+  "ledger.plain.billNumber": "Numri i faturës",
+  "ledger.plain.billNumberHint": "Ashtu siç shkruan në faturën e furnitorit.",
+  "ledger.plain.blocked.supplier": "Zgjidhni furnitorin.",
+  "ledger.plain.blocked.number": "Shkruani numrin e faturës.",
+  "ledger.plain.doneBill": "U regjistrua fatura {number} e {partner}. Mbetet te \"Faturat e papaguara\" në Shpenzimet derisa ta paguani.",
+  "business.bills.title": "Faturat e papaguara",
+  "business.bills.none": "Nuk keni fatura të papaguara.",
+  "business.bills.pay": "Paguaj",
+  "business.bills.confirm": "Paguaj {amount} €",
+  "business.bills.cancel": "Anulo",
+  "business.bills.busy": "Duke paguar…"
 }
