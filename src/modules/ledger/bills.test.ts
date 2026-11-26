@@ -1,0 +1,139 @@
+import { beforeEach, describe, expect, it, vi } from "vitest";
+import { COMPANY, EXPENSE, IN_18, PARTNER, uid } from "./test-data";
+
+// A fake Supabase client: each table call is recorded, and its answer is scripted per test as "table.op".
+type Answer = { data?: unknown; error?: { code?: string; message?: string } | null };
+type Call = { table: string; op: string; payload?: unknown; filters: Record<string, unknown> };
+let answers: Record<string, Answer[]> = {};
+const calls: Call[] = [];
+const rpcCalls: { fn: string; args: Record<string, unknown> }[] = [];
+
+function from(table: string) {
+  const call: Call = { table, op: "select", filters: {} };
+  calls.push(call);
+  const answer = async () => ({ data: null, error: null, ...answers[`${table}.${call.op}`]?.shift() });
+  const chain = {
+    select: () => chain,
+    insert: (payload: unknown) => ((call.op = "insert"), (call.payload = payload), chain),
+    update: (payload: unknown) => ((call.op = "update"), (call.payload = payload), chain),
+    delete: () => ((call.op = "delete"), chain),
+    eq: (key: string, value: unknown) => ((call.filters[key] = value), chain),
+    single: answer,
+    maybeSingle: answer,
+    then: (resolve: (v: unknown) => unknown) => answer().then(resolve),
+  };
+  return chain;
+}
+
+vi.mock("next/cache", () => ({ revalidatePath: vi.fn() }));
+vi.mock("../../lib/supabase/server", () => ({
+  createClient: async () => ({
+    auth: { getUser: async () => ({ data: { user: { id: "user-1" } } }) },
+    from,
+    rpc: async (fn: string, args: Record<string, unknown>) => {
+      rpcCalls.push({ fn, args });
+      return answers[`rpc.${fn}`]?.shift() ?? { data: null, error: { message: "no answer scripted" } };
+    },
+  }),
+}));
+
+const { payBill, saveUnpaidBill } = await import("./actions");
+
+const INVOICE = uid(70);
+const ENTRY = uid(71);
+const RATE_18 = uid(72);
+const bill = (over: Record<string, unknown> = {}) => ({
+  companyId: COMPANY, categoryId: EXPENSE, partnerId: PARTNER, number: "F-77", issueDate: "2026-11-26",
+  net: "84.75", vatCodeId: IN_18, description: "Qiraja · Pronat Gashi", ...over,
+});
+const script = (vatRegistered = true) => {
+  answers = {
+    "categories.select": [{ data: { account_id: EXPENSE } }],
+    "companies.select": [{ data: { vat_registered: vatRegistered } }],
+    "vat_codes.select": [{ data: { code: "in_18", vat_rate_code: "standard" } }],
+    "vat_rates.select": [{ data: [
+      { id: uid(73), code: "standard", rate: 16, valid_from: "2010-01-01", valid_to: "2015-08-31" },
+      { id: RATE_18, code: "standard", rate: 18, valid_from: "2015-09-01", valid_to: null },
+    ] }],
+    "invoices.insert": [{ data: { id: INVOICE } }],
+    "rpc.post_invoice": [{ data: ENTRY }],
+  };
+};
+const op = (table: string, name: string) => calls.filter((c) => c.table === table && c.op === name);
+
+beforeEach(() => {
+  calls.length = 0;
+  rpcCalls.length = 0;
+  vi.spyOn(console, "error").mockImplementation(() => {});
+  script();
+});
+
+describe("saveUnpaidBill", () => {
+  it("saves a purchase invoice with one line at the rate valid on the date, then posts it with post_invoice", async () => {
+    expect(await saveUnpaidBill(bill())).toEqual({ ok: true, data: { invoiceId: INVOICE, entryId: ENTRY } });
+    expect(op("invoices", "insert")[0].payload).toEqual({
+      company_id: COMPANY, kind: "purchase", partner_id: PARTNER, number: "F-77", issue_date: "2026-11-26",
+    });
+    expect(op("invoice_lines", "insert")[0].payload).toEqual({
+      company_id: COMPANY, invoice_id: INVOICE, line_no: 1, description: "Qiraja · Pronat Gashi",
+      quantity: "1", unit_price: "84.75", vat_rate_id: RATE_18, account_id: EXPENSE, net: "84.75", vat: "15.26",
+    });
+    expect(rpcCalls).toEqual([{ fn: "post_invoice", args: { p_invoice_id: INVOICE } }]);
+  });
+
+  it("saves no VAT rate when there is no VAT", async () => {
+    expect(await saveUnpaidBill(bill({ vatCodeId: null }))).toMatchObject({ ok: true });
+    expect(op("invoice_lines", "insert")[0].payload).toMatchObject({ vat_rate_id: null, net: "84.75", vat: "0.00" });
+  });
+
+  it("refuses VAT for a company that isn't VAT-registered, and a code that isn't a plain purchase choice", async () => {
+    script(false);
+    expect(await saveUnpaidBill(bill())).toEqual({ ok: false, code: "vat" });
+    script();
+    answers["vat_codes.select"] = [{ data: { code: "out_18", vat_rate_code: "standard" } }];
+    expect(await saveUnpaidBill(bill())).toEqual({ ok: false, code: "vat" });
+    expect(op("invoices", "insert")).toEqual([]);
+  });
+
+  it("on a retry, puts the new line on the draft that a failed post left", async () => {
+    answers["invoices.insert"] = [{ error: { code: "23505", message: "duplicate key" } }];
+    answers["invoices.select"] = [{ data: { id: INVOICE, status: "draft" } }];
+    expect(await saveUnpaidBill(bill())).toEqual({ ok: true, data: { invoiceId: INVOICE, entryId: ENTRY } });
+    expect(op("invoices", "update")[0]).toMatchObject({ payload: { issue_date: "2026-11-26" }, filters: { id: INVOICE } });
+    expect(op("invoice_lines", "delete")[0].filters).toEqual({ invoice_id: INVOICE });
+    expect(op("invoice_lines", "insert")).toHaveLength(1);
+  });
+
+  it("returns KX010 for a bill of that supplier and number that is already posted", async () => {
+    answers["invoices.insert"] = [{ error: { code: "23505", message: "duplicate key" } }];
+    answers["invoices.select"] = [{ data: { id: INVOICE, status: "posted" } }];
+    expect(await saveUnpaidBill(bill())).toEqual({ ok: false, code: "KX010" });
+    expect(rpcCalls).toEqual([]);
+  });
+
+  it("passes on the database's code when post_invoice refuses (a sealed month)", async () => {
+    answers["rpc.post_invoice"] = [{ error: { message: "KX004" } }];
+    expect(await saveUnpaidBill(bill())).toEqual({ ok: false, code: "KX004" });
+  });
+});
+
+describe("payBill", () => {
+  const pay = { companyId: COMPANY, invoiceId: INVOICE, method: "cash", paidOn: "2026-11-26", requestId: uid(74) };
+
+  it("pays what is open, read from invoice_open_amounts, through record_payment", async () => {
+    answers["invoice_open_amounts.select"] = [{ data: { amount_open: "101.01" } }];
+    answers["rpc.record_payment"] = [{ data: ENTRY }];
+    expect(await payBill({ ...pay, amount: "1.00" })).toEqual({ ok: true, data: { entryId: ENTRY } });
+    expect(op("invoice_open_amounts", "select")[0].filters).toEqual({ company_id: COMPANY, invoice_id: INVOICE, kind: "purchase" });
+    expect(rpcCalls).toEqual([{ fn: "record_payment", args: {
+      p_invoice_id: INVOICE, p_amount: "101.01", p_paid_on: "2026-11-26", p_method: "cash", p_request_id: pay.requestId,
+    } }]);
+  });
+
+  it("refuses a bill it can't find, and passes on KX010 for a second click", async () => {
+    expect(await payBill(pay)).toEqual({ ok: false, code: "invalid" });
+    answers["invoice_open_amounts.select"] = [{ data: { amount_open: "101.01" } }];
+    answers["rpc.record_payment"] = [{ error: { message: "KX010" } }];
+    expect(await payBill(pay)).toEqual({ ok: false, code: "KX010" });
+  });
+});
