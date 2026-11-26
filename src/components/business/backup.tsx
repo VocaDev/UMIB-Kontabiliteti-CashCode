@@ -1,0 +1,40 @@
+// "Kopja e plotë e kompanisë" (#128), on the accountant view until Cilësimet → Kompania exists. Only the
+// company's admin sees the button; the database and the bucket check the admin again.
+import type { MessageKey } from "@/components/shell/messages";
+import { getBackupJob } from "@/modules/exports/backup";
+import { requestBackup } from "@/modules/exports/backup-actions";
+import { resolveCompany } from "@/modules/tenancy/queries";
+import type { T } from "./i18n";
+import { Section } from "./parts";
+
+const SOFT = "inline-flex h-9 items-center justify-center gap-2 whitespace-nowrap rounded-(--r) bg-soft px-3.5 text-sm font-medium text-ink transition-colors hover:bg-soft-2";
+
+export async function BackupSection({ jobId, t }: { jobId?: string; t: T }) {
+  const context = await resolveCompany().catch(() => null);
+  if (context?.status !== "ready") return null;
+  const admin = context.role === "admin";
+  const job = admin && jobId && jobId !== "failed" ? await getBackupJob(context, jobId).catch(() => null) : null;
+  const status = jobId === "failed" ? "failed" : job?.status;
+  const text: Record<string, MessageKey> = {
+    queued: "backup.preparing", running: "backup.preparing", done: "backup.ready", failed: "backup.failed",
+  };
+  return (
+    <Section title={t("backup.title")}>
+      <p className="text-ink-2">{t("backup.help")}</p>
+      {admin ? (
+        <form action={requestBackup} className="mt-4">
+          <button type="submit" className={SOFT}>{t("backup.make")}</button>
+        </form>
+      ) : <p className="mt-4 text-sm text-ink-2">{t("backup.adminOnly")}</p>}
+      {admin && status && (
+        <p role="status" className={`mt-3 text-sm ${status === "failed" ? "text-bad" : "text-ink-2"}`}>
+          {t(text[status])}{" "}
+          {status === "done" && <a href={`/api/export/backup/${job!.id}`} className="font-medium text-link underline">{t("backup.download")}</a>}
+          {(status === "queued" || status === "running") && (
+            <a href={`/accountant?backup=${job!.id}`} className="font-medium text-link underline">{t("export.pdf.refresh")}</a>
+          )}
+        </p>
+      )}
+    </Section>
+  );
+}
