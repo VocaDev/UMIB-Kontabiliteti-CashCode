@@ -63,6 +63,7 @@ class Conn:
 
 JOB = Job("j1", "c1", "d1", 1)
 EXPORT_JOB = Job("j2", "c1", "p1", 1, "export_pdf", "reports")
+BACKUP_JOB = Job("j3", "c1", "c1", 1, "export_backup")
 DRAFT = NewDraft(
     "c1", "d1", date(2026, 9, 3), "Shitesi F1", "p1", "cat1", "safe", "arsye", None, None,
     {"fields": {"total_gross": "1.00"}, "confidence": {"date": 1.0}},
@@ -76,7 +77,7 @@ def test_claim_takes_one_queued_job_with_skip_locked_and_marks_it_running() -> N
     job = PgRepository(conn).claim_next_job()
     assert job == Job("j1", "c1", "d1", 1) and conn.commits == 1
     select, update = conn.statements
-    assert "type in ('read_document', 'export_pdf')" in select[0] and "for update skip locked" in select[0] and "limit 1" in select[0]
+    assert "type in ('read_document', 'export_pdf', 'export_backup')" in select[0] and "for update skip locked" in select[0] and "limit 1" in select[0]
     assert update[0].startswith("update public.jobs set status = 'running'")
 
 
@@ -115,13 +116,14 @@ def test_fail_job_requeues_or_fails_and_rejects_the_document() -> None:
 
 def test_no_statement_touches_the_journal() -> None:
     conn = Conn({"insert into public.entry_drafts": [("d", "safe")], "for update skip locked": [("j1", "c1", "d1", 0, "read_document", None)],
-                 "export_pdf_data": [({"kind": "reports"},)]})
+                 "export_pdf_data": [({"kind": "reports"},)], "backup_data": [({"tables": {}},)]})
     repo = PgRepository(conn)
     repo.claim_next_job()
     repo.complete_job(JOB, DRAFT)
     repo.fail_job(JOB, "x", retry=False)
     repo.reserve_usage("c1", 50)
     repo.export_data(EXPORT_JOB)
+    repo.backup_data(BACKUP_JOB)
     repo.complete_export(EXPORT_JOB)
     repo.fail_job(EXPORT_JOB, "x", retry=False)
     sql = " ".join(s for s, _ in conn.statements)
@@ -212,3 +214,9 @@ def test_storage_upload_posts_the_pdf_with_upsert(monkeypatch: pytest.MonkeyPatc
                     "type": "application/pdf", "upsert": "true", "auth": "Bearer secret"}
     with pytest.raises(ValueError):
         files.upload("exports/../documents/x", b"", "application/pdf")
+
+
+def test_a_backup_job_reads_only_through_backup_data() -> None:
+    conn = Conn({"backup_data": [('{"tables": {}}',)]})
+    assert PgRepository(conn).backup_data(BACKUP_JOB) == {"tables": {}}
+    assert conn.statements == [("select public.backup_data(%s)", ("j3",))] and conn.commits == 1

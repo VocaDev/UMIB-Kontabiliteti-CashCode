@@ -22,6 +22,7 @@ import anthropic
 
 from .config import Settings
 from .drafting import DraftError, build_draft, parse_date
+from .backup import process_backup
 from .exports import process_export
 from .extract import ExtractionResult, extract_document
 from .files import DocumentRejected
@@ -120,6 +121,8 @@ def run_pass(
         try:
             if job.type == "export_pdf":
                 process_export(job, repo, files)
+            elif job.type == "export_backup":
+                process_backup(job, repo, files)
             else:
                 process_job(job, repo, files, settings, extractor, today)
         except Exception as exc:  # noqa: BLE001 - one bad job must not stop the queue

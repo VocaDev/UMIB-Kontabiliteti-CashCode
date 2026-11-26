@@ -64,7 +64,7 @@ class PgRepository:
         def work() -> Job | None:
             rows = self._run(
                 f"""select id, company_id, target_id, attempts, type, export_kind from public.jobs
-                    where type in ('read_document', 'export_pdf') and attempts < %s
+                    where type in ('read_document', 'export_pdf', 'export_backup') and attempts < %s
                       and (status = 'queued'
                            or (status = 'running' and updated_at < now() - interval '{STALE_MINUTES} minutes'))
                     order by created_at
@@ -101,6 +101,11 @@ class PgRepository:
     @_read
     def export_data(self, job: Job) -> dict[str, Any]:
         (data,), = self._run("select public.export_pdf_data(%s)", (job.id,))
+        return json.loads(data) if isinstance(data, str) else data
+
+    @_read
+    def backup_data(self, job: Job) -> dict[str, Any]:
+        (data,), = self._run("select public.backup_data(%s)", (job.id,))
         return json.loads(data) if isinstance(data, str) else data
 
     def complete_export(self, job: Job) -> None:

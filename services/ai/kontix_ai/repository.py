@@ -21,7 +21,7 @@ class Job:
     company_id: str
     target_id: str  # the document id (an export: the period or the invoice); jobs hold ids only
     attempts: int  # already counted for this run
-    type: str = "read_document"  # or export_pdf (#125)
+    type: str = "read_document"  # or export_pdf (#125), export_backup (#128)
     export_kind: str | None = None  # export_pdf only: reports or invoice
 
 
@@ -121,5 +121,8 @@ class Repository(Protocol):
     def export_data(self, job: Job) -> dict[str, Any]:
         """What an export_pdf job prints, from `export_pdf_data` (only for this running job)."""
 
+    def backup_data(self, job: Job) -> dict[str, Any]:
+        """Every company table and the chain, from `backup_data` (only for this running job)."""
+
     def complete_export(self, job: Job) -> None:
-        """The PDF is in Storage: the job is done."""
+        """The PDF or the backup is in Storage: the job is done."""
