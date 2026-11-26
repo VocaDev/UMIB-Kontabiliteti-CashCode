@@ -5,6 +5,7 @@ import { formatMoney } from "@/lib/money";
 import { getInvoices, getVatDue } from "@/modules/invoices/queries";
 import { getActiveOpening } from "@/modules/ledger/opening-queries";
 import { PeriodPage } from "./data-page";
+import { ExportLink } from "./export-link";
 import { formatDate, monthName, type T } from "./i18n";
 import { List, Note, PageHeader, Row, Section } from "./parts";
 
@@ -71,6 +72,10 @@ export function MonthScreen() {
             {STEPS.map(([title, help], i) => <li key={title} className="p-4">
               <span className="block font-medium">{i + 1}. {t(title)}</span>
               <span className="block text-sm text-ink-2">{t(help)}</span>
+              {title === "business.vat.step2" && <span className="mt-2 flex flex-wrap gap-2">
+                <ExportLink path="/api/export/vat-books" params={{ book: "sales" }} period={period}>{t("export.salesBook")}</ExportLink>
+                <ExportLink path="/api/export/vat-books" params={{ book: "purchases" }} period={period}>{t("export.purchaseBook")}</ExportLink>
+              </span>}
             </li>)}
           </ol>
         </section>}

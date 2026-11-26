@@ -4,6 +4,7 @@ import { Button } from "@/components/ui";
 import { getReports } from "@/modules/reports/queries";
 import { periodEnd } from "@/modules/periods/calendar";
 import { PeriodPage } from "./data-page";
+import { ExportLink } from "./export-link";
 import { formatMoney } from "@/lib/money";
 import { formatDate, monthName } from "./i18n";
 import { AccountLines, Disclosure, Eur, List, PageHeader, Row, Section } from "./parts";
@@ -26,6 +27,7 @@ export function ReportsScreen() {
     return (
       <>
         <PageHeader title={t("nav.reports")} lede={t("business.reports.lede")}>
+          <ExportLink path="/api/export/trial-balance" period={period}>{t("export.trialBalance")}</ExportLink>
           <Button disabledReason={t("business.reason.statements")}>{t("business.reports.official")}</Button>
         </PageHeader>
 
