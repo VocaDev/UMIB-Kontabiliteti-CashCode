@@ -9,6 +9,8 @@
 > **Status (14 Nov 2026):** migration 5 (`20261114130000_profile_trigger.sql`, #80) gives every user a `profiles` row. Migration 6 (`20261114140000_ledger_core.sql`, #80) builds the ledger core: VAT codes on journal lines, `ledger_post_entry` and the user's door `post_entry`, `reverse_entry`, `correct_entry`, `verify_chain`, and entry numbers that restart each year. Migration 7 (`20261114150000_companies_periods.sql`, #80) adds `create_company`, the templates, `categories` and `posting_accounts`.
 >
 > **Status (18 Nov 2026):** step 3 of #73 is built in #108: migrations 8 to 10 add `documents`, `jobs`, `ai_usage`, the Storage bucket, `entry_drafts`, `entry_draft_lines`, `ai_decisions`, the "never safe" trigger, `save_draft`, `post_draft`, `reject_draft` and `approve_drafts` (section 6).
+>
+> **Status (26 Nov 2026):** #125: `20261126150000_vat_books.sql` adds the views `vat_sales_book` and `vat_purchase_book`, the VAT books of a VAT-registered company in ATK's column order (section 9).
 
 ## How to change and test the schema
 
@@ -22,6 +24,7 @@
   - `documents.test.sql`: the private bucket and its limits, `add_document` (type and size from the stored object, the same file twice rejected, a missing file rejected), the Storage policies per company, what the worker may change in jobs and documents, and the daily AI limit (31 tests).
   - `drafts.test.sql`: every "never safe" case, run as the real `kontix_worker` role; what the worker may not do; the decision log is append-only and a posted draft frozen; company B sees none of A's drafts, lines or decisions (30 tests).
   - `draft_functions.test.sql`: `save_draft`, `post_draft` (kept, frozen, a second post is `KX010`, also through the ledger's unique index), `reject_draft`, `approve_drafts` (one bad draft doesn't block the others), the roles, and that the worker can't call any of them (36 tests).
+  - `vat_books.test.sql`: the columns of both books in ATK's order; each VAT code in its column, K1, K2, 30 and 67; a Storno as a negative row; the reverse charge in both books; an invoice's number; the books' VAT matches the VAT due of the Muaji screen for every company and month, the seed's demo month included; company B sees nothing of A's (37 tests).
 - **Run them** with `npx supabase@2.121.0 test db` (needs Docker), or without Docker: paste a test file into the SQL Editor of a **test project** and replace its last two lines (`select * from finish(); rollback;`) with `do $$ begin raise exception 'TAP RESULT: % failed', num_failed(); end $$;`. The answer `TAP RESULT: 0 failed` means every test passed, and the error rolls everything back.
 - The tests pass on an empty database and on one with the demo data of `seed.sql`, because their fixtures touch only their own companies.
 - **Tested on 6 Nov 2026** on an empty Supabase project (PostgreSQL 17.11): the four migrations ran, and both test files reported 0 failed. Breaking a protection on purpose (RLS off, the append-only trigger dropped, a too-wide policy) made the tests fail, so they really check what they say.
@@ -389,6 +392,23 @@ Migration 8 `20261118100000_documents_jobs.sql`, migration 9 `20261118100100_dra
 - **A draft is kept after posting** with `status = 'posted'` and `entry_id`. A posted or rejected draft and its lines are frozen (`KX010`).
 - **`ai_decisions` is append-only** (`KX011`). An approval is a new row with `approved_by` and `approved_at`, never an edit of the AI's row.
 - **"Never safe" is a trigger.** `safe` becomes `decide` for an unknown supplier or one with fewer than 3 posted drafts and purchase invoices, a currency other than EUR (or none), a reverse-charge or import VAT code on a line, a credit note (a negative total or VAT summary), a date in an earlier month, or a total above `safe_limit` (or one that can't be read). The lines are inserted after the draft, so their trigger checks again, and a decision never says `safe` for a draft that isn't.
+
+## 9. VAT books (`20261126150000_vat_books.sql`, #125)
+
+Two views, both `security_invoker`, so a reader sees only the companies RLS lets them read. They are read, never written, and computed from the posted journal lines, so a hand-typed expense and an invoice both count.
+
+| View | One row per | Columns |
+|---|---|---|
+| `vat_sales_book` | posted entry with a line whose VAT code is in the sales book (`atk_box` `LSH …`) | `company_id`, `entry_id`, `entry_date`, `year`, `month`, `quarter`, `document_no`, `partner_name`, `partner_nui`, `partner_vat_number`, then ATK's order: `c9`, `c10a`, `c10b`, `c10c`, `c10`, `c11`, `c12`, `c16`, `c20`, `c24`, `c28`, `k1`, `c14`, `c18`, `c22`, `c26`, `k2`, `c30` |
+| `vat_purchase_book` | posted entry with a line in the purchase book (`LB …`) | the same first ten, then `c31`, `c32`, `c33`, `c34`, `c35`, `c39`, `c43`, `c47`, `c53`, `c57`, `c61`, `c65`, `k1`, `c37`, `c41`, `c45`, `c49`, `c51`, `c55`, `c59`, `c63`, `k2`, `c67` |
+
+- A column is the sum of the base lines of the VAT codes whose `atk_box` names it. `c10` = `c10a` + `c10b` + `c10c`. A column no code names yet (`c16`, `c32`, …) is 0.
+- `k1` and `k2` are the VAT posted on the tax lines of the 18% and 8% codes, not the base × rate, so the books match the journal and the VAT due on the Muaji screen to the cent. `c30` and `c67` are `k1` + `k2`.
+- Sales count credit − debit, purchases debit − credit, so a Storno is a negative row in the month it is posted.
+- A reverse charge (`rc_services_abroad`, `LSH 28, LB 65`) is in both books: its base in `c28` and `c65`, the tax line on the output VAT account in the sales book and the one on the input VAT account in the purchase book.
+- `document_no` is the invoice number for an invoice's entry, else the entry number. The partner is the first line's partner. The seed's demo entries are posted with source `import`, so they show their entry number.
+- Two helper views, `vat_book_lines` (one row per VAT line and box) and `vat_book_documents`, are `security_invoker` too.
+- An empty month has no rows; the export writes ATK's `0` row. The books of a company that isn't VAT-registered (other columns, quarterly) are not built yet.
 
 ## Functions
 
