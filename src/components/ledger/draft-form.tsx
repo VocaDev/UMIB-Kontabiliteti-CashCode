@@ -14,6 +14,7 @@ import {
   DateField,
   MoneyField,
   SelectField,
+  TextField,
   checkPostingDate,
   formatDate,
   type DateFieldMessages,
@@ -24,9 +25,11 @@ import { errorMessageKey } from "../../modules/ledger";
 import {
   FLOW_DIRECTION,
   checkPlainDraft,
+  checkUnpaidBill,
   defaultVat,
   describe,
   saveAndPost,
+  toUnpaidBill,
   vatChoices,
   type Flow,
   type FormData,
@@ -34,6 +37,7 @@ import {
   type PaidBy,
   type PlainActions,
   type PlainDraftInput,
+  type SaveUnpaidBill,
 } from "./plain-draft";
 
 type T = ReturnType<typeof useI18n>["t"];
@@ -108,6 +112,11 @@ type PlainProps = {
   /** savePlainDraft and postDraft of @/modules/ledger. */
   savePlainDraft: PlainActions["savePlainDraft"];
   postDraft: PlainActions["postDraft"];
+  /**
+   * "Ende s'e kam paguar" (#157, part C): saveUnpaidBill of @/modules/ledger. Only passed once the
+   * payment functions (#155) are on the database, so the choice stays hidden until then.
+   */
+  saveUnpaidBill?: SaveUnpaidBill;
   /** The photographed document this is typed from ("Plotëso me dorë" on Dokumentet). */
   documentId?: string | null;
   /** Where "Kthehu" goes after recording. */
@@ -122,7 +131,7 @@ export function DraftForm(props: DraftFormProps) {
   return <PlainForm key={round} {...props} onAnother={() => setRound((r) => r + 1)} />;
 }
 
-function PlainForm({ mode, data, savePlainDraft, postDraft, documentId = null, backHref, onAnother }: PlainProps & { onAnother: () => void }) {
+function PlainForm({ mode, data, savePlainDraft, postDraft, saveUnpaidBill, documentId = null, backHref, onAnother }: PlainProps & { onAnother: () => void }) {
   const { t, lang } = useI18n();
   const [busy, startTransition] = useTransition();
   const [flow, setFlow] = useState<Flow>(mode === "income" ? "moneyIn" : "moneyOut");
@@ -132,6 +141,7 @@ function PlainForm({ mode, data, savePlainDraft, postDraft, documentId = null, b
   const [vatCodeId, setVatCodeId] = useState<string | null>(null);
   const [date, setDate] = useState<PostingDateCheck | null>(() => checkPostingDate(formatDate(data.posting.today), data.posting));
   const [paidBy, setPaidBy] = useState<PaidBy | null>(mode === "cash" ? "cash" : null);
+  const [billNumber, setBillNumber] = useState("");
   const [error, setError] = useState<LedgerErrorCode | null>(null);
   const [done, setDone] = useState<string | null>(null);
   // The draft saved by an earlier click whose post failed.
@@ -168,12 +178,20 @@ function PlainForm({ mode, data, savePlainDraft, postDraft, documentId = null, b
     partnerId: partner ? partner.id : null,
     documentId,
   };
+  const unpaid = paidBy === "unpaid" && !!saveUnpaidBill;
   const check = checkPlainDraft(input, data);
-  const blocked = check.ok ? undefined : t(`ledger.plain.blocked.${check.problem}` as MessageKey);
+  const problem = check.ok ? (unpaid ? checkUnpaidBill(input, billNumber) : null) : check.problem;
+  const blocked = problem ? t(`ledger.plain.blocked.${problem}` as MessageKey) : undefined;
 
   function record() {
     startTransition(async () => {
       setError(null);
+      if (unpaid) {
+        // A purchase invoice, posted by post_invoice. A retry finds it by supplier and number.
+        const saved = await saveUnpaidBill(toUnpaidBill(input, billNumber)).catch(() => ({ ok: false as const, code: "failed" as const }));
+        if (!saved.ok) return setError(saved.code);
+        return setDone(t("ledger.plain.doneBill", { number: billNumber.trim(), partner: partner?.name ?? "" }));
+      }
       const result = await saveAndPost(input, draftId, { savePlainDraft, postDraft });
       // Kept for the next click, so a retry after a failed post doesn't make a second draft.
       setDraftId(result.draftId);
@@ -232,8 +250,8 @@ function PlainForm({ mode, data, savePlainDraft, postDraft, documentId = null, b
       {flow === "moneyOut" &&
         field(
           <SelectField
-            label={t("ledger.plain.partner")}
-            placeholder={t("ledger.plain.partnerNone")}
+            label={t(unpaid ? "ledger.plain.partnerRequired" : "ledger.plain.partner")}
+            placeholder={t(unpaid ? "ledger.plain.pick" : "ledger.plain.partnerNone")}
             value={partnerId}
             onChange={(e) => setPartnerId(e.target.value)}
             options={data.partners.map((p) => ({ value: p.id, label: p.name }))}
@@ -241,8 +259,8 @@ function PlainForm({ mode, data, savePlainDraft, postDraft, documentId = null, b
         )}
       {field(
         <MoneyField
-          label={t(flow === "moneyOut" ? "ledger.plain.amount.out" : "ledger.plain.amount.in")}
-          hint={t("ledger.plain.amountHint")}
+          label={t(unpaid ? "ledger.plain.amount.net" : flow === "moneyOut" ? "ledger.plain.amount.out" : "ledger.plain.amount.in")}
+          hint={t(unpaid ? "ledger.plain.amountHint.net" : "ledger.plain.amountHint")}
           value={amount}
           onChange={setAmount}
           labels={moneyLabels(t)}
@@ -276,9 +294,20 @@ function PlainForm({ mode, data, savePlainDraft, postDraft, documentId = null, b
           options={[
             { value: "cash", label: t("ledger.plain.paidBy.cash") },
             { value: "bank", label: t("ledger.plain.paidBy.bank") },
+            ...(saveUnpaidBill ? [{ value: "unpaid" as const, label: t("ledger.plain.paidBy.unpaid") }] : []),
           ]}
         />
       )}
+      {unpaid &&
+        field(
+          <TextField
+            label={t("ledger.plain.billNumber")}
+            hint={t("ledger.plain.billNumberHint")}
+            value={billNumber}
+            maxLength={40}
+            onChange={(e) => setBillNumber(e.target.value)}
+          />,
+        )}
       {mode === "income" && (
         <Choices
           legend={t("ledger.plain.receivedBy")}
