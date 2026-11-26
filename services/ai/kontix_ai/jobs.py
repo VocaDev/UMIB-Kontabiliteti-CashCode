@@ -1,4 +1,4 @@
-"""The job loop: from a `read_document` job to a draft.
+"""The job loop: from a `read_document` job to a draft, and an `export_pdf` job to a PDF (`exports.py`).
 
 One pass takes jobs one at a time until the queue is empty. For each job: download the
 file, read it with the model, let our code build the draft (`drafting.py`), and save the
@@ -22,6 +22,7 @@ import anthropic
 
 from .config import Settings
 from .drafting import DraftError, build_draft, parse_date
+from .exports import process_export
 from .extract import ExtractionResult, extract_document
 from .files import DocumentRejected
 from .repository import MAX_ATTEMPTS, Job, Repository
@@ -36,6 +37,8 @@ MAX_JOBS_PER_PASS = 50
 
 class FileStore(Protocol):
     def download(self, storage_path: str) -> bytes: ...
+
+    def upload(self, storage_path: str, data: bytes, content_type: str) -> None: ...
 
 
 Extractor = Callable[[bytes], ExtractionResult]
@@ -115,7 +118,10 @@ def run_pass(
             break
         handled += 1
         try:
-            process_job(job, repo, files, settings, extractor, today)
+            if job.type == "export_pdf":
+                process_export(job, repo, files)
+            else:
+                process_job(job, repo, files, settings, extractor, today)
         except Exception as exc:  # noqa: BLE001 - one bad job must not stop the queue
             # Only the exception's type is logged: its text could hold document data.
             log.error("job %s crashed: %s", job.id, type(exc).__name__)

@@ -107,7 +107,7 @@ uvicorn kontix_ai.app:app --host 0.0.0.0 --port ${PORT:-8000}
 | `AI_DAILY_LIMIT` | `50` | No | Document reads per company per day (`ai_usage`). Over it, the job fails with `daily_limit`. |
 | `DATABASE_URL` | none | **Yes** | Connection string for the `kontix_worker` role (never `postgres`). Needs the database driver, see "The job loop". |
 | `SUPABASE_URL` | none | No | The project URL, for downloading the uploaded file. |
-| `SUPABASE_SECRET_KEY` | none | **Yes** | A Storage key, used only to read the file a job points to. It can read every bucket, so it stays in the Render dashboard. |
+| `SUPABASE_SECRET_KEY` | none | **Yes** | A Storage key, used only to read the file a job points to and to save an export's PDF. It can read every bucket, so it stays in the Render dashboard. |
 
 Put real values in `.env.local` or the Render dashboard, never in the repo.
 
@@ -155,6 +155,7 @@ On the free plan the service sleeps after a while, and the first request wakes i
 - **Our code decides** the account (the supplier's confirmed account, else the company's catch-all expense category), the VAT code (the category's, else an input code with the document's rate) and the group (`safe` only for a supplier the owner confirmed, with nothing to flag; the database trigger can still turn it into `decide`). Text on the document never reaches these choices.
 - **It never posts.** `repository.py` is the whole list of what the loop can do, and there is no posting method; the database role has no rights on the journal either.
 - **Errors** are a code on the job (`error_code`), never a message. A failed API call or download goes back to the queue, up to 3 attempts. A file over the limits, a refusal or a bad company setup fails at once.
+- **PDF exports (#125):** an `export_pdf` job goes to `exports.py` instead. It reads what to print with `export_pdf_data` (the database picks it for that one job), lays out the reports of a month (Pasqyra e të ardhurave, Bilanci i gjendjes, Bilanci vërtetues, with the same figures as the Raportet screen) or a posted invoice with `pdf.py` (a small writer with the standard PDF fonts, so no new dependency), and uploads it to `exports/{company_id}/{job_id}`. It never calls the model and spends no AI read. Errors: `export_data_failed` and `upload_failed` go back to the queue, `render_failed` fails at once.
 - **Database access:** `repository.py` is the interface (tests use a fake), `pg_repository.py` is the only SQL, written for plain DB-API, so it runs with any psycopg connection. The driver is `psycopg[binary]` (pinned in `requirements.txt`); `worker.py` imports it only when a pass starts.
 
 ## Model settings

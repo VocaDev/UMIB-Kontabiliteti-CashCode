@@ -1,0 +1,188 @@
+"""The export_pdf job: the PDF writer, the two layouts, and the job with a fake repository and store.
+
+The PDFs are read back with pypdf (already a dependency), so the tests check what a reader sees.
+No database and no Storage.
+"""
+
+from __future__ import annotations
+
+import io
+from dataclasses import replace
+from decimal import Decimal
+from typing import Any
+
+import pypdf
+import pytest
+
+from kontix_ai.config import Settings
+from kontix_ai.exports import date_sq, invoice_pdf, money, number, process_export, reports_pdf
+from kontix_ai.jobs import run_pass
+from kontix_ai.pdf import Document, encode
+from kontix_ai.repository import MAX_ATTEMPTS, Job
+
+COMPANY = {"name": "Furra A (Sh.p.k.)", "nui": "810000000", "vat_number": "330000000"}
+REPORTS = {
+    "kind": "reports", "company": COMPANY, "year": 2026, "month": 10,
+    "accounts": [
+        {"code": "2410", "name": "Klientët vendorë", "type": "asset", "opening": "0", "debit": "118.00", "credit": "0.00"},
+        {"code": "2610", "name": "Banka", "type": "asset", "opening": "1000.00", "debit": "0", "credit": "0"},
+        {"code": "3100", "name": "Kapitali", "type": "equity", "opening": "-950.00", "debit": "0", "credit": "0"},
+        {"code": "4720", "name": "TVSH e pagueshme", "type": "liability", "opening": "0", "debit": "0.00", "credit": "18.00"},
+        {"code": "6400", "name": "Karburanti", "type": "expense", "opening": "0", "debit": "30.00", "credit": "0"},
+        {"code": "7010", "name": "Shitja e produkteve", "type": "revenue", "opening": "-50.00", "debit": "0.00", "credit": "100.00"},
+        {"code": "4010", "name": "Furnitorët", "type": "liability", "opening": "0", "debit": "0", "credit": "30.00"},
+    ],
+}
+INVOICE = {
+    "kind": "invoice", "company": COMPANY,
+    "invoice": {"kind": "sales", "number": "SH-2026-0001", "issue_date": "2026-10-05", "due_date": "2026-10-20",
+                "net_total": "1100.00", "vat_total": "180.00", "gross_total": "1280.00"},
+    "partner": {"name": "Klienti Alfa", "nui": "810000001", "vat_number": None, "address": "Rr. Çamëria, Mitrovicë"},
+    "lines": [
+        {"description": "Bukë (e zezë)", "quantity": "2.000", "unit_price": "50.0000", "vat_rate": "18.00", "net": "100.00", "vat": "18.00"},
+        {"description": "Karburant", "quantity": "719.942", "unit_price": "1.3890", "vat_rate": "18.00", "net": "1000.00", "vat": "162.00"},
+    ],
+}
+
+
+def text_of(pdf: bytes) -> str:
+    reader = pypdf.PdfReader(io.BytesIO(pdf))
+    return "\n".join(page.extract_text(extraction_mode="layout") for page in reader.pages)
+
+
+def test_the_writer_makes_a_valid_pdf_with_albanian_letters() -> None:
+    doc = Document("Provë (ë)")
+    doc.text(50, 800, "Çelësi i Ëndrrave: 1 234,56 € \\ (kllapa)", 12, "bold")
+    doc.amount(545, 780, "-18,00")
+    doc.rule(50, 770, 545, 770)
+    doc.new_page()
+    doc.text(50, 800, "Faqja 2")
+    pdf = doc.to_bytes()
+    assert pdf.startswith(b"%PDF-1.4") and pdf.rstrip().endswith(b"%%EOF")
+    reader = pypdf.PdfReader(io.BytesIO(pdf), strict=True)
+    assert len(reader.pages) == 2 and reader.metadata.title == "Provë (ë)"
+    assert "Çelësi i Ëndrrave: 1 234,56 € \\ (kllapa)" in reader.pages[0].extract_text()
+    assert "-18,00" in reader.pages[0].extract_text()
+
+
+def test_text_is_escaped_and_letters_outside_winansi_are_replaced() -> None:
+    assert encode("a(b)c\\") == b"a\\(b\\)c\\\\"
+    assert encode("−1 234\nx") == b"-1 234 x"
+    assert encode("日") == b"?"
+
+
+def test_amounts_dates_and_quantities_are_exact() -> None:
+    assert [money(Decimal(v)) for v in ("0", "1234.5", "-1234567.891", "999.995")] == [
+        "0,00", "1 234,50", "-1 234 567,89", "1 000,00"]  # Decimal rounds half to even; inputs have 2 decimals
+    assert [number(Decimal("2.000")), number(Decimal("719.942")), number(Decimal("50.0000"), 2), number(Decimal("1.3890"), 2)] == [
+        "2", "719,942", "50,00", "1,389"]
+    assert number(Decimal("3"), 2) == "3,00"
+    assert date_sq("2026-10-05") == "05.10.2026" and date_sq(None) == ""
+
+
+def test_reports_have_the_three_statements_with_the_screen_s_figures() -> None:
+    text = text_of(reports_pdf(REPORTS))
+    assert "Furra A (Sh.p.k.)" in text and "NUI 810000000" in text and "Raportet, tetor 2026" in text
+    lines = [" ".join(line.split()) for line in text.splitlines()]
+    # Pasqyra e të ardhurave of October: revenue 100 (credit - debit), expenses 30 (debit - credit)
+    assert "Pasqyra e të ardhurave, tetor 2026" in text
+    assert "7010 Shitja e produkteve 100,00" in lines and "6400 Karburanti 30,00" in lines
+    assert "Fitimi (humbja) i muajit 70,00" in lines
+    # Bilanci i gjendjes at the last day: assets 1 118, liabilities 48, equity 950 + the unclosed
+    # profit 120 (September's 50 and October's 70), as figures.ts counts it
+    assert "Bilanci i gjendjes, më 31.10.2026" in text
+    assert "Pasuritë gjithsej 1 118,00" in lines and "Detyrimet gjithsej 48,00" in lines
+    assert "Fitimi i pambyllur në kapital 120,00" in lines and "Kapitali gjithsej 1 070,00" in lines
+    assert "Bilanci vërtetues, tetor 2026" in text
+
+
+def test_the_trial_balance_adds_up() -> None:
+    text = text_of(reports_pdf(REPORTS)).splitlines()
+    total = next(line for line in reversed(text) if line.strip().startswith("Gjithsej"))
+    # opening 0 (1000 - 950 - 50), debit 148, credit 148, closing 0
+    assert total.split()[1:] == ["0,00", "148,00", "148,00", "0,00"]
+
+
+def test_a_long_report_goes_on_to_a_second_page() -> None:
+    many = dict(REPORTS, accounts=[dict(REPORTS["accounts"][0], code=f"{2000 + i}") for i in range(80)])
+    assert len(pypdf.PdfReader(io.BytesIO(reports_pdf(many))).pages) >= 2
+
+
+def test_an_invoice_shows_the_partner_lines_and_totals() -> None:
+    text = text_of(invoice_pdf(INVOICE))
+    for part in ("Faturë shitjeje SH-2026-0001", "Data e lëshimit: 05.10.2026", "Afati i pagesës: 20.10.2026", "Blerësi",
+                 "Klienti Alfa", "Rr. Çamëria, Mitrovicë", "NUI 810000001", "Bukë (e zezë)", "719,942", "1,389",
+                 "1 000,00", "162,00", "Për t'u paguar (EUR)", "1 280,00"):
+        assert part in text, part
+    purchase = dict(INVOICE, invoice=dict(INVOICE["invoice"], kind="purchase", due_date=None))
+    text = text_of(invoice_pdf(purchase))
+    assert "Faturë blerjeje" in text and "Shitësi" in text and "Afati" not in text
+
+
+class Repo:
+    def __init__(self, data: dict[str, Any] | Exception) -> None:
+        self.data, self.done, self.failed = data, [], []
+        self.queue: list[Job] = []
+
+    def export_data(self, job: Job) -> dict[str, Any]:
+        if isinstance(self.data, Exception):
+            raise self.data
+        return self.data
+
+    def complete_export(self, job: Job) -> None:
+        self.done.append(job.id)
+
+    def fail_job(self, job: Job, error_code: str, *, retry: bool) -> None:
+        self.failed.append((job.id, error_code, retry))
+
+    def claim_next_job(self) -> Job | None:
+        return self.queue.pop(0) if self.queue else None
+
+
+class Store:
+    def __init__(self, error: Exception | None = None) -> None:
+        self.error, self.saved = error, {}
+
+    def upload(self, storage_path: str, data: bytes, content_type: str) -> None:
+        if self.error:
+            raise self.error
+        self.saved[storage_path] = (data, content_type)
+
+    def download(self, storage_path: str) -> bytes:
+        raise AssertionError("an export downloads nothing")
+
+
+JOB = Job("job-1", "company-1", "period-1", 1, "export_pdf", "reports")
+
+
+def test_the_job_saves_the_pdf_at_company_and_job_then_marks_it_done() -> None:
+    repo, store = Repo(REPORTS), Store()
+    process_export(JOB, repo, store)
+    data, content_type = store.saved["exports/company-1/job-1"]
+    assert data.startswith(b"%PDF") and content_type == "application/pdf"
+    assert repo.done == ["job-1"] and repo.failed == []
+
+
+@pytest.mark.parametrize(("data", "store", "code", "retry"), [
+    (RuntimeError("db down"), Store(), "export_data_failed", True),
+    ({"kind": "invoice", "company": COMPANY}, Store(), "render_failed", False),
+    (REPORTS, Store(OSError("503")), "upload_failed", True),
+])
+def test_a_failure_is_a_code_and_only_passing_ones_are_retried(data: Any, store: Store, code: str, retry: bool) -> None:
+    repo = Repo(data)
+    process_export(JOB, repo, store)
+    assert repo.failed == [("job-1", code, retry)] and repo.done == [] and store.saved == {}
+    repo = Repo(data)
+    process_export(replace(JOB, attempts=MAX_ATTEMPTS), repo, store)
+    assert repo.failed == [("job-1", code, False)]  # the last attempt fails for good
+
+
+def test_the_loop_sends_an_export_job_to_the_export_and_spends_no_ai_read() -> None:
+    repo, store = Repo(INVOICE), Store()
+    repo.queue = [replace(JOB, export_kind="invoice", target_id="invoice-1")]
+
+    def extractor(data: bytes) -> Any:
+        raise AssertionError("an export never calls the model")
+
+    assert run_pass(repo, store, Settings(), extractor=extractor) == 1  # type: ignore[arg-type]
+    assert repo.done == ["job-1"] and list(store.saved) == ["exports/company-1/job-1"]

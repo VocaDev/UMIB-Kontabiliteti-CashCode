@@ -62,6 +62,7 @@ class Conn:
 
 
 JOB = Job("j1", "c1", "d1", 1)
+EXPORT_JOB = Job("j2", "c1", "p1", 1, "export_pdf", "reports")
 DRAFT = NewDraft(
     "c1", "d1", date(2026, 9, 3), "Shitesi F1", "p1", "cat1", "safe", "arsye", None, None,
     {"fields": {"total_gross": "1.00"}, "confidence": {"date": 1.0}},
@@ -71,11 +72,11 @@ DRAFT = NewDraft(
 
 
 def test_claim_takes_one_queued_job_with_skip_locked_and_marks_it_running() -> None:
-    conn = Conn({"for update skip locked": [("j1", "c1", "d1", 0)]})
+    conn = Conn({"for update skip locked": [("j1", "c1", "d1", 0, "read_document", None)]})
     job = PgRepository(conn).claim_next_job()
     assert job == Job("j1", "c1", "d1", 1) and conn.commits == 1
     select, update = conn.statements
-    assert "type = 'read_document'" in select[0] and "for update skip locked" in select[0] and "limit 1" in select[0]
+    assert "type in ('read_document', 'export_pdf')" in select[0] and "for update skip locked" in select[0] and "limit 1" in select[0]
     assert update[0].startswith("update public.jobs set status = 'running'")
 
 
@@ -113,12 +114,16 @@ def test_fail_job_requeues_or_fails_and_rejects_the_document() -> None:
 
 
 def test_no_statement_touches_the_journal() -> None:
-    conn = Conn({"insert into public.entry_drafts": [("d", "safe")], "for update skip locked": [("j1", "c1", "d1", 0)]})
+    conn = Conn({"insert into public.entry_drafts": [("d", "safe")], "for update skip locked": [("j1", "c1", "d1", 0, "read_document", None)],
+                 "export_pdf_data": [({"kind": "reports"},)]})
     repo = PgRepository(conn)
     repo.claim_next_job()
     repo.complete_job(JOB, DRAFT)
     repo.fail_job(JOB, "x", retry=False)
     repo.reserve_usage("c1", 50)
+    repo.export_data(EXPORT_JOB)
+    repo.complete_export(EXPORT_JOB)
+    repo.fail_job(EXPORT_JOB, "x", retry=False)
     sql = " ".join(s for s, _ in conn.statements)
     for forbidden in ("journal_", "account_balances", "periods", "chain_heads", "post_entry", "post_draft", "invoices"):
         assert forbidden not in sql
@@ -158,3 +163,52 @@ def test_storage_download_builds_a_safe_url_and_limits_the_size(monkeypatch: pyt
     for bad in ("documents", "/x", "documents/../other/x"):
         with pytest.raises(ValueError):
             files.download(bad)
+
+
+def test_claim_takes_an_export_job_with_its_kind() -> None:
+    conn = Conn({"for update skip locked": [("j2", "c1", "p1", 0, "export_pdf", "reports")]})
+    assert PgRepository(conn).claim_next_job() == EXPORT_JOB
+
+
+def test_an_export_job_reads_only_through_export_pdf_data_and_never_rejects_a_document() -> None:
+    conn = Conn({"export_pdf_data": [('{"kind": "invoice"}',)]})
+    repo = PgRepository(conn)
+    assert repo.export_data(EXPORT_JOB) == {"kind": "invoice"}  # a driver that returns jsonb as text
+    assert conn.statements[0] == ("select public.export_pdf_data(%s)", ("j2",)) and conn.commits == 1
+    conn = Conn({"export_pdf_data": [({"kind": "reports"},)]})
+    assert PgRepository(conn).export_data(EXPORT_JOB) == {"kind": "reports"}
+    conn = Conn()
+    PgRepository(conn).fail_job(EXPORT_JOB, "render_failed", retry=False)
+    assert len(conn.statements) == 1 and conn.statements[0][1] == ("failed", "render_failed", "j2")
+    conn = Conn()
+    PgRepository(conn).complete_export(EXPORT_JOB)
+    assert conn.statements == [("update public.jobs set status = 'done', error_code = null, updated_at = now() where id = %s", ("j2",))]
+    assert conn.commits == 1
+
+
+def test_storage_upload_posts_the_pdf_with_upsert(monkeypatch: pytest.MonkeyPatch) -> None:
+    seen: dict[str, Any] = {}
+
+    class Response:
+        def __enter__(self) -> "Response":
+            return self
+
+        def __exit__(self, *exc: Any) -> None:
+            return None
+
+        def read(self) -> bytes:
+            return b"{}"
+
+    def fake_open(request: urllib.request.Request, timeout: float) -> Response:
+        seen.update(url=request.full_url, method=request.get_method(), data=request.data,
+                    type=request.get_header("Content-type"), upsert=request.get_header("X-upsert"),
+                    auth=request.get_header("Authorization"))
+        return Response()
+
+    monkeypatch.setattr(urllib.request, "urlopen", fake_open)
+    files = SupabaseFiles("https://x.supabase.co", "secret", max_bytes=100)
+    files.upload("exports/c1/j2", b"%PDF-1.4", "application/pdf")
+    assert seen == {"url": "https://x.supabase.co/storage/v1/object/exports/c1/j2", "method": "POST", "data": b"%PDF-1.4",
+                    "type": "application/pdf", "upsert": "true", "auth": "Bearer secret"}
+    with pytest.raises(ValueError):
+        files.upload("exports/../documents/x", b"", "application/pdf")
