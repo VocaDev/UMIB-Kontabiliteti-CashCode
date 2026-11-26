@@ -4,6 +4,10 @@ export type PartnerKind = (typeof PARTNER_KINDS)[number];
 export type PartnerFields = { name: string; nui: string | null; kind: PartnerKind };
 export type PartnerInputError = "name" | "nui" | "kind";
 
+export function partnerKindKey(kind: PartnerKind) {
+  return kind === "both" ? "data.partnerBoth" : `business.partner.${kind}` as const;
+}
+
 export function isPartnerId(value: string) {
   return /^[\da-f]{8}-(?:[\da-f]{4}-){3}[\da-f]{12}$/i.test(value);
 }

@@ -6,7 +6,7 @@ import { getReports } from "@/modules/reports/queries";
 import { PeriodPage } from "./data-page";
 import { monthName } from "./i18n";
 import { LedgerOpenAmounts, PostedInvoices } from "./open-amounts";
-import { Note, PageHeader, Section, Tile, Tiles } from "./parts";
+import { LinkButton, Note, PageHeader, Section, Tile, Tiles } from "./parts";
 
 export function SalesScreen() {
   return <PeriodPage titleKey="nav.sales" render={async (context, { t }) => {
@@ -17,6 +17,7 @@ export function SalesScreen() {
     return (
       <>
         <PageHeader title={t("nav.sales")} lede={t("business.sales.lede")}>
+          <LinkButton href="/partners">{t("partners.title")}</LinkButton>
           <Button variant="primary" disabledReason={t("data.actionUnavailable")}>{t("business.sales.issue")}</Button>
         </PageHeader>
         <Tiles>

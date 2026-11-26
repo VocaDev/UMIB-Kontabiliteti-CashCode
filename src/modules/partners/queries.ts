@@ -4,7 +4,13 @@ import { getPostingAccounts } from "../ledger/queries";
 import { periodEnd } from "../periods/calendar";
 import type { PeriodContext } from "../periods/queries";
 import type { CompanyContext } from "../tenancy/queries";
-import { isPartnerId } from "./schema";
+import { isPartnerId, type PartnerFields } from "./schema";
+
+export function getPartners({ db, company }: CompanyContext) {
+  return readRows<PartnerFields & { id: string }>((from, to) => db.from("partners")
+    .select("id,name,nui,kind").eq("company_id", company.id).order("name").order("id")
+    .range(from, to).overrideTypes<(PartnerFields & { id: string })[], { merge: false }>());
+}
 
 type PartnerLine = { partner_id: string | null; account_id: string; debit: string; credit: string; partner: { name: string } | null };
 
