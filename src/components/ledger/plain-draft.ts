@@ -35,6 +35,8 @@ export type FormData = {
   vatCodes: FormVatCode[];
   partners: FormPartner[];
   posting: PostingContext;
+  /** companies.vat_registered: without it, the form doesn't ask about VAT and sends none. */
+  vatRegistered: boolean;
 };
 
 /** Why the form can't be sent yet. Shown next to "Regjistro"; never sent to the server. */

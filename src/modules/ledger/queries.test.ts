@@ -31,6 +31,7 @@ it("reads the plain form's data for the user's company, with open and sealed mon
     categories: [{ id: "cat", direction: "in", labelSq: "Qiraja", labelEn: "Rent", defaultVatCodeId: "v18" }],
     vatCodes: [{ id: "v18", code: "in_18" }],
     partners: [{ id: "p1", name: "KEDS" }],
+    vatRegistered: true,
     posting: { today: "2026-11-24", openMonths: ["2026-11", "2026-12"], sealedMonths: [{ month: "2026-10", sealedBy: "" }] },
   });
   expect(seen.categories.get("company_id")).toBe("eq.company");

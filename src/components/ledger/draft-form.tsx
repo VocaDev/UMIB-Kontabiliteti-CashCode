@@ -7,8 +7,8 @@
 // (savePlainDraft and postDraft of @/modules/ledger).
 import Link from "next/link";
 import { useId, useState, useTransition, type ReactNode } from "react";
-import { useI18n } from "@/components/shell/i18n";
-import type { MessageKey } from "@/components/shell/messages";
+import { useI18n } from "../shell/i18n";
+import type { MessageKey } from "../shell/messages";
 import {
   Button,
   DateField,
@@ -18,9 +18,9 @@ import {
   formatDate,
   type DateFieldMessages,
   type PostingDateCheck,
-} from "@/components/ui";
-import { formatMoney } from "@/lib/money";
-import { errorMessageKey } from "@/modules/ledger";
+} from "../ui";
+import { formatMoney } from "../../lib/money";
+import { errorMessageKey } from "../../modules/ledger";
 import {
   FLOW_DIRECTION,
   checkPlainDraft,
@@ -57,8 +57,8 @@ export function moneyLabels(t: T) {
   return {
     invalid: t("ledger.money.invalid"),
     question: (amount: string) => t("ledger.money.question", { amount }),
-    yes: t("business.yes"),
-    no: t("ledger.no"),
+    yes: t("ledger.money.yes"),
+    no: t("ledger.money.no"),
   };
 }
 
@@ -144,11 +144,14 @@ function PlainForm({ mode, data, savePlainDraft, postDraft, documentId = null, b
 
   function chooseCategory(id: string) {
     setCategoryId(id);
-    setVatCodeId(defaultVat(data.categories.find((c) => c.id === id), data.vatCodes));
+    // A company that isn't VAT-registered charges and deducts no VAT.
+    setVatCodeId(data.vatRegistered ? defaultVat(data.categories.find((c) => c.id === id), data.vatCodes) : null);
   }
   function chooseFlow(f: Flow) {
     setFlow(f);
     setCategoryId("");
+    // The supplier is only asked for money out, so it must not stay in a sale's description.
+    setPartnerId("");
     setVatCodeId(null);
   }
 
@@ -245,7 +248,7 @@ function PlainForm({ mode, data, savePlainDraft, postDraft, documentId = null, b
           labels={moneyLabels(t)}
         />,
       )}
-      {vat.length > 0 && (
+      {data.vatRegistered && vat.length > 0 && (
         <Choices
           legend={t("ledger.plain.vat")}
           value={vatCodeId ?? "none"}
@@ -273,7 +276,6 @@ function PlainForm({ mode, data, savePlainDraft, postDraft, documentId = null, b
           options={[
             { value: "cash", label: t("ledger.plain.paidBy.cash") },
             { value: "bank", label: t("ledger.plain.paidBy.bank") },
-            { value: "unpaid", label: t("ledger.plain.paidBy.unpaid") },
           ]}
         />
       )}
