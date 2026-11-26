@@ -40,8 +40,10 @@ export async function savePartner(companyId: string, partnerId: string | null, f
     if (!data) return { ok: false, code: partnerId === null ? "failed" : "notFound" };
 
     revalidatePath("/partners");
-    revalidatePath("/sales", "layout");
-    revalidatePath("/expenses", "layout");
+    revalidatePath("/sales");
+    revalidatePath("/sales/new");
+    if (partnerId) revalidatePath(`/sales/${partnerId}`);
+    revalidatePath("/expenses");
     return { ok: true };
   } catch {
     return { ok: false, code: "failed" };

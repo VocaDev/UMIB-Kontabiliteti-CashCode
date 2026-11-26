@@ -52,6 +52,9 @@ describe("savePartner", () => {
     expect(filters.get("company_id")).toBe(`eq.${COMPANY.id}`);
     expect(filters.get("id")).toBe(`eq.${PARTNER}`);
     expect(await write.json()).toEqual({ name: "Partner A", nui: null, kind: "both" });
+    expect(vi.mocked(revalidatePath).mock.calls).toEqual([
+      ["/partners"], ["/sales"], ["/sales/new"], [`/sales/${PARTNER}`], ["/expenses"],
+    ]);
   });
 
   it.each([null, PARTNER])("validates the name and kind before writing (id %s)", async (partnerId) => {
