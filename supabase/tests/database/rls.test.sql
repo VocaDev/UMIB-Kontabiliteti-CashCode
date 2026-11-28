@@ -55,10 +55,10 @@ begin
       (c, v_bank, v_period, 100, 0),
       (c, v_rev, v_period, 0, 100);
     insert into public.invoices (company_id, kind, partner_id, number, issue_date, net_total, gross_total)
-      values (c, 'sales', v_partner, 'SH-2026-0001', '2026-10-20', 100, 100) returning id into v_invoice;
+      values (c, 'sales', v_partner, 'draft-1', '2026-10-20', 100, 100) returning id into v_invoice;
     insert into public.invoice_lines (invoice_id, company_id, line_no, description, unit_price, account_id, net)
       values (v_invoice, c, 1, 'Bukë', 100, v_rev, 100);
-    update public.invoices set status = 'posted', entry_id = v_entry where id = v_invoice;
+    update public.invoices set number = 'SH-2026-0001', status = 'posted', entry_id = v_entry where id = v_invoice;
     insert into public.bank_accounts (company_id, account_id, bank_name) values (c, v_bank, 'ProCredit')
       returning id into v_bank_account;
     insert into public.bank_lines (company_id, bank_account_id, booking_date, amount, line_hash)
@@ -104,12 +104,12 @@ select throws_ok(
   '42501', null, 'A can''t write the journal directly, only through the ledger functions');
 select lives_ok(
   $$insert into public.invoices (company_id, kind, partner_id, number, issue_date)
-    select company_id, 'sales', id, 'SH-2026-0002', '2026-10-22' from public.partners limit 1$$,
+    select company_id, 'sales', id, 'draft-2', '2026-10-22' from public.partners limit 1$$,
   'A can still create a draft invoice');
 select throws_ok(
   $$update public.invoices
     set status = 'posted', entry_id = (select id from public.journal_entries limit 1)
-    where number = 'SH-2026-0002'$$,
+    where number = 'draft-2'$$,
   '42501', null, 'A can''t mark a draft invoice posted by hand, only post_invoice can');
 select throws_ok(
   $$update public.profiles set is_platform_admin = true where id = auth.uid()$$,

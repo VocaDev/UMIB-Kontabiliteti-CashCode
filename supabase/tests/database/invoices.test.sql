@@ -3,7 +3,7 @@
 -- Run with: npx supabase test db
 begin;
 create extension if not exists pgtap with schema extensions;
-select plan(31);
+select plan(37);
 
 -- Fixture, as the migration owner. A is admin of Furra, O its owner (view only), B admin of Market.
 insert into auth.users (id, email) values
@@ -15,6 +15,9 @@ select set_config('request.jwt.claims', '{"sub":"11111111-1111-1111-1111-1111111
 select set_config('test.furra', public.create_company('Furra Dardania', null, null, true, null, 2026)::text, true);
 select set_config('request.jwt.claims', '{"sub":"22222222-2222-2222-2222-222222222222"}', true);
 select set_config('test.market', public.create_company('Market Fusha', null, null, true, null, 2026)::text, true);
+-- A's second company, which isn't VAT-registered.
+select set_config('request.jwt.claims', '{"sub":"11111111-1111-1111-1111-111111111111"}', true);
+select set_config('test.kafe', public.create_company('Kafe pa TVSH', null, null, false, null, 2026)::text, true);
 select set_config('request.jwt.claims', '', true);
 
 insert into public.company_members (company_id, user_id, role)
@@ -45,6 +48,19 @@ from inv i join (values
   ('novat',  'sales',    'c0000000-0000-0000-0000-000000000001', '2026-10-24')) as d (key, kind, partner, issued)
 on d.key = i.key;
 update public.invoices set number = 'F-77' where id = (select id from inv where key = 'buy');
+
+-- The company that isn't VAT-registered: a sale with a VAT rate on its line, and one without.
+insert into public.partners (id, company_id, name, kind) values
+  ('c0000000-0000-0000-0000-000000000003', current_setting('test.kafe')::uuid, 'Klient i Kafes', 'customer');
+insert into inv (key) values ('kafevat'), ('kafeplain');
+insert into public.invoices (id, company_id, kind, partner_id, number, issue_date)
+select i.id, current_setting('test.kafe')::uuid, 'sales', 'c0000000-0000-0000-0000-000000000003', 'draft-' || i.key, '2026-10-20'
+from inv i where i.key in ('kafevat', 'kafeplain');
+insert into public.invoice_lines (invoice_id, company_id, line_no, description, quantity, unit_price, vat_rate_id, account_id, net, vat)
+select i.id, current_setting('test.kafe')::uuid, 1, 'Kafe', 1.000, 10.0000,
+  case when i.key = 'kafevat' then (select r.id from public.vat_rates r where r.code = 'standard') end,
+  (select a.id from public.accounts a where a.company_id = current_setting('test.kafe')::uuid and a.code = '7010'), 1, 1
+from inv i where i.key in ('kafevat', 'kafeplain');
 
 insert into public.invoice_lines (invoice_id, company_id, line_no, description, quantity, unit_price, vat_rate_id, account_id, net, vat)
 select i.id, current_setting('test.furra')::uuid, l.line_no, l.description, l.qty, l.price,
@@ -163,7 +179,29 @@ select throws_ok($$select public.post_invoice((select id from inv where key = 'e
 select throws_ok($$select public.post_invoice((select id from inv where key = 'noacct'))$$,
   'P0001', 'KX003', 'A line without an account: KX003');
 
+
+-- A company that isn't VAT-registered books no VAT, even when a line asks for it.
+select throws_ok($$select public.post_invoice((select id from inv where key = 'kafevat'))$$,
+  'P0001', 'KX007', 'A company that isn''t VAT-registered can''t post a line with a VAT rate: KX007');
+select is((select status || ' ' || vat_total || ' ' || (entry_id is null) from public.invoices where id = (select id from inv where key = 'kafevat')),
+  'draft 0.00 true', 'The refused invoice stays a draft, with no VAT and no entry');
+select lives_ok($$select public.post_invoice((select id from inv where key = 'kafeplain'))$$,
+  'The same company posts a sale without a VAT rate');
+
 select is(public.verify_chain(current_setting('test.furra')::uuid), null::bigint, 'The chain of Furra is whole');
+
+-- ---------------------------------------------------------------------------
+-- The SH- series belongs to post_invoice (checked as the owner, so the rule holds for every writer)
+-- ---------------------------------------------------------------------------
+reset role;
+select throws_ok($$insert into public.invoices (company_id, kind, partner_id, number, issue_date)
+  values (current_setting('test.furra')::uuid, 'sales', 'c0000000-0000-0000-0000-000000000001', 'SH-2026-0005', '2026-10-25')$$,
+  '23514', null, 'A draft sale can''t take a number of the SH- series');
+select throws_ok($$update public.invoices set number = 'SH-2026-0099' where id = (select id from inv where key = 'empty')$$,
+  '23514', null, 'A draft sale can''t be renamed into the SH- series either');
+select lives_ok($$insert into public.invoices (company_id, kind, partner_id, number, issue_date)
+  values (current_setting('test.furra')::uuid, 'purchase', 'c0000000-0000-0000-0000-000000000002', 'SH-2026-0005', '2026-10-25')$$,
+  'A supplier''s bill may carry any number, SH- too');
 
 select * from finish();
 rollback;

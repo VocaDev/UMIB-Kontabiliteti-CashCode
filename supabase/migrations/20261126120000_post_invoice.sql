@@ -19,6 +19,17 @@ grant select, insert, update on public.invoice_counters to ledger_owner;
 create policy "ledger keeps the counters" on public.invoice_counters
   for all to ledger_owner using (true) with check (true);
 
+-- A draft sale can't carry a number of the SH- series: only post_invoice gives those. A draft typed
+-- as SH-2026-0005 would collide with the sale that reaches 0005 (23505), and because the counter
+-- rolls back with the refused post, every later sale of the company would fail too.
+alter table public.invoices add constraint invoices_draft_sale_number_check
+  check (kind <> 'sales' or status = 'posted' or number !~ '^SH-');
+
+-- post_invoice reads whether the company is VAT-registered: these two columns only.
+grant select (id, vat_registered) on public.companies to ledger_owner;
+create policy "ledger reads the VAT status" on public.companies
+  for select to ledger_owner using (true);
+
 -- post_invoice rewrites net and vat of a draft's lines. The trigger of #52 still freezes the lines
 -- once the invoice is posted.
 grant update (net, vat) on public.invoice_lines to ledger_owner;
@@ -84,6 +95,12 @@ begin
   end if;
   if exists (select 1 from public.invoice_lines l where l.invoice_id = v_inv.id and l.account_id is null) then
     raise exception 'KX003';
+  end if;
+  -- A company that isn't VAT-registered charges and deducts no VAT: a line with a VAT rate is
+  -- refused here too, not only in the form.
+  if not (select c.vat_registered from public.companies c where c.id = v_inv.company_id)
+     and exists (select 1 from public.invoice_lines l where l.invoice_id = v_inv.id and l.vat_rate_id is not null) then
+    raise exception 'KX007';
   end if;
 
   -- Recompute every line, ignoring what was saved: the net is quantity times price rounded to
