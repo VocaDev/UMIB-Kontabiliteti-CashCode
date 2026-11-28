@@ -1,5 +1,6 @@
 -- Kontix #155, part 2: payments close invoices. record_payment posts a customer collection or a
 -- supplier payment against a posted invoice, partial payments allowed, never more than is open.
+-- A payment or an invoice reversed with Storno is left out of what is paid or open.
 -- invoice_open_amounts computes what is still open; it is never stored. Signatures agreed in #155.
 
 -- A payment's journal entry has its own source; source_id is the caller's request id.
@@ -47,7 +48,9 @@ create policy "ledger records payments" on public.invoice_payments
 
 -- ---------------------------------------------------------------------------
 -- invoice_open_amounts: what is still open on each posted invoice, computed, never stored.
--- security_invoker, so it shows only what the reader's RLS shows.
+-- security_invoker, so it shows only what the reader's RLS shows. A payment whose entry was reversed
+-- (Storno) no longer counts: the ledger shows the receivable or payable open again, and so does this.
+-- An invoice whose entry was reversed is cancelled: it isn't listed, as record_payment finds nothing open.
 -- ---------------------------------------------------------------------------
 create view public.invoice_open_amounts with (security_invoker = true) as
 select i.id as invoice_id, i.company_id, i.kind, i.partner_id, i.number, i.issue_date, i.due_date,
@@ -56,7 +59,9 @@ select i.id as invoice_id, i.company_id, i.kind, i.partner_id, i.number, i.issue
        (i.gross_total - coalesce(sum(p.amount), 0))::numeric(18,2) as amount_open
 from public.invoices i
 left join public.invoice_payments p on p.invoice_id = i.id and p.company_id = i.company_id
+  and not exists (select 1 from public.journal_entries r where r.reversal_of = p.entry_id)
 where i.status = 'posted'
+  and not exists (select 1 from public.journal_entries r where r.reversal_of = i.entry_id)
 group by i.id;
 
 revoke all on public.invoice_open_amounts from anon, authenticated, service_role;
@@ -95,20 +100,25 @@ begin
     raise exception 'KX010';
   end if;
   if p_method is null or p_method not in ('bank', 'cash') then
-    raise exception 'KX003';
+    raise exception 'KX007';
   end if;
   -- An amount above 0 with at most 2 decimals. NaN equals itself in PostgreSQL, and Infinity is
   -- above 10^16, so both are caught here. A missing request id can't be checked for a repeat.
   if p_request_id is null or p_amount is null or p_amount = 'NaN'::numeric or p_amount <= 0
-     or p_amount >= 10000000000000000 or p_amount <> round(p_amount, 2) then
+     or p_amount >= 10000000000000000 or p_amount <> round(p_amount, 2)
+     or p_paid_on is null or p_paid_on < v_inv.issue_date then
     raise exception 'KX007';
   end if;
 
-  -- Only a posted invoice has an open amount; a draft's is 0.
+  -- Only a posted invoice whose entry wasn't reversed has an open amount; a draft's is 0, and so is a
+  -- reversed (cancelled) invoice's. A reversed payment counts as unpaid again, as in invoice_open_amounts.
   v_sales := v_inv.kind = 'sales';
-  v_open := case when v_inv.status = 'posted' then v_inv.gross_total - coalesce((
+  v_open := case when v_inv.status = 'posted'
+                  and not exists (select 1 from public.journal_entries r where r.reversal_of = v_inv.entry_id)
+                 then v_inv.gross_total - coalesce((
     select sum(p.amount) from public.invoice_payments p
-    where p.company_id = v_inv.company_id and p.invoice_id = v_inv.id), 0) else 0 end;
+    where p.company_id = v_inv.company_id and p.invoice_id = v_inv.id
+      and not exists (select 1 from public.journal_entries r where r.reversal_of = p.entry_id)), 0) else 0 end;
   if p_amount > v_open then
     raise exception 'KX007';
   end if;
