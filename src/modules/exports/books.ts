@@ -1,4 +1,5 @@
 // The rows of each export, from data already read. Pure functions, so they are tested without a database.
+import type { AmountGroup, BalanceSheet, ProfitAndLoss } from "../ledger/figures";
 import { periodEnd, type Period } from "../periods/calendar";
 import type { Chart } from "../ledger/queries";
 import type { getJournal } from "../ledger/queries";
@@ -79,5 +80,35 @@ export function trialBalanceRows(chart: Chart, lang: "sq" | "en", labels: Labels
       amount(a.credit), amount(a.closing)]),
     [labels.total, "", amount(sum((a) => a.opening)), amount(sum((a) => a.debit)), amount(sum((a) => a.credit)),
       amount(sum((a) => a.closing))],
+  ];
+}
+
+type StatementLabels = Record<"accountCode" | "account" | "amount" | "totalRevenue" | "totalExpenses" | "profit"
+  | "totalAssets" | "totalLiabilities" | "currentProfit" | "totalEquity" | "totalLiabilitiesEquity", string>;
+
+const statementHeader = (labels: StatementLabels) => [labels.accountCode, labels.account, labels.amount];
+const totalRow = (label: string, value: bigint) => [label, "", amount(value)];
+const accountRows = (group: AmountGroup, lang: "sq" | "en") => group.lines.map((line) =>
+  [text(line.accountCode), text(lang === "sq" ? line.nameSq : line.nameEn), amount(line.amount)]);
+
+/** The income statement of the month: each revenue and expense account, their totals and the profit. */
+export function incomeStatementRows(pl: ProfitAndLoss, lang: "sq" | "en", labels: StatementLabels): string[][] {
+  return [
+    statementHeader(labels),
+    ...accountRows(pl.revenue, lang), totalRow(labels.totalRevenue, pl.revenue.total),
+    ...accountRows(pl.expenses, lang), totalRow(labels.totalExpenses, pl.expenses.total),
+    totalRow(labels.profit, pl.profit),
+  ];
+}
+
+/** The balance sheet at the end of the month. Equity includes the profit that is not closed into an account yet. */
+export function balanceSheetRows(balance: BalanceSheet, lang: "sq" | "en", labels: StatementLabels): string[][] {
+  return [
+    statementHeader(labels),
+    ...accountRows(balance.assets, lang), totalRow(labels.totalAssets, balance.assets.total),
+    ...accountRows(balance.liabilities, lang), totalRow(labels.totalLiabilities, balance.liabilities.total),
+    ...accountRows(balance.equity, lang), totalRow(labels.currentProfit, balance.currentProfit),
+    totalRow(labels.totalEquity, balance.netWorth),
+    totalRow(labels.totalLiabilitiesEquity, balance.liabilities.total + balance.netWorth),
   ];
 }
