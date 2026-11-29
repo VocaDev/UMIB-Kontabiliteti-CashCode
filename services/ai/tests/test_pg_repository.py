@@ -78,8 +78,8 @@ def test_claim_takes_one_queued_job_with_skip_locked_and_marks_it_running() -> N
     assert job == Job("j1", "c1", "d1", 1) and conn.commits == 1
     stale, select, update = conn.statements
     assert "status = 'running' and attempts >= %s" in stale[0] and stale[1] == (3,)
-    assert "type in ('read_document', 'export_pdf', 'export_backup')" in stale[0]
-    assert "type in ('read_document', 'export_pdf', 'export_backup')" in select[0] and "for update skip locked" in select[0] and "limit 1" in select[0]
+    assert "type in ('read_document', 'export_pdf', 'export_backup', 'import_bank', 'import_excel')" in stale[0]
+    assert "type in ('read_document', 'export_pdf', 'export_backup', 'import_bank', 'import_excel')" in select[0] and "for update skip locked" in select[0] and "limit 1" in select[0]
     assert update[0].startswith("update public.jobs set status = 'running'")
 
 

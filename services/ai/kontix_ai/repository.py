@@ -10,7 +10,11 @@ from __future__ import annotations
 from dataclasses import dataclass, field
 from datetime import date
 from decimal import Decimal
-from typing import Any, Protocol
+from typing import TYPE_CHECKING, Any, Protocol
+
+if TYPE_CHECKING:  # import_job imports Job from here, so these are for the types only
+    from .import_job import ImportBatch
+    from .imports import ParseResult
 
 MAX_ATTEMPTS = 3
 
@@ -19,9 +23,9 @@ MAX_ATTEMPTS = 3
 class Job:
     id: str
     company_id: str
-    target_id: str  # the document id (an export: the period or the invoice); jobs hold ids only
+    target_id: str  # the document id (an export: the period or the invoice; an import: the batch); ids only
     attempts: int  # already counted for this run
-    type: str = "read_document"  # or export_pdf (#125), export_backup (#128)
+    type: str = "read_document"  # or export_pdf (#125), export_backup (#128), import_bank, import_excel (#155)
     export_kind: str | None = None  # export_pdf only: reports or invoice
 
 
@@ -99,7 +103,7 @@ class NewDraft:
 
 class Repository(Protocol):
     def claim_next_job(self) -> Job | None:
-        """Take the next queued `read_document` or `export_pdf` job (FOR UPDATE SKIP LOCKED), mark it running."""
+        """Take the next queued job of a type this worker runs (FOR UPDATE SKIP LOCKED), mark it running."""
 
     def get_document(self, job: Job) -> DocumentInfo | None: ...
 
@@ -126,3 +130,12 @@ class Repository(Protocol):
 
     def complete_export(self, job: Job) -> None:
         """The PDF or the backup is in Storage: the job is done."""
+
+    def import_batch(self, job: Job) -> ImportBatch | None:
+        """The batch an import job reads: id, company and kind."""
+
+    def start_import(self, job: Job) -> bool:
+        """Batch to reading, only from uploading or reading. False when it is past that."""
+
+    def complete_import(self, job: Job, result: ParseResult) -> bool:
+        """In ONE transaction: import_rows, the batch ready with its summary and hash, the job done."""

@@ -4,8 +4,8 @@ This is the only module that names tables. It is written against the plain DB-AP
 (`cursor.execute(sql, params)` with `%s`, `commit`, `rollback`), which psycopg 3 and
 psycopg2 both follow, so it takes any connection object and imports no driver.
 
-Every write goes to: entry_drafts, entry_draft_lines, ai_decisions, ai_usage, jobs and the
-status of documents. There is no statement on journal tables, balances or periods here, and
+Every write goes to: entry_drafts, entry_draft_lines, ai_decisions, ai_usage, jobs, the
+status of documents, import_rows and the status, summary and hash of import_batches. There is no statement on journal tables, balances or periods here, and
 `kontix_worker` has no rights on them either.
 """
 
@@ -16,12 +16,14 @@ from datetime import date
 from decimal import Decimal
 from typing import Any
 
+from .import_job import IMPORT_JOB_TYPES, ImportBatch
+from .imports import ParseResult
 from .repository import MAX_ATTEMPTS, Category, CompanyContext, DocumentInfo, Job, NewDraft, SupplierInfo, VatCode
 
 # A job left "running" this long is taken as abandoned (the worker was stopped mid-job).
 STALE_MINUTES = 10
 # The job types this worker runs.
-JOB_TYPES = "('read_document', 'export_pdf', 'export_backup')"
+JOB_TYPES = "('read_document', 'export_pdf', 'export_backup', 'import_bank', 'import_excel')"
 
 _RATE_JOIN = """
   left join public.vat_rates vr on vr.code = v.vat_rate_code
@@ -112,6 +114,58 @@ class PgRepository:
                 "update public.documents set status = 'rejected' where id = %s and company_id = %s",
                 (job.target_id, job.company_id),
             )
+        if not retry and job.type in IMPORT_JOB_TYPES:
+            # Only a batch still being read: a cancelled one stays cancelled.
+            self._run(
+                """update public.import_batches set status = 'failed', failure_code = %s
+                   where id = %s and company_id = %s and status in ('uploading', 'reading')""",
+                (error_code, job.target_id, job.company_id),
+            )
+
+    # ---- imports (#155) --------------------------------------------------------------
+    @_read
+    def import_batch(self, job: Job) -> ImportBatch | None:
+        rows = self._run(
+            "select id, company_id, kind from public.import_batches where id = %s and company_id = %s",
+            (job.target_id, job.company_id),
+        )
+        return ImportBatch(str(rows[0][0]), str(rows[0][1]), rows[0][2]) if rows else None
+
+    def start_import(self, job: Job) -> bool:
+        return self._transaction(lambda: bool(self._run(
+            """update public.import_batches set status = 'reading'
+               where id = %s and company_id = %s and status in ('uploading', 'reading') returning id""",
+            (job.target_id, job.company_id),
+        )))
+
+    def complete_import(self, job: Job, result: ParseResult) -> bool:
+        def work() -> bool:
+            # The lock keeps a cancel from landing between the rows and "ready"; it waits and then sees ready.
+            if not self._run(
+                """select id from public.import_batches
+                   where id = %s and company_id = %s and status = 'reading' for update""",
+                (job.target_id, job.company_id),
+            ):
+                return False
+            # One statement for every row (up to 20000), not one round trip each.
+            self._run(
+                """insert into public.import_rows (batch_id, company_id, row_no, fields, error_code)
+                   select %s, %s, r.row_no, r.fields, r.error_code
+                   from jsonb_to_recordset(%s::jsonb) as r(row_no int, fields jsonb, error_code text)""",
+                (job.target_id, job.company_id, json.dumps(result.to_import_rows())),
+            )
+            self._run(
+                """update public.import_batches set status = 'ready', failure_code = null,
+                     summary = %s::jsonb, file_sha256 = %s
+                   where id = %s and company_id = %s""",
+                (json.dumps(result.summary), result.file_sha256, job.target_id, job.company_id),
+            )
+            self._run(
+                "update public.jobs set status = 'done', error_code = null, updated_at = now() where id = %s", (job.id,)
+            )
+            return True
+
+        return self._transaction(work)
 
     # ---- exports (#125) --------------------------------------------------------------
     @_read
