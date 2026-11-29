@@ -21,7 +21,8 @@ create table public.bank_matches (
   foreign key (invoice_id, company_id) references public.invoices (id, company_id),
   foreign key (entry_id, company_id) references public.journal_entries (id, company_id)
 );
-create index bank_matches_entry_idx on public.bank_matches (company_id, entry_id);
+-- An entry pays one bank line only, even when two reconciles of it run at the same time.
+create unique index bank_matches_entry_key on public.bank_matches (entry_id);
 
 create trigger bank_matches_append_only
   before update or delete on public.bank_matches
@@ -46,8 +47,9 @@ create policy "ledger reads statements" on public.bank_statements
 -- suggest_bank_matches: the rules, for the open lines of one bank account. Suggestions only.
 --   1. The exact amount: an invoice's open amount (money in for a sale, out for a purchase), or a
 --      line already posted on the bank's ledger account, not reversed and not linked yet.
---   2. The date within 3 days: of the entry's date, or of the invoice's window, from its issue date
---      to its due date (the issue date when it has none).
+--   2. The date: within 3 days of the entry's date; for an invoice, from its issue date to 3 days
+--      after its due date (the issue date when it has none). Never before the issue date, as
+--      reconcile_bank_line and record_payment refuse that.
 --   3. Then the invoice number or the partner's NUI in the line's reference or counterparty makes the
 --      suggestion 'safe'; without it, or when a line has more than one candidate, it is 'decide'.
 -- ---------------------------------------------------------------------------
@@ -83,7 +85,7 @@ begin
     from l
     join public.invoice_open_amounts o on o.company_id = v_bank.company_id and o.amount_open = abs(l.amount)
       and (l.amount > 0) = (o.kind = 'sales')
-      and l.booking_date between o.issue_date - 3 and coalesce(o.due_date, o.issue_date) + 3
+      and l.booking_date between o.issue_date and coalesce(o.due_date, o.issue_date) + 3
     join public.partners p on p.id = o.partner_id
     union all
     select l.id, 'entry', null, e.id, e.entry_no, p.name,
@@ -154,7 +156,8 @@ begin
       raise exception 'KX006';
     end if;
     select o.amount_open into v_open from public.invoice_open_amounts o where o.invoice_id = v_inv.id;
-    if v_open is null or abs(v_line.amount) > v_open or (v_line.amount > 0) <> (v_inv.kind = 'sales') then
+    if v_open is null or abs(v_line.amount) > v_open or (v_line.amount > 0) <> (v_inv.kind = 'sales')
+       or v_line.booking_date < v_inv.issue_date then
       raise exception 'KX007';
     end if;
     select p.account_id into v_main from public.posting_accounts p
@@ -176,7 +179,8 @@ begin
     values (v_line.company_id, v_inv.id, v_entry, abs(v_line.amount), v_line.booking_date, 'bank', v_line.id, v_user);
 
   elsif p_entry_id is not null then
-    -- Links to an entry already on the bank account, with the same amount: nothing is posted.
+    -- Links to an entry already on the bank account, with the same amount: nothing is posted. Not a
+    -- reversed entry, and not a Storno: the two cancel out in the books.
     if not exists (select 1 from public.journal_entries e where e.id = p_entry_id and e.company_id = v_line.company_id) then
       raise exception 'KX006';
     end if;
@@ -185,14 +189,19 @@ begin
     end if;
     if not exists (select 1 from public.journal_lines jl
                    where jl.entry_id = p_entry_id and jl.account_id = v_bank and jl.debit - jl.credit = v_line.amount)
-       or exists (select 1 from public.journal_entries r where r.reversal_of = p_entry_id) then
+       or exists (select 1 from public.journal_entries r where r.reversal_of = p_entry_id)
+       or exists (select 1 from public.journal_entries e where e.id = p_entry_id and e.reversal_of is not null) then
       raise exception 'KX007';
     end if;
     v_entry := p_entry_id;
     v_posted := false;
 
   else
-    -- Posts the line against an account of the company, without VAT (ledger_post_entry checks it: KX003)
+    -- Posts the line against another account of the company, without VAT (ledger_post_entry checks
+    -- it: KX003). The bank's own account would post bank against bank and change nothing.
+    if p_account_id = v_bank then
+      raise exception 'KX007';
+    end if;
     v_entry := public.ledger_post_entry(v_line.company_id, v_line.booking_date,
       coalesce(v_line.reference, v_line.counterparty, 'Lëvizje bankare'),
       jsonb_build_array(
@@ -201,8 +210,13 @@ begin
       'bank', v_line.id, null, null);
   end if;
 
-  insert into public.bank_matches (company_id, bank_line_id, invoice_id, entry_id, posted, amount, accepted_by)
-  values (v_line.company_id, v_line.id, p_invoice_id, v_entry, v_posted, v_line.amount, v_user);
+  -- Two reconciles of one entry at the same time: the second hits the unique index, KX010 too.
+  begin
+    insert into public.bank_matches (company_id, bank_line_id, invoice_id, entry_id, posted, amount, accepted_by)
+    values (v_line.company_id, v_line.id, p_invoice_id, v_entry, v_posted, v_line.amount, v_user);
+  exception when unique_violation then
+    raise exception 'KX010';
+  end;
   update public.bank_lines set status = 'reconciled' where id = v_line.id;
   insert into public.audit_log (company_id, user_id, actor, action, entity, entity_id, data)
   values (v_line.company_id, v_user, 'user', 'reconcile', 'bank_lines', v_line.id,

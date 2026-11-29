@@ -4,7 +4,7 @@
 -- Run with: npx supabase test db
 begin;
 create extension if not exists pgtap with schema extensions;
-select plan(34);
+select plan(38);
 
 -- Fixture, as the migration owner. A is admin of Furra, O its owner (view only), B admin of Market.
 insert into auth.users (id, email) values
@@ -32,21 +32,22 @@ insert into public.partners (id, company_id, name, nui, kind) values
   ('c0000000-0000-0000-0000-000000000001', current_setting('test.furra')::uuid, 'Hotel Bjeshka', '811000001', 'customer'),
   ('c0000000-0000-0000-0000-000000000002', current_setting('test.furra')::uuid, 'Mulliri Drini', '811000002', 'supplier');
 
--- A sale of 118.00 on 20 Oct, a purchase of 59.00 on 21 Oct, a sale of 23.60 on 1 Oct
+-- A sale of 118.00 on 20 Oct, a purchase of 59.00 on 21 Oct, a sale of 23.60 on 1 Oct, a sale of 236.00 on 26 Oct
 create temp table inv (key text primary key, id uuid not null default gen_random_uuid());
-insert into inv (key) values ('sale'), ('buy'), ('early');
+insert into inv (key) values ('sale'), ('buy'), ('early'), ('later');
 grant select on inv to authenticated;
 insert into public.invoices (id, company_id, kind, partner_id, number, issue_date)
 select i.id, current_setting('test.furra')::uuid, d.kind, d.partner::uuid, d.number, d.issued::date
 from inv i join (values
   ('sale',  'sales',    'c0000000-0000-0000-0000-000000000001', 'draft-1', '2026-10-20'),
   ('buy',   'purchase', 'c0000000-0000-0000-0000-000000000002', 'F-77',    '2026-10-21'),
-  ('early', 'sales',    'c0000000-0000-0000-0000-000000000001', 'draft-2', '2026-10-01')) as d (key, kind, partner, number, issued)
+  ('early', 'sales',    'c0000000-0000-0000-0000-000000000001', 'draft-2', '2026-10-01'),
+  ('later', 'sales',    'c0000000-0000-0000-0000-000000000001', 'draft-3', '2026-10-26')) as d (key, kind, partner, number, issued)
 on d.key = i.key;
 insert into public.invoice_lines (invoice_id, company_id, line_no, description, quantity, unit_price, vat_rate_id, account_id, net, vat)
 select i.id, current_setting('test.furra')::uuid, 1, 'Mall', 1, l.price, (select r.id from public.vat_rates r where r.code = 'standard'),
   pg_temp.acct(l.account), 0, 0
-from inv i join (values ('sale', 100.00, '7010'), ('buy', 50.00, '6010'), ('early', 20.00, '7010')) as l (key, price, account) on l.key = i.key;
+from inv i join (values ('sale', 100.00, '7010'), ('buy', 50.00, '6010'), ('early', 20.00, '7010'), ('later', 200.00, '7010')) as l (key, price, account) on l.key = i.key;
 
 -- The statement: opening 1000.00, six lines, closing 1238.09
 insert into public.import_batches (id, company_id, kind, bank_account_id, file_name, status)
@@ -70,7 +71,7 @@ grant execute on function pg_temp.acct(text) to authenticated;
 
 set local role authenticated;
 select set_config('request.jwt.claims', '{"sub":"11111111-1111-1111-1111-111111111111"}', true);
-select public.post_invoice((select id from inv where key = k)) from unnest(array['sale', 'buy', 'early']) with ordinality as u(k, n) order by n;
+select public.post_invoice((select id from inv where key = k)) from unnest(array['sale', 'buy', 'early', 'later']) with ordinality as u(k, n) order by n;
 select set_config('test.opening', public.post_entry(current_setting('test.furra')::uuid, '2026-10-01', 'Gjendja fillestare',
   jsonb_build_array(jsonb_build_object('account_id', pg_temp.acct('2610'), 'debit', '1000.00'),
                     jsonb_build_object('account_id', pg_temp.acct('3010'), 'credit', '1000.00')))::text, true);
@@ -137,6 +138,8 @@ select throws_ok($$select public.reconcile_bank_line(pg_temp.line(1), (select id
   'P0001', 'KX007', 'Two targets: KX007');
 select throws_ok($$select public.reconcile_bank_line(pg_temp.line(2), (select id from inv where key = 'sale'))$$,
   'P0001', 'KX007', 'Money out against a sale: KX007');
+select throws_ok($$select public.reconcile_bank_line(pg_temp.line(1), (select id from inv where key = 'later'))$$,
+  'P0001', 'KX007', 'A line dated before the invoice (22 Oct, the invoice 26 Oct): KX007');
 
 select is(public.reconcile_bank_line(pg_temp.line(1), (select id from inv where key = 'sale')) ->> 'posted', 'true',
   'Line 1 pays the sale; an entry is posted');
@@ -161,6 +164,8 @@ select throws_ok($$select public.reconcile_bank_line(pg_temp.line(6), null, curr
   'P0001', 'KX007', 'An entry with another amount on the bank: KX007');
 select lives_ok($$select public.reconcile_bank_line(pg_temp.line(6), (select id from inv where key = 'early'))$$,
   'Line 6 pays the early sale, picked by hand outside the rules');
+select throws_ok($$select public.reconcile_bank_line(pg_temp.line(3), null, null, pg_temp.acct('2610'))$$,
+  'P0001', 'KX007', 'The bank''s own account as the other side: KX007');
 select lives_ok($$select public.reconcile_bank_line(pg_temp.line(3), null, null, pg_temp.acct('6810'))$$,
   'Line 3 is posted as a bank charge');
 select is((select string_agg(a.code || ':' || l.debit || '/' || l.credit, ',' order by l.line_no)
@@ -186,7 +191,20 @@ set local role authenticated;
 select throws_ok($$select public.reconcile_bank_line(pg_temp.line(7), null, null, pg_temp.acct('6810'))$$,
   'P0001', 'KX004', 'A line dated in a sealed month can''t be posted: KX004');
 
+-- A Storno on the bank is never linked: it cancels its original in the books
+select set_config('test.storno', public.reverse_entry(current_setting('test.opening')::uuid, '2026-10-31', 'Gabim')::text, true);
 reset role;
+insert into public.bank_lines (id, company_id, bank_account_id, booking_date, amount, reference, line_hash)
+values (pg_temp.line(8), current_setting('test.furra')::uuid, 'ba000000-0000-0000-0000-000000000001', '2026-10-31', -1000.00, 'Kthim', 'h8');
+set local role authenticated;
+select throws_ok($$select public.reconcile_bank_line(pg_temp.line(8), null, current_setting('test.storno')::uuid)$$,
+  'P0001', 'KX007', 'Linking a Storno entry: KX007');
+
+reset role;
+select throws_ok(
+  $$insert into public.bank_matches (company_id, bank_line_id, entry_id, posted, amount)
+    values (current_setting('test.furra')::uuid, pg_temp.line(7), current_setting('test.deposit')::uuid, false, -1)$$,
+  '23505', null, 'One entry is linked to one bank line only, even at the same time: the unique index');
 select throws_ok($$update public.bank_matches set amount = 1$$, 'P0001', 'KX011', 'Matches are append-only');
 select set_config('request.jwt.claims', '{"sub":"11111111-1111-1111-1111-111111111111"}', true);
 select is(public.verify_chain(current_setting('test.furra')::uuid), null::bigint, 'The chain of Furra is whole');
