@@ -119,6 +119,32 @@ def test_an_invoice_shows_the_partner_lines_and_totals() -> None:
     assert "Faturë blerjeje" in text and "Shitësi" in text and "Afati" not in text
 
 
+def test_long_text_wraps_whole_and_the_amounts_stay_on_the_first_line() -> None:
+    description = ("Mirëmbajtje mujore e sistemit dhe mbështetje teknike për arkën fiskale, "
+                   "printerin e kuzhinës dhe rrjetin e lokalit, sipas kontratës nr. 14/2026")
+    caps = "SHËRBIME KONSULENCE PËR KONTABILITET DHE RAPORTIM FINANCIAR VJETOR"
+    address = "Rruga Mbretëresha Teutë, Ndërtesa B, hyrja e dytë, kati i tretë, zyra nr. 12, 40000 Mitrovicë, Kosovë"
+    data = dict(INVOICE, partner=dict(INVOICE["partner"], address=address),
+                lines=[dict(INVOICE["lines"][0], description=description), dict(INVOICE["lines"][1], description=caps)])
+    pdf = invoice_pdf(data)
+    lines = [" ".join(line.split()) for line in text_of(pdf).splitlines() if line.strip()]
+    whole = " ".join(lines)
+    assert "…" not in whole and address in whole
+    first = next(i for i, line in enumerate(lines) if line.startswith("Mirëmbajtje"))
+    assert lines[first].endswith(" 2 50,00 18 100,00 18,00")  # the amounts sit beside the first line
+    second = next(i for i, line in enumerate(lines) if line.startswith("SHËRBIME"))
+    assert lines[second].endswith(" 719,942 1,389 18 1 000,00 162,00")
+    # every word of both descriptions is there, in order, on the lines of its own row
+    assert " ".join([lines[first].removesuffix(" 2 50,00 18 100,00 18,00"), *lines[first + 1:second]]) == description
+    assert len(lines[second].removesuffix(" 719,942 1,389 18 1 000,00 162,00")) <= 30  # capitals are wider
+    assert all(word in whole for word in caps.split())
+
+    name = "Të ardhurat nga shërbimet e mirëmbajtjes dhe të mbështetjes teknike për klientët vendorë"
+    report = dict(REPORTS, accounts=[dict(REPORTS["accounts"][5], name=name)])
+    text = " ".join(text_of(reports_pdf(report)).split())
+    assert "…" not in text and all(word in text for word in name.split())
+
+
 class Repo:
     def __init__(self, data: dict[str, Any] | Exception) -> None:
         self.data, self.done, self.failed = data, [], []

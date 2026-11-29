@@ -178,11 +178,13 @@ select is(pg_temp.books_due(current_setting('test.a')::uuid, 10), pg_temp.vat_du
 reset role;
 insert into public.invoices (id, company_id, kind, partner_id, number, issue_date) values
   ('c1250000-0000-0000-0000-0000000000f1', current_setting('test.a')::uuid, 'sales',
-   'c1250000-0000-0000-0000-0000000000c1', 'SH-2026-0001', '2026-10-25');
+   'c1250000-0000-0000-0000-0000000000c1', 'draft-1', '2026-10-25');
 select set_config('test.e9', public.ledger_post_entry(current_setting('test.a')::uuid, '2026-10-25', 'Faturë SH-2026-0001',
   jsonb_build_array(pg_temp.l('2410', '23.60', null, null, null, 'c1250000-0000-0000-0000-0000000000c1'),
                     pg_temp.l('7010', null, '20.00', 'out_18', 'base'), pg_temp.l('4720', null, '3.60', 'out_18', 'tax')),
   'invoice', 'c1250000-0000-0000-0000-0000000000f1')::text, true);
+update public.invoices set number = 'SH-2026-0001', status = 'posted', entry_id = current_setting('test.e9')::uuid
+  where id = 'c1250000-0000-0000-0000-0000000000f1';
 set local role authenticated;
 select set_config('request.jwt.claims', '{"sub":"c1250000-0000-0000-0000-00000000000a"}', true);
 select is((select (document_no, c12, k1)::text from public.vat_sales_book where entry_id = current_setting('test.e9')::uuid),
