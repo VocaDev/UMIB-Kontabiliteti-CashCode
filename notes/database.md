@@ -12,6 +12,7 @@
 >
 > **Status (26 Nov 2026):** #155 part 1: `20261126120000_post_invoice.sql` adds `post_invoice`, the yearly sales invoice numbers and the VAT code of an invoice line (section 7). Part 2: `20261126130000_record_payment.sql` adds `record_payment`, `invoice_payments` and the view `invoice_open_amounts`.
 > **Status (26 Nov 2026):** #122: `20261126140000_import_tables.sql` adds `import_batches`, `import_rows`, `bank_statements`, `bank_lines.statement_id` and `row_no`, the private bucket `imports`, `confirm_import` and `add_bank_line` (section 8).
+> **Status (26 Nov 2026):** #125: `20261126150000_vat_books.sql` adds the views `vat_sales_book` and `vat_purchase_book`, the VAT books of a VAT-registered company in ATK's column order (section 9).
 
 ## How to change and test the schema
 
@@ -28,6 +29,7 @@
   - `invoices.test.sql`: `post_invoice` recomputes the lines (VAT per rate, rounded per line), numbers sales `SH-2026-0001`, `0002`… with no gap after a refused post and from `0001` again in a new year, posts receivable / revenue / VAT (or payable / expense / VAT) with the partner on every line, refuses a second post (`KX010`), freezes the invoice, and refuses other companies, the owner, an invoice without lines or a line without an account; a company that isn't VAT-registered can't post a VAT rate (`KX007`); a draft sale can't take or be renamed into the `SH-` series (37 tests). Two posts at the very same moment can't be tested with one connection; the invoice row lock and the counter row keep their numbers without gaps.
   - `payments.test.sql`: `record_payment` in part (50.00, then 68.00 of 118.00, open 0.00) and for a supplier, with the right lines and the partner on both; the same request twice (`KX010`), more than is open, a fully paid or a draft invoice, zero, negative, `NaN`, three decimals, no request id, an unknown method or a date before the invoice (`KX007`), a sealed month (`KX004`); a Storno of a payment opens the bill again so it can be paid once more, and a Storno of the invoice refuses payments (`KX007`) and drops it from the open amounts; other companies and the owner refused; company B sees none of A's open amounts; payments are append-only (36 tests).
   - `imports.test.sql`: a person starts and cancels an import (not the owner, not another company); the import job, as the real `kontix_worker` role, writes rows only while reading and can't confirm or mark a batch confirmed; `confirm_import` moves a statement's lines and its balances, posts nothing, and refuses a second confirm or the same file (`KX010`), lines that don't add up, a bad row or an unread batch (`KX015`); a chart import adds new codes and never renames one; `add_bank_line` and its refusals; the `imports` bucket per company (43 tests).
+  - `vat_books.test.sql`: the columns of both books in ATK's order; each VAT code in its column, K1, K2, 30 and 67; a Storno as a negative row; the reverse charge in both books; an invoice's number; the books' VAT matches the VAT due of the Muaji screen for every company and month, the seed's demo month included; company B sees nothing of A's (37 tests).
 - **Run them** with `npx supabase@2.121.0 test db` (needs Docker), or without Docker: paste a test file into the SQL Editor of a **test project** and replace its last two lines (`select * from finish(); rollback;`) with `do $$ begin raise exception 'TAP RESULT: % failed', num_failed(); end $$;`. The answer `TAP RESULT: 0 failed` means every test passed, and the error rolls everything back.
 - The tests pass on an empty database and on one with the demo data of `seed.sql`, because their fixtures touch only their own companies.
 - **Tested on 6 Nov 2026** on an empty Supabase project (PostgreSQL 17.11): the four migrations ran, and both test files reported 0 failed. Breaking a protection on purpose (RLS off, the append-only trigger dropped, a too-wide policy) made the tests fail, so they really check what they say.
@@ -417,6 +419,7 @@ Migration 8 `20261118100000_documents_jobs.sql`, migration 9 `20261118100100_dra
 - **Storno:** a payment whose entry was reversed no longer counts as paid (in `record_payment` and in `invoice_open_amounts`), so the invoice is open again. An invoice whose entry was reversed is cancelled: it has nothing open, takes no payment (`KX007`), and `invoice_open_amounts` no longer lists it. Other companies and the owner role get `KX006`.
 - **`invoice_payments`**: one row per payment (`invoice_id`, `entry_id`, `amount`, `paid_on`, `method`, `request_id` unique per company, `created_by`), append-only (`KX011`). Members read it; only `ledger_owner` writes it.
 - **`invoice_open_amounts`** (`security_invoker`): `invoice_id`, `company_id`, `kind`, `partner_id`, `number`, `issue_date`, `due_date`, `gross_total`, `amount_paid`, `amount_open`, for posted invoices only. **`amount_open` is computed, never stored**: a posted invoice is frozen.
+
 ## 8. Imports and bank statements (`20261126140000_import_tables.sql`, #122)
 
 | Table | Columns | Who writes |
@@ -430,6 +433,23 @@ Migration 8 `20261118100000_documents_jobs.sql`, migration 9 `20261118100100_dra
 - **`add_bank_line(bank_account_id, date, amount, text)`**: a bank line typed by hand, without a statement, status `imported`. `KX006` for another company or the owner role; `KX007` for an amount that is 0, `NaN`, too large or has more than 2 decimals.
 - **Storage:** the private bucket `imports` takes CSV (`text/csv`, `application/vnd.ms-excel`, `text/plain`), at most 10 MB. The object name is `{company_id}/{batch_id}`; members read, admin and accountant upload, nobody changes or deletes a stored file.
 - The import job's queue (`jobs.type` for imports) comes with #123.
+
+## 9. VAT books (`20261126150000_vat_books.sql`, #125)
+
+Two views, both `security_invoker`, so a reader sees only the companies RLS lets them read. They are read, never written, and computed from the posted journal lines, so a hand-typed expense and an invoice both count.
+
+| View | One row per | Columns |
+|---|---|---|
+| `vat_sales_book` | posted entry with a line whose VAT code is in the sales book (`atk_box` `LSH …`) | `company_id`, `entry_id`, `entry_date`, `year`, `month`, `quarter`, `document_no`, `partner_name`, `partner_nui`, `partner_vat_number`, then ATK's order: `c9`, `c10a`, `c10b`, `c10c`, `c10`, `c11`, `c12`, `c16`, `c20`, `c24`, `c28`, `k1`, `c14`, `c18`, `c22`, `c26`, `k2`, `c30` |
+| `vat_purchase_book` | posted entry with a line in the purchase book (`LB …`) | the same first ten, then `c31`, `c32`, `c33`, `c34`, `c35`, `c39`, `c43`, `c47`, `c53`, `c57`, `c61`, `c65`, `k1`, `c37`, `c41`, `c45`, `c49`, `c51`, `c55`, `c59`, `c63`, `k2`, `c67` |
+
+- A column is the sum of the base lines of the VAT codes whose `atk_box` names it. `c10` = `c10a` + `c10b` + `c10c`. A column no code names yet (`c16`, `c32`, …) is 0.
+- `k1` and `k2` are the VAT posted on the tax lines of the 18% and 8% codes, not the base × rate, so the books match the journal and the VAT due on the Muaji screen to the cent. `c30` and `c67` are `k1` + `k2`.
+- Sales count credit − debit, purchases debit − credit, so a Storno is a negative row in the month it is posted.
+- A reverse charge (`rc_services_abroad`, `LSH 28, LB 65`) is in both books: its base in `c28` and `c65`, the tax line on the output VAT account in the sales book and the one on the input VAT account in the purchase book.
+- `document_no` is the invoice number for an invoice's entry, else the entry number. The partner is the first line's partner. The seed's demo entries are posted with source `import`, so they show their entry number.
+- Two helper views, `vat_book_lines` (one row per VAT line and box) and `vat_book_documents`, are `security_invoker` too.
+- An empty month has no rows; the export writes ATK's `0` row. The books of a company that isn't VAT-registered (other columns, quarterly) are not built yet.
 
 ## Functions
 
