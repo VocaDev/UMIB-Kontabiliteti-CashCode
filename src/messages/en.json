@@ -930,7 +930,7 @@
 
   "ledger.plain.titleIncome": "Write a sale by hand",
   "ledger.plain.ledeIncome": "For a sale without an invoice, e.g. paid in cash. It goes into the books right away.",
-  "ledger.plain.receivedBy": "How were you paid?",
+  "ledger.plain.receivedBy": "How was it paid?",
   "ledger.plain.receivedBy.bank": "Into the bank",
   "business.sales.manual": "Write by hand"
 }

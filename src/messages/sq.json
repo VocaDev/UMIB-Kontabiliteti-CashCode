@@ -930,7 +930,7 @@
 
   "ledger.plain.titleIncome": "Shkruaj një shitje me dorë",
   "ledger.plain.ledeIncome": "Për një shitje pa faturë, p.sh. me para në dorë. Regjistrohet menjëherë në libra.",
-  "ledger.plain.receivedBy": "Si u pagove?",
+  "ledger.plain.receivedBy": "Si u paguat?",
   "ledger.plain.receivedBy.bank": "Në bankë",
   "business.sales.manual": "Shkruaj me dorë"
 }

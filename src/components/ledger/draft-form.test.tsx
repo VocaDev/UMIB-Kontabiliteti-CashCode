@@ -45,3 +45,23 @@ it("\"Jo\" is the real in_vat_free code, and nothing is chosen before the catego
   expect(html).not.toContain('value="none"');
   expect(html).not.toMatch(/type="radio"[^>]*value="v-in_[^"]*"[^>]*checked/);
 });
+
+it("income mode asks where the money came from and how it was paid, with no supplier (#157, part B)", () => {
+  const income: FormData = {
+    ...data(true),
+    categories: [{ id: "sales", direction: "out", labelSq: "Shitje produktesh", labelEn: "Product sales", defaultVatCodeId: "v-out_18" }],
+    vatCodes: ["out_18", "out_8", "out_exempt"].map((code) => ({ id: `v-${code}`, code })),
+  };
+  const html = renderToStaticMarkup(
+    <I18nProvider initialLang="sq">
+      <DraftForm layout="plain" mode="income" data={income} backHref="/sales" savePlainDraft={vi.fn()} postDraft={vi.fn()} />
+    </I18nProvider>,
+  );
+  expect(html).toContain("Prej nga erdhën?");
+  expect(html).toContain("Shitje produktesh");
+  expect(html).toContain("Sa para hynë?");
+  expect(html).toContain("Si u paguat?");
+  expect(html).toContain("Në bankë");
+  expect(html).not.toContain("Furnitori");
+  expect(html).not.toContain("Si e paguat?");
+});
