@@ -1,5 +1,5 @@
 import { getInvoices, getVatDue } from "@/modules/invoices/queries";
-import { OpenBills, toBillRows } from "@/components/ledger/open-bills";
+import { OpenBills } from "@/components/ledger/open-bills";
 import { payBill } from "@/modules/ledger";
 import { getExpenseCategories, getOpenBills, kosovoToday } from "@/modules/ledger/queries";
 import { getPartnerBalances, outstanding } from "@/modules/partners/queries";
@@ -46,7 +46,7 @@ export function ExpensesScreen() {
         </div>
         {bills && (
           <Section title={t("business.bills.title")} count={bills.length}>
-            <OpenBills companyId={context.company.id} bills={toBillRows(bills)} today={kosovoToday()}
+            <OpenBills companyId={context.company.id} bills={bills} today={kosovoToday()}
               canPay={context.role !== "owner"} payBill={payBill} />
           </Section>
         )}

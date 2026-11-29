@@ -1,5 +1,5 @@
 import { cache } from "react";
-import { sumCents, toCents } from "../../lib/money";
+import { fromCents, sumCents, toCents } from "../../lib/money";
 import { readRows } from "../../lib/supabase/read";
 import type { CompanyContext } from "../tenancy/queries";
 import type { PeriodContext } from "../periods/queries";
@@ -164,7 +164,8 @@ export async function getPlainFormData(
 }
 
 type OpenBillRow = { invoice_id: string; partner_id: string; number: string; issue_date: string; due_date: string | null; amount_open: string };
-export type OpenBill = { id: string; partnerName: string; number: string; issueDate: string; dueDate: string | null; amountOpen: bigint };
+/** amountOpen is a decimal string ("54.00"): the list goes to a client component, and a bigint can't cross. */
+export type OpenBill = { id: string; partnerName: string; number: string; issueDate: string; dueDate: string | null; amountOpen: string };
 
 /**
  * The company's supplier bills that are not fully paid (#157, part C), oldest first, from invoice_open_amounts (#155).
@@ -189,6 +190,6 @@ export async function getOpenBills({ db, company }: CompanyContext): Promise<Ope
   }
   return data.map((row) => ({
     id: row.invoice_id, partnerName: names.get(row.partner_id) ?? "", number: row.number,
-    issueDate: row.issue_date, dueDate: row.due_date, amountOpen: toCents(row.amount_open),
+    issueDate: row.issue_date, dueDate: row.due_date, amountOpen: fromCents(toCents(row.amount_open)),
   }));
 }

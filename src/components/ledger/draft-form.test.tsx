@@ -69,3 +69,10 @@ it("income mode asks where the money came from and how it was paid, with no supp
   expect(html).not.toContain("Furnitori");
   expect(html).not.toContain("Si e paguat?");
 });
+
+it("billErrorKey gives a bill its own words for KX004, KX007, KX010 and notOpen, and the ledger's for the rest", async () => {
+  const { billErrorKey } = await import("./open-bills");
+  expect(["KX004", "KX007", "KX010", "notOpen", "beforeIssue"].map((c) => billErrorKey(c as never)))
+    .toEqual(["KX004", "KX007", "KX010", "notOpen", "beforeIssue"].map((c) => `business.bills.error.${c}`));
+  expect(billErrorKey("KX006")).toBe("ledger.error.KX006");
+});

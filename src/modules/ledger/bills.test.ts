@@ -136,4 +136,21 @@ describe("payBill", () => {
     answers["rpc.record_payment"] = [{ error: { message: "KX010" } }];
     expect(await payBill(pay)).toEqual({ ok: false, code: "KX010" });
   });
+
+  it("says why record_payment answered KX007: nothing left (paid meanwhile) or a date before the bill", async () => {
+    answers["invoice_open_amounts.select"] = [{ data: { amount_open: "0.00", issue_date: "2026-11-20" } }];
+    expect(await payBill(pay)).toEqual({ ok: false, code: "notOpen" });
+    expect(rpcCalls).toEqual([]);
+    for (const [issueDate, code] of [["2026-11-20", "notOpen"], ["2026-11-27", "beforeIssue"]]) {
+      answers["invoice_open_amounts.select"] = [{ data: { amount_open: "58.32", issue_date: issueDate } }];
+      answers["rpc.record_payment"] = [{ error: { message: "KX007" } }];
+      expect(await payBill(pay)).toEqual({ ok: false, code });
+    }
+  });
+
+  it("passes on a sealed month (KX004)", async () => {
+    answers["invoice_open_amounts.select"] = [{ data: { amount_open: "58.32", issue_date: "2026-11-20" } }];
+    answers["rpc.record_payment"] = [{ error: { message: "KX004" } }];
+    expect(await payBill(pay)).toEqual({ ok: false, code: "KX004" });
+  });
 });
