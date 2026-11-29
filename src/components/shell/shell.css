@@ -926,6 +926,16 @@ html[data-theme="dark"] .shell-moon {
     padding: 0 12px;
   }
 
+  .shell-top-owner .shell-pop-wrap {
+    position: static;
+  }
+
+  .shell-top-owner .shell-pop {
+    right: 12px;
+    left: 12px;
+    width: auto;
+  }
+
   /* The search field opens as a row under the top bar, over the page. */
   .shell-search.shell-search-open {
     position: absolute;

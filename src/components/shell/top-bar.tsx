@@ -29,7 +29,7 @@ export function TopBar({ mode, business, client, onClientChange, drawerOpen, onO
   const firmLevel = mode === "firm" && section !== null && FIRM_LEVEL.includes(section);
 
   return (
-    <header className="shell-top">
+    <header className={mode === "owner" ? "shell-top shell-top-owner" : "shell-top"}>
       <button
         ref={menuButtonRef}
         type="button"
@@ -45,9 +45,9 @@ export function TopBar({ mode, business, client, onClientChange, drawerOpen, onO
       <SearchBox />
       <div className="shell-tools">
         {/* The platform admin can't see anyone's books, so there is no period to pick. */}
-        {mode === "business"
-          ? business?.period && <PeriodPicker showWarning={business.role !== "owner"} selected={business.period} periods={business.periods} />
-          : !firmLevel && mode !== "admin" && <PeriodPicker showWarning={mode !== "owner"} />}
+        {mode === "business" || mode === "owner"
+          ? business?.period && <PeriodPicker showWarning={mode === "business" && business.role !== "owner"} selected={business.period} periods={business.periods} />
+          : !firmLevel && mode !== "admin" && <PeriodPicker showWarning />}
         <ThemeButton />
         <LanguageButton />
         <SignOutButton />

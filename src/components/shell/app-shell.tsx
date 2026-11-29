@@ -29,6 +29,7 @@ export function AppShell({ initialMode, initialClientId, business, children }: {
   const [clientId, setClientId] = useState(initialClientId);
   const [drawerOpen, setDrawerOpen] = useState(false);
   const menuButtonRef = useRef<HTMLButtonElement>(null);
+  const usesCompany = mode === "business" || mode === "owner";
 
   // The freelance preview and own-business memberships have separate selections.
   const ownBusiness = {
@@ -39,7 +40,7 @@ export function AppShell({ initialMode, initialClientId, business, children }: {
     color: business?.company.color ?? "var(--link)",
   };
   const client =
-    mode === "firm" ? (CLIENTS.find((c) => c.id === clientId) ?? COMPANY) : mode === "business" ? ownBusiness : COMPANY;
+    mode === "firm" ? (CLIENTS.find((c) => c.id === clientId) ?? COMPANY) : usesCompany ? ownBusiness : COMPANY;
 
   useEffect(() => {
     // Until the user picks a theme, follow the OS setting, also when it changes.
@@ -109,7 +110,7 @@ export function AppShell({ initialMode, initialClientId, business, children }: {
         <TopBar
           mode={mode}
           client={client}
-          business={mode === "business" ? business : null}
+          business={usesCompany ? business : null}
           onClientChange={openClient}
           drawerOpen={drawerOpen}
           onOpenMenu={() => setDrawerOpen(true)}

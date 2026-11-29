@@ -38,7 +38,9 @@ export function ClientSwitcher({ mode, client, firmLevel, readOnly, companies, o
     );
   }
 
-  if (mode === "business" && !client.id) {
+  const usesCompany = mode === "business" || mode === "owner";
+  const viewOnly = mode === "owner" || readOnly;
+  if (usesCompany && !client.id) {
     return <div className="shell-context"><span className="shell-context-name">{t("data.companyUnavailable")}</span></div>;
   }
 
@@ -52,11 +54,11 @@ export function ClientSwitcher({ mode, client, firmLevel, readOnly, companies, o
     </>
   );
 
-  if (mode === "business" && companies && companies.length > 1) {
+  if (usesCompany && companies && companies.length > 1) {
     return (
       <CompanySwitcher companies={companies} currentId={client.id}>
         {current}
-        {readOnly && <span className="shell-read-only">{t("shell.readOnly")}</span>}
+        {viewOnly && <span className="shell-read-only">{t("shell.readOnly")}</span>}
       </CompanySwitcher>
     );
   }
@@ -65,7 +67,7 @@ export function ClientSwitcher({ mode, client, firmLevel, readOnly, companies, o
     return (
       <div className="shell-context">
         {current}
-        {(mode === "owner" || readOnly) && <span className="shell-read-only">{t("shell.readOnly")}</span>}
+        {viewOnly && <span className="shell-read-only">{t("shell.readOnly")}</span>}
       </div>
     );
   }
