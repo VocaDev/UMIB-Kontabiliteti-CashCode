@@ -48,6 +48,8 @@ export function OwnerInvoicesScreen({ tab, filter, search, sortBy }: {
       overdue: matching.filter(isOverdue),
     };
     const visible = byStatus[status];
+    const posted = visible.filter((row) => !row.draft);
+    const hasDrafts = visible.length > posted.length;
     const values = (row: (typeof rows)[number]) => [row.netTotal, row.vatTotal, row.grossTotal, row.draft ? null : row.amountOpen];
     const fields = (values: (bigint | null)[]) => amounts.map((key, index) => ({ label: t(`ceo.invoices.${key}`), value: values[index] }));
     return <>
@@ -97,11 +99,12 @@ export function OwnerInvoicesScreen({ tab, filter, search, sortBy }: {
           <MoneyFields fields={fields(values(row))} />
         </li>;
       })}
-        <li className="rounded-(--r-lg) bg-soft p-4">
-          <p className="font-semibold">{t("ceo.invoices.totals", { count: visible.length })}</p>
-          <MoneyFields fields={fields(amounts.map((_, index) => sumCents(visible.flatMap((row) => values(row)[index] ?? []))))} />
-        </li>
+        {status !== "draft" && <li className="rounded-(--r-lg) bg-soft p-4">
+          <p className="font-semibold">{t("ceo.invoices.totals", { count: posted.length })}</p>
+          <MoneyFields fields={fields(amounts.map((_, index) => sumCents(posted.flatMap((row) => values(row)[index] ?? []))))} />
+        </li>}
       </List>
+      {(hasDrafts || status === "draft") && <p className="mt-2 text-sm text-ink-2">{t("ceo.invoices.draftsExcluded")}</p>}
     </>;
   }} />;
 }

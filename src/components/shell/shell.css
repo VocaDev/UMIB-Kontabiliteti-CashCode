@@ -981,6 +981,12 @@ html[data-theme="dark"] .shell-moon {
   }
 }
 
+@media (max-width: 480px) {
+  .shell-top-owner .shell-read-only {
+    display: none;
+  }
+}
+
 /* ---------- short screens ---------- */
 
 /* Tighter rows, so the longest menu still fits with its tallest submenu open.

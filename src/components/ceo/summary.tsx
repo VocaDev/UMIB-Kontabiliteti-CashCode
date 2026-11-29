@@ -3,7 +3,7 @@ import { formatMoney, sumCents } from "../../lib/money";
 import { getOwnerBankQuestions } from "../../modules/bank/owner-queries";
 import { getBookCash } from "../../modules/bank/queries";
 import { getDocumentsPage } from "../../modules/documents/queries";
-import { getOwnerInvoices, type OwnerInvoice } from "../../modules/invoices/owner-queries";
+import { getOwnerInvoices, getOwnerVatReturn, type OwnerInvoice } from "../../modules/invoices/owner-queries";
 import { todayInKosovo } from "../../modules/invoices/payment";
 import { getVatDue } from "../../modules/invoices/queries";
 import { getOwnerDrafts, getOwnerRecentEntries, getOwnerTrend } from "../../modules/ledger/owner-queries";
@@ -46,14 +46,15 @@ export function OwnerSummaryScreen({ chartMetric }: { chartMetric?: string } = {
     const previous = periods.find(({ year, month }) => period.month === 1
       ? year === period.year - 1 && month === 12
       : year === period.year && month === period.month - 1);
-    const [{ chart, pl }, past, posting, bankQuestions, drafts, entries, openInvoices, vat, { documents }, trend] = await Promise.all([
+    const [{ chart, pl }, past, posting, bankQuestions, drafts, entries, openInvoices, vatReturn, { documents }, trend] = await Promise.all([
       getReports(context), previous && getReports({ ...context, period: previous }), getPostingAccounts(context),
       getOwnerBankQuestions(context), getOwnerDrafts(context), getOwnerRecentEntries(context),
-      getOwnerInvoices(context, "open"), company.vat_registered && getVatDue(context), getDocumentsPage(context), getOwnerTrend(context),
+      getOwnerInvoices(context, "open"), getOwnerVatReturn(context), getDocumentsPage(context), getOwnerTrend(context),
     ]);
-    const [cash, previousCash] = await Promise.all([
+    const [cash, previousCash, vat] = await Promise.all([
       getBookCash(context, chart, true),
       previous && past ? getBookCash({ ...context, period: previous }, past.chart, true) : null,
+      company.vat_registered && !vatReturn ? getVatDue(context) : null,
     ]);
     const month = monthName(t, period);
     const end = formatDate(periodEnd(period));
@@ -63,6 +64,8 @@ export function OwnerSummaryScreen({ chartMetric }: { chartMetric?: string } = {
     const ownerDrafts = drafts.filter(({ grp }) => grp === "ask_owner");
     const questionCount = bankQuestions.length + ownerDrafts.length;
     const checked = checkedThrough(period, periods);
+    const checkedLabel = checked ? t("ceo.period.checkedThrough", { month: monthName(t, checked) }) : "";
+    const filedCredit = vatReturn !== null && vatReturn.amount < BigInt(0);
     const comparison = (current: bigint, amount: bigint | null | undefined, profit = false) => {
       if (!previous || amount == null) return undefined;
       const change = percentChange(current, amount, lang, profit);
@@ -87,7 +90,7 @@ export function OwnerSummaryScreen({ chartMetric }: { chartMetric?: string } = {
         </List>
       </Section>}
       <Note tone={period.status === "open" ? "warn" : "info"}>{t(`ceo.period.${period.status}`)}</Note>
-      {checked && <p className="mt-2 text-sm text-ink-2">{t("ceo.period.checkedThrough", { month: monthName(t, checked) })}</p>}
+      {checkedLabel && <p className="mt-2 text-sm text-ink-2">{checkedLabel.charAt(0).toLocaleUpperCase(lang) + checkedLabel.slice(1)}</p>}
       <div className="mt-4">
         {!chart.hasMovements && <p className="mb-3 text-sm text-ink-2">{t("data.noBalances")}</p>}
         <Tiles>
@@ -99,6 +102,11 @@ export function OwnerSummaryScreen({ chartMetric }: { chartMetric?: string } = {
         </Tiles>
       </div>
       <TrendChart points={trend} selected={chartMetric} t={t} />
+      {vatReturn && <Note>
+        {t(filedCredit ? "ceo.vatFiledCredit" : vatReturn.amount === BigInt(0) ? "ceo.vatFiledZero" : "ceo.vatFiled", {
+          month, amount: formatMoney(filedCredit ? -vatReturn.amount : vatReturn.amount), ref: vatReturn.ref,
+        })}
+      </Note>}
       {vat && vat.amount <= BigInt(0) && <Note>
         {t(vat.amount < BigInt(0) ? "data.vatCredit" : "data.vatZero", { amount: formatMoney(-vat.amount) })}
       </Note>}
@@ -109,7 +117,7 @@ export function OwnerSummaryScreen({ chartMetric }: { chartMetric?: string } = {
         <Section title={t("business.owe.title")}>
           <p className="text-lg font-medium"><Eur value={payables === undefined ? null : -payables} /></p>
           <p className="mb-3 text-sm text-ink-2">{t("ceo.monthEndBalance", { date: end })}</p>
-          <UpcomingPayments invoices={openInvoices} vat={vat || null} {...{ month, today, t }} />
+          <UpcomingPayments invoices={openInvoices} vat={vat} {...{ month, today, t }} />
         </Section>
         <Section title={t("ceo.entries.title")}>
           {entries.length ? <List>{entries.map((entry) => <Row key={entry.id} aside={<Eur value={entry.total} />}>

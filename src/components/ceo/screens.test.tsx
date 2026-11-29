@@ -6,7 +6,7 @@ import { getOwnerHashedEntry } from "../../modules/audit/owner-queries";
 import { getOwnerBankQuestions } from "../../modules/bank/owner-queries";
 import { getBookCash } from "../../modules/bank/queries";
 import { getDocumentsPage } from "../../modules/documents/queries";
-import { getOwnerInvoices, type OwnerInvoice } from "../../modules/invoices/owner-queries";
+import { getOwnerInvoices, getOwnerVatReturn, type OwnerInvoice } from "../../modules/invoices/owner-queries";
 import { todayInKosovo } from "../../modules/invoices/payment";
 import { getVatDue } from "../../modules/invoices/queries";
 import { getOwnerAccountCard, getOwnerDrafts, getOwnerRecentEntries, getOwnerTrend } from "../../modules/ledger/owner-queries";
@@ -50,7 +50,7 @@ vi.mock("../business/data-page", () => ({ PeriodPage: () => null, CompanyPage: (
 vi.mock("../../modules/bank/owner-queries", () => ({ getOwnerBankQuestions: vi.fn() }));
 vi.mock("../../modules/bank/queries", () => ({ getBookCash: vi.fn() }));
 vi.mock("../../modules/documents/queries", () => ({ getDocumentsPage: vi.fn() }));
-vi.mock("../../modules/invoices/owner-queries", () => ({ getOwnerInvoices: vi.fn() }));
+vi.mock("../../modules/invoices/owner-queries", () => ({ getOwnerInvoices: vi.fn(), getOwnerVatReturn: vi.fn() }));
 vi.mock("../../modules/invoices/queries", () => ({ getVatDue: vi.fn() }));
 vi.mock("../../modules/invoices/payment", async (load) => ({
   ...await load<typeof import("../../modules/invoices/payment")>(), todayInKosovo: vi.fn(),
@@ -110,6 +110,7 @@ beforeEach(() => {
   vi.mocked(getBookCash).mockResolvedValue(cents(10000));
   vi.mocked(getPostingAccounts).mockResolvedValue(new Map([["receivables", "ar"], ["payables", "ap"]]));
   vi.mocked(getVatDue).mockResolvedValue({ amount: cents(1200), dueDate: "2027-02-20" });
+  vi.mocked(getOwnerVatReturn).mockResolvedValue(null);
   vi.mocked(getOwnerBankQuestions).mockResolvedValue([
     { id: "b", booking_date: "2027-01-20", counterparty: "Bank", reference: "BANK-1", amount: cents(-10000) },
   ]);
@@ -174,13 +175,13 @@ describe.each(["owner", "admin"] as const)("CEO summary for %s membership", (rol
     expect(html.match(/>12<span[^>]*>,00<\/span>/g)).toHaveLength(1);
     expect(html.indexOf("Overdue supplier")).toBeLessThan(html.indexOf("Day 30"));
     expect(html).toContain(lang === "sq" ? "+40,8%" : "+40.8%");
-    expect(html).toContain(lang === "sq" ? "dhjetor 2026 dhe muajt para tij" : "December 2026 and earlier");
+    expect(html).toContain(lang === "sq" ? "Dhjetor 2026 dhe muajt para tij" : "December 2026 and earlier");
     const gap = { ...previous, id: "nov", month: 11, status: "open" } as const;
     expect(await render(OwnerSummaryScreen, { ...context(role), periods: [period, previous, gap] }, lang))
       .not.toContain(lang === "sq" ? "dhe muajt para tij" : "and earlier");
     const beforeGap = { ...previous, id: "oct", month: 10 };
     expect(await render(OwnerSummaryScreen, { ...context(role), periods: [period, previous, gap, beforeGap] }, lang))
-      .toContain(lang === "sq" ? "tetor 2026 dhe muajt para tij" : "October 2026 and earlier");
+      .toContain(lang === "sq" ? "Tetor 2026 dhe muajt para tij" : "October 2026 and earlier");
     const income = await render(() => OwnerSummaryScreen({ chartMetric: "income" }), context(role), lang);
     expect(income).toContain('href="/summary?chart=income" aria-current="page"');
     expect(income).not.toContain("−13,20");
@@ -201,6 +202,26 @@ describe.each(["owner", "admin"] as const)("CEO summary for %s membership", (rol
       expect(html).not.toContain(label);
     }
   });
+});
+
+it.each([
+  ["sq", 1234, "TVSH-ja për janar 2027 është dorëzuar në EDI: 12,34 €, numri EDI-17."],
+  ["en", 1234, "VAT for January 2027 was filed in EDI: 12,34 €, reference EDI-17."],
+  ["sq", -1234, "TVSH-ja për janar 2027 është dorëzuar në EDI: kreditim prej 12,34 €, numri EDI-17."],
+  ["en", -1234, "VAT for January 2027 was filed in EDI: 12,34 € credit, reference EDI-17."],
+  ["sq", 0, "TVSH-ja për janar 2027 është dorëzuar në EDI: nuk ka TVSH për t’u paguar (0,00 €), numri EDI-17."],
+  ["en", 0, "VAT for January 2027 was filed in EDI: no VAT due (0,00 €), reference EDI-17."],
+] as const)("shows one %s filing note for %i cents and omits the VAT deadline", async (lang, amount, note) => {
+  vi.mocked(todayInKosovo).mockReturnValue("2027-02-21");
+  vi.mocked(getOwnerInvoices).mockResolvedValue([]);
+  vi.mocked(getOwnerVatReturn).mockResolvedValue({ amount: cents(amount), ref: "EDI-17" });
+  const selected = context("owner");
+  const html = await render(OwnerSummaryScreen, selected, lang);
+  expect(html.split(note)).toHaveLength(2);
+  expect(html).not.toMatch(/20\.02\.2027|Me vonesë|Overdue/);
+  expect(html).toContain(translate(lang, "ceo.due.none"));
+  expect(getOwnerVatReturn).toHaveBeenCalledExactlyOnceWith(selected);
+  expect(getVatDue).not.toHaveBeenCalled();
 });
 
 describe.each(["owner", "admin"] as const)("CEO documents for %s membership", (role) => {
@@ -281,6 +302,27 @@ describe.each(["owner", "admin"] as const)("CEO invoices for %s membership", (ro
   });
 });
 
+it.each(["sq", "en"] as const)("totals only posted invoice cents across all filters in %s", async (lang) => {
+  vi.mocked(getOwnerInvoices).mockResolvedValue([
+    invoice({ netTotal: cents(1001), vatTotal: cents(180), grossTotal: cents(1181), amountOpen: cents(1181) }),
+    invoice({ id: "draft", draft: true, number: "DRAFT-77", netTotal: cents(2002), vatTotal: cents(360),
+      grossTotal: cents(2362), amountOpen: cents(0) }),
+  ]);
+  const label = lang === "sq" ? "Gjithsej · fatura: 1" : "Totals · invoices: 1";
+  const note = lang === "sq" ? "Draftet nuk përfshihen në total." : "Drafts are excluded from totals.";
+  for (const filter of ["all", "unpaid", "overdue"]) {
+    const html = await render(() => OwnerInvoicesScreen({ filter }), context("owner"), lang);
+    expect(html).toContain(label);
+    const totals = html.split(label)[1];
+    expect(totals.match(/>[\d,]+ €/g)).toEqual([">10,01 €", ">1,80 €", ">11,81 €", ">11,81 €"]);
+    expect(html.includes(note)).toBe(filter === "all");
+  }
+  const drafts = await render(() => OwnerInvoicesScreen({ filter: "draft" }), context("owner"), lang);
+  expect(drafts).toContain("DRAFT-77");
+  expect(drafts).toContain(note);
+  expect(drafts).not.toMatch(/Gjithsej ·|Totals ·|0,00 €/);
+});
+
 describe.each(["owner", "admin"] as const)("CEO reports for %s membership", (role) => {
   it.each(["sq", "en"] as const)("renders both statements, explanations and read-only downloads in %s", async (lang) => {
     const income = await render(OwnerReportsScreen, context(role), lang);
@@ -300,6 +342,8 @@ describe.each(["owner", "admin"] as const)("CEO reports for %s membership", (rol
   it.each(["sq", "en"] as const)("renders the trial balance, account card and PDF status in %s", async (lang) => {
     vi.mocked(getPdfJob).mockResolvedValue({ id: job, status: "queued", export_kind: "reports", target_id: period.id });
     const trial = await render(() => OwnerReportsScreen({ tab: "trial", pdf: job }), context(role), lang);
+    expect(trial).toContain(lang === "sq" ? "Bilanci vërtetues" : "Trial balance");
+    expect(trial).not.toContain("Bilanci provues");
     for (const label of [lang === "sq" ? "Blerësit" : "Customers", "2410", "4010", "10,00",
       "/api/export/trial-balance?format=xlsx&amp;period=2027-01", "/api/export/trial-balance?format=csv&amp;period=2027-01",
       `/reports?pdf=${job}`, `/reports?tab=card&amp;account=2410&amp;pdf=${job}`]) expect(trial).toContain(label);

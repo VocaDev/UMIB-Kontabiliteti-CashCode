@@ -51,3 +51,11 @@ export async function getOwnerInvoices({ db, company, period }: PeriodContext, l
 }
 
 export type OwnerInvoice = Awaited<ReturnType<typeof getOwnerInvoices>>[number];
+
+export async function getOwnerVatReturn({ db, company, period }: PeriodContext) {
+  const { data, error } = await db.from("vat_returns").select("edi_ref,vat_due::text")
+    .eq("company_id", company.id).eq("period_id", period.id)
+    .maybeSingle().overrideTypes<{ edi_ref: string; vat_due: string }, { merge: false }>();
+  if (error) throw error;
+  return data ? { ref: data.edi_ref, amount: toCents(data.vat_due) } : null;
+}
