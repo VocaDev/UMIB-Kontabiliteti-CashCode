@@ -2,7 +2,7 @@ import { describe, expect, it, vi } from "vitest";
 import { getOwnerBankQuestions } from "../bank/owner-queries";
 import { getOwnerInvoices } from "../invoices/owner-queries";
 import type { PeriodContext } from "../periods/queries";
-import { getOwnerDrafts, getOwnerRecentEntries } from "./owner-queries";
+import { getOwnerAccountCard, getOwnerDrafts, getOwnerRecentEntries, getOwnerTrend } from "./owner-queries";
 
 type Fixtures = Record<string, object[]>;
 type Role = "owner" | "admin";
@@ -43,6 +43,52 @@ function fixture(role: Role, rows: Fixtures = {}, brokenTable?: string) {
 }
 
 describe.each(["owner", "admin"] as const)("CEO queries for %s membership", (role) => {
+  it("reads six chronological periods of exact movements and keeps empty months", async () => {
+    const { context, calls } = fixture(role, { account_balances: [
+      { period_id: "month", accounts: { type: "expense" }, debit: "900719925474099.99", credit: "0.00" },
+      { period_id: "month", accounts: { type: "revenue" }, debit: "0.01", credit: "0.02" },
+    ] });
+    context.periods = [context.period, ...Array.from({ length: 8 }, (_, index) => ({
+      ...context.period, id: `p${index}`, year: 2027, month: index + 1,
+    })), { ...context.period, id: "future", month: 3 }];
+    const result = await getOwnerTrend(context);
+    expect(result.map(({ period }) => period.id)).toEqual(["p3", "p4", "p5", "p6", "p7", "month"]);
+    expect(result[0]).toMatchObject({ profit: BigInt(0), income: BigInt(0), expenses: BigInt(0) });
+    expect(result.at(-1)).toMatchObject({ profit: BigInt("-90071992547409998"), income: BigInt(1) });
+    expect(calls).toContainEqual(["account_balances", "eq", "company_id", "company"]);
+    expect(calls).toContainEqual(["account_balances", "in", "period_id", result.map(({ period }) => period.id)]);
+    expect(calls).toContainEqual(["account_balances", "select", expect.stringContaining("debit::text,credit::text")]);
+    expect(calls.filter(([, action]) => action === "select")).toHaveLength(1);
+  });
+
+  it("reads company account lines for one period and carries the exact closing balance", async () => {
+    const entry = { entry_date: "2028-02-05", entry_no: "RK-1", description: "Entry" };
+    const { context, calls } = fixture(role, { journal_lines: [
+      { id: "b", line_no: 1, debit: "0.00", credit: "1.00", journal_entries: { ...entry, seq: "90071992547409925" } },
+      { id: "a", line_no: 1, debit: "900719925474099.99", credit: "0.00", journal_entries: { ...entry, seq: "90071992547409924" } },
+    ] });
+    const account = { id: "account", opening: BigInt(123), closing: BigInt("90071992547410022") };
+    const result = await getOwnerAccountCard(context, account);
+    expect(result[0]).toMatchObject({ ...entry, debit: BigInt("90071992547409999"), credit: BigInt(0) });
+    expect(result.at(-1)?.running).toBe(account.closing);
+    expect(calls).toEqual(expect.arrayContaining([
+      ["journal_lines", "eq", "company_id", "company"], ["journal_lines", "eq", "account_id", "account"],
+      ["journal_lines", "eq", "journal_entries.period_id", "month"],
+      ["journal_lines", "select", expect.stringContaining("debit::text,credit::text")],
+    ]));
+  });
+
+  it("handles empty trend and account results and propagates database errors", async () => {
+    const account = { id: "account", opening: BigInt(0) };
+    const { context } = fixture(role);
+    context.periods = [context.period];
+    await expect(getOwnerTrend(context)).resolves.toEqual([{ period: context.period, profit: BigInt(0), income: BigInt(0), expenses: BigInt(0) }]);
+    await expect(getOwnerAccountCard(context, account)).resolves.toEqual([]);
+    const broken = fixture(role, {}, "account_balances").context;
+    broken.periods = [broken.period];
+    await expect(getOwnerTrend(broken)).rejects.toEqual(failure);
+    await expect(getOwnerAccountCard(fixture(role, {}, "journal_lines").context, account)).rejects.toEqual(failure);
+  });
   it("reads only waiting bank lines for the company, across page boundaries", async () => {
     const bank_lines = Array.from({ length: 1001 }, (_, index) => ({ id: String(index), amount: "-3.27" }));
     const { context, calls } = fixture(role, { bank_lines });
@@ -88,19 +134,35 @@ describe.each(["owner", "admin"] as const)("CEO queries for %s membership", (rol
         { ...row, invoice_id: "open", kind: "purchase" },
       ],
       partners: [{ id: "p", name: "Partner" }],
+      invoices: [
+        { id: "paid", status: "posted", net_total: "900719925474099.98", vat_total: "0.01" },
+        { id: "open", status: "posted", net_total: "900719925474099.97", vat_total: "0.02" },
+      ],
     });
     const result = await getOwnerInvoices(context, "throughPeriod");
     expect(result.map(({ id }) => id)).toEqual(["open", "paid"]);
     expect(result[0]).toMatchObject({
       partnerName: "Partner", grossTotal: BigInt("90071992547409999"), amountOpen: BigInt(1), amountPaid: BigInt("90071992547409998"),
+      netTotal: BigInt("90071992547409997"), vatTotal: BigInt(2),
     });
     expect(calls).toEqual(expect.arrayContaining([
       ["invoice_open_amounts", "eq", "company_id", "company"], ["partners", "eq", "company_id", "company"],
       ["invoice_open_amounts", "in", "kind", ["sales", "purchase"]],
       ["invoice_open_amounts", "lte", "issue_date", "2028-02-29"],
+      ["invoices", "eq", "company_id", "company"], ["invoices", "lte", "issue_date", "2028-02-29"],
+      ["invoices", "select", expect.stringContaining("net_total::text,vat_total::text")],
       ["invoice_open_amounts", "select", expect.stringContaining("gross_total::text,amount_open::text,amount_paid::text")],
     ]));
     expect(calls.some((call) => call[1] === "gt")).toBe(false);
+  });
+
+  it("reads stored invoice drafts without assigning an open balance or exposing reversed invoices", async () => {
+    const { context } = fixture(role, { partners: [{ id: "p", name: "Partner" }], invoices: [
+      { id: "draft", status: "draft", kind: "sales", partner_id: "p", gross_total: "2.23", net_total: "2.00", vat_total: "0.23" },
+      { id: "reversed", status: "posted", partner_id: "p", gross_total: "1.00", net_total: "1.00", vat_total: "0.00" },
+    ] });
+    const rows = await getOwnerInvoices(context, "throughPeriod");
+    expect(rows).toEqual([expect.objectContaining({ id: "draft", draft: true, amountOpen: BigInt(0), grossTotal: BigInt(223) })]);
   });
 
   it("filters the summary invoice list to open amounts and orders it by due date", async () => {
@@ -116,6 +178,7 @@ describe.each(["owner", "admin"] as const)("CEO queries for %s membership", (rol
     ["entry_draft_lines", getOwnerDrafts], ["journal_entries", getOwnerRecentEntries],
     ["invoice_open_amounts", (context: PeriodContext) => getOwnerInvoices(context, "throughPeriod")],
     ["partners", (context: PeriodContext) => getOwnerInvoices(context, "open")],
+    ["invoices", (context: PeriodContext) => getOwnerInvoices(context, "throughPeriod")],
   ] as const;
   it.each(reads)("handles empty results and propagates %s errors", async (table, read) => {
     await expect(read(fixture(role).context)).resolves.toEqual([]);

@@ -9,7 +9,7 @@ vi.mock("../periods/queries", () => ({ resolveBusinessPeriod: () => resolveBusin
 vi.mock("../ledger/queries", () => ({ getJournal: (context: unknown) => getJournal(context), getChart: (context: unknown) => getChart(context) }));
 vi.mock("../../components/business/i18n", () => ({ serverT: async () => ({ lang: "sq", t: (key: string) => key }) }));
 
-const { exportVatBook: GET, exportJournal, exportTrialBalance, exportIncomeStatement, exportBalanceSheet } = await import("./routes");
+const { exportVatBook: GET, exportJournal, exportTrialBalance, exportIncomeStatement, exportBalanceSheet, exportAccountCard } = await import("./routes");
 
 const october = { id: "october", year: 2026, month: 10, status: "open" } as const;
 const september = { id: "september", year: 2026, month: 9, status: "sealed" } as const;
@@ -22,7 +22,34 @@ function ready(fetch: typeof globalThis.fetch, vatRegistered = true) {
 }
 
 const request = (query: string) => new Request(`https://kontix.test/api/export/vat-books?${query}`);
-beforeEach(() => resolveBusinessPeriod.mockReset());
+beforeEach(() => {
+  resolveBusinessPeriod.mockReset();
+  getChart.mockReset();
+});
+
+it("exports a localized account card with exact balances for the member's selected month", async () => {
+  const fetch = vi.fn(async (input: RequestInfo | URL) => {
+    const url = new URL(String(input));
+    expect(url.pathname).toBe("/rest/v1/journal_lines");
+    expect(url.searchParams.get("company_id")).toBe("eq.company-a");
+    expect(url.searchParams.get("journal_entries.period_id")).toBe("eq.september");
+    expect(url.searchParams.get("account_id")).toBe("eq.bank");
+    expect(url.searchParams.get("order")).toBe("entry_id.asc,line_no.asc");
+    return Response.json([{ id: "line", line_no: 1, debit: "2.23", credit: "0.00",
+      journal_entries: { seq: "1", entry_date: "2026-09-05", entry_no: "RK-1", description: "Përshkrimi" } }]);
+  });
+  resolveBusinessPeriod.mockResolvedValue({ ...ready(fetch), role: "owner" });
+  getChart.mockResolvedValue({ balances: [{ id: "bank", code: "2610", nameSq: "Banka", nameEn: "Bank",
+    opening: BigInt("90071992547409999"), debit: BigInt(223), credit: BigInt(0), closing: BigInt("90071992547410222") }] });
+  const url = "https://kontix.test/api/export/account-card?period=2026-09&account=";
+  expect((await exportAccountCard(new Request(`${url}foreign&format=xlsx`))).status).toBe(404);
+  expect(fetch).not.toHaveBeenCalled();
+  const csv = await exportAccountCard(new Request(`${url}2610&format=csv`));
+  expect(await csv.text()).toContain("05.09.2026,RK-1,Përshkrimi,2.23,0.00,900719925474102.22");
+  const excel = await exportAccountCard(new Request(`${url}2610&format=xlsx`));
+  expect(excel.status).toBe(200);
+  expect(await sheetOf(excel)).toContain("900719925474102.22");
+});
 
 it("reads only the open company's book of the month asked for", async () => {
   const fetch = vi.fn(async (url: RequestInfo | URL) => {

@@ -8,8 +8,11 @@ type OpenRow = {
   due_date: string | null; gross_total: string; amount_open: string; amount_paid: string;
 };
 
+type InvoiceRow = Pick<OpenRow, "kind" | "number" | "issue_date" | "due_date" | "partner_id" | "gross_total">
+  & { id: string; status: "posted" | "draft"; net_total: string; vat_total: string };
+
 export async function getOwnerInvoices({ db, company, period }: PeriodContext, list: "open" | "throughPeriod") {
-  const [invoices, partners] = await Promise.all([
+  const [invoices, partners, totals] = await Promise.all([
     readRows<OpenRow>((from, to) => {
       // The view includes only posted invoices with no reversal and reflects payments as of today.
       const query = db.from("invoice_open_amounts")
@@ -21,14 +24,26 @@ export async function getOwnerInvoices({ db, company, period }: PeriodContext, l
     }),
     readRows<{ id: string; name: string }>((from, to) => db.from("partners")
       .select("id,name").eq("company_id", company.id).order("id").range(from, to)),
+    list === "throughPeriod" ? readRows<InvoiceRow>((from, to) => db.from("invoices")
+      .select("id,kind,status,partner_id,number,issue_date,due_date,gross_total::text,net_total::text,vat_total::text")
+      .eq("company_id", company.id).lte("issue_date", periodEnd(period))
+      .order("issue_date", { ascending: false }).order("id").range(from, to)) : [],
   ]);
   const names = new Map(partners.map(({ id, name }) => [id, name]));
-  const rows = invoices.map((row) => {
+  const byInvoice = new Map(totals.map((row) => [row.id, row]));
+  const drafts = totals.filter((row) => row.status === "draft").map((row) => ({
+    ...row, invoice_id: row.id, amount_open: "0", amount_paid: "0",
+  }));
+  const rows = [...invoices, ...drafts].map((row) => {
     const partnerName = names.get(row.partner_id);
     if (partnerName === undefined) throw new Error("Invoice without a partner");
+    const tax = byInvoice.get(row.invoice_id);
+    if (list === "throughPeriod" && !tax) throw new Error("Missing invoice tax totals");
     return {
-      id: row.invoice_id, kind: row.kind, number: row.number, partnerName, issueDate: row.issue_date, dueDate: row.due_date,
+      id: row.invoice_id, kind: row.kind, draft: tax?.status === "draft", number: row.number,
+      partnerName, issueDate: row.issue_date, dueDate: row.due_date,
       grossTotal: toCents(row.gross_total), amountOpen: toCents(row.amount_open), amountPaid: toCents(row.amount_paid),
+      netTotal: tax ? toCents(tax.net_total) : null, vatTotal: tax ? toCents(tax.vat_total) : null,
     };
   });
   if (list === "open") return rows;

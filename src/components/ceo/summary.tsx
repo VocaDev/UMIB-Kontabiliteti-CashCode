@@ -1,12 +1,12 @@
 import Link from "next/link";
-import { formatMoney } from "../../lib/money";
+import { formatMoney, sumCents } from "../../lib/money";
 import { getOwnerBankQuestions } from "../../modules/bank/owner-queries";
 import { getBookCash } from "../../modules/bank/queries";
 import { getDocumentsPage } from "../../modules/documents/queries";
 import { getOwnerInvoices, type OwnerInvoice } from "../../modules/invoices/owner-queries";
 import { todayInKosovo } from "../../modules/invoices/payment";
 import { getVatDue } from "../../modules/invoices/queries";
-import { getOwnerDrafts, getOwnerRecentEntries } from "../../modules/ledger/owner-queries";
+import { getOwnerDrafts, getOwnerRecentEntries, getOwnerTrend } from "../../modules/ledger/owner-queries";
 import { getPostingAccounts } from "../../modules/ledger/queries";
 import { periodEnd } from "../../modules/periods/calendar";
 import { getReports } from "../../modules/reports/queries";
@@ -14,6 +14,7 @@ import { PeriodPage } from "../business/data-page";
 import { formatDate, monthName, type T } from "../business/i18n";
 import { Eur, List, Note, PageHeader, Row, Section, Tile, Tiles } from "../business/parts";
 import { DocumentList } from "./document-list";
+import { checkedThrough, percentChange, TrendChart, UpcomingPayments } from "./summary-figures";
 
 function OpenInvoices({ rows, balance, end, today, t }: {
   rows: OwnerInvoice[]; balance: bigint | null; end: string; today: string; t: T;
@@ -33,22 +34,27 @@ function OpenInvoices({ rows, balance, end, today, t }: {
         </p>
       </Row>
     ))}</List> : <p className="text-sm text-ink-2">{t("ceo.invoices.noneOpen")}</p>}
-    {rows.length > 4 && <p className="mt-2 text-sm text-ink-2">{t("ceo.invoices.more", { count: rows.length - 4 })}</p>}
+    {rows.length > 4 && <p className="mt-2 text-sm text-ink-2 wrap-anywhere">{t("ceo.invoices.more", {
+      count: rows.length - 4, amount: formatMoney(sumCents(rows.slice(4).map(({ amountOpen }) => amountOpen))),
+    })}</p>}
   </>;
 }
 
-export function OwnerSummaryScreen() {
-  return <PeriodPage titleKey="nav.summary" render={async (context, { t }) => {
+export function OwnerSummaryScreen({ chartMetric }: { chartMetric?: string } = {}) {
+  return <PeriodPage titleKey="nav.summary" render={async (context, { lang, t }) => {
     const { company, period, periods } = context;
     const previous = periods.find(({ year, month }) => period.month === 1
       ? year === period.year - 1 && month === 12
       : year === period.year && month === period.month - 1);
-    const [{ chart, pl }, past, posting, bankQuestions, drafts, entries, openInvoices, vat, { documents }] = await Promise.all([
+    const [{ chart, pl }, past, posting, bankQuestions, drafts, entries, openInvoices, vat, { documents }, trend] = await Promise.all([
       getReports(context), previous && getReports({ ...context, period: previous }), getPostingAccounts(context),
       getOwnerBankQuestions(context), getOwnerDrafts(context), getOwnerRecentEntries(context),
-      getOwnerInvoices(context, "open"), getVatDue(context), getDocumentsPage(context),
+      getOwnerInvoices(context, "open"), company.vat_registered && getVatDue(context), getDocumentsPage(context), getOwnerTrend(context),
     ]);
-    const cash = await getBookCash(context, chart, true);
+    const [cash, previousCash] = await Promise.all([
+      getBookCash(context, chart, true),
+      previous && past ? getBookCash({ ...context, period: previous }, past.chart, true) : null,
+    ]);
     const month = monthName(t, period);
     const end = formatDate(periodEnd(period));
     const today = todayInKosovo();
@@ -56,9 +62,13 @@ export function OwnerSummaryScreen() {
     const payables = chart.balances.find(({ id }) => id === posting.get("payables"))?.closing;
     const ownerDrafts = drafts.filter(({ grp }) => grp === "ask_owner");
     const questionCount = bankQuestions.length + ownerDrafts.length;
-    const comparison = (amount: bigint | undefined) => previous && amount !== undefined
-      ? t("ceo.previousMonth", { month: monthName(t, previous), amount: formatMoney(amount) })
-      : undefined;
+    const checked = checkedThrough(period, periods);
+    const comparison = (current: bigint, amount: bigint | null | undefined, profit = false) => {
+      if (!previous || amount == null) return undefined;
+      const change = percentChange(current, amount, lang, profit);
+      const previousLabel = t("ceo.previousMonth", { month: monthName(t, previous), amount: formatMoney(amount) });
+      return change ? t("ceo.comparison", { previous: previousLabel, change }) : previousLabel;
+    };
     return <>
       <PageHeader title={t("nav.summary")} lede={t("ceo.summary.lede", { company: company.name, month })} />
       {questionCount > 0 && <Section title={t(questionCount === 1 ? "ceo.questions.one" : "ceo.questions.title", { count: questionCount })}>
@@ -77,27 +87,29 @@ export function OwnerSummaryScreen() {
         </List>
       </Section>}
       <Note tone={period.status === "open" ? "warn" : "info"}>{t(`ceo.period.${period.status}`)}</Note>
+      {checked && <p className="mt-2 text-sm text-ink-2">{t("ceo.period.checkedThrough", { month: monthName(t, checked) })}</p>}
       <div className="mt-4">
         {!chart.hasMovements && <p className="mb-3 text-sm text-ink-2">{t("data.noBalances")}</p>}
         <Tiles>
-          <Tile label={t("business.figures.revenue")} value={pl.revenue.total} sub={comparison(past?.pl.revenue.total)} />
-          <Tile label={t("business.figures.expenses")} value={pl.expenses.total} sub={comparison(past?.pl.expenses.total)} />
-          <Tile label={t("business.figures.profit")} value={pl.profit} sub={comparison(past?.pl.profit)} />
+          <Tile label={t("business.figures.revenue")} value={pl.revenue.total} sub={comparison(pl.revenue.total, past?.pl.revenue.total)} />
+          <Tile label={t("business.figures.expenses")} value={pl.expenses.total} sub={comparison(pl.expenses.total, past?.pl.expenses.total)} />
+          <Tile label={t("business.figures.profit")} value={pl.profit} sub={comparison(pl.profit, past?.pl.profit, true)} />
           <Tile label={t("business.figures.cash")} value={cash} sub={cash === null
-            ? t("data.unavailable") : t("business.figures.perBooks", { date: end })} />
+            ? t("data.unavailable") : comparison(cash, previousCash) ?? t("business.figures.perBooks", { date: end })} />
         </Tiles>
       </div>
-      {vat && <Note>
-        {vat.amount > BigInt(0) ? t("ceo.vatDue", { amount: formatMoney(vat.amount), date: formatDate(vat.dueDate) })
-          : t(vat.amount < BigInt(0) ? "data.vatCredit" : "data.vatZero", { amount: formatMoney(-vat.amount) })}
+      <TrendChart points={trend} selected={chartMetric} t={t} />
+      {vat && vat.amount <= BigInt(0) && <Note>
+        {t(vat.amount < BigInt(0) ? "data.vatCredit" : "data.vatZero", { amount: formatMoney(-vat.amount) })}
       </Note>}
       <div className="grid gap-x-8 lg:grid-cols-2">
         <Section title={t("business.owed.title")}>
           <OpenInvoices rows={openInvoices.filter(({ kind }) => kind === "sales")} balance={receivables ?? null} {...{ end, today, t }} />
         </Section>
         <Section title={t("business.owe.title")}>
-          <OpenInvoices rows={openInvoices.filter(({ kind }) => kind === "purchase")}
-            balance={payables === undefined ? null : -payables} {...{ end, today, t }} />
+          <p className="text-lg font-medium"><Eur value={payables === undefined ? null : -payables} /></p>
+          <p className="mb-3 text-sm text-ink-2">{t("ceo.monthEndBalance", { date: end })}</p>
+          <UpcomingPayments invoices={openInvoices} vat={vat || null} {...{ month, today, t }} />
         </Section>
         <Section title={t("ceo.entries.title")}>
           {entries.length ? <List>{entries.map((entry) => <Row key={entry.id} aside={<Eur value={entry.total} />}>

@@ -2,11 +2,12 @@
 import { unstable_rethrow } from "next/navigation";
 import { serverT } from "../../components/business/i18n";
 import { balanceSheet, profitAndLoss } from "../ledger/figures";
+import { getOwnerAccountCard } from "../ledger/owner-queries";
 import { getChart, getJournal } from "../ledger/queries";
 import { periodKey } from "../periods/calendar";
 import { resolveBusinessPeriod, type PeriodContext } from "../periods/queries";
 import { balanceSheetRows, incomeStatementRows, journalRows, trialBalanceRows, vatBookRows } from "./books";
-import { csvResponse, downloadResponse, toCsv } from "./csv";
+import { amount, atkDate, csvResponse, downloadResponse, text, toCsv } from "./csv";
 import { getVatBook } from "./queries";
 import { toXlsx } from "./xlsx";
 
@@ -80,6 +81,28 @@ export function exportTrialBalance(request: Request) {
     rows: trialBalanceRows(await getChart(context), i18n.lang, labels(i18n)),
     fileName: i18n.t("export.file.trialBalance"), moneyFrom: 2,
   }));
+}
+
+export function exportAccountCard(request: Request) {
+  const code = new URL(request.url).searchParams.get("account");
+  return exportFile(request, async (context, { lang, t }) => {
+    const { balances } = await getChart(context);
+    const account = balances.find((row) => row.code === code);
+    if (!account) return new Response(null, { status: 404 });
+    const lines = await getOwnerAccountCard(context, account);
+    if ((lines.at(-1)?.running ?? account.opening) !== account.closing) return new Response(null, { status: 409 });
+    return {
+      fileName: t("ceo.reports.cardFile"), moneyFrom: 3,
+      rows: [
+        [t("export.date"), t("export.entryNo"), t("export.description"), t("books.debit"), t("books.credit"), t("ceo.reports.running")],
+        ["", text(account.code), text(lang === "sq" ? account.nameSq : account.nameEn), "", "", ""],
+        ["", "", t("export.opening"), "", "", amount(account.opening)],
+        ...lines.map((row) => [atkDate(row.entry_date), text(row.entry_no), text(row.description),
+          amount(row.debit), amount(row.credit), amount(row.running)]),
+        ["", "", t("export.closing"), amount(account.debit), amount(account.credit), amount(account.closing)],
+      ],
+    };
+  });
 }
 
 const statementLabels = ({ t }: I18n) => ({
