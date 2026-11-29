@@ -19,7 +19,7 @@ function Figure({ label, value, explain, total }: { label: string; value: bigint
   );
 }
 
-export function ReportsScreen({ pdf }: { pdf?: string }) {
+export function ReportsScreen({ pdf }: { pdf?: string } = {}) {
   return <PeriodPage titleKey="nav.reports" render={async (context, { lang, t }) => {
     const { chart, pl, balance } = await getReports(context);
     const { period } = context;

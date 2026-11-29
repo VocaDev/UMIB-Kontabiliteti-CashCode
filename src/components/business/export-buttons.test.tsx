@@ -28,6 +28,8 @@ vi.mock("@/modules/ledger/queries", () => ({ getJournal: async () => [] }));
 vi.mock("@/modules/periods/close", () => ({ getMonthClose: async () => ({ status: "sealed", sealedAt: null, reason: null, monthHash: null }) }));
 vi.mock("@/lib/demo", () => ({}));
 vi.mock("../books/storno-control", () => ({ StornoControl: () => null }));
+// The PDF button and its status (#125) read the session; this test is about the Excel and CSV links.
+vi.mock("./pdf-export", () => ({ PdfButton: () => null, PdfStatus: () => null }));
 // Vitest runs without a config file, so it doesn't know the "@/" alias. Each module is the real one unless said.
 vi.mock("@/components/ui", () => import("../ui"));
 vi.mock("@/lib/money", () => import("../../lib/money"));
