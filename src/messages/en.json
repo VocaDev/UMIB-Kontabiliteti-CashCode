@@ -733,7 +733,6 @@
   "ledger.plain.another": "Add another",
   "ledger.plain.back": "Go back",
   "ledger.plain.noRole": "Only the admin or the accountant can record entries. Ask your accountant.",
-
   "business.documents.status.rejected": "Rejected",
   "business.documents.noDrafts": "Nothing to confirm.",
   "business.documents.draft.meta": "{partner} · {amount} € · {date}",
@@ -927,5 +926,11 @@
   "payment.error.companyChanged": "You switched companies. Reload the page and try again.",
   "payment.error.KX003": "The company is missing its bank, cash or customers account. Check the chart of accounts.",
   "payment.error.KX007": "The amount or the date isn't accepted. Check what is still open and try again.",
-  "payment.error.KX010": "This collection is already recorded."
+  "payment.error.KX010": "This collection is already recorded.",
+
+  "ledger.plain.titleIncome": "Write a sale by hand",
+  "ledger.plain.ledeIncome": "For a sale without an invoice, e.g. paid in cash. It goes into the books right away.",
+  "ledger.plain.receivedBy": "How was it paid?",
+  "ledger.plain.receivedBy.bank": "Into the bank",
+  "business.sales.manual": "Write by hand"
 }

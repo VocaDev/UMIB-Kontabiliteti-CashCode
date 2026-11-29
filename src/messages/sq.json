@@ -733,7 +733,6 @@
   "ledger.plain.another": "Shto një tjetër",
   "ledger.plain.back": "Kthehu",
   "ledger.plain.noRole": "Vetëm administratori ose kontabilisti mund të regjistrojë. Pyete kontabilistin tënd.",
-
   "business.documents.status.rejected": "U refuzua",
   "business.documents.noDrafts": "Nuk ka asgjë për të konfirmuar.",
   "business.documents.draft.meta": "{partner} · {amount} € · {date}",
@@ -927,5 +926,11 @@
   "payment.error.companyChanged": "Keni ndërruar kompaninë. Rifreskoni faqen dhe provoni përsëri.",
   "payment.error.KX003": "Kompanisë i mungon llogaria e bankës, e arkës ose e klientëve. Kontrolloni planin kontabël.",
   "payment.error.KX007": "Shuma ose data nuk pranohet. Kontrolloni sa ka mbetur pa paguar dhe provoni përsëri.",
-  "payment.error.KX010": "Ky arkëtim është regjistruar tashmë."
+  "payment.error.KX010": "Ky arkëtim është regjistruar tashmë.",
+
+  "ledger.plain.titleIncome": "Shkruaj një shitje me dorë",
+  "ledger.plain.ledeIncome": "Për një shitje pa faturë, p.sh. me para në dorë. Regjistrohet menjëherë në libra.",
+  "ledger.plain.receivedBy": "Si u paguat?",
+  "ledger.plain.receivedBy.bank": "Në bankë",
+  "business.sales.manual": "Shkruaj me dorë"
 }

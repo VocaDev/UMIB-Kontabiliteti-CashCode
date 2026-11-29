@@ -105,6 +105,10 @@ group("checkPlainDraft", () => {
     expect(checkPlainDraft({ ...rent, categoryId: "sales", vatCodeId: "v-out_exempt", paidBy: "cash" }, data).ok).toBe(true);
     expect(checkPlainDraft({ ...rent, categoryId: "sales", vatCodeId: "v-in_18" }, data)).toEqual({ ok: false, problem: "vat" });
   });
+
+  it("takes a sale at 8% paid into the bank, as the income form sends it", () => {
+    expect(checkPlainDraft({ ...rent, categoryId: "sales", vatCodeId: "v-out_8", paidBy: "bank" }, data).ok).toBe(true);
+  });
 });
 
 group("saveAndPost", () => {

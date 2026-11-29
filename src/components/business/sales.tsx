@@ -7,7 +7,7 @@ import { getReports } from "@/modules/reports/queries";
 import { PeriodPage } from "./data-page";
 import { monthName } from "./i18n";
 import { LedgerOpenAmounts } from "./open-amounts";
-import { Note, PageHeader, Section, Tile, Tiles } from "./parts";
+import { LinkButton, Note, PageHeader, Section, Tile, Tiles } from "./parts";
 import { SalesInvoiceList } from "./sales-invoices";
 
 export function SalesScreen() {
@@ -22,6 +22,7 @@ export function SalesScreen() {
       <>
         <PageHeader title={t("nav.sales")} lede={t("business.sales.lede")}>
           <Button variant="primary" disabledReason={t("data.actionUnavailable")}>{t("business.sales.issue")}</Button>
+          <LinkButton href="/sales/manual">{t("business.sales.manual")}</LinkButton>
         </PageHeader>
         <Tiles>
           <Tile label={t("business.sales.month", { month: monthName(t, context.period) })} value={pl.revenue.total} sub={t("data.bookRevenue")} />
