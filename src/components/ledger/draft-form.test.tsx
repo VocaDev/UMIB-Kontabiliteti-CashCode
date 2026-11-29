@@ -38,3 +38,10 @@ it("asks about VAT only when the company is VAT-registered", () => {
   expect(render(true)).toContain("A ka TVSH?");
   expect(render(false)).not.toContain("A ka TVSH?");
 });
+
+it("\"Jo\" is the real in_vat_free code, and nothing is chosen before the category", () => {
+  const html = render(true);
+  expect(html).toContain('value="v-in_vat_free"');
+  expect(html).not.toContain('value="none"');
+  expect(html).not.toMatch(/type="radio"[^>]*value="v-in_[^"]*"[^>]*checked/);
+});

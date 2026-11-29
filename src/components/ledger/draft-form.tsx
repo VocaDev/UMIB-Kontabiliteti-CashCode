@@ -196,7 +196,7 @@ function PlainForm({ mode, data, savePlainDraft, postDraft, documentId = null, b
   }
 
   const field = (children: ReactNode) => <div className="max-w-md">{children}</div>;
-  const vat = vatChoices(direction, data.vatCodes);
+  const vat = vatChoices(direction, data.vatCodes, category);
 
   return (
     <form
@@ -248,9 +248,9 @@ function PlainForm({ mode, data, savePlainDraft, postDraft, documentId = null, b
       {data.vatRegistered && vat.length > 0 && (
         <Choices
           legend={t("ledger.plain.vat")}
-          value={vatCodeId ?? "none"}
-          onChange={(v) => setVatCodeId(v === "none" ? null : v)}
-          options={vat.map((c) => ({ value: c.rate === "none" ? "none" : c.id, label: t(`ledger.plain.vat.${c.rate}` as MessageKey) }))}
+          value={vatCodeId}
+          onChange={setVatCodeId}
+          options={vat.map((c) => ({ value: c.id, label: t(`ledger.plain.vat.${c.rate}` as MessageKey) }))}
         />
       )}
       {field(

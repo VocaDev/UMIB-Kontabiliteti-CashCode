@@ -59,18 +59,30 @@ export const PLAIN_VAT: Record<CategoryDirection, { code: string; rate: "18" | "
   ],
 };
 
-/** The VAT choices that exist in this database, with their ids. */
-export function vatChoices(direction: CategoryDirection, vatCodes: FormVatCode[]) {
+/**
+ * An investment purchase (Pajisje, Automjete: the category's default is in_invest_*) keeps its own
+ * codes for 18% and 8%, so it lands in the right box of the VAT books.
+ */
+const INVEST: Record<string, string> = { in_18: "in_invest_18", in_8: "in_invest_8" };
+
+/**
+ * The VAT choices that exist in this database, with their ids. Every choice is a real code, "Jo" too
+ * (in_vat_free / out_exempt), so the entry shows in the VAT books. Pass the category for its investment codes.
+ */
+export function vatChoices(direction: CategoryDirection, vatCodes: FormVatCode[], category?: FormCategory) {
+  const defaultCode = vatCodes.find((v) => v.id === category?.defaultVatCodeId)?.code ?? "";
+  const invest = defaultCode.startsWith("in_invest_");
   return PLAIN_VAT[direction].flatMap((c) => {
-    const found = vatCodes.find((v) => v.code === c.code);
-    return found ? [{ ...c, id: found.id }] : [];
+    const code = invest ? (INVEST[c.code] ?? c.code) : c.code;
+    const found = vatCodes.find((v) => v.code === code);
+    return found ? [{ ...c, code, id: found.id }] : [];
   });
 }
 
-/** The category's usual VAT code, if it is one of the plain choices. */
+/** The category's usual VAT code, if it is one of its plain choices. */
 export function defaultVat(category: FormCategory | undefined, vatCodes: FormVatCode[]): string | null {
   if (!category?.defaultVatCodeId) return null;
-  return vatChoices(category.direction, vatCodes).some((c) => c.id === category.defaultVatCodeId) ? category.defaultVatCodeId : null;
+  return vatChoices(category.direction, vatCodes, category).some((c) => c.id === category.defaultVatCodeId) ? category.defaultVatCodeId : null;
 }
 
 /**
@@ -90,7 +102,7 @@ const PAID_BY: PaidBy[] = ["cash", "bank", "unpaid"];
  */
 export function checkPlainDraft(
   input: PlainDraftInput,
-  data: Pick<FormData, "categories" | "vatCodes" | "partners" | "posting">,
+  data: Pick<FormData, "categories" | "vatCodes" | "partners" | "posting" | "vatRegistered">,
 ): { ok: true; date: PostingDateCheck } | { ok: false; problem: FormProblem } {
   const category = data.categories.find((c) => c.id === input.categoryId);
   if (!category) return { ok: false, problem: "category" };
@@ -102,7 +114,9 @@ export function checkPlainDraft(
     return { ok: false, problem: "amount" };
   }
   if (cents <= BigInt(0) || cents > MAX_CENTS) return { ok: false, problem: "amount" };
-  if (input.vatCodeId !== null && !vatChoices(category.direction, data.vatCodes).some((c) => c.id === input.vatCodeId)) {
+  // A VAT-registered company answers "A ka TVSH?" (18%, 8% or "Jo"); one that isn't sends no VAT code.
+  const choices = data.vatRegistered ? vatChoices(category.direction, data.vatCodes, category) : [];
+  if (input.vatCodeId === null ? choices.length > 0 : !choices.some((c) => c.id === input.vatCodeId)) {
     return { ok: false, problem: "vat" };
   }
   const date = checkPostingDate(input.entryDate, data.posting);
