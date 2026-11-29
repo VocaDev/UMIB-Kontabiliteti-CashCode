@@ -68,6 +68,7 @@ def backup_zip(data: dict[str, Any]) -> bytes:
     readme = (
         "Kontix backup of company {company}\n\n"
         "One CSV per table (UTF-8 with BOM). The documents list is documents.csv; the files themselves stay in Storage.\n"
+        "The CSVs hold the raw values, with no formula guard: import every column as text, not by opening the file.\n"
         "chain.csv lists every journal entry with its prev_hash and hash.\n"
         "chain.txt holds the canonical text v2 of every entry, in seq order, separated by an empty line.\n"
         "Check: sha256 (UTF-8) of each block is its hash, and each prev_hash is the hash of the entry before.\n\n"
