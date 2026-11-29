@@ -32,12 +32,14 @@ export function toCsv(rows: string[][]): string {
 }
 
 /** The download. The file name is ASCII only, so every browser keeps it. */
-export function csvResponse(body: string, fileName: string): Response {
+export function downloadResponse(body: BodyInit, contentType: string, fileName: string): Response {
   return new Response(body, {
     headers: {
-      "Content-Type": "text/csv; charset=utf-8",
+      "Content-Type": contentType,
       "Content-Disposition": `attachment; filename="${fileName.replace(/[^A-Za-z0-9._-]/g, "-")}"`,
       "Cache-Control": "private, no-store",
     },
   });
 }
+
+export const csvResponse = (body: string, fileName: string) => downloadResponse(body, "text/csv; charset=utf-8", fileName);
