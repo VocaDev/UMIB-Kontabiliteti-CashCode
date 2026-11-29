@@ -11,6 +11,7 @@
 > **Status (18 Nov 2026):** step 3 of #73 is built in #108: migrations 8 to 10 add `documents`, `jobs`, `ai_usage`, the Storage bucket, `entry_drafts`, `entry_draft_lines`, `ai_decisions`, the "never safe" trigger, `save_draft`, `post_draft`, `reject_draft` and `approve_drafts` (section 6).
 >
 > **Status (26 Nov 2026):** #155 part 1: `20261126120000_post_invoice.sql` adds `post_invoice`, the yearly sales invoice numbers and the VAT code of an invoice line (section 7). Part 2: `20261126130000_record_payment.sql` adds `record_payment`, `invoice_payments` and the view `invoice_open_amounts`.
+> **Status (26 Nov 2026):** #122: `20261126140000_import_tables.sql` adds `import_batches`, `import_rows`, `bank_statements`, `bank_lines.statement_id` and `row_no`, the private bucket `imports`, `confirm_import` and `add_bank_line` (section 8).
 
 ## How to change and test the schema
 
@@ -26,6 +27,7 @@
   - `draft_functions.test.sql`: `save_draft`, `post_draft` (kept, frozen, a second post is `KX010`, also through the ledger's unique index), `reject_draft`, `approve_drafts` (one bad draft doesn't block the others), the roles, and that the worker can't call any of them (36 tests).
   - `invoices.test.sql`: `post_invoice` recomputes the lines (VAT per rate, rounded per line), numbers sales `SH-2026-0001`, `0002`… with no gap after a refused post and from `0001` again in a new year, posts receivable / revenue / VAT (or payable / expense / VAT) with the partner on every line, refuses a second post (`KX010`), freezes the invoice, and refuses other companies, the owner, an invoice without lines or a line without an account; a company that isn't VAT-registered can't post a VAT rate (`KX007`); a draft sale can't take or be renamed into the `SH-` series (37 tests). Two posts at the very same moment can't be tested with one connection; the invoice row lock and the counter row keep their numbers without gaps.
   - `payments.test.sql`: `record_payment` in part (50.00, then 68.00 of 118.00, open 0.00) and for a supplier, with the right lines and the partner on both; the same request twice (`KX010`), more than is open, a fully paid or a draft invoice, zero, negative, `NaN`, three decimals, no request id, an unknown method or a date before the invoice (`KX007`), a sealed month (`KX004`); a Storno of a payment opens the bill again so it can be paid once more, and a Storno of the invoice refuses payments (`KX007`) and drops it from the open amounts; other companies and the owner refused; company B sees none of A's open amounts; payments are append-only (36 tests).
+  - `imports.test.sql`: a person starts and cancels an import (not the owner, not another company); the import job, as the real `kontix_worker` role, writes rows only while reading and can't confirm or mark a batch confirmed; `confirm_import` moves a statement's lines and its balances, posts nothing, and refuses a second confirm or the same file (`KX010`), lines that don't add up, a bad row or an unread batch (`KX015`); a chart import adds new codes and never renames one; `add_bank_line` and its refusals; the `imports` bucket per company (43 tests).
 - **Run them** with `npx supabase@2.121.0 test db` (needs Docker), or without Docker: paste a test file into the SQL Editor of a **test project** and replace its last two lines (`select * from finish(); rollback;`) with `do $$ begin raise exception 'TAP RESULT: % failed', num_failed(); end $$;`. The answer `TAP RESULT: 0 failed` means every test passed, and the error rolls everything back.
 - The tests pass on an empty database and on one with the demo data of `seed.sql`, because their fixtures touch only their own companies.
 - **Tested on 6 Nov 2026** on an empty Supabase project (PostgreSQL 17.11): the four migrations ran, and both test files reported 0 failed. Breaking a protection on purpose (RLS off, the append-only trigger dropped, a too-wide policy) made the tests fail, so they really check what they say.
@@ -49,6 +51,7 @@
 | `KX011` | The row is append-only: a posted entry, a journal line or an audit log row can't be updated or deleted |
 | `KX012` | The account code can't change after the account has posted lines |
 | `KX014` | `approve_drafts`: the draft isn't `safe`, so it is approved only on its own with `post_draft` (#108) |
+| `KX015` | `confirm_import`: the import isn't ready to confirm. It hasn't been read, has a bad row, or a statement's lines don't add up to its closing balance (#122) |
 
 `KX010` (already posted) from `architecture.md` is used for posted invoices. **To do (Genti):** add `KX011` and `KX012` to `architecture.md`, section 13.
 
@@ -294,7 +297,7 @@ erDiagram
 - **VAT rates are data.** Four rows since 1 September 2015 (law 05/L-037): standard 18%, reduced 8%, zero 0% (with input VAT credit) and exempt (no credit). A rate change is a new row with its own `valid_from`, never an edit. Everyone signed in reads them; nobody changes them from the app.
 - Members read partners, invoices, invoice lines and bank accounts; the admin and the accountant edit them. A posted invoice and its lines are frozen (`KX010`).
 - **On invoices, users type only some columns:** company, kind, partner, number, dates, document and the corrected invoice. `status`, `entry_id` and the three totals are set only by the ledger functions, so nobody can mark an invoice posted by hand and skip `post_invoice`.
-- **Bank lines are facts from the statement.** Users only read them. The import job (`kontix_worker`) adds them with status `imported`; `reconcile_bank_line` (`ledger_owner`) changes the status. A bank line reaches the books only through reconciliation.
+- **Bank lines are facts from the statement.** Users only read them. The import job (`kontix_worker`) adds them with status `imported`; `reconcile_bank_line` (`ledger_owner`) changes the status. Since #122 there are two more doors, both for an admin or accountant: `confirm_import` moves a read statement's lines in, and `add_bank_line` adds one line typed by hand, without a statement (section 8). Both write status `imported` and post nothing. A bank line reaches the books only through reconciliation.
 - `line_hash` skips a statement line imported twice. The import must build it from something that tells two equal lines apart, such as the running balance after the line, not only date, amount and text: two 2,00 € coffees on the same day are two lines.
 
 ## 4. Audit log (migration 4, `20261106130300_audit_log.sql`)
@@ -414,6 +417,19 @@ Migration 8 `20261118100000_documents_jobs.sql`, migration 9 `20261118100100_dra
 - **Storno:** a payment whose entry was reversed no longer counts as paid (in `record_payment` and in `invoice_open_amounts`), so the invoice is open again. An invoice whose entry was reversed is cancelled: it has nothing open, takes no payment (`KX007`), and `invoice_open_amounts` no longer lists it. Other companies and the owner role get `KX006`.
 - **`invoice_payments`**: one row per payment (`invoice_id`, `entry_id`, `amount`, `paid_on`, `method`, `request_id` unique per company, `created_by`), append-only (`KX011`). Members read it; only `ledger_owner` writes it.
 - **`invoice_open_amounts`** (`security_invoker`): `invoice_id`, `company_id`, `kind`, `partner_id`, `number`, `issue_date`, `due_date`, `gross_total`, `amount_paid`, `amount_open`, for posted invoices only. **`amount_open` is computed, never stored**: a posted invoice is frozen.
+## 8. Imports and bank statements (`20261126140000_import_tables.sql`, #122)
+
+| Table | Columns | Who writes |
+|---|---|---|
+| `import_batches` | `kind` (`bank_statement`, `chart_of_accounts`), `bank_account_id` (a statement only), `file_name`, `file_sha256`, `status` (`uploading`, `reading`, `ready`, `failed`, `confirmed`, `cancelled`), `failure_code`, `summary` (the parser's: balances, dates, line count), `created_by` | admin and accountant start it and may cancel it; the import job fills `status`, `failure_code`, `summary`, `file_sha256`; `confirm_import` confirms |
+| `import_rows` | `batch_id`, `row_no` (the CSV line; 0 is the whole file), `fields` (jsonb, as #138's `to_import_rows()`), `error_code` (null for a good row) | the import job, only while the batch is `reading` |
+| `bank_statements` | `bank_account_id`, `batch_id`, `opening_balance`, `closing_balance`, `from_date`, `to_date`, `file_sha256` (unique per company) | `confirm_import` |
+
+- `bank_lines` gets `statement_id` and `row_no` (unique per statement), from #73 row 6.
+- **`confirm_import(batch_id)`** returns how many rows it added. Only a `ready` batch with no bad row is confirmed. A statement must have its opening and closing balance, and opening + lines = closing; its lines go into `bank_lines` with status `imported`, and a line already imported (same `line_hash` on the same bank account) is skipped. A chart adds the new codes; an existing code is skipped, never renamed. **Nothing is posted**: a bank line reaches the books only through reconciliation. Errors: `KX006` (not admin or accountant), `KX010` (confirmed before, or the same statement file), `KX015`.
+- **`add_bank_line(bank_account_id, date, amount, text)`**: a bank line typed by hand, without a statement, status `imported`. `KX006` for another company or the owner role; `KX007` for an amount that is 0, `NaN`, too large or has more than 2 decimals.
+- **Storage:** the private bucket `imports` takes CSV (`text/csv`, `application/vnd.ms-excel`, `text/plain`), at most 10 MB. The object name is `{company_id}/{batch_id}`; members read, admin and accountant upload, nobody changes or deletes a stored file.
+- The import job's queue (`jobs.type` for imports) comes with #123.
 
 ## Functions
 
@@ -459,7 +475,14 @@ Migration 8 `20261118100000_documents_jobs.sql`, migration 9 `20261118100100_dra
 | `invoice_vat_code(kind, rate_code)` | Internal: the VAT code of an invoice line | nobody |
 | `record_payment(invoice_id, amount, paid_on, method, request_id)` | A collection or a payment against a posted invoice, in part or in full (section 7). Returns the entry id | admin, accountant |
 
-The ledger functions are owned by `ledger_owner`, `SECURITY DEFINER`, with `set search_path = ''`. `post_draft`, `reject_draft`, `approve_drafts`, `post_invoice` and `record_payment` are ledger functions too. `save_draft` and `add_document` are owned by the migration owner, like `create_company`. `create_company` is `SECURITY DEFINER` with `set search_path = ''` too, but owned by the migration owner (section 5).
+**Built in #122**
+
+| Function | Does | Who may call it |
+|---|---|---|
+| `confirm_import(batch_id)` | Moves the good rows of a read batch into `bank_lines` or `accounts` (section 8) | admin, accountant |
+| `add_bank_line(bank_account_id, date, amount, text)` | A bank line typed by hand | admin, accountant |
+
+`confirm_import` and `add_bank_line` are owned by the migration owner, like `add_document`. The ledger functions are owned by `ledger_owner`, `SECURITY DEFINER`, with `set search_path = ''`. `post_draft`, `reject_draft`, `approve_drafts`, `post_invoice` and `record_payment` are ledger functions too. `save_draft` and `add_document` are owned by the migration owner, like `create_company`. `create_company` is `SECURITY DEFINER` with `set search_path = ''` too, but owned by the migration owner (section 5).
 
 **Next issues** (owned by `ledger_owner`, `SECURITY DEFINER`, `set search_path = ''`):
 
