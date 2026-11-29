@@ -14,8 +14,8 @@ import { parseDraft, parseDraftId, parsePlainDraft, parseReversal, toDbDraft, ty
 
 type Supabase = Awaited<ReturnType<typeof createClient>>;
 
-// The pages that show the books. A posted draft changes the journal, the balances and the inbox.
-const PAGES = ["/journal", "/expenses", "/business-documents", "/business-summary", "/business-bank", "/business-reports", "/month"];
+// The pages that show the books. A posted draft changes the journal, the balances and the inbox (a hand-written sale shows on Shitjet).
+const PAGES = ["/journal", "/expenses", "/sales", "/business-documents", "/business-summary", "/business-bank", "/business-reports", "/month"];
 const refresh = () => PAGES.forEach((p) => revalidatePath(p));
 
 async function asUser<T>(work: (supabase: Supabase) => Promise<ActionResult<T>>): Promise<ActionResult<T>> {
