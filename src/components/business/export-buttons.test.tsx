@@ -24,6 +24,8 @@ vi.mock("@/components/business/export-link", () => import("./export-link"));
 vi.mock("@/components/business/parts", () => import("./parts"));
 vi.mock("@/modules/invoices/queries", () => ({ getVatDue: async () => ({ amount: zero, dueDate: "2026-11-20" }), getInvoices: async () => [] }));
 vi.mock("@/modules/ledger/opening-queries", () => ({ getActiveOpening: async () => ({ id: "opening" }) }));
+// The VAT return of #182 has its own tests (vat-filing.test.tsx); here the steps stay as text.
+vi.mock("@/modules/vat/queries", () => ({ getVatReturn: async () => null }));
 vi.mock("@/modules/ledger/queries", () => ({ getJournal: async () => [] }));
 vi.mock("@/modules/periods/close", () => ({ getMonthClose: async () => ({ status: "sealed", sealedAt: null, reason: null, monthHash: null }) }));
 vi.mock("@/lib/demo", () => ({}));
