@@ -29,6 +29,16 @@ describe("csv", () => {
     expect(text(null)).toBe("");
   });
 
+  it("also neutralises a formula after a ; or a tab, where a spreadsheet could start a new cell", () => {
+    expect(text("X;=1+1;")).toBe("X;'=1+1;");
+    expect(text("X; =1+1")).toBe("X; '=1+1");
+    expect(text("a\t+b\t@c")).toBe("a\t'+b\t'@c");
+    expect(text("Shitje; tetor")).toBe("Shitje; tetor");
+    expect(text("=a;-b")).toBe("'=a;'-b");
+    // Quoted as well, so a ; or tab separated spreadsheet keeps the cell whole.
+    expect(toCsv([[text("X;=1+1;"), "a\tb", "c"]])).toBe("﻿\"X;'=1+1;\",\"a\tb\",c\r\n");
+  });
+
   it("sends a CSV download that no cache keeps, with an ASCII file name", async () => {
     const response = csvResponse("\uFEFFa\r\n", "libri-i-shitjeve-2026-10.csv");
     expect(response.headers.get("content-type")).toBe("text/csv; charset=utf-8");
@@ -77,6 +87,11 @@ describe("VAT books", () => {
     expect(vatBookRows("sales", [{ ...foreign, c10a: "30.00" }], october)[1][3]).toBe("2");
     expect(vatBookRows("sales", [{ ...foreign, c12: "100.00" }], october)[1][3]).toBe("");
     expect(vatBookRows("purchases", [{ ...foreign, c35: "500.00" }], october)[1][3]).toBe("8");
+    expect(vatBookRows("purchases", [{ ...foreign, c65: "100.00", k1: "18.00" }], october)[1][3]).toBe("11");
+    expect(vatBookRows("purchases", [{ ...foreign, c61: "-10.00" }], october)[1][3]).toBe("9");
+    expect(vatBookRows("purchases", [{ ...foreign, c63: "-5.00" }], october)[1][3]).toBe("10");
+    expect(vatBookRows("sales", [{ ...foreign, c24: "10.00" }], october)[1][3]).toBe("4");
+    expect(vatBookRows("sales", [{ ...foreign, c26: "5.00" }], october)[1][3]).toBe("5");
     expect(vatBookRows("sales", [{ ...sale, c28: "100.00" }], october)[1][3]).toBe("810000001");
   });
 });

@@ -24,11 +24,12 @@ export type VatBookRow = {
 // The header is ATK's column names: 1 … 5, then 9, 10a, …, K1, …
 const label = (column: string) => (column.startsWith("k") ? column.toUpperCase() : column.slice(1));
 
-// Column 4 when the partner has no NUI: ATK's special codes for a row of that kind
-// (notes/kosovo-rules.md: 2 services abroad, 3 exports, 6 reverse charge; 8 imports).
+// Column 4 when the partner has no NUI: ATK's special codes for a row of that kind (notes/kosovo-rules.md).
+// Sales: 2 services abroad, 3 exports, 4 and 5 adjustments to increase VAT, 6 reverse charge.
+// Purchases: 8 imports, 9 and 10 adjustments to reduce VAT, 11 expenditures abroad (the reverse charge).
 const SPECIAL_CODES: Record<VatBook, [AmountColumn[], string][]> = {
-  sales: [[["c28"], "6"], [["c11"], "3"], [["c10a"], "2"]],
-  purchases: [[["c35", "c37", "c39", "c41"], "8"]],
+  sales: [[["c28"], "6"], [["c11"], "3"], [["c10a"], "2"], [["c24"], "4"], [["c26"], "5"]],
+  purchases: [[["c65"], "11"], [["c35", "c37", "c39", "c41"], "8"], [["c61"], "9"], [["c63"], "10"]],
 };
 const isZero = (value: string | undefined) => !value || /^-?0+(\.0+)?$/.test(value);
 
