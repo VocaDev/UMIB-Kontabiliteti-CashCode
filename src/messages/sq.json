@@ -948,5 +948,12 @@
   "business.bills.pay": "Paguaj",
   "business.bills.confirm": "Paguaj {amount} €",
   "business.bills.cancel": "Anulo",
-  "business.bills.busy": "Duke paguar…"
+  "business.bills.busy": "Duke paguar…",
+  "business.bills.error.notOpen": "Kjo faturë nuk ka më asgjë për t'u paguar. Rifreskoni faqen.",
+  "business.bills.error.beforeIssue": "Data e pagesës nuk mund të jetë para datës së faturës.",
+  "business.bills.error.KX003": "Kompanisë i mungon llogaria e bankës, e arkës ose e furnitorëve. Kontrolloni planin kontabël.",
+  "business.bills.error.KX004": "Muaji i sotëm është mbyllur, ndaj pagesa nuk mund të regjistrohet. Pyetni kontabilistin.",
+  "business.bills.error.KX005": "Nuk ka periudhë kontabël për datën e sotme. Pyetni kontabilistin.",
+  "business.bills.error.KX007": "Pagesa nuk u pranua. Rifreskoni faqen dhe kontrolloni sa ka mbetur pa paguar.",
+  "business.bills.error.KX010": "Kjo pagesë është regjistruar tashmë."
 }

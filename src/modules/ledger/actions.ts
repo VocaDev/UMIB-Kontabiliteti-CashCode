@@ -11,7 +11,7 @@ import { fromCents, toCents } from "../../lib/money";
 import { createClient } from "../../lib/supabase/server";
 import { billTotals, parseBillPayment, parseUnpaidBill } from "./bills-schema";
 import { buildLines, checkVat, resolveVat, type PostingAccounts, type VatCodeRow, type VatRateRow } from "./build-lines";
-import { fromDbError, type ActionResult } from "./errors";
+import { fromDbError, type ActionResult, type LedgerErrorCode } from "./errors";
 import { parseDraft, parseDraftId, parsePlainDraft, parseReversal, toDbDraft, type DraftInput } from "./schema";
 
 type Supabase = Awaited<ReturnType<typeof createClient>>;
@@ -20,7 +20,9 @@ type Supabase = Awaited<ReturnType<typeof createClient>>;
 const PAGES = ["/journal", "/expenses", "/sales", "/business-documents", "/business-summary", "/business-bank", "/business-reports", "/month"];
 const refresh = () => PAGES.forEach((p) => revalidatePath(p));
 
-async function asUser<T>(work: (supabase: Supabase) => Promise<ActionResult<T>>): Promise<ActionResult<T>> {
+async function asUser<T, C extends string = LedgerErrorCode>(
+  work: (supabase: Supabase) => Promise<ActionResult<T, C | LedgerErrorCode>>,
+): Promise<ActionResult<T, C | LedgerErrorCode>> {
   try {
     const supabase = await createClient();
     const { data } = await supabase.auth.getUser();
@@ -167,7 +169,12 @@ export async function reverseEntry(input: unknown): Promise<ActionResult<{ entry
 // ---- Supplier bills paid later (#157, part C) ----
 
 // The plain form's VAT choices for a purchase (PLAIN_VAT in components/ledger/plain-draft.ts).
-const BILL_VAT_CODES = ["in_18", "in_8", "in_vat_free"];
+// Pajisje and Automjete send the investment codes (post_invoice then books the rate's own purchase code).
+const BILL_VAT_CODES = ["in_18", "in_8", "in_vat_free", "in_invest_18", "in_invest_8"];
+
+/** Why "Paguaj" was refused, besides the ledger's codes: nothing is left to pay, or the date is before the bill. */
+export type BillPayError = "notOpen" | "beforeIssue";
+export type BillPayResult = ActionResult<{ entryId: string }, BillPayError | LedgerErrorCode>;
 
 /** The vat_rates row that a plain VAT choice stands for on the date: { id, rate in hundredths of a percent }. */
 async function billRate(supabase: Supabase, vatCodeId: string | null, date: string) {
@@ -241,22 +248,29 @@ export async function saveUnpaidBill(input: unknown): Promise<ActionResult<{ inv
 
 /**
  * "Paguaj": pays what is still open on a supplier bill, by cash or bank, through record_payment.
- * The amount is read here, never taken from the screen. The request id makes a second click KX010.
+ * The amount is read here, never taken from the screen, so a payment sent twice is refused (nothing is
+ * left open, KX007) as well as a request id sent twice (KX010). KX007 is explained from the bill as read just before.
  */
-export async function payBill(input: unknown): Promise<ActionResult<{ entryId: string }>> {
+export async function payBill(input: unknown): Promise<BillPayResult> {
   const parsed = parseBillPayment(input);
   if (!parsed.ok) return { ok: false, code: parsed.code };
   const pay = parsed.data;
 
-  return asUser(async (supabase) => {
-    const open = await supabase.from("invoice_open_amounts").select("amount_open::text").eq("company_id", pay.companyId)
+  return asUser<{ entryId: string }, BillPayError>(async (supabase) => {
+    const open = await supabase.from("invoice_open_amounts").select("amount_open::text, issue_date").eq("company_id", pay.companyId)
       .eq("invoice_id", pay.invoiceId).eq("kind", "purchase").maybeSingle();
     if (open.error) return { ok: false, code: "failed" };
     if (!open.data) return { ok: false, code: "invalid" };
+    if (toCents(open.data.amount_open) <= BigInt(0)) return { ok: false, code: "notOpen" };
     const { data, error } = await supabase.rpc("record_payment", {
       p_invoice_id: pay.invoiceId, p_amount: open.data.amount_open, p_paid_on: pay.paidOn, p_method: pay.method, p_request_id: pay.requestId,
     });
-    if (error) return { ok: false, code: fromDbError(error) };
+    if (error) {
+      const code = fromDbError(error);
+      if (code !== "KX007") return { ok: false, code };
+      // record_payment refuses an amount above what is open (paid meanwhile) and a date before the bill.
+      return { ok: false, code: pay.paidOn < open.data.issue_date ? "beforeIssue" : "notOpen" };
+    }
     if (typeof data !== "string") return { ok: false, code: "failed" };
     refresh();
     return { ok: true, data: { entryId: data } };

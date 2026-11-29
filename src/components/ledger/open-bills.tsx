@@ -4,19 +4,23 @@
 // each with "Paguaj". Paying asks cash or bank, then pays what is still open through payBill (record_payment).
 import { useState, useTransition } from "react";
 import { useI18n } from "../shell/i18n";
-import { Button, formatDate, formatMoney, fromCents } from "../ui";
-import { errorMessageKey, type ActionResult, type BillMethod, type LedgerErrorCode } from "../../modules/ledger";
+import { Button, formatDate, formatMoney } from "../ui";
+import { errorMessageKey, type BillMethod, type BillPayError, type BillPayResult, type LedgerErrorCode } from "../../modules/ledger";
 import type { OpenBill } from "../../modules/ledger/queries";
 
 export type PayBill = (input: { companyId: string; invoiceId: string; method: BillMethod; paidOn: string; requestId: string }) =>
-  Promise<ActionResult<{ entryId: string }>>;
+  Promise<BillPayResult>;
 
-/** One bill per row. Amounts come as cent strings, since a bigint can't cross from the server to the client. */
-export type OpenBillRow = Omit<OpenBill, "amountOpen"> & { amountOpen: string };
-export const toBillRows = (bills: OpenBill[]): OpenBillRow[] => bills.map((b) => ({ ...b, amountOpen: fromCents(b.amountOpen) }));
+type PayError = BillPayError | LedgerErrorCode;
+// Paying a bill has its own words for these; the ledger's texts fit the other codes (KX006, failed…).
+const OWN_TEXT = ["notOpen", "beforeIssue", "KX003", "KX004", "KX005", "KX007", "KX010"] as const;
+const ownText = (code: PayError): code is (typeof OWN_TEXT)[number] => (OWN_TEXT as readonly string[]).includes(code);
+export const billErrorKey = (code: PayError) =>
+  ownText(code) ? (`business.bills.error.${code}` as const) : errorMessageKey(code as LedgerErrorCode);
+
 
 export function OpenBills({ companyId, bills, today, canPay, payBill }: {
-  companyId: string; bills: OpenBillRow[]; today: string; canPay: boolean; payBill: PayBill;
+  companyId: string; bills: OpenBill[]; today: string; canPay: boolean; payBill: PayBill;
 }) {
   const { t } = useI18n();
   if (!bills.length) return <p className="text-ink-2">{t("business.bills.none")}</p>;
@@ -28,20 +32,20 @@ export function OpenBills({ companyId, bills, today, canPay, payBill }: {
 }
 
 function BillRow({ bill, companyId, today, canPay, payBill }: {
-  bill: OpenBillRow; companyId: string; today: string; canPay: boolean; payBill: PayBill;
+  bill: OpenBill; companyId: string; today: string; canPay: boolean; payBill: PayBill;
 }) {
   const { t } = useI18n();
   const [busy, startTransition] = useTransition();
   const [choosing, setChoosing] = useState(false);
-  const [error, setError] = useState<LedgerErrorCode | null>(null);
-  // One request id per bill row: a second click or a retry is refused by the database (KX010), not paid twice.
-  const [requestId] = useState(() => crypto.randomUUID());
+  const [error, setError] = useState<PayError | null>(null);
   const amount = formatMoney(bill.amountOpen);
 
   function pay(method: BillMethod) {
     startTransition(async () => {
       setError(null);
-      const result = await payBill({ companyId, invoiceId: bill.id, method, paidOn: today, requestId })
+      // A new request id for each submit. A payment that went through but lost its answer can't be
+      // paid again: the server pays only what is still open, so the second one is refused (notOpen).
+      const result = await payBill({ companyId, invoiceId: bill.id, method, paidOn: today, requestId: crypto.randomUUID() })
         .catch(() => ({ ok: false as const, code: "failed" as const }));
       if (!result.ok) setError(result.code);
     });
@@ -70,7 +74,7 @@ function BillRow({ bill, companyId, today, canPay, payBill }: {
       ) : (
         <div><Button onClick={() => setChoosing(true)}>{t("business.bills.pay")}</Button></div>
       ))}
-      {error && <p role="alert" className="text-sm text-bad">{t(errorMessageKey(error))}</p>}
+      {error && <p role="alert" className="text-sm text-bad">{t(billErrorKey(error))}</p>}
     </li>
   );
 }
