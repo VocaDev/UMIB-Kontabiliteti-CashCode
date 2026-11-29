@@ -1,5 +1,6 @@
 import { createClient } from "@supabase/supabase-js";
 import { beforeEach, expect, it, vi } from "vitest";
+import { unzip } from "./xlsx-read.test-helper";
 
 const resolveBusinessPeriod = vi.fn();
 const getJournal = vi.fn();
@@ -8,7 +9,7 @@ vi.mock("../periods/queries", () => ({ resolveBusinessPeriod: () => resolveBusin
 vi.mock("../ledger/queries", () => ({ getJournal: (context: unknown) => getJournal(context), getChart: (context: unknown) => getChart(context) }));
 vi.mock("../../components/business/i18n", () => ({ serverT: async () => ({ lang: "sq", t: (key: string) => key }) }));
 
-const { exportVatBook: GET, exportJournal, exportTrialBalance } = await import("./routes");
+const { exportVatBook: GET, exportJournal, exportTrialBalance, exportIncomeStatement, exportBalanceSheet } = await import("./routes");
 
 const october = { id: "october", year: 2026, month: 10, status: "open" } as const;
 const september = { id: "september", year: 2026, month: 9, status: "sealed" } as const;
@@ -62,6 +63,7 @@ it("refuses a signed-out user, a month of another company and an unknown book, a
   expect((await GET(request("book=sales&period=2025-10"))).status).toBe(404);
   expect((await GET(request("book=both"))).status).toBe(400);
   expect((await GET(request("period=2026-10"))).status).toBe(400);
+  expect((await GET(request("book=sales&format=pdf"))).status).toBe(400);
   expect(fetch).not.toHaveBeenCalled();
 });
 
@@ -97,4 +99,69 @@ it("exports the journal and the trial balance of the month asked for", async () 
   const balance = await exportTrialBalance(new Request("https://kontix.test/api/export/trial-balance"));
   expect(getChart.mock.calls[0][0]).toMatchObject({ period: { id: "october" } });
   expect((await balance.text()).split("\r\n")[1]).toBe("books.total,,0.00,0.00,0.00,0.00");
+});
+
+const XLSX_TYPE = "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet";
+const sheetOf = async (response: Response) =>
+  unzip(Buffer.from(await response.arrayBuffer())).get("xl/worksheets/sheet1.xml")!.data.toString("utf8");
+const textCell = (reference: string, value: string) =>
+  `<c r="${reference}" t="inlineStr"><is><t xml:space="preserve">${value}</t></is></c>`;
+const amountCell = (reference: string, value: string) => `<c r="${reference}" s="1"><v>${value}</v></c>`;
+
+it("sends a VAT book as an Excel file with the CSV's columns and exact amounts", async () => {
+  resolveBusinessPeriod.mockResolvedValue(ready(vi.fn(async () => Response.json([{ entry_date: "2026-10-05",
+    document_no: "SH-2026-0001", partner_name: "Furra Çelësi", partner_nui: "081000001", partner_vat_number: null,
+    c12: "1000.00", k1: "180.00", c30: "1180.00" }]))));
+  const response = await GET(request("book=sales&format=xlsx"));
+  expect(response.status).toBe(200);
+  expect(response.headers.get("content-type")).toBe(XLSX_TYPE);
+  expect(response.headers.get("content-disposition")).toBe('attachment; filename="export.file.sales-2026-10.xlsx"');
+  expect(response.headers.get("cache-control")).toBe("private, no-store");
+  const sheet = await sheetOf(response);
+  expect(sheet).toContain(textCell("F1", "9"));
+  expect(sheet).toContain(textCell("C2", "Furra Çelësi"));
+  expect(sheet).toContain(textCell("D2", "081000001")); // the NUI keeps its leading zero
+  expect(sheet).toContain(amountCell("W2", "1180.00")); // box 30
+  expect(sheet).toContain(amountCell("F2", "0.00"));
+});
+
+it("sends the journal and the trial balance as Excel files", async () => {
+  resolveBusinessPeriod.mockResolvedValue(ready(vi.fn()));
+  getJournal.mockResolvedValue([{ entry_no: "RK-2026-0001", entry_date: "2026-10-05", description: "=Shitje",
+    lines: [{ account: { code: "2610", name_sq: "Banka", name_en: "Bank" }, debit: BigInt(118000), credit: BigInt(0) }] }]);
+  const journal = await sheetOf(await exportJournal(new Request("https://kontix.test/api/export/journal?format=xlsx")));
+  expect(journal).toContain(textCell("C2", "'=Shitje")); // the formula guard of the CSV
+  expect(journal).toContain(amountCell("F2", "1180.00"));
+
+  getChart.mockResolvedValue({ hasMovements: true, balances: [{ code: "2610", nameSq: "Banka", nameEn: "Bank",
+    type: "asset", opening: BigInt(0), debit: BigInt(118000), credit: BigInt(0), closing: BigInt(118000) }] });
+  const balance = await sheetOf(await exportTrialBalance(new Request("https://kontix.test/api/export/trial-balance?format=xlsx")));
+  expect(balance).toContain(textCell("A2", "2610"));
+  expect(balance).toContain(amountCell("F2", "1180.00"));
+});
+
+it("exports the income statement and the balance sheet of the month asked for", async () => {
+  const account = (code: string, type: string, debit: number, credit: number) => ({ code, type, nameSq: `Llogaria ${code}`,
+    nameEn: `Account ${code}`, opening: BigInt(0), debit: BigInt(debit), credit: BigInt(credit), closing: BigInt(debit - credit) });
+  resolveBusinessPeriod.mockResolvedValue(ready(vi.fn()));
+  getChart.mockResolvedValue({ hasMovements: true, balances: [account("2610", "asset", 168000, 0),
+    account("5100", "liability", 0, 18000), account("3100", "equity", 0, 40000), account("7010", "revenue", 0, 118000),
+    account("6400", "expense", 8000, 0)] });
+
+  const income = await exportIncomeStatement(new Request("https://kontix.test/api/export/income-statement?period=2026-09&format=xlsx"));
+  expect(getChart.mock.lastCall![0]).toMatchObject({ company: { id: "company-a" }, period: { id: "september" } });
+  expect(income.headers.get("content-disposition")).toBe('attachment; filename="export.file.incomeStatement-2026-09.xlsx"');
+  const sheet = await sheetOf(income);
+  expect(sheet).toContain(amountCell("C2", "1180.00"));
+  expect(sheet).toContain(textCell("A6", "export.statement.profit"));
+  expect(sheet).toContain(amountCell("C6", "1100.00"));
+
+  const balance = await exportBalanceSheet(new Request("https://kontix.test/api/export/balance-sheet"));
+  expect(balance.headers.get("content-disposition")).toBe('attachment; filename="export.file.balanceSheet-2026-10.csv"');
+  expect((await balance.text()).split("\r\n").slice(1, -1)).toEqual([
+    "2610,Llogaria 2610,1680.00", "export.statement.totalAssets,,1680.00",
+    "5100,Llogaria 5100,180.00", "export.statement.totalLiabilities,,180.00",
+    "3100,Llogaria 3100,400.00", "export.statement.currentProfit,,1100.00", "export.statement.totalEquity,,1500.00",
+    "export.statement.totalLiabilitiesEquity,,1680.00", // equal to the assets
+  ]);
 });

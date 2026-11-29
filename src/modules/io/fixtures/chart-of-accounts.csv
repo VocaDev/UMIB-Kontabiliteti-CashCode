@@ -1,0 +1,6 @@
+code;name_sq;name_en;type;parent
+1000;Aktivet;Assets;asset;
+1200.1;Banka Raiffeisen;Raiffeisen bank;asset;1000
+;Pa kod;No code;asset;
+26A;Kod i gabuar;Bad code;asset;
+5100;Shpenzime qiraje;Rent;kosto;

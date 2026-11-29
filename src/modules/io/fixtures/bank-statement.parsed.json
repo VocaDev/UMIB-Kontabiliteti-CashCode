@@ -1,0 +1,94 @@
+{
+  "kind": "bank_statement",
+  "import_rows": [
+    {
+      "row_no": 2,
+      "fields": {
+        "booking_date": "2026-11-02",
+        "value_date": "2026-11-02",
+        "amount": "-120.00",
+        "currency": "EUR",
+        "counterparty": "Pronat Gashi SH.P.K.",
+        "reference": "REF-001",
+        "description": "Pagesë fature 14",
+        "balance": "1880.00",
+        "line_hash": "edb56116621657f55c1c8ac225d5fd05ddfb2611b2db55219c05d0b2b4ee1cb4"
+      },
+      "error_code": null
+    },
+    {
+      "row_no": 3,
+      "fields": {
+        "booking_date": "2026-11-03",
+        "value_date": "2026-11-03",
+        "amount": "350.50",
+        "currency": "EUR",
+        "counterparty": "Klienti Berisha",
+        "reference": "REF-002",
+        "description": null,
+        "balance": "2230.50",
+        "line_hash": "a8bd103218f945d7f11a2f88e22a7aad800a537e09ff25751d8027543a59c545"
+      },
+      "error_code": null
+    },
+    {
+      "row_no": 4,
+      "fields": {
+        "booking_date": "2026-11-03",
+        "value_date": "2026-11-03",
+        "amount": "-2.00",
+        "currency": "EUR",
+        "counterparty": null,
+        "reference": "REF-003",
+        "description": "Kafe",
+        "balance": "2228.50",
+        "line_hash": "2076451a9355a28dce99b60605978510e681bd9bada15914ef531154a2b9a487"
+      },
+      "error_code": null
+    },
+    {
+      "row_no": 5,
+      "fields": {
+        "raw": {
+          "booking_date": "xx.11.2026",
+          "value_date": "04.11.2026",
+          "description": "Data e gabuar",
+          "counterparty": "",
+          "reference": "REF-004",
+          "amount": "-5,00",
+          "balance": "2.223,50"
+        },
+        "message": "Not a date: 'xx.11.2026'.",
+        "field": "booking_date"
+      },
+      "error_code": "bad_date"
+    },
+    {
+      "row_no": 6,
+      "fields": {
+        "raw": {
+          "booking_date": "05.11.2026",
+          "value_date": "05.11.2026",
+          "description": "Pa shumë",
+          "counterparty": "",
+          "reference": "REF-005",
+          "amount": "",
+          "balance": "2.223,50"
+        },
+        "message": "The amount is empty.",
+        "field": "amount"
+      },
+      "error_code": "missing_amount"
+    }
+  ],
+  "summary": {
+    "opening_balance": "2000.00",
+    "closing_balance": "2228.50",
+    "currency": "EUR",
+    "iban": null,
+    "from_date": "2026-11-02",
+    "to_date": "2026-11-03",
+    "line_count": 3,
+    "order": "oldest_first"
+  }
+}

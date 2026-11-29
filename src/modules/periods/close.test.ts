@@ -1,0 +1,45 @@
+import { createClient } from "@supabase/supabase-js";
+import { expect, it, vi } from "vitest";
+import { getMonthClose } from "./close";
+
+const company = { id: "company-a", name: "Furra A", nui: null, color: null, vat_registered: true };
+const open = { id: "october", year: 2026, month: 10, status: "open" } as const;
+const sealed = { ...open, status: "sealed" } as const;
+const checklist = { period_id: "october", year: 2026, month: 10, status: "open", earlier_open: 0, open_drafts: 2,
+  draft_invoices: 0, debit: "1180.00", credit: "1180.00", trial_balance_ok: true, chain_ok: true, ready: false };
+
+const client = (fetch: typeof globalThis.fetch) => createClient("https://test.kontix.invalid", "test-key", { global: { fetch } });
+
+it("reads the checklist of an open month from period_checklist", async () => {
+  const fetch = vi.fn(async (url: RequestInfo | URL, init?: RequestInit) => {
+    expect(new URL(String(url)).pathname).toBe("/rest/v1/rpc/period_checklist");
+    expect(JSON.parse(String(init?.body))).toEqual({ p_period_id: "october" });
+    return Response.json(checklist);
+  });
+  expect(await getMonthClose({ db: client(fetch), company, period: open })).toEqual({ status: "open",
+    checklist: { earlierOpen: 0, openDrafts: 2, draftInvoices: 0, debit: "1180.00", credit: "1180.00",
+      trialBalanceOk: true, chainOk: true, ready: false } });
+});
+
+it("refuses an answer that doesn't have the contract's shape, so the screen never says ready by mistake", async () => {
+  for (const bad of [null, [], { ...checklist, ready: "true" }, { ...checklist, open_drafts: undefined }, { ...checklist, debit: 1180 }]) {
+    await expect(getMonthClose({ db: client(vi.fn(async () => Response.json(bad))), company, period: open })).rejects.toThrow();
+  }
+});
+
+it("reads when, why and the hash of a sealed month, only of the open company", async () => {
+  const fetch = vi.fn(async (url: RequestInfo | URL) => {
+    const target = new URL(String(url));
+    expect(target.pathname).toBe("/rest/v1/periods");
+    expect(target.searchParams.get("company_id")).toBe("eq.company-a");
+    expect(target.searchParams.get("id")).toBe("eq.october");
+    return Response.json({ sealed_at: "2026-11-29T10:00:00+00:00", seal_reason: "U dorëzua", month_hash: "a".repeat(64) });
+  });
+  expect(await getMonthClose({ db: client(fetch), company, period: sealed })).toEqual({ status: "sealed",
+    sealedAt: "2026-11-29T10:00:00+00:00", reason: "U dorëzua", monthHash: "a".repeat(64) });
+});
+
+it("passes a database error on", async () => {
+  const fetch = vi.fn(async () => Response.json({ code: "P0001", message: "KX006" }, { status: 400 }));
+  await expect(getMonthClose({ db: client(fetch), company, period: open })).rejects.toMatchObject({ message: "KX006" });
+});
