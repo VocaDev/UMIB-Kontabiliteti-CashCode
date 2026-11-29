@@ -46,6 +46,9 @@ function JournalView({ entries, period, lang, t, demo, role, today }: Awaited<Re
           {!demo && <ExportLink path="/api/export/journal" period={period} label={t("export.journalLabel", { month: monthName(t, period) })}>
             {t("export.journal")}
           </ExportLink>}
+          {!demo && <ExportLink path="/api/export/journal" params={{ format: "xlsx" }} period={period} label={t("export.journalExcelLabel", { month: monthName(t, period) })}>
+            {t("export.journalExcel")}
+          </ExportLink>}
         </PageHeader>
         <p className="mb-4 text-sm text-ink-2">{t("books.journal.count", { count: entries.length })}</p>
 

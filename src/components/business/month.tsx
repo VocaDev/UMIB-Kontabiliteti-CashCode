@@ -1,13 +1,15 @@
 import Link from "next/link";
-import { Button } from "@/components/ui";
 import type { MessageKey } from "@/components/shell/messages";
 import { formatMoney } from "@/lib/money";
 import { getInvoices, getVatDue } from "@/modules/invoices/queries";
 import { getActiveOpening } from "@/modules/ledger/opening-queries";
+import { getMonthClose } from "@/modules/periods/close";
 import { PeriodPage } from "./data-page";
 import { ExportLink } from "./export-link";
 import { formatDate, monthName, type T } from "./i18n";
+import { CloseChecklist, SealedMonth } from "./month-close";
 import { List, Note, PageHeader, Row, Section } from "./parts";
+import { SealMonth } from "./seal-month";
 
 const STEPS: [MessageKey, MessageKey][] = [
   ["business.vat.step1", "business.vat.step1Help"],
@@ -23,30 +25,24 @@ function UnavailableCheck({ label, t }: { label: MessageKey; t: T }) {
 export function MonthScreen() {
   return <PeriodPage titleKey="nav.month" render={async (context, { t }) => {
     const { period } = context;
-    const [vat, purchases, opening] = await Promise.all([getVatDue(context), getInvoices(context, "purchase"), getActiveOpening(context.db, context.company.id)]);
+    const [vat, purchases, opening, close] = await Promise.all([getVatDue(context), getInvoices(context, "purchase"),
+      getActiveOpening(context.db, context.company.id), getMonthClose(context)]);
     const month = monthName(t, period);
     const missingNuis = [...new Set(purchases.filter((invoice) => !invoice.nui).map((invoice) => invoice.partnerName))];
     return (
       <>
         <PageHeader title={t("nav.month")} lede={t("business.month.lede", { month })}>
-          <Button variant="primary" disabledReason={t(period.status === "sealed" ? "data.periodSealed" : "data.actionUnavailable", { month })}>
-            {t("business.month.close")}
-          </Button>
+          {close.status === "open" && <SealMonth periodId={period.id} month={month} ready={close.checklist.ready} canSeal={context.role !== "owner"} />}
         </PageHeader>
         <Note>{t(period.status === "open" ? "business.monthOpen" : "data.periodSealed", { month })}</Note>
 
-        <Section title={t("business.month.checklist")}>
-          <List>
-            {!opening && <Row>
-              <Link href="/opening-balances" className="font-medium text-link underline">{t("opening.link")}</Link>
-              <span className="block text-sm text-ink-2">{t("opening.link.help")}</span>
-            </Row>}
-            <UnavailableCheck label="nav.businessDocuments" t={t} />
-            <UnavailableCheck label="business.summary.attention" t={t} />
-            <UnavailableCheck label="nav.businessBank" t={t} />
-            {vat && <UnavailableCheck label="data.vatFiling" t={t} />}
-          </List>
-        </Section>
+        {!opening && <Note>
+          <Link href="/opening-balances" className="font-medium text-link underline">{t("opening.link")}</Link>
+          <span className="block">{t("opening.link.help")}</span>
+        </Note>}
+        {close.status === "sealed"
+          ? <Section title={t("period.sealed.title")}><SealedMonth close={close} t={t} /></Section>
+          : <Section title={t("business.month.checklist")}><CloseChecklist checklist={close.checklist} t={t} /></Section>}
         <Section title={t("business.month.checks")}>
           <List>
             <UnavailableCheck label="data.duplicateCheck" t={t} />
@@ -75,6 +71,8 @@ export function MonthScreen() {
               {title === "business.vat.step2" && <span className="mt-2 flex flex-wrap gap-2">
                 <ExportLink path="/api/export/vat-books" params={{ book: "sales" }} period={period}>{t("export.salesBook")}</ExportLink>
                 <ExportLink path="/api/export/vat-books" params={{ book: "purchases" }} period={period}>{t("export.purchaseBook")}</ExportLink>
+                <ExportLink path="/api/export/vat-books" params={{ book: "sales", format: "xlsx" }} period={period}>{t("export.salesBookExcel")}</ExportLink>
+                <ExportLink path="/api/export/vat-books" params={{ book: "purchases", format: "xlsx" }} period={period}>{t("export.purchaseBookExcel")}</ExportLink>
               </span>}
             </li>)}
           </ol>
