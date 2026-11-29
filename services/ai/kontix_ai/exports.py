@@ -10,6 +10,7 @@ from __future__ import annotations
 
 import calendar
 import logging
+import textwrap
 from dataclasses import dataclass
 from decimal import Decimal
 from typing import Any, Callable, Protocol
@@ -52,9 +53,12 @@ def date_sq(iso: str | None) -> str:
     return f"{day}.{month}.{year}"
 
 
-def fit(text: str | None, chars: int) -> str:
+def wrap(text: str | None, chars: int) -> list[str]:
+    """The whole text on as many lines as it needs. Capitals are wider, so fewer of them fit."""
     text = text or ""
-    return text if len(text) <= chars else text[: chars - 1] + "…"
+    if sum(ch.isupper() for ch in text) > len(text) / 2:
+        chars = chars * 4 // 5
+    return textwrap.wrap(text, chars) or [""]
 
 
 class Page:
@@ -74,10 +78,14 @@ class Page:
         self.next(4)
 
     def row(self, label: str, amounts: list[str], bold: bool = False, widths: int = 14) -> None:
+        first, *rest = wrap(label, 60 if len(amounts) <= 1 else 38)
+        font = "bold" if bold else "regular"
         y = self.next()
-        self.doc.text(MARGIN, y, fit(label, 60 if len(amounts) <= 1 else 38), 9, "bold" if bold else "regular")
+        self.doc.text(MARGIN, y, first, 9, font)
         for i, value in enumerate(reversed(amounts)):
             self.doc.amount(RIGHT - i * widths * 5.4, y, value)
+        for line in rest:  # under the label only; the amounts stay beside its first line
+            self.doc.text(MARGIN, self.next(11), line, 9, font)
 
     def rule(self) -> None:
         y = self.next(4) + 2
@@ -169,7 +177,8 @@ def invoice_pdf(data: dict[str, Any]) -> bytes:
                  f"NUI {partner['nui']}" if partner.get("nui") else None,
                  f"Nr. TVSH {partner['vat_number']}" if partner.get("vat_number") else None):
         if part:
-            doc.text(MARGIN, page.next(), fit(part, 90))
+            for line in wrap(part, 90):
+                doc.text(MARGIN, page.next(), line)
 
     page.heading("Artikujt", 10)
     page.row("Përshkrimi", ["Sasia", "Çmimi", "TVSH %", "Neto", "TVSH"], bold=True, widths=12)
