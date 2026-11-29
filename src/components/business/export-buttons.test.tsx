@@ -25,6 +25,7 @@ vi.mock("@/components/business/parts", () => import("./parts"));
 vi.mock("@/modules/invoices/queries", () => ({ getVatDue: async () => ({ amount: zero, dueDate: "2026-11-20" }), getInvoices: async () => [] }));
 vi.mock("@/modules/ledger/opening-queries", () => ({ getActiveOpening: async () => ({ id: "opening" }) }));
 vi.mock("@/modules/ledger/queries", () => ({ getJournal: async () => [] }));
+vi.mock("@/modules/periods/close", () => ({ getMonthClose: async () => ({ status: "sealed", sealedAt: null, reason: null, monthHash: null }) }));
 vi.mock("@/lib/demo", () => ({}));
 vi.mock("../books/storno-control", () => ({ StornoControl: () => null }));
 // Vitest runs without a config file, so it doesn't know the "@/" alias. Each module is the real one unless said.
