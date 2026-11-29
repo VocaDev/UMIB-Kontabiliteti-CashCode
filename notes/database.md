@@ -9,6 +9,8 @@
 > **Status (14 Nov 2026):** migration 5 (`20261114130000_profile_trigger.sql`, #80) gives every user a `profiles` row. Migration 6 (`20261114140000_ledger_core.sql`, #80) builds the ledger core: VAT codes on journal lines, `ledger_post_entry` and the user's door `post_entry`, `reverse_entry`, `correct_entry`, `verify_chain`, and entry numbers that restart each year. Migration 7 (`20261114150000_companies_periods.sql`, #80) adds `create_company`, the templates, `categories` and `posting_accounts`.
 >
 > **Status (18 Nov 2026):** step 3 of #73 is built in #108: migrations 8 to 10 add `documents`, `jobs`, `ai_usage`, the Storage bucket, `entry_drafts`, `entry_draft_lines`, `ai_decisions`, the "never safe" trigger, `save_draft`, `post_draft`, `reject_draft` and `approve_drafts` (section 6).
+>
+> **Status (28 Nov 2026):** #182: `20261128130000_vat_returns.sql` adds `vat_returns`, `file_vat_return` and the VAT lock (`KX013`) (section "VAT filing").
 
 ## How to change and test the schema
 
@@ -22,6 +24,7 @@
   - `documents.test.sql`: the private bucket and its limits, `add_document` (type and size from the stored object, the same file twice rejected, a missing file rejected), the Storage policies per company, what the worker may change in jobs and documents, and the daily AI limit (31 tests).
   - `drafts.test.sql`: every "never safe" case, run as the real `kontix_worker` role; what the worker may not do; the decision log is append-only and a posted draft frozen; company B sees none of A's drafts, lines or decisions (30 tests).
   - `draft_functions.test.sql`: `save_draft`, `post_draft` (kept, frozen, a second post is `KX010`, also through the ledger's unique index), `reject_draft`, `approve_drafts` (one bad draft doesn't block the others), the roles, and that the worker can't call any of them (36 tests).
+  - `vat_returns.test.sql`: only an admin or accountant of a VAT-registered company files (not the owner, another company or a company without VAT), the EDI number is required, a month that isn't over can't be filed, a month is filed once (`KX010`) and the filing is in the audit log and never changes; afterwards a line with a VAT code in that month is `KX013`, a Storno too, while lines without VAT and other months are fine (22 tests). The months are relative to today.
 - **Run them** with `npx supabase@2.121.0 test db` (needs Docker), or without Docker: paste a test file into the SQL Editor of a **test project** and replace its last two lines (`select * from finish(); rollback;`) with `do $$ begin raise exception 'TAP RESULT: % failed', num_failed(); end $$;`. The answer `TAP RESULT: 0 failed` means every test passed, and the error rolls everything back.
 - The tests pass on an empty database and on one with the demo data of `seed.sql`, because their fixtures touch only their own companies.
 - **Tested on 6 Nov 2026** on an empty Supabase project (PostgreSQL 17.11): the four migrations ran, and both test files reported 0 failed. Breaking a protection on purpose (RLS off, the append-only trigger dropped, a too-wide policy) made the tests fail, so they really check what they say.
@@ -389,6 +392,15 @@ Migration 8 `20261118100000_documents_jobs.sql`, migration 9 `20261118100100_dra
 - **A draft is kept after posting** with `status = 'posted'` and `entry_id`. A posted or rejected draft and its lines are frozen (`KX010`).
 - **`ai_decisions` is append-only** (`KX011`). An approval is a new row with `approved_by` and `approved_at`, never an edit of the AI's row.
 - **"Never safe" is a trigger.** `safe` becomes `decide` for an unknown supplier or one with fewer than 3 posted drafts and purchase invoices, a currency other than EUR (or none), a reverse-charge or import VAT code on a line, a credit note (a negative total or VAT summary), a date in an earlier month, or a total above `safe_limit` (or one that can't be read). The lines are inserted after the draft, so their trigger checks again, and a decision never says `safe` for a draft that isn't.
+
+## VAT filing (`20261128130000_vat_returns.sql`, #182)
+
+| Table | Columns | Who writes |
+|---|---|---|
+| `vat_returns` | `period_id` (one filing per company and month), `edi_ref` (the EDI confirmation number, required), `filed_by`, `filed_at` | only `file_vat_return`; append-only (`KX011`). Members read it |
+
+- **`file_vat_return(period_id, edi_ref)`** returns the filing's id: step 4 "Paguaj dhe ruaj" of the four steps in `product-spec.md`. Steps 1 to 3 are on the screen and store nothing. Only an admin or accountant (`KX006` for the owner, another company or an unknown month), only a VAT-registered company, only a month that is over, with an EDI number (`22023` otherwise), and once per month (`KX010`). It writes an audit row `file_vat`.
+- **The VAT lock (`KX013`):** a trigger on `journal_lines` refuses a line with a VAT code in a month whose VAT is filed, for every function that posts. Lines without VAT can still be posted until the month is sealed. `file_vat_return` takes the company's chain head lock, as posting does, so no VAT line slips in while the month is filed.
 
 ## Functions
 
