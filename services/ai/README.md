@@ -30,7 +30,7 @@ Pure parsers for the `import_bank` and `import_excel` jobs: bytes in, a `ParseRe
 
 **Not yet:** Excel (`.xlsx`) needs `openpyxl` and camt.053 XML needs `defusedxml`. Both are new dependencies and wait for the TeamLead's yes; until then those files are refused with `unsupported_file`.
 
-The job runner that calls these (and writes `import_rows`) comes with the `jobs` table.
+**The import job** (`kontix_ai/import_job.py`, #155): after the browser uploads the file to `imports/{company_id}/{batch_id}`, `queue_import(batch_id)` queues an `import_bank` (bank statement) or `import_excel` (chart of accounts) job. The worker marks the batch `reading`, downloads the file, parses it, and in one transaction writes every `import_rows` row, the batch's `summary` and `file_sha256`, status `ready`, and the job `done`. A refused file fails the job at once and the batch becomes `failed` with the parser's code (`bad_header`, `formula_refused`, ...); a download problem is retried up to 3 times. A batch the user cancelled meanwhile gets no rows. The job never confirms: `confirm_import` and the user's "Konfirmo" do that.
 
 ### Prompt injection (OWASP LLM01)
 
@@ -157,6 +157,7 @@ On the free plan the service sleeps after a while, and the first request wakes i
 - **Errors** are a code on the job (`error_code`), never a message. A failed API call or download goes back to the queue, up to 3 attempts. A file over the limits, a refusal or a bad company setup fails at once.
 - **PDF exports (#125):** an `export_pdf` job goes to `exports.py` instead. It reads what to print with `export_pdf_data` (the database picks it for that one job), lays out the reports of a month (Pasqyra e të ardhurave, Bilanci i gjendjes, Bilanci vërtetues, with the same figures as the Raportet screen) or a posted invoice with `pdf.py` (a small writer with the standard PDF fonts, so no new dependency), and uploads it to `exports/{company_id}/{job_id}`. It never calls the model and spends no AI read. Errors: `export_data_failed` and `upload_failed` go back to the queue, `render_failed` fails at once.
 - **Company backup (#128):** an `export_backup` job goes to `backup.py`. It reads everything with `backup_data` (for that one job), writes a ZIP with one CSV per company table, `chain.csv` and `chain.txt` (the canonical text v2 of every entry: sha256 of each block is its hash, as `verify_chain` checks) and a `README.txt` that says whether the chain was whole, and uploads it to `backups/{company_id}/{job_id}`. A broken chain is still backed up, and the README says where it breaks.
+- **Imports (#155):** an `import_bank` or `import_excel` job goes to `import_job.py`: it reads the uploaded CSV with the parsers above into `import_rows` and marks the batch `ready` (or `failed` with the parser's code). See "The import job" under Imports.
 - **Database access:** `repository.py` is the interface (tests use a fake), `pg_repository.py` is the only SQL, written for plain DB-API, so it runs with any psycopg connection. The driver is `psycopg[binary]` (pinned in `requirements.txt`); `worker.py` imports it only when a pass starts.
 
 ## Model settings
