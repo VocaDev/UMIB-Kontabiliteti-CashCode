@@ -10,7 +10,7 @@
 >
 > **Status (18 Nov 2026):** step 3 of #73 is built in #108: migrations 8 to 10 add `documents`, `jobs`, `ai_usage`, the Storage bucket, `entry_drafts`, `entry_draft_lines`, `ai_decisions`, the "never safe" trigger, `save_draft`, `post_draft`, `reject_draft` and `approve_drafts` (section 6).
 >
-> **Status (26 Nov 2026):** #155 part 1: `20261126120000_post_invoice.sql` adds `post_invoice`, the yearly sales invoice numbers and the VAT code of an invoice line (section 7).
+> **Status (26 Nov 2026):** #155 part 1: `20261126120000_post_invoice.sql` adds `post_invoice`, the yearly sales invoice numbers and the VAT code of an invoice line (section 7). Part 2: `20261126130000_record_payment.sql` adds `record_payment`, `invoice_payments` and the view `invoice_open_amounts`.
 
 ## How to change and test the schema
 
@@ -25,6 +25,7 @@
   - `drafts.test.sql`: every "never safe" case, run as the real `kontix_worker` role; what the worker may not do; the decision log is append-only and a posted draft frozen; company B sees none of A's drafts, lines or decisions (30 tests).
   - `draft_functions.test.sql`: `save_draft`, `post_draft` (kept, frozen, a second post is `KX010`, also through the ledger's unique index), `reject_draft`, `approve_drafts` (one bad draft doesn't block the others), the roles, and that the worker can't call any of them (36 tests).
   - `invoices.test.sql`: `post_invoice` recomputes the lines (VAT per rate, rounded per line), numbers sales `SH-2026-0001`, `0002`… with no gap after a refused post and from `0001` again in a new year, posts receivable / revenue / VAT (or payable / expense / VAT) with the partner on every line, refuses a second post (`KX010`), freezes the invoice, and refuses other companies, the owner, an invoice without lines or a line without an account; a company that isn't VAT-registered can't post a VAT rate (`KX007`); a draft sale can't take or be renamed into the `SH-` series (37 tests). Two posts at the very same moment can't be tested with one connection; the invoice row lock and the counter row keep their numbers without gaps.
+  - `payments.test.sql`: `record_payment` in part (50.00, then 68.00 of 118.00, open 0.00) and for a supplier, with the right lines and the partner on both; the same request twice (`KX010`), more than is open, a fully paid or a draft invoice, zero, negative, `NaN`, three decimals, no request id, an unknown method or a date before the invoice (`KX007`), a sealed month (`KX004`); a Storno of a payment opens the bill again so it can be paid once more, and a Storno of the invoice refuses payments (`KX007`) and drops it from the open amounts; other companies and the owner refused; company B sees none of A's open amounts; payments are append-only (36 tests).
 - **Run them** with `npx supabase@2.121.0 test db` (needs Docker), or without Docker: paste a test file into the SQL Editor of a **test project** and replace its last two lines (`select * from finish(); rollback;`) with `do $$ begin raise exception 'TAP RESULT: % failed', num_failed(); end $$;`. The answer `TAP RESULT: 0 failed` means every test passed, and the error rolls everything back.
 - The tests pass on an empty database and on one with the demo data of `seed.sql`, because their fixtures touch only their own companies.
 - **Tested on 6 Nov 2026** on an empty Supabase project (PostgreSQL 17.11): the four migrations ran, and both test files reported 0 failed. Breaking a protection on purpose (RLS off, the append-only trigger dropped, a too-wide policy) made the tests fail, so they really check what they say.
@@ -406,6 +407,14 @@ Migration 8 `20261118100000_documents_jobs.sql`, migration 9 `20261118100100_dra
 - `ledger_owner` may now update `net` and `vat` of invoice lines, only for this; it still can't change a posted invoice. It reads `companies.id` and `vat_registered`, nothing else of the company.
 - **A draft sale can't carry an `SH-` number** (check `invoices_draft_sale_number_check`): the series belongs to `post_invoice`, and a draft that took the next number would make that post fail with `23505` and, since the counter rolls back, every later sale of the company. A purchase keeps any supplier number.
 
+**Payments** (`20261126130000_record_payment.sql`, #155 part 2):
+
+- **`record_payment(invoice_id, amount, paid_on, method, request_id)`** returns the entry id. `method` is `bank` or `cash` (the `posting_accounts` of those names). A sale: bank or cash up, receivable down; a purchase: payable down, bank or cash out; the partner on both lines. It posts through `ledger_post_entry` with the new source `payment` and `source_id` = `request_id`.
+- It locks the invoice, so two payments of one invoice take turns. Partial payments are fine; more than is open is `KX007`, so a fully paid invoice or a draft (nothing open) can't be paid. The same `request_id` twice is `KX010`; an amount that isn't above 0, has more than 2 decimals, is `NaN` or too large, a missing request id, an unknown method or a `paid_on` before the issue date is `KX007`; the period of `paid_on` gives `KX004` / `KX005`.
+- **Storno:** a payment whose entry was reversed no longer counts as paid (in `record_payment` and in `invoice_open_amounts`), so the invoice is open again. An invoice whose entry was reversed is cancelled: it has nothing open, takes no payment (`KX007`), and `invoice_open_amounts` no longer lists it. Other companies and the owner role get `KX006`.
+- **`invoice_payments`**: one row per payment (`invoice_id`, `entry_id`, `amount`, `paid_on`, `method`, `request_id` unique per company, `created_by`), append-only (`KX011`). Members read it; only `ledger_owner` writes it.
+- **`invoice_open_amounts`** (`security_invoker`): `invoice_id`, `company_id`, `kind`, `partner_id`, `number`, `issue_date`, `due_date`, `gross_total`, `amount_paid`, `amount_open`, for posted invoices only. **`amount_open` is computed, never stored**: a posted invoice is frozen.
+
 ## Functions
 
 **Built in #52**
@@ -448,8 +457,9 @@ Migration 8 `20261118100000_documents_jobs.sql`, migration 9 `20261118100100_dra
 |---|---|---|
 | `post_invoice(invoice_id)` | Recomputes, numbers and posts a draft invoice, and freezes it (section 7). Returns the entry id | admin, accountant |
 | `invoice_vat_code(kind, rate_code)` | Internal: the VAT code of an invoice line | nobody |
+| `record_payment(invoice_id, amount, paid_on, method, request_id)` | A collection or a payment against a posted invoice, in part or in full (section 7). Returns the entry id | admin, accountant |
 
-The ledger functions are owned by `ledger_owner`, `SECURITY DEFINER`, with `set search_path = ''`. `post_draft`, `reject_draft`, `approve_drafts` and `post_invoice` are ledger functions too. `save_draft` and `add_document` are owned by the migration owner, like `create_company`. `create_company` is `SECURITY DEFINER` with `set search_path = ''` too, but owned by the migration owner (section 5).
+The ledger functions are owned by `ledger_owner`, `SECURITY DEFINER`, with `set search_path = ''`. `post_draft`, `reject_draft`, `approve_drafts`, `post_invoice` and `record_payment` are ledger functions too. `save_draft` and `add_document` are owned by the migration owner, like `create_company`. `create_company` is `SECURITY DEFINER` with `set search_path = ''` too, but owned by the migration owner (section 5).
 
 **Next issues** (owned by `ledger_owner`, `SECURITY DEFINER`, `set search_path = ''`):
 
