@@ -7,6 +7,7 @@ import type { Period } from "@/modules/periods/calendar";
 import type { Role } from "@/modules/ledger/storno";
 import { getJournal } from "@/modules/ledger/queries";
 import { PeriodPage } from "@/components/business/data-page";
+import { ExportLink } from "@/components/business/export-link";
 import { StornoControl } from "./storno-control";
 
 type Entry = Awaited<ReturnType<typeof getJournal>>[number];
@@ -42,6 +43,12 @@ function JournalView({ entries, period, lang, t, demo, role, today }: Awaited<Re
       <>
         <PageHeader title={t("nav.journal")} lede={t("books.journal.lede", { month: monthName(t, period) })}>
           {demo && <Button disabledReason={t("business.reason.database")}>{t("books.journal.new")}</Button>}
+          {!demo && <ExportLink path="/api/export/journal" period={period} label={t("export.journalLabel", { month: monthName(t, period) })}>
+            {t("export.journal")}
+          </ExportLink>}
+          {!demo && <ExportLink path="/api/export/journal" params={{ format: "xlsx" }} period={period} label={t("export.journalExcelLabel", { month: monthName(t, period) })}>
+            {t("export.journalExcel")}
+          </ExportLink>}
         </PageHeader>
         <p className="mb-4 text-sm text-ink-2">{t("books.journal.count", { count: entries.length })}</p>
 

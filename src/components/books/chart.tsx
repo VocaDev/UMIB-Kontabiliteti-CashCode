@@ -1,7 +1,7 @@
 import type { MessageKey } from "@/components/shell/messages";
 import { PeriodPage } from "@/components/business/data-page";
 import { formatDate, serverT } from "@/components/business/i18n";
-import { DisabledActions, PageHeader, Section } from "@/components/business/parts";
+import { DisabledActions, LinkButton, PageHeader, Section } from "@/components/business/parts";
 import { Money } from "@/components/ui";
 import { DEMO_PERIOD, getAccountBalances, getAccounts } from "@/lib/demo";
 import type { Account, AccountType } from "@/modules/ledger/figures";
@@ -19,7 +19,7 @@ const TYPES: [AccountType, MessageKey][] = [
 export function ChartScreen() {
   return <PeriodPage titleKey="nav.chartOfAccounts" render={async (context, { lang, t }) => {
     const { balances } = await getChart(context);
-    return <ChartView balances={balances} period={context.period} lang={lang} t={t} />;
+    return <ChartView balances={balances} period={context.period} lang={lang} t={t} canImport={context.role !== "owner"} />;
   }} />;
 }
 
@@ -30,11 +30,12 @@ export async function DemoChartScreen({ companyId }: { companyId: string }) {
   return <ChartView balances={balances} period={DEMO_PERIOD} lang={lang} t={t} demo />;
 }
 
-function ChartView({ balances, period, lang, t, demo }: Awaited<ReturnType<typeof serverT>> & {
-  balances: (Account & { closing: bigint })[]; period: Period; demo?: boolean;
+function ChartView({ balances, period, lang, t, demo, canImport }: Awaited<ReturnType<typeof serverT>> & {
+  balances: (Account & { closing: bigint })[]; period: Period; demo?: boolean; canImport?: boolean;
 }) {
   return <>
       <PageHeader title={t("nav.chartOfAccounts")} lede={t("books.coa.lede", { count: balances.length, date: formatDate(periodEnd(period)) })}>
+        {canImport && <LinkButton href="/chart-of-accounts/import">{t("books.coa.import")}</LinkButton>}
         {demo && <DisabledActions labels={[t("books.coa.new"), t("books.coa.import")]} reason={t("business.reason.database")} primary={false} />}
       </PageHeader>
       {!balances.length && <p className="text-ink-2">{t("data.noAccounts")}</p>}

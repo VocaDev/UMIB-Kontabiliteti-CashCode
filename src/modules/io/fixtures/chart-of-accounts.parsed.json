@@ -1,0 +1,69 @@
+{
+  "kind": "chart_of_accounts",
+  "import_rows": [
+    {
+      "row_no": 2,
+      "fields": {
+        "code": "1000",
+        "name_sq": "Aktivet",
+        "name_en": "Assets",
+        "type": "asset",
+        "parent": null
+      },
+      "error_code": null
+    },
+    {
+      "row_no": 3,
+      "fields": {
+        "code": "1200.1",
+        "name_sq": "Banka Raiffeisen",
+        "name_en": "Raiffeisen bank",
+        "type": "asset",
+        "parent": "1000"
+      },
+      "error_code": null
+    },
+    {
+      "row_no": 4,
+      "fields": {
+        "raw": {
+          "code": "",
+          "name_sq": "Pa kod",
+          "name_en": "No code",
+          "type": "asset",
+          "parent": ""
+        },
+        "message": "The account code is empty.",
+        "field": "code"
+      },
+      "error_code": "missing_code"
+    },
+    {
+      "row_no": 5,
+      "fields": {
+        "raw": {
+          "code": "26A",
+          "name_sq": "Kod i gabuar",
+          "name_en": "Bad code",
+          "type": "asset",
+          "parent": ""
+        },
+        "message": "Not an account code (digits only): '26A'.",
+        "field": "code"
+      },
+      "error_code": "bad_account_code"
+    },
+    {
+      "row_no": 6,
+      "fields": {
+        "code": "5100",
+        "name_sq": "Shpenzime qiraje",
+        "name_en": "Rent",
+        "type": "expense",
+        "parent": null
+      },
+      "error_code": null
+    }
+  ],
+  "summary": {}
+}
