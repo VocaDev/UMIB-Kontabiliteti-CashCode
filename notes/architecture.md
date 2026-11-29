@@ -538,6 +538,8 @@ The database raises errors with a code as the message. The server action turns t
 | `KX011` | Append-only table: a posted entry or an audit row is never updated or deleted. Correct it with a reversing entry |
 | `KX012` | An account's code can't change once the account has posted lines (the code is part of the hash) |
 | `KX013` | The month's VAT return is filed: no new lines with a VAT code in that month |
+| `KX014` | The draft isn't `safe`, so it is approved only on its own (`approve_drafts`, #108) |
+| `KX015` | The import isn't ready to confirm: not read yet, a bad row, or a statement's lines don't add up to its closing balance (`confirm_import`, #122) |
 
 New codes are added here first, then in the code.
 

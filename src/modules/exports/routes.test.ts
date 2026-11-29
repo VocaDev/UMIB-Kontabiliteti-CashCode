@@ -28,8 +28,8 @@ it("reads only the open company's book of the month asked for", async () => {
     const target = new URL(String(url));
     expect(target.pathname).toBe("/rest/v1/vat_sales_book");
     expect(target.searchParams.get("company_id")).toBe("eq.company-a");
-    expect(target.searchParams.get("year")).toBe("eq.2026");
-    expect(target.searchParams.get("month")).toBe("eq.9");
+    expect(target.searchParams.getAll("entry_date")).toEqual(["gte.2026-09-01", "lte.2026-09-30"]);
+    expect(target.searchParams.has("year") || target.searchParams.has("month")).toBe(false);
     expect(target.searchParams.get("select")).toContain("c10a::text");
     return Response.json([{ entry_date: "2026-09-12", document_no: "SH-2026-0003", partner_name: "Klienti",
       partner_nui: "810000001", partner_vat_number: null, c12: "100.00", k1: "18.00", c30: "18.00" }]);
