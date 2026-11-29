@@ -3,6 +3,8 @@ import { readRows } from "../../lib/supabase/read";
 import { getPostingAccounts } from "../ledger/queries";
 import { periodEnd } from "../periods/calendar";
 import type { PeriodContext } from "../periods/queries";
+import type { CompanyContext } from "../tenancy/queries";
+import { isPartnerId } from "./schema";
 
 type PartnerLine = { partner_id: string | null; account_id: string; debit: string; credit: string; partner: { name: string } | null };
 
@@ -44,8 +46,8 @@ export function outstanding(balances: Map<string, PartnerBalance> | null) {
     .sort((a, b) => a.amountOpen === b.amountOpen ? a.partnerName.localeCompare(b.partnerName) : a.amountOpen > b.amountOpen ? -1 : 1);
 }
 
-export async function getPartner({ db, company }: PeriodContext, partnerId: string) {
-  if (!/^[\da-f]{8}-(?:[\da-f]{4}-){3}[\da-f]{12}$/i.test(partnerId)) return null;
+export async function getPartner({ db, company }: CompanyContext, partnerId: string) {
+  if (!isPartnerId(partnerId)) return null;
   const { data, error } = await db.from("partners").select("id,name,kind,nui").eq("company_id", company.id).eq("id", partnerId).maybeSingle();
   if (error) throw error;
   return data;
