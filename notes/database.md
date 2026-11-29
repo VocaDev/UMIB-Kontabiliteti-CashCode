@@ -13,6 +13,8 @@
 > **Status (26 Nov 2026):** #155 part 1: `20261126120000_post_invoice.sql` adds `post_invoice`, the yearly sales invoice numbers and the VAT code of an invoice line (section 7). Part 2: `20261126130000_record_payment.sql` adds `record_payment`, `invoice_payments` and the view `invoice_open_amounts`.
 > **Status (26 Nov 2026):** #122: `20261126140000_import_tables.sql` adds `import_batches`, `import_rows`, `bank_statements`, `bank_lines.statement_id` and `row_no`, the private bucket `imports`, `confirm_import` and `add_bank_line` (section 8).
 > **Status (26 Nov 2026):** #125: `20261126150000_vat_books.sql` adds the views `vat_sales_book` and `vat_purchase_book`, the VAT books of a VAT-registered company in ATK's column order (section 9).
+>
+> **Status (26 Nov 2026):** #125 part 3: `20261126160000_export_pdf.sql` adds the job type `export_pdf`, the private bucket `exports`, `request_export_pdf` and `export_pdf_data` (section 10).
 
 ## How to change and test the schema
 
@@ -30,6 +32,7 @@
   - `payments.test.sql`: `record_payment` in part (50.00, then 68.00 of 118.00, open 0.00) and for a supplier, with the right lines and the partner on both; the same request twice (`KX010`), more than is open, a fully paid or a draft invoice, zero, negative, `NaN`, three decimals, no request id, an unknown method or a date before the invoice (`KX007`), a sealed month (`KX004`); a Storno of a payment opens the bill again so it can be paid once more, and a Storno of the invoice refuses payments (`KX007`) and drops it from the open amounts; other companies and the owner refused; company B sees none of A's open amounts; payments are append-only (36 tests).
   - `imports.test.sql`: a person starts and cancels an import (not the owner, not another company); the import job, as the real `kontix_worker` role, writes rows only while reading and can't confirm or mark a batch confirmed; `confirm_import` moves a statement's lines and its balances, posts nothing, and refuses a second confirm or the same file (`KX010`), lines that don't add up, a bad row or an unread batch (`KX015`); a chart import adds new codes and never renames one; `add_bank_line` and its refusals; the `imports` bucket per company (43 tests).
   - `vat_books.test.sql`: the columns of both books in ATK's order; each VAT code in its column, K1, K2, 30 and 67; a Storno as a negative row; the reverse charge in both books; an invoice's number; the books' VAT matches the VAT due of the Muaji screen for every company and month, the seed's demo month included; company B sees nothing of A's (37 tests).
+  - `export_pdf.test.sql`: who may ask for a PDF (a member, the owner too; not another company's month, not a draft invoice, not by hand), the same request twice is one job, `export_pdf_data` only for a running export job and only for the worker (the reports' opening, movement and names; the invoice, its partner and lines), the worker still has no rights on balances or invoice lines, and the `exports` bucket per company (31 tests).
 - **Run them** with `npx supabase@2.121.0 test db` (needs Docker), or without Docker: paste a test file into the SQL Editor of a **test project** and replace its last two lines (`select * from finish(); rollback;`) with `do $$ begin raise exception 'TAP RESULT: % failed', num_failed(); end $$;`. The answer `TAP RESULT: 0 failed` means every test passed, and the error rolls everything back.
 - The tests pass on an empty database and on one with the demo data of `seed.sql`, because their fixtures touch only their own companies.
 - **Tested on 6 Nov 2026** on an empty Supabase project (PostgreSQL 17.11): the four migrations ran, and both test files reported 0 failed. Breaking a protection on purpose (RLS off, the append-only trigger dropped, a too-wide policy) made the tests fail, so they really check what they say.
@@ -450,6 +453,13 @@ Two views, both `security_invoker`, so a reader sees only the companies RLS lets
 - `document_no` is the invoice number for an invoice's entry, else the entry number. The partner is the first line's partner. The seed's demo entries are posted with source `import`, so they show their entry number.
 - Two helper views, `vat_book_lines` (one row per VAT line and box) and `vat_book_documents`, are `security_invoker` too.
 - An empty month has no rows; the export writes ATK's `0` row. The books of a company that isn't VAT-registered (other columns, quarterly) are not built yet.
+
+## 10. PDF exports (`20261126160000_export_pdf.sql`, #125)
+
+- `jobs.type` gets `export_pdf`, and `jobs.export_kind` says what: `reports` (`target_id` is the month, `periods.id`) or `invoice` (`target_id` is a posted invoice). An `export_pdf` job always has a kind, and no other job has one.
+- **`request_export_pdf(company_id, kind, target_id)`** returns the job id. Any member may ask (the owner reads the reports). The month or the posted invoice must be the company's (`KX006`); an unknown kind is `22023`. The same export still queued or running is returned instead of a second job. It writes an audit row (`export_pdf`).
+- **`export_pdf_data(job_id)`** is for `kontix_worker` only, and only for a running `export_pdf` job (else `KX006`). It returns jsonb: for `reports`, the company, the month and every account with a balance or a movement (opening = all earlier months, debit and credit of the month, from `account_balances`, as Raportet reads them); for `invoice`, the company, the invoice, its partner and its lines with the VAT rate. Amounts are text. The worker gets no rights on the books themselves.
+- **Storage:** the private bucket `exports` takes PDFs only, at most 10 MB. The worker saves the file at `{company_id}/{job_id}` with its Storage key; members of the company read it (the app makes a signed link). Nobody else uploads, changes or deletes a file.
 
 ## Functions
 
