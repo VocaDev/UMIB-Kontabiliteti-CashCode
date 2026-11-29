@@ -1,5 +1,6 @@
 // "Kopja e plotë e kompanisë" (#128), on the accountant view until Cilësimet → Kompania exists. Only the
 // company's admin sees the button; the database and the bucket check the admin again.
+import { unstable_rethrow } from "next/navigation";
 import type { MessageKey } from "@/components/shell/messages";
 import { getBackupJob } from "@/modules/exports/backup";
 import { requestBackup } from "@/modules/exports/backup-actions";
@@ -10,10 +11,23 @@ import { Section } from "./parts";
 const SOFT = "inline-flex h-9 items-center justify-center gap-2 whitespace-nowrap rounded-(--r) bg-soft px-3.5 text-sm font-medium text-ink transition-colors hover:bg-soft-2";
 
 export async function BackupSection({ jobId, t }: { jobId?: string; t: T }) {
-  const context = await resolveCompany().catch(() => null);
-  if (context?.status !== "ready") return null;
+  let context: Awaited<ReturnType<typeof resolveCompany>>;
+  let job: Awaited<ReturnType<typeof getBackupJob>> = null;
+  try {
+    context = await resolveCompany();
+    if (context.status === "ready" && context.role === "admin" && jobId && jobId !== "failed") job = await getBackupJob(context, jobId);
+  } catch (error) {
+    // A redirect or a dynamic-render signal goes on to Next; a database error is shown, not hidden.
+    unstable_rethrow(error);
+    console.error("Could not load the backup section", typeof error === "object" && error && "code" in error ? error.code : undefined);
+    return (
+      <Section title={t("backup.title")}>
+        <p role="alert" className="text-bad">{t("data.error")}</p>
+      </Section>
+    );
+  }
+  if (context.status !== "ready") return null;
   const admin = context.role === "admin";
-  const job = admin && jobId && jobId !== "failed" ? await getBackupJob(context, jobId).catch(() => null) : null;
   const status = jobId === "failed" ? "failed" : job?.status;
   const text: Record<string, MessageKey> = {
     queued: "backup.preparing", running: "backup.preparing", done: "backup.ready", failed: "backup.failed",

@@ -158,9 +158,9 @@ def test_the_loop_sends_both_import_jobs_to_the_import_and_never_calls_the_model
 
 # ---- PgRepository --------------------------------------------------------------------
 def test_claim_takes_import_jobs_too_and_still_the_others() -> None:
-    conn = Conn({"for update skip locked": [("job-1", "c1", "b1", 0, "import_bank", None)]})
+    conn = Conn({"attempts < %s": [("job-1", "c1", "b1", 0, "import_bank", None)]})
     assert PgRepository(conn).claim_next_job() == BANK_JOB
-    assert "type in ('read_document', 'export_pdf', 'export_backup', 'import_bank', 'import_excel')" in conn.statements[0][0]
+    assert "type in ('read_document', 'export_pdf', 'export_backup', 'import_bank', 'import_excel')" in conn.statements[1][0]
 
 
 def test_import_batch_and_start_import_are_scoped_to_the_jobs_company() -> None:

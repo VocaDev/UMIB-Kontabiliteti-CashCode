@@ -22,6 +22,8 @@ from .repository import MAX_ATTEMPTS, Category, CompanyContext, DocumentInfo, Jo
 
 # A job left "running" this long is taken as abandoned (the worker was stopped mid-job).
 STALE_MINUTES = 10
+# The job types this worker runs.
+JOB_TYPES = "('read_document', 'export_pdf', 'export_backup', 'import_bank', 'import_excel')"
 
 _RATE_JOIN = """
   left join public.vat_rates vr on vr.code = v.vat_rate_code
@@ -64,10 +66,22 @@ class PgRepository:
     # ---- jobs ----------------------------------------------------------------------
     def claim_next_job(self) -> Job | None:
         def work() -> Job | None:
+            # A job whose worker died on its last attempt stays "running", and the query below never takes
+            # it again (attempts < MAX_ATTEMPTS). Fail it here, so its export, document or import isn't stuck.
+            for job_id, company_id, target_id, attempts, job_type, export_kind in self._run(
+                f"""select id, company_id, target_id, attempts, type, export_kind from public.jobs
+                    where type in {JOB_TYPES} and status = 'running' and attempts >= %s
+                      and updated_at < now() - interval '{STALE_MINUTES} minutes'
+                    order by created_at
+                    limit 50
+                    for update skip locked""",
+                (MAX_ATTEMPTS,),
+            ):
+                self._fail(Job(str(job_id), str(company_id), str(target_id), attempts, job_type, export_kind),
+                           "worker_lost", retry=False)
             rows = self._run(
                 f"""select id, company_id, target_id, attempts, type, export_kind from public.jobs
-                    where type in ('read_document', 'export_pdf', 'export_backup', 'import_bank', 'import_excel')
-                      and attempts < %s
+                    where type in {JOB_TYPES} and attempts < %s
                       and (status = 'queued'
                            or (status = 'running' and updated_at < now() - interval '{STALE_MINUTES} minutes'))
                     order by created_at
@@ -87,25 +101,26 @@ class PgRepository:
         return self._transaction(work)
 
     def fail_job(self, job: Job, error_code: str, *, retry: bool) -> None:
-        def work() -> None:
-            self._run(
-                "update public.jobs set status = %s, error_code = %s, updated_at = now() where id = %s",
-                ("queued" if retry else "failed", error_code, job.id),
-            )
-            if not retry and job.type == "read_document":
-                self._run(
-                    "update public.documents set status = 'rejected' where id = %s and company_id = %s",
-                    (job.target_id, job.company_id),
-                )
-            if not retry and job.type in IMPORT_JOB_TYPES:
-                # Only a batch still being read: a cancelled one stays cancelled.
-                self._run(
-                    """update public.import_batches set status = 'failed', failure_code = %s
-                       where id = %s and company_id = %s and status in ('uploading', 'reading')""",
-                    (error_code, job.target_id, job.company_id),
-                )
+        self._transaction(lambda: self._fail(job, error_code, retry=retry))
 
-        self._transaction(work)
+    def _fail(self, job: Job, error_code: str, *, retry: bool) -> None:
+        """The writes of a failed job, inside the caller's transaction."""
+        self._run(
+            "update public.jobs set status = %s, error_code = %s, updated_at = now() where id = %s",
+            ("queued" if retry else "failed", error_code, job.id),
+        )
+        if not retry and job.type == "read_document":
+            self._run(
+                "update public.documents set status = 'rejected' where id = %s and company_id = %s",
+                (job.target_id, job.company_id),
+            )
+        if not retry and job.type in IMPORT_JOB_TYPES:
+            # Only a batch still being read: a cancelled one stays cancelled.
+            self._run(
+                """update public.import_batches set status = 'failed', failure_code = %s
+                   where id = %s and company_id = %s and status in ('uploading', 'reading')""",
+                (error_code, job.target_id, job.company_id),
+            )
 
     # ---- imports (#155) --------------------------------------------------------------
     @_read
