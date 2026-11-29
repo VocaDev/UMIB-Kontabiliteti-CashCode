@@ -58,15 +58,32 @@ describe("buildLines", () => {
     expect(ls.every((l) => l.vatCodeId === null)).toBe(true);
   });
 
-  it("not paid yet: the payable line carries the supplier, and VAT is split", () => {
+  it("not paid yet: every line carries the supplier, the payable too, and VAT is split", () => {
     const ls = lines(purchase({ paidBy: "unpaid", partnerId: PARTNER, vatCodeId: IN_8, amount: "108.00" }));
     expect(brief(ls)).toEqual([
       [EXPENSE, "100.00", "0.00", "base"],
       [VAT_IN, "8.00", "0.00", "tax"],
       [PAYABLES, "0.00", "108.00", null],
     ]);
-    expect(ls[2].partnerId).toBe(PARTNER);
-    expect(ls[0].partnerId).toBeNull();
+    expect(ls.map((l) => l.partnerId)).toEqual([PARTNER, PARTNER, PARTNER]);
+  });
+
+  it("paid at once: the supplier is still on every line, so the purchase book shows it", () => {
+    for (const paidBy of ["cash", "bank"] as const) {
+      const ls = lines(purchase({ paidBy, partnerId: PARTNER }));
+      expect(brief(ls)).toEqual([
+        [EXPENSE, "100.00", "0.00", "base"],
+        [VAT_IN, "18.00", "0.00", "tax"],
+        [paidBy === "cash" ? CASH : BANK, "0.00", "118.00", null],
+      ]);
+      expect(ls.map((l) => l.partnerId)).toEqual([PARTNER, PARTNER, PARTNER]);
+    }
+  });
+
+  it("a sale paid at once carries the customer on every line; without a partner no line has one", () => {
+    const sale = lines(purchase({ direction: "out", categoryAccountId: REVENUE, vatCodeId: OUT_18, paidBy: "bank", partnerId: PARTNER }));
+    expect(sale.map((l) => l.partnerId)).toEqual([PARTNER, PARTNER, PARTNER]);
+    expect(lines(purchase({ partnerId: null })).every((l) => l.partnerId === null)).toBe(true);
   });
 
   it("a sale goes the other way: receivable, revenue, output VAT", () => {
