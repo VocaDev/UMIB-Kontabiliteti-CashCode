@@ -116,7 +116,7 @@ def test_fail_job_requeues_or_fails_and_rejects_the_document() -> None:
 
 def test_no_statement_touches_the_journal() -> None:
     conn = Conn({"insert into public.entry_drafts": [("d", "safe")], "for update skip locked": [("j1", "c1", "d1", 0, "read_document", None)],
-                 "export_pdf_data": [({"kind": "reports"},)], "backup_data": [({"tables": {}},)]})
+                 "export_pdf_data": [({"kind": "reports"},)], "backup_data": [('{"tables": {}}',)]})
     repo = PgRepository(conn)
     repo.claim_next_job()
     repo.complete_job(JOB, DRAFT)
@@ -219,4 +219,4 @@ def test_storage_upload_posts_the_pdf_with_upsert(monkeypatch: pytest.MonkeyPatc
 def test_a_backup_job_reads_only_through_backup_data() -> None:
     conn = Conn({"backup_data": [('{"tables": {}}',)]})
     assert PgRepository(conn).backup_data(BACKUP_JOB) == {"tables": {}}
-    assert conn.statements == [("select public.backup_data(%s)", ("j3",))] and conn.commits == 1
+    assert conn.statements == [("select public.backup_data(%s)::text", ("j3",))] and conn.commits == 1

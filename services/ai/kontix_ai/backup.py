@@ -18,6 +18,7 @@ import io
 import json
 import logging
 import zipfile
+from decimal import Decimal
 from typing import Any, Protocol
 
 from .exports import FileUpload
@@ -32,8 +33,10 @@ def cell(value: Any) -> str:
         return ""
     if isinstance(value, bool):
         return "true" if value else "false"
-    if isinstance(value, (dict, list)):
-        return json.dumps(value, ensure_ascii=False, sort_keys=True)
+    if isinstance(value, Decimal):
+        return format(value, "f")  # never 1E-7
+    if isinstance(value, (dict, list)):  # a Decimal inside becomes a string, digit for digit
+        return json.dumps(value, ensure_ascii=False, sort_keys=True, default=cell)
     return str(value)
 
 
