@@ -21,7 +21,7 @@ from .repository import MAX_ATTEMPTS, Category, CompanyContext, DocumentInfo, Jo
 # A job left "running" this long is taken as abandoned (the worker was stopped mid-job).
 STALE_MINUTES = 10
 # The job types this worker runs.
-JOB_TYPES = "('read_document', 'export_pdf')"
+JOB_TYPES = "('read_document', 'export_pdf', 'export_backup')"
 
 _RATE_JOIN = """
   left join public.vat_rates vr on vr.code = v.vat_rate_code
@@ -118,6 +118,13 @@ class PgRepository:
     def export_data(self, job: Job) -> dict[str, Any]:
         (data,), = self._run("select public.export_pdf_data(%s)", (job.id,))
         return json.loads(data) if isinstance(data, str) else data
+
+    @_read
+    def backup_data(self, job: Job) -> dict[str, Any]:
+        # as text, so the driver doesn't parse the JSON: its numbers are money and must not become floats.
+        # jsonb writes a numeric with its scale, and Decimal keeps it (118.00 stays 118.00).
+        (data,), = self._run("select public.backup_data(%s)::text", (job.id,))
+        return json.loads(data, parse_float=Decimal)
 
     def complete_export(self, job: Job) -> None:
         self._transaction(lambda: self._run(
