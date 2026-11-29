@@ -9,6 +9,8 @@
 > **Status (14 Nov 2026):** migration 5 (`20261114130000_profile_trigger.sql`, #80) gives every user a `profiles` row. Migration 6 (`20261114140000_ledger_core.sql`, #80) builds the ledger core: VAT codes on journal lines, `ledger_post_entry` and the user's door `post_entry`, `reverse_entry`, `correct_entry`, `verify_chain`, and entry numbers that restart each year. Migration 7 (`20261114150000_companies_periods.sql`, #80) adds `create_company`, the templates, `categories` and `posting_accounts`.
 >
 > **Status (18 Nov 2026):** step 3 of #73 is built in #108: migrations 8 to 10 add `documents`, `jobs`, `ai_usage`, the Storage bucket, `entry_drafts`, `entry_draft_lines`, `ai_decisions`, the "never safe" trigger, `save_draft`, `post_draft`, `reject_draft` and `approve_drafts` (section 6).
+>
+> **Status (26 Nov 2026):** #155 part 1: `20261126120000_post_invoice.sql` adds `post_invoice`, the yearly sales invoice numbers and the VAT code of an invoice line (section 7).
 
 ## How to change and test the schema
 
@@ -22,6 +24,7 @@
   - `documents.test.sql`: the private bucket and its limits, `add_document` (type and size from the stored object, the same file twice rejected, a missing file rejected), the Storage policies per company, what the worker may change in jobs and documents, and the daily AI limit (31 tests).
   - `drafts.test.sql`: every "never safe" case, run as the real `kontix_worker` role; what the worker may not do; the decision log is append-only and a posted draft frozen; company B sees none of A's drafts, lines or decisions (30 tests).
   - `draft_functions.test.sql`: `save_draft`, `post_draft` (kept, frozen, a second post is `KX010`, also through the ledger's unique index), `reject_draft`, `approve_drafts` (one bad draft doesn't block the others), the roles, and that the worker can't call any of them (36 tests).
+  - `invoices.test.sql`: `post_invoice` recomputes the lines (VAT per rate, rounded per line), numbers sales `SH-2026-0001`, `0002`… with no gap after a refused post and from `0001` again in a new year, posts receivable / revenue / VAT (or payable / expense / VAT) with the partner on every line, refuses a second post (`KX010`), freezes the invoice, and refuses other companies, the owner, an invoice without lines or a line without an account; a company that isn't VAT-registered can't post a VAT rate (`KX007`); a draft sale can't take or be renamed into the `SH-` series (37 tests). Two posts at the very same moment can't be tested with one connection; the invoice row lock and the counter row keep their numbers without gaps.
 - **Run them** with `npx supabase@2.121.0 test db` (needs Docker), or without Docker: paste a test file into the SQL Editor of a **test project** and replace its last two lines (`select * from finish(); rollback;`) with `do $$ begin raise exception 'TAP RESULT: % failed', num_failed(); end $$;`. The answer `TAP RESULT: 0 failed` means every test passed, and the error rolls everything back.
 - The tests pass on an empty database and on one with the demo data of `seed.sql`, because their fixtures touch only their own companies.
 - **Tested on 6 Nov 2026** on an empty Supabase project (PostgreSQL 17.11): the four migrations ran, and both test files reported 0 failed. Breaking a protection on purpose (RLS off, the append-only trigger dropped, a too-wide policy) made the tests fail, so they really check what they say.
@@ -390,6 +393,19 @@ Migration 8 `20261118100000_documents_jobs.sql`, migration 9 `20261118100100_dra
 - **`ai_decisions` is append-only** (`KX011`). An approval is a new row with `approved_by` and `approved_at`, never an edit of the AI's row.
 - **"Never safe" is a trigger.** `safe` becomes `decide` for an unknown supplier or one with fewer than 3 posted drafts and purchase invoices, a currency other than EUR (or none), a reverse-charge or import VAT code on a line, a credit note (a negative total or VAT summary), a date in an earlier month, or a total above `safe_limit` (or one that can't be read). The lines are inserted after the draft, so their trigger checks again, and a decision never says `safe` for a draft that isn't.
 
+## 7. Posting invoices (`20261126120000_post_invoice.sql`, #155)
+
+- **`post_invoice(invoice_id)`**, one transaction, returns the entry id:
+  1. locks the invoice; an unknown invoice or one of another company is `KX006`, like the owner role; a posted one is `KX010`;
+  2. recomputes every line: net = quantity × unit price, rounded to cents half up; VAT = net × the rate of the same `vat_rates` code valid on the issue date, rounded the same way. The saved amounts are ignored. No lines is `KX002`, a line without an account `KX003`, a net of 0 or less, a rate not valid on the date, or any VAT rate on an invoice of a company that isn't VAT-registered `KX007`;
+  3. a sales invoice takes the next number of its issue year, `SH-<year>-<number>`, at least 4 digits, from `invoice_counters` (one row per company and year, written only by `ledger_owner`). A purchase keeps the supplier's number;
+  4. posts through `ledger_post_entry` with `source = 'invoice'` and `source_id` = the invoice id: the receivable (sale) or payable (purchase) for the gross, one line per account and VAT code for the net (`vat_role = 'base'`), one line per VAT code for the VAT (`'tax'`), and the partner on every line. The accounts come from `posting_accounts`;
+  5. writes the number, the totals, `status = 'posted'` and `entry_id`. The trigger of #52 then freezes the invoice and its lines.
+- A refused post (a sealed month, for example) rolls everything back, the counter too, so no number is lost.
+- **VAT codes of invoice lines** (`invoice_vat_code`, internal), to confirm with an accountant: a sale at `standard` / `reduced` / `zero` / `exempt` is `out_18` / `out_8` / `out_exempt_credit` / `out_exempt`; a purchase is `in_18` / `in_8`, and `in_vat_free` for zero and exempt. A line without a VAT rate (a company that isn't VAT-registered) has no VAT and no VAT code.
+- `ledger_owner` may now update `net` and `vat` of invoice lines, only for this; it still can't change a posted invoice. It reads `companies.id` and `vat_registered`, nothing else of the company.
+- **A draft sale can't carry an `SH-` number** (check `invoices_draft_sale_number_check`): the series belongs to `post_invoice`, and a draft that took the next number would make that post fail with `23505` and, since the counter rolls back, every later sale of the company. A purchase keeps any supplier number.
+
 ## Functions
 
 **Built in #52**
@@ -426,7 +442,14 @@ Migration 8 `20261118100000_documents_jobs.sql`, migration 9 `20261118100100_dra
 | `reject_draft(draft_id)` | `draft` becomes `rejected`, the document too; one audit row | admin, accountant |
 | `approve_drafts(draft_ids)` | Bulk approval of `safe` drafts, each in its own sub-transaction. Returns only the failed ones: `(draft_id, code)` | admin, accountant |
 
-The ledger functions are owned by `ledger_owner`, `SECURITY DEFINER`, with `set search_path = ''`. `post_draft`, `reject_draft` and `approve_drafts` are ledger functions too. `save_draft` and `add_document` are owned by the migration owner, like `create_company`. `create_company` is `SECURITY DEFINER` with `set search_path = ''` too, but owned by the migration owner (section 5).
+**Built in #155**
+
+| Function | Does | Who may call it |
+|---|---|---|
+| `post_invoice(invoice_id)` | Recomputes, numbers and posts a draft invoice, and freezes it (section 7). Returns the entry id | admin, accountant |
+| `invoice_vat_code(kind, rate_code)` | Internal: the VAT code of an invoice line | nobody |
+
+The ledger functions are owned by `ledger_owner`, `SECURITY DEFINER`, with `set search_path = ''`. `post_draft`, `reject_draft`, `approve_drafts` and `post_invoice` are ledger functions too. `save_draft` and `add_document` are owned by the migration owner, like `create_company`. `create_company` is `SECURITY DEFINER` with `set search_path = ''` too, but owned by the migration owner (section 5).
 
 **Next issues** (owned by `ledger_owner`, `SECURITY DEFINER`, `set search_path = ''`):
 
@@ -436,7 +459,6 @@ The ledger functions are owned by `ledger_owner`, `SECURITY DEFINER`, with `set 
 | `accept_invitation(token)` | Adds the membership | the invited user |
 | `post_draft(draft_id)` | Posts one approved draft and **keeps it** (`status = 'posted'`, `entry_id`). The owner's **Po** in own-business mode | admin, accountant |
 | `approve_drafts(draft_ids)` | Bulk approval of `safe` drafts. Each draft posts in its own sub-transaction; the failed ones come back with their error code | admin, accountant |
-| `post_invoice(invoice_id)` | Builds the lines and posts the invoice | admin, accountant |
 | `reconcile_bank_line(line_id, matches)` | Matches a bank line, posts the payment if needed | admin, accountant |
 | `answer_question(question_id, answer)` | Saves the answer on the line or draft | admin, owner |
 | `period_checklist(period_id)` | The close checklist and the automatic checks | everyone in the company |
