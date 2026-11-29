@@ -227,3 +227,13 @@ def test_a_crash_while_writing_fails_the_job_so_the_batch_does_not_stay_reading(
     assert run_pass(repo, Store(fixture("bank_sq_semicolon.csv")), Settings()) == 1  # type: ignore[arg-type]
     # PgRepository.fail_job marks the batch failed for this code (see the test above).
     assert repo.failed == [("job-1", "internal_error", False)]
+
+
+def test_an_import_job_abandoned_on_its_last_attempt_fails_its_batch_too() -> None:
+    # The worker died while it read the file the third time: the batch must not stay "reading" forever.
+    conn = Conn({"attempts >= %s": [("job-1", "c1", "b1", 3, "import_bank", None)], "attempts < %s": []})
+    assert PgRepository(conn).claim_next_job() is None
+    _, fail, batch, _ = conn.statements
+    assert fail[1] == ("failed", "worker_lost", "job-1")
+    assert "import_batches set status = 'failed'" in batch[0] and batch[1] == ("worker_lost", "b1", "c1")
+    assert conn.commits == 1
