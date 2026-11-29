@@ -1,0 +1,22 @@
+import { CompanyPage } from "@/components/business/data-page";
+import { pageMetadata } from "@/components/business/i18n";
+import { PageHeader } from "@/components/business/parts";
+import { DraftForm } from "@/components/ledger/draft-form";
+import { postDraft, savePlainDraft } from "@/modules/ledger";
+import { getPlainFormData } from "@/modules/ledger/queries";
+
+export const generateMetadata = () => pageMetadata("ledger.plain.titleExpense");
+
+// "Shkruaj me dorë" (#118): an expense typed by hand, in plain words, for the signed-in user's company.
+// Posting is for admins and accountants (post_draft), so the owner role sees no form.
+export default function NewExpensePage() {
+  return <CompanyPage titleKey="ledger.plain.titleExpense" render={async (context, { t }) => (
+    <>
+      <PageHeader title={t("ledger.plain.titleExpense")} lede={t("ledger.plain.ledeExpense")} />
+      {context.role === "owner"
+        ? <p className="text-ink-2">{t("ledger.plain.noRole")}</p>
+        : <DraftForm layout="plain" mode="expense" data={await getPlainFormData(context, ["in"])}
+            savePlainDraft={savePlainDraft} postDraft={postDraft} backHref="/expenses" />}
+    </>
+  )} />;
+}

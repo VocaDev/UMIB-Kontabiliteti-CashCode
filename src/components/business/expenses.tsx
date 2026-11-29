@@ -18,6 +18,7 @@ export function ExpensesScreen() {
       <>
         <PageHeader title={t("nav.expenses")} lede={t("business.expenses.lede", { month: monthName(t, period) })}>
           <LinkButton href="/business-documents">{t("business.expenses.add")}</LinkButton>
+          <LinkButton href="/expenses/new">{t("business.expenses.manual")}</LinkButton>
         </PageHeader>
         <div className="grid gap-x-8 lg:grid-cols-2">
           <Section title={t("business.expenses.byCategory")}>
