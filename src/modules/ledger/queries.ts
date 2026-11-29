@@ -1,8 +1,8 @@
 import { cache } from "react";
-import { sumCents, toCents } from "@/lib/money";
-import { readRows } from "@/lib/supabase/read";
-import type { CompanyContext } from "@/modules/tenancy/queries";
-import type { PeriodContext } from "@/modules/periods/queries";
+import { sumCents, toCents } from "../../lib/money";
+import { readRows } from "../../lib/supabase/read";
+import type { CompanyContext } from "../tenancy/queries";
+import type { PeriodContext } from "../periods/queries";
 import type { AccountBalance, AccountType, AmountLine } from "./figures";
 import { linkReversals, type Reversal } from "./storno";
 
@@ -116,4 +116,46 @@ export function getAiActivity({ db, company, period }: PeriodContext) {
   return readRows<Pick<EntryRow, "id" | "entry_no" | "entry_date" | "description">>((from, to) => db.from("journal_entries")
     .select("id,entry_no,entry_date,description").eq("company_id", company.id).eq("period_id", period.id).eq("source", "ai")
     .order("entry_date", { ascending: false }).order("seq", { ascending: false }).range(from, to));
+}
+
+type FormCategoryRow = { id: string; direction: "in" | "out"; label_sq: string; label_en: string | null; default_vat_code_id: string | null };
+type FormPeriodRow = { year: number; month: number; status: "open" | "sealed" };
+
+const monthKey = ({ year, month }: { year: number; month: number }) => `${year}-${String(month).padStart(2, "0")}`;
+
+/**
+ * What the owner's plain form needs (#118): the company's active categories, the VAT codes with
+ * their ids, the partners, and which months are open or sealed. `directions` limits the
+ * categories: Shpenzimet asks "in" only (purchases and expenses), Para në dorë both.
+ */
+export async function getPlainFormData(
+  { db, company }: CompanyContext,
+  directions: ("in" | "out")[],
+  today = new Intl.DateTimeFormat("sv-SE", { timeZone: "Europe/Belgrade", dateStyle: "short" }).format(new Date()),
+) {
+  const [categories, vatCodes, partners, periods] = await Promise.all([
+    readRows<FormCategoryRow>((from, to) => db.from("categories")
+      .select("id,direction,label_sq,label_en,default_vat_code_id").eq("company_id", company.id).eq("is_active", true)
+      .in("direction", directions).order("label_sq").order("id").range(from, to)),
+    readRows<{ id: string; code: string }>((from, to) => db.from("vat_codes").select("id,code").order("code").range(from, to)),
+    readRows<{ id: string; name: string }>((from, to) => db.from("partners")
+      .select("id,name").eq("company_id", company.id).order("name").order("id").range(from, to)),
+    readRows<FormPeriodRow>((from, to) => db.from("periods")
+      .select("year,month,status").eq("company_id", company.id).order("year").order("month").range(from, to)),
+  ]);
+  return {
+    companyId: company.id,
+    categories: categories.map((c) => ({
+      id: c.id, direction: c.direction, labelSq: c.label_sq, labelEn: c.label_en, defaultVatCodeId: c.default_vat_code_id,
+    })),
+    vatCodes,
+    partners,
+    vatRegistered: company.vat_registered,
+    posting: {
+      today,
+      openMonths: periods.filter((p) => p.status === "open").map(monthKey),
+      // The form's message names only the month; who sealed it is not shown.
+      sealedMonths: periods.filter((p) => p.status === "sealed").map((p) => ({ month: monthKey(p), sealedBy: "" })),
+    },
+  };
 }

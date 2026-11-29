@@ -28,6 +28,7 @@ export function BankScreen() {
     return (
       <>
         <PageHeader title={t("nav.businessBank")} lede={t("business.bank.lede")}>
+          <LinkButton href="/business-bank/new?kind=cash">{t("business.bank.cash")}</LinkButton>
           {context.role === "owner" ? <Button disabledReason={t("io.blocked.role")}>{t("business.bank.import")}</Button>
             : <LinkButton href="/business-bank/import">{t("business.bank.import")}</LinkButton>}
         </PageHeader>
