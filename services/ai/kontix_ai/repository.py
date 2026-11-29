@@ -19,8 +19,10 @@ MAX_ATTEMPTS = 3
 class Job:
     id: str
     company_id: str
-    target_id: str  # the document id; jobs hold ids only
+    target_id: str  # the document id (an export: the period or the invoice); jobs hold ids only
     attempts: int  # already counted for this run
+    type: str = "read_document"  # or export_pdf (#125)
+    export_kind: str | None = None  # export_pdf only: reports or invoice
 
 
 @dataclass(frozen=True)
@@ -97,7 +99,7 @@ class NewDraft:
 
 class Repository(Protocol):
     def claim_next_job(self) -> Job | None:
-        """Take the next queued `read_document` job (FOR UPDATE SKIP LOCKED), mark it running."""
+        """Take the next queued `read_document` or `export_pdf` job (FOR UPDATE SKIP LOCKED), mark it running."""
 
     def get_document(self, job: Job) -> DocumentInfo | None: ...
 
@@ -115,3 +117,9 @@ class Repository(Protocol):
 
     def fail_job(self, job: Job, error_code: str, *, retry: bool) -> None:
         """Job back to queued (retry) or failed, with a code and never a message."""
+
+    def export_data(self, job: Job) -> dict[str, Any]:
+        """What an export_pdf job prints, from `export_pdf_data` (only for this running job)."""
+
+    def complete_export(self, job: Job) -> None:
+        """The PDF is in Storage: the job is done."""

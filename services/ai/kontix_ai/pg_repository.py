@@ -20,6 +20,8 @@ from .repository import MAX_ATTEMPTS, Category, CompanyContext, DocumentInfo, Jo
 
 # A job left "running" this long is taken as abandoned (the worker was stopped mid-job).
 STALE_MINUTES = 10
+# The job types this worker runs.
+JOB_TYPES = "('read_document', 'export_pdf')"
 
 _RATE_JOIN = """
   left join public.vat_rates vr on vr.code = v.vat_rate_code
@@ -62,9 +64,22 @@ class PgRepository:
     # ---- jobs ----------------------------------------------------------------------
     def claim_next_job(self) -> Job | None:
         def work() -> Job | None:
+            # A job whose worker died on its last attempt stays "running", and the query below never takes
+            # it again (attempts < MAX_ATTEMPTS). Fail it here, so its export, document or import isn't stuck.
+            for job_id, company_id, target_id, attempts, job_type, export_kind in self._run(
+                f"""select id, company_id, target_id, attempts, type, export_kind from public.jobs
+                    where type in {JOB_TYPES} and status = 'running' and attempts >= %s
+                      and updated_at < now() - interval '{STALE_MINUTES} minutes'
+                    order by created_at
+                    limit 50
+                    for update skip locked""",
+                (MAX_ATTEMPTS,),
+            ):
+                self._fail(Job(str(job_id), str(company_id), str(target_id), attempts, job_type, export_kind),
+                           "worker_lost", retry=False)
             rows = self._run(
-                f"""select id, company_id, target_id, attempts from public.jobs
-                    where type = 'read_document' and attempts < %s
+                f"""select id, company_id, target_id, attempts, type, export_kind from public.jobs
+                    where type in {JOB_TYPES} and attempts < %s
                       and (status = 'queued'
                            or (status = 'running' and updated_at < now() - interval '{STALE_MINUTES} minutes'))
                     order by created_at
@@ -74,28 +89,40 @@ class PgRepository:
             )
             if not rows:
                 return None
-            job_id, company_id, target_id, attempts = rows[0]
+            job_id, company_id, target_id, attempts, job_type, export_kind = rows[0]
             self._run(
                 "update public.jobs set status = 'running', attempts = attempts + 1, error_code = null, updated_at = now() where id = %s",
                 (job_id,),
             )
-            return Job(str(job_id), str(company_id), str(target_id), attempts + 1)
+            return Job(str(job_id), str(company_id), str(target_id), attempts + 1, job_type, export_kind)
 
         return self._transaction(work)
 
     def fail_job(self, job: Job, error_code: str, *, retry: bool) -> None:
-        def work() -> None:
-            self._run(
-                "update public.jobs set status = %s, error_code = %s, updated_at = now() where id = %s",
-                ("queued" if retry else "failed", error_code, job.id),
-            )
-            if not retry:
-                self._run(
-                    "update public.documents set status = 'rejected' where id = %s and company_id = %s",
-                    (job.target_id, job.company_id),
-                )
+        self._transaction(lambda: self._fail(job, error_code, retry=retry))
 
-        self._transaction(work)
+    def _fail(self, job: Job, error_code: str, *, retry: bool) -> None:
+        """The writes of a failed job, inside the caller's transaction."""
+        self._run(
+            "update public.jobs set status = %s, error_code = %s, updated_at = now() where id = %s",
+            ("queued" if retry else "failed", error_code, job.id),
+        )
+        if not retry and job.type == "read_document":
+            self._run(
+                "update public.documents set status = 'rejected' where id = %s and company_id = %s",
+                (job.target_id, job.company_id),
+            )
+
+    # ---- exports (#125) --------------------------------------------------------------
+    @_read
+    def export_data(self, job: Job) -> dict[str, Any]:
+        (data,), = self._run("select public.export_pdf_data(%s)", (job.id,))
+        return json.loads(data) if isinstance(data, str) else data
+
+    def complete_export(self, job: Job) -> None:
+        self._transaction(lambda: self._run(
+            "update public.jobs set status = 'done', error_code = null, updated_at = now() where id = %s", (job.id,)
+        ))
 
     # ---- reads ---------------------------------------------------------------------
     @_read
