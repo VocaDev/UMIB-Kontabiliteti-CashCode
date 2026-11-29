@@ -71,6 +71,8 @@ export function MonthScreen() {
               {title === "business.vat.step2" && <span className="mt-2 flex flex-wrap gap-2">
                 <ExportLink path="/api/export/vat-books" params={{ book: "sales" }} period={period}>{t("export.salesBook")}</ExportLink>
                 <ExportLink path="/api/export/vat-books" params={{ book: "purchases" }} period={period}>{t("export.purchaseBook")}</ExportLink>
+                <ExportLink path="/api/export/vat-books" params={{ book: "sales", format: "xlsx" }} period={period}>{t("export.salesBookExcel")}</ExportLink>
+                <ExportLink path="/api/export/vat-books" params={{ book: "purchases", format: "xlsx" }} period={period}>{t("export.purchaseBookExcel")}</ExportLink>
               </span>}
             </li>)}
           </ol>

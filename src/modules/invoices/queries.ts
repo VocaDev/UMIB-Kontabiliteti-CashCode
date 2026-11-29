@@ -3,6 +3,7 @@ import { readRows } from "../../lib/supabase/read";
 import { getPostingAccounts } from "../ledger/queries";
 import { periodEnd, periodStart, vatDeadline } from "../periods/calendar";
 import type { PeriodContext } from "../periods/queries";
+import type { CompanyContext } from "../tenancy/queries";
 
 type InvoiceKind = "sales" | "purchase";
 type InvoiceRow = { id: string; number: string; issue_date: string; due_date: string | null; gross_total: string; partner_id: string;
@@ -24,6 +25,47 @@ export async function getInvoices({ db, company, period }: PeriodContext, kind: 
 }
 
 export type PostedInvoice = Awaited<ReturnType<typeof getInvoices>>[number];
+
+type OpenRow = { invoice_id: string; partner_id: string; number: string; issue_date: string; due_date: string | null;
+  gross_total: string; amount_paid: string; amount_open: string };
+const OPEN_COLUMNS = "invoice_id,partner_id,number,issue_date,due_date,gross_total::text,amount_paid::text,amount_open::text";
+
+// invoice_open_amounts (#168) lists posted invoices that weren't reversed, with what is paid and open today.
+const openSales = ({ db, company }: CompanyContext) =>
+  db.from("invoice_open_amounts").select(OPEN_COLUMNS).eq("company_id", company.id).eq("kind", "sales");
+
+const fromOpenRow = (row: OpenRow) => ({
+  id: row.invoice_id, number: row.number, issueDate: row.issue_date, dueDate: row.due_date, partnerId: row.partner_id,
+  grossTotal: toCents(row.gross_total), amountPaid: toCents(row.amount_paid), amountOpen: toCents(row.amount_open),
+});
+
+/** Every sales invoice of the company, newest first. Not limited to a month: an old one can still be open. */
+export async function getSalesInvoices(context: CompanyContext) {
+  const { db, company } = context;
+  const [rows, partners] = await Promise.all([
+    readRows<OpenRow>((from, to) => openSales(context)
+      .order("issue_date", { ascending: false }).order("number", { ascending: false }).order("invoice_id")
+      .range(from, to).overrideTypes<OpenRow[], { merge: false }>()),
+    readRows<{ id: string; name: string }>((from, to) => db.from("partners")
+      .select("id,name").eq("company_id", company.id).order("id").range(from, to)),
+  ]);
+  const names = new Map(partners.map((partner) => [partner.id, partner.name]));
+  return rows.map((row) => {
+    const partnerName = names.get(row.partner_id);
+    if (partnerName === undefined) throw new Error("Invoice without a partner");
+    return { ...fromOpenRow(row), partnerName };
+  });
+}
+
+export type SalesInvoice = Awaited<ReturnType<typeof getSalesInvoices>>[number];
+
+/** One sales invoice of the open company, or null for a draft, a reversed one or another company's. */
+export async function getSalesInvoice(context: CompanyContext, invoiceId: string) {
+  const { data, error } = await openSales(context).eq("invoice_id", invoiceId).maybeSingle()
+    .overrideTypes<OpenRow, { merge: false }>();
+  if (error) throw error;
+  return data ? fromOpenRow(data) : null;
+}
 
 type TaxLine = { debit: string; credit: string; account_id: string; vat_codes: { kind: string; code: string } };
 
