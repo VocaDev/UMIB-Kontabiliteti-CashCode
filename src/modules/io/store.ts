@@ -1,30 +1,23 @@
-// Where the io module keeps its imports. Until #122 (import tables, the imports bucket,
-// confirm_import) and the jobs of #123 are merged, it is an in-memory mock with the same shapes.
-// Switching to the database is one change: the `store` line at the bottom.
-//
-// Every method runs as one signed-in user. The database store uses that user's session, so
-// RLS only shows the companies they belong to; the mock checks a members list. Nothing here
-// posts: confirm_import only moves rows into bank_lines or accounts, as #122 says.
-import { mockImportStore } from "./mock-store";
+// What the io module needs from the database (supabase-store.ts): the tables, the private
+// "imports" bucket and confirm_import of #122. Every call runs as the signed-in user, so RLS only
+// shows the companies they belong to, and only an admin or accountant can start, cancel or
+// confirm. Nothing here posts: confirm_import only moves rows into bank_lines or accounts.
 import type { StartImport } from "./schema";
-import type { BankAccountOption, BatchView } from "./types";
+import { supabaseStore } from "./supabase-store";
+import type { BatchView } from "./types";
 
-/** A signed upload URL in the imports bucket, or "mock" when the mock keeps the file itself. */
-export type ImportTarget = { kind: "storage"; path: string; token: string } | { kind: "mock" };
-
-export type ConfirmResult = { ok: true } | { ok: false; code: "notFound" | "hasErrors" | "done" };
+export type ConfirmResult = { ok: true; added: number } | { ok: false; code: "notFound" | "alreadyImported" | "notReady" };
 
 export interface ImportStore {
-  bankAccounts(userId: string, companyId: string): Promise<BankAccountOption[]>;
-  /** Writes the batch (status "uploading") and returns where the file goes. Null if the user isn't in the company. */
-  prepareImport(userId: string, input: StartImport): Promise<{ batchId: string; target: ImportTarget } | null>;
-  /** The file is in Storage: queue the import job. */
-  fileUploaded(userId: string, companyId: string, batchId: string): Promise<boolean>;
-  /** The batch with its rows, errors and summary, as the job left them. */
-  getBatch(userId: string, companyId: string, batchId: string): Promise<BatchView | null>;
-  /** confirm_import: moves the rows into their table in one transaction; refused while there are errors. */
-  confirm(userId: string, companyId: string, batchId: string): Promise<ConfirmResult>;
-  cancel(userId: string, companyId: string, batchId: string): Promise<boolean>;
+  /** Writes the batch (status "uploading") and returns the file's path in the bucket. Null if the database refuses. */
+  prepareImport(input: StartImport): Promise<{ batchId: string; path: string } | null>;
+  /** The file is in Storage: queue the import job. False if this user can't. */
+  queueImport(batchId: string): Promise<boolean>;
+  /** The company's batch with its rows, errors and summary, as the job left them. */
+  getBatch(companyId: string, batchId: string): Promise<BatchView | null>;
+  /** confirm_import: all the rows move into their table in one transaction, or none. */
+  confirm(batchId: string): Promise<ConfirmResult>;
+  cancel(companyId: string, batchId: string): Promise<boolean>;
 }
 
-export const store: ImportStore = mockImportStore;
+export const store: ImportStore = supabaseStore;

@@ -1,7 +1,6 @@
 // The parser's output (services/ai/kontix_ai/imports, #138) as the import job stores it:
 // ParseResult.to_import_rows() gives the import_rows of #122, and ParseResult.summary the
-// batch's summary. fromParserOutput turns both into what the preview shows. The real store and
-// the mock store both go through it, so the screen reads one shape.
+// batch's summary. fromParserOutput turns both into what the preview shows.
 import type { BankSummary, ImportError, ImportRow } from "./types";
 
 /** One import_rows row: a good row (error_code null) or a bad one (fields.raw are its cells). */

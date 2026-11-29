@@ -5,13 +5,14 @@
 // nothing is posted: confirm_import only adds bank lines or accounts.
 import Link from "next/link";
 import { useEffect, useRef, useState } from "react";
-import { useT } from "@/components/shell/i18n";
-import type { MessageKey } from "@/components/shell/messages";
-import { Button, DataTable, Money, SelectField, formatDate, type Column } from "@/components/ui";
-import { createClient } from "@/lib/supabase/client";
-import { cancelImport, confirmImport, finishUpload, readImport, startImport, uploadToMockStorage } from "@/modules/io/actions";
-import type { BankAccountOption, BatchView, ImportKind, ImportRow, IoErrorCode } from "@/modules/io";
-import { rawText } from "@/modules/io/parser-shape";
+// Relative imports, so the render test can load this file (vitest has no "@/" alias).
+import { createClient } from "../../lib/supabase/client";
+import { cancelImport, confirmImport, finishUpload, readImport, startImport } from "../../modules/io/actions";
+import { rawText } from "../../modules/io/parser-shape";
+import type { ActionResult, BankAccountOption, BatchView, ImportKind, ImportRow, IoErrorCode } from "../../modules/io/types";
+import { useT } from "../shell/i18n";
+import type { MessageKey } from "../shell/messages";
+import { Button, DataTable, Money, SelectField, formatDate, type Column } from "../ui";
 
 type Step = "choose" | "sending" | "reading" | "preview" | "confirmed" | "cancelled";
 
@@ -35,6 +36,7 @@ const known = (list: string[], code: string | null) => (code && list.includes(co
 
 const POLL_MS = 2000;
 const POLL_LIMIT = 60; // 2 minutes: the worker may wake up from sleep first.
+const ERRORS_SHOWN = 50; // a broken file can have thousands of bad rows
 
 export function ImportFlow({ kind, companyId, bankAccounts = [], backHref }: ImportFlowProps) {
   const t = useT();
@@ -45,6 +47,7 @@ export function ImportFlow({ kind, companyId, bankAccounts = [], backHref }: Imp
   const [batch, setBatch] = useState<BatchView | null>(null);
   const [error, setError] = useState<IoErrorCode | null>(null);
   const [busy, setBusy] = useState(false);
+  const [added, setAdded] = useState(0);
 
   const target = (batchId: string) => ({ companyId, batchId });
 
@@ -83,18 +86,10 @@ export function ImportFlow({ kind, companyId, bankAccounts = [], backHref }: Imp
     try {
       const started = await startImport({ companyId, kind, bankAccountId: kind === "bank_statement" ? bankAccountId : null, fileName: file.name, sizeBytes: file.size });
       if (!started.ok) return fail(started.code);
-      const { batchId, target: where } = started.data;
-      if (where.kind === "storage") {
-        const { error: stored } = await createClient().storage.from("imports").uploadToSignedUrl(where.path, where.token, file, { contentType: "text/csv" });
-        if (stored) return fail("failed");
-      } else {
-        const form = new FormData();
-        form.set("companyId", companyId);
-        form.set("batchId", batchId);
-        form.set("file", file);
-        const kept = await uploadToMockStorage(form);
-        if (!kept.ok) return fail(kept.code);
-      }
+      const { batchId, path } = started.data;
+      // The file goes straight to the private bucket: admins and accountants upload to {companyId}/{batchId}.
+      const { error: stored } = await createClient().storage.from("imports").upload(path, file, { contentType: "text/csv", upsert: false });
+      if (stored) return fail("failed");
       const queued = await finishUpload(target(batchId));
       if (!queued.ok) return fail(queued.code);
       const read = await readImport(target(batchId));
@@ -106,13 +101,13 @@ export function ImportFlow({ kind, companyId, bankAccounts = [], backHref }: Imp
     }
   }
 
-  async function finish(action: typeof confirmImport, next: Step) {
+  async function finish<T>(action: (input: unknown) => Promise<ActionResult<T>>, done: (data: T) => void) {
     if (!batch) return;
     setBusy(true);
     setError(null);
     try {
       const result = await action(target(batch.id));
-      if (result.ok) setStep(next);
+      if (result.ok) done(result.data);
       else setError(result.code);
     } catch {
       setError("failed");
@@ -120,6 +115,13 @@ export function ImportFlow({ kind, companyId, bankAccounts = [], backHref }: Imp
       setBusy(false);
     }
   }
+
+  const confirm = () =>
+    finish(confirmImport, (data) => {
+      setAdded(data.added);
+      setStep("confirmed");
+    });
+  const cancel = () => finish(cancelImport, () => setStep("cancelled"));
 
   function again() {
     setStep("choose");
@@ -139,8 +141,10 @@ export function ImportFlow({ kind, companyId, bankAccounts = [], backHref }: Imp
     return (
       <div role="status" className={`flex flex-col items-start gap-3 rounded-(--r-lg) p-4 ${step === "confirmed" ? "bg-ok-bg" : "bg-info-bg"}`}>
         <p className={`font-medium ${step === "confirmed" ? "text-ok" : ""}`}>
-          {step === "confirmed" ? t(`io.confirmed.${kind}`, { count: batch?.rows.length ?? 0 }) : t("io.cancelled")}
+          {step === "confirmed" ? t(`io.confirmed.${kind}`, { count: added }) : t("io.cancelled")}
         </p>
+        {/* confirm_import skips a line or an account that is already there. */}
+        {step === "confirmed" && batch && batch.rows.length > added && <p className="text-sm">{t("io.skipped", { count: batch.rows.length - added })}</p>}
         <div className="flex flex-wrap gap-2">
           <Button onClick={again}>{t("io.another")}</Button>
           <Link href={backHref} className="inline-flex h-9 items-center rounded-(--r) px-3.5 text-sm font-medium text-ink-2 hover:bg-hover">
@@ -152,7 +156,7 @@ export function ImportFlow({ kind, companyId, bankAccounts = [], backHref }: Imp
   }
 
   if ((step === "preview" || step === "reading") && batch) {
-    return <Preview batch={batch} reading={step === "reading"} busy={busy} errorLine={errorLine} onConfirm={() => finish(confirmImport, "confirmed")} onCancel={() => finish(cancelImport, "cancelled")} onAgain={again} />;
+    return <ImportPreview batch={batch} reading={step === "reading"} busy={busy} errorLine={errorLine} onConfirm={confirm} onCancel={cancel} onAgain={again} />;
   }
 
   const blocked = kind === "bank_statement" && !bankAccountId ? t("io.blocked.account") : !file ? t("io.blocked.file") : undefined;
@@ -191,7 +195,7 @@ export function ImportFlow({ kind, companyId, bankAccounts = [], backHref }: Imp
   );
 }
 
-function Preview({
+export function ImportPreview({
   batch,
   reading,
   busy,
@@ -242,6 +246,9 @@ function Preview({
       ];
   const s = batch.summary;
   const errors = batch.errors.length;
+  // confirm_import needs the opening and closing balance, so a statement without them can't be saved.
+  const noBalance = bank && (s?.openingBalance == null || s.closingBalance == null);
+  const blocked = errors ? t("io.blocked.errors", { count: errors }) : batch.rows.length === 0 ? t("io.noRows") : noBalance ? t("io.blocked.noBalance") : undefined;
 
   return (
     <div className="flex flex-col gap-5">
@@ -265,13 +272,14 @@ function Preview({
             {t("io.errorsTitle", { count: errors })}
           </h2>
           <ul className="mt-2 flex flex-col gap-1 text-sm">
-            {batch.errors.map((e, i) => (
+            {batch.errors.slice(0, ERRORS_SHOWN).map((e, i) => (
               <li key={`${e.rowNo}-${i}`}>
                 {t("io.errorRow", { row: e.rowNo })} {t(`io.rowError.${known(ROW_ERRORS, e.code)}` as MessageKey)}
                 {rawText(e) && <span className="text-ink-2"> («{rawText(e)}»)</span>}
               </li>
             ))}
           </ul>
+          {errors > ERRORS_SHOWN && <p className="mt-2 text-sm">{t("io.moreErrors", { count: errors - ERRORS_SHOWN })}</p>}
         </section>
       )}
 
@@ -290,7 +298,7 @@ function Preview({
             variant="primary"
             onClick={onConfirm}
             disabled={busy}
-            disabledReason={errors ? t("io.blocked.errors", { count: errors }) : batch.rows.length === 0 ? t("io.noRows") : undefined}
+            disabledReason={blocked}
           >
             {t("io.confirm")}
           </Button>

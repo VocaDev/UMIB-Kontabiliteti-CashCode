@@ -4,7 +4,8 @@ import type { ImportKind, IoErrorCode } from "./types";
 
 type Parsed<T> = { ok: true; data: T } | { ok: false; code: IoErrorCode };
 
-const ID = /^[A-Za-z0-9_-]{1,64}$/;
+// Company, bank account and batch ids are UUIDs, as in the database.
+const ID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const KINDS: ImportKind[] = ["bank_statement", "chart_of_accounts"];
 export const IMPORT_MAX_BYTES = 10 * 1024 * 1024;
 

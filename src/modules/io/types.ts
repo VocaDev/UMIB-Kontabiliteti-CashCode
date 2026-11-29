@@ -1,5 +1,5 @@
 // The shapes of the io module (imports). They follow #122 (import_batches, import_rows,
-// confirm_import) and the parser output of #123 (PR #138: rows, errors, summary).
+// confirm_import) and the parser output of #138 (rows, errors, summary).
 
 /** What is imported. Opening balances come with /opening-balances (#121). */
 export type ImportKind = "bank_statement" | "chart_of_accounts";
@@ -46,6 +46,6 @@ export type BatchView = {
 
 export type BankAccountOption = { id: string; label: string };
 
-export type IoErrorCode = "signedOut" | "invalid" | "notFound" | "fileType" | "fileSize" | "fileEmpty" | "hasErrors" | "done" | "failed";
+export type IoErrorCode = "signedOut" | "invalid" | "notFound" | "fileType" | "fileSize" | "fileEmpty" | "alreadyImported" | "notReady" | "done" | "failed";
 
 export type ActionResult<T = null> = { ok: true; data: T } | { ok: false; code: IoErrorCode };
