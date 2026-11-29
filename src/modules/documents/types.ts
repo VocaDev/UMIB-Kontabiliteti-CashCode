@@ -1,6 +1,6 @@
 // The shapes of the documents module. They follow the tables of #108 (documents, entry_drafts,
 // ai_decisions), so the mock and the database store return the same thing.
-import type { LedgerErrorCode } from "../ledger";
+import type { LedgerErrorCode, PaidBy } from "../ledger";
 
 /** documents.status: being read, waiting for the owner, recorded, rejected. */
 export type DocumentStatus = "reading" | "waiting" | "done" | "rejected";
@@ -27,6 +27,8 @@ export type DraftCard = {
   partnerName: string;
   /** The total as a database decimal string ("120.00"). */
   amount: string;
+  /** The VAT in it (the tax lines), or null when the draft has none. */
+  vat: string | null;
   /** ISO date. */
   entryDate: string;
   /** The plain question the AI wrote. The database leaves it empty for drafts of accountant companies. */
@@ -63,4 +65,16 @@ export type DocumentsPage = {
   documents: DocumentItem[];
   questions: DraftCard[];
   canPost: boolean;
+};
+
+/** A draft as "Ndrysho" opens it in the plain form (the form's PlainInitial). */
+export type DraftPrefill = {
+  draftId: string;
+  categoryId: string;
+  partnerId: string | null;
+  amount: string | null;
+  vatCodeId: string | null;
+  entryDate: string;
+  paidBy: PaidBy | null;
+  documentId: string | null;
 };

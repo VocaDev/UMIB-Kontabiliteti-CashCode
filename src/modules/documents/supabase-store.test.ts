@@ -59,6 +59,7 @@ describe("toCard", () => {
       documentId: "doc1",
       partnerName: "Pronat Gashi SH.P.K.",
       amount: "120.00",
+      vat: null,
       entryDate: "2026-11-03",
       question: "Fatura e qirasë, 120,00 €?",
       changed: false,
@@ -72,7 +73,16 @@ describe("toCard", () => {
   it("uses the description without a partner, and no confidence without one", () => {
     const card = toCard({ ...draftRow, partner: null, reason: null, lines: [{ debit: "5.00", confidence: null }] } as never);
     expect(card).toMatchObject({ partnerName: "Qiraja", reason: "", confidence: null, amount: "5.00", hasLines: true });
-    expect(toCard({ ...draftRow, lines: [] } as never)).toMatchObject({ amount: "0.00", hasLines: false });
+    expect(toCard({ ...draftRow, lines: [] } as never)).toMatchObject({ amount: "0.00", vat: null, hasLines: false });
+  });
+
+  it("shows the VAT of the tax lines: 100.00 + 18.00 is 118.00 with VAT 18.00", () => {
+    const lines = [
+      { debit: "100.00", credit: "0.00", vat_role: "base", confidence: null },
+      { debit: "18.00", credit: "0.00", vat_role: "tax", confidence: null },
+      { debit: "0.00", credit: "118.00", vat_role: null, confidence: null },
+    ];
+    expect(toCard({ ...draftRow, lines } as never)).toMatchObject({ amount: "118.00", vat: "18.00" });
   });
 });
 

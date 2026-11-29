@@ -23,12 +23,14 @@ type DraftRow = {
   reason: string | null;
   grp: DraftGroup;
   partner: { name: string } | null;
-  lines: { debit: string; confidence: string | null }[];
+  lines: { debit: string; credit: string; vat_role: string | null; confidence: string | null }[];
 };
 
 /** One draft as the card shows it: the total is the sum of the debits; the confidence is the least sure line. */
 export function toCard(d: DraftRow): DraftCard {
   const total = d.lines.reduce((sum, l) => sum + toCents(l.debit), BigInt(0));
+  // The VAT is the tax lines: on the debit side for a purchase, on the credit side for a sale.
+  const vat = d.lines.filter((l) => l.vat_role === "tax").reduce((sum, l) => sum + toCents(l.debit) + toCents(l.credit), BigInt(0));
   const sure = d.lines.map((l) => l.confidence).filter((c): c is string => c !== null).map(Number);
   return {
     id: d.id,
@@ -36,6 +38,7 @@ export function toCard(d: DraftRow): DraftCard {
     documentId: d.document_id,
     partnerName: d.partner?.name ?? d.description,
     amount: fromCents(total),
+    vat: vat > BigInt(0) ? fromCents(vat) : null,
     entryDate: d.entry_date,
     question: d.question,
     changed: d.changed,
@@ -88,7 +91,7 @@ export function createSupabaseStore({ client = createClient } = {}): DocumentsSt
       const { data, error } = await db
         .from("entry_drafts")
         .select(
-          "id, company_id, document_id, entry_date, description, question, changed, reason, grp, partner:partners(name), lines:entry_draft_lines(debit::text, confidence::text)",
+          "id, company_id, document_id, entry_date, description, question, changed, reason, grp, partner:partners(name), lines:entry_draft_lines(debit::text, credit::text, vat_role, confidence::text)",
         )
         .eq("company_id", companyId)
         .eq("status", "draft")

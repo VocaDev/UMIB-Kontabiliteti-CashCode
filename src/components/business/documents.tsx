@@ -6,7 +6,7 @@ import { formatMoney } from "@/lib/money";
 import { getDocumentsPage, type DocumentStatus } from "@/modules/documents";
 import { CompanyPage } from "./data-page";
 import { DocumentUpload, DraftCardView } from "./documents-client";
-import { List, Note, PageHeader, Row, Section } from "./parts";
+import { LinkButton, List, Note, PageHeader, Row, Section } from "./parts";
 
 const STATUS: Record<DocumentStatus, [MessageKey, Tone]> = {
   reading: ["business.documents.status.reading", "neutral"],
@@ -52,6 +52,8 @@ export function DocumentsScreen() {
                 const [label, tone] = STATUS[doc.status];
                 const sent = new Date(doc.uploadedAt);
                 const draft = questions.find((d) => d.documentId === doc.id);
+                // The fallback when reading failed or found nothing: type the document by hand, linked to it.
+                const manual = canPost && !draft?.hasLines && (doc.status === "reading" || doc.status === "waiting");
                 return (
                   <Row key={doc.id} aside={<StatusTag tone={tone}>{t(label)}</StatusTag>}>
                     <span className="block font-medium break-all">{doc.fileName}</span>
@@ -61,6 +63,11 @@ export function DocumentsScreen() {
                     {draft && (
                       <span className="block text-sm">
                         {t("business.documents.read", { partner: draft.partnerName, amount: formatMoney(draft.amount) })}
+                      </span>
+                    )}
+                    {manual && (
+                      <span className="mt-2 block">
+                        <LinkButton href={`/expenses/new?document=${doc.id}`}>{t("business.documents.manual")}</LinkButton>
                       </span>
                     )}
                   </Row>

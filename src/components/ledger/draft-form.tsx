@@ -37,6 +37,7 @@ import {
   type PaidBy,
   type PlainActions,
   type PlainDraftInput,
+  type PlainInitial,
   type SaveUnpaidBill,
 } from "./plain-draft";
 
@@ -119,6 +120,8 @@ type PlainProps = {
   saveUnpaidBill?: SaveUnpaidBill;
   /** The photographed document this is typed from ("Plotëso me dorë" on Dokumentet). */
   documentId?: string | null;
+  /** "Ndrysho": the saved draft to open with. Only the first round uses it, not "Shto një tjetër". */
+  initial?: PlainInitial;
   /** Where "Kthehu" goes after recording. */
   backHref: string;
 };
@@ -128,24 +131,29 @@ export type DraftFormProps = PlainProps;
 export function DraftForm(props: DraftFormProps) {
   const [round, setRound] = useState(0);
   // A new round empties the form after "Shto një tjetër".
-  return <PlainForm key={round} {...props} onAnother={() => setRound((r) => r + 1)} />;
+  return <PlainForm key={round} {...props} initial={round === 0 ? props.initial : undefined} onAnother={() => setRound((r) => r + 1)} />;
 }
 
-function PlainForm({ mode, data, savePlainDraft, postDraft, saveUnpaidBill, documentId = null, backHref, onAnother }: PlainProps & { onAnother: () => void }) {
+function PlainForm({
+  mode, data, savePlainDraft, postDraft, saveUnpaidBill, documentId: givenDocumentId = null, backHref, initial, onAnother,
+}: PlainProps & { onAnother: () => void }) {
   const { t, lang } = useI18n();
   const [busy, startTransition] = useTransition();
   const [flow, setFlow] = useState<Flow>(mode === "income" ? "moneyIn" : "moneyOut");
-  const [categoryId, setCategoryId] = useState("");
-  const [partnerId, setPartnerId] = useState("");
-  const [amount, setAmount] = useState<string | null>(null);
-  const [vatCodeId, setVatCodeId] = useState<string | null>(null);
-  const [date, setDate] = useState<PostingDateCheck | null>(() => checkPostingDate(formatDate(data.posting.today), data.posting));
-  const [paidBy, setPaidBy] = useState<PaidBy | null>(mode === "cash" ? "cash" : null);
+  const startDate = initial?.entryDate ?? data.posting.today;
+  const documentId = initial?.documentId ?? givenDocumentId;
+  const [categoryId, setCategoryId] = useState(initial?.categoryId ?? "");
+  const [partnerId, setPartnerId] = useState(initial?.partnerId ?? "");
+  const [amount, setAmount] = useState<string | null>(initial?.amount ?? null);
+  const [vatCodeId, setVatCodeId] = useState<string | null>(initial?.vatCodeId ?? null);
+  const [date, setDate] = useState<PostingDateCheck | null>(() => checkPostingDate(formatDate(startDate), data.posting));
+  // A draft read as "not paid yet" is asked again: an unpaid bill is a purchase invoice, not this draft.
+  const [paidBy, setPaidBy] = useState<PaidBy | null>(mode === "cash" ? "cash" : initial?.paidBy === "unpaid" ? null : (initial?.paidBy ?? null));
   const [billNumber, setBillNumber] = useState("");
   const [error, setError] = useState<LedgerErrorCode | null>(null);
   const [done, setDone] = useState<string | null>(null);
   // The draft saved by an earlier click whose post failed.
-  const [draftId, setDraftId] = useState<string | null>(null);
+  const [draftId, setDraftId] = useState<string | null>(initial?.draftId ?? null);
 
   const direction = FLOW_DIRECTION[flow];
   const categories = data.categories.filter((c) => c.direction === direction);
@@ -278,7 +286,7 @@ function PlainForm({ mode, data, savePlainDraft, postDraft, saveUnpaidBill, docu
         <DateField
           label={t("ledger.plain.date")}
           placeholder={t("ledger.date.placeholder")}
-          defaultValue={data.posting.today}
+          defaultValue={startDate}
           today={data.posting.today}
           openMonths={data.posting.openMonths}
           sealedMonths={data.posting.sealedMonths}

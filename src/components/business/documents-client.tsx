@@ -12,7 +12,7 @@ import { createClient } from "@/lib/supabase/client";
 import { approveDraft, confirmUpload, requestUpload } from "@/modules/documents/actions";
 import type { ApproveErrorCode, DocumentsErrorCode, DraftCard } from "@/modules/documents";
 import { errorMessageKey, type LedgerErrorCode } from "@/modules/ledger";
-import { Disclosure } from "./parts";
+import { Disclosure, LinkButton } from "./parts";
 
 type T = ReturnType<typeof useT>;
 const OWN_CODES: readonly string[] = ["signedOut", "invalid", "notFound", "fileType", "fileSize", "fileEmpty", "duplicate", "failed"] satisfies DocumentsErrorCode[];
@@ -100,8 +100,9 @@ export function DocumentUpload({ companyId }: { companyId: string }) {
 }
 
 /**
- * One AI draft that waits for an answer. "Po" posts it (admins and accountants only, as
- * post_draft). A draft without lines has nothing to post, so "Po" is disabled with the reason.
+ * One AI draft that waits for an answer: the supplier, the total, its VAT and "Pse?". "Po" posts it
+ * once and "Ndrysho" opens the plain form with the draft's data (admins and accountants only, as
+ * save_draft and post_draft). A draft without lines has nothing to post, so "Po" shows why.
  */
 export function DraftCardView({ draft, canPost }: { draft: DraftCard; canPost: boolean }) {
   const t = useT();
@@ -133,6 +134,7 @@ export function DraftCardView({ draft, canPost }: { draft: DraftCard; canPost: b
           amount: formatMoney(draft.amount),
           date: formatDate(draft.entryDate),
         })}
+        {draft.vat && <> · {t("business.documents.draft.vat", { amount: formatMoney(draft.vat) })}</>}
       </p>
       <Disclosure label={t("business.why")}>
         <span className="block">{draft.reason}</span>
@@ -145,6 +147,7 @@ export function DraftCardView({ draft, canPost }: { draft: DraftCard; canPost: b
           <Button variant="primary" disabled={busy} disabledReason={draft.hasLines ? undefined : t("business.documents.draft.noLines")} onClick={approve}>
             {busy ? t("business.documents.draft.busy") : t("business.yes")}
           </Button>
+          <LinkButton href={`/business-documents/${draft.id}`}>{t("business.change")}</LinkButton>
         </div>
       ) : (
         <p className="mt-3 text-sm text-ink-2">{t("business.documents.draft.accountantPosts")}</p>

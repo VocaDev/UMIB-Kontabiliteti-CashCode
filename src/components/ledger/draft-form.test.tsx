@@ -76,3 +76,17 @@ it("billErrorKey gives a bill its own words for KX004, KX007, KX010 and notOpen,
     .toEqual(["KX004", "KX007", "KX010", "notOpen", "beforeIssue"].map((c) => `business.bills.error.${c}`));
   expect(billErrorKey("KX006")).toBe("ledger.error.KX006");
 });
+
+it("\"Ndrysho\" opens the form with the draft's category, amount, VAT, date and payment", () => {
+  const html = renderToStaticMarkup(
+    <I18nProvider initialLang="sq">
+      <DraftForm layout="plain" mode="expense" data={data(true)} backHref="/business-documents" savePlainDraft={vi.fn()} postDraft={vi.fn()}
+        initial={{ draftId: "d1", categoryId: "rent", partnerId: null, amount: "118.00", vatCodeId: "v-in_8", entryDate: "2026-11-20", paidBy: "bank", documentId: "doc1" }} />
+    </I18nProvider>,
+  );
+  expect(html).toMatch(/<option value="rent" selected="">Qiraja<\/option>/);
+  expect(html).toContain('value="118,00"');
+  expect(html).toContain('value="20.11.2026"');
+  expect(html).toContain('checked="" value="v-in_8"');
+  expect(html).toContain('checked="" value="bank"');
+});

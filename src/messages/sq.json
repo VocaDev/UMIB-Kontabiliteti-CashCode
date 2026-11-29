@@ -955,5 +955,8 @@
   "business.bills.error.KX004": "Muaji i sotëm është mbyllur, ndaj pagesa nuk mund të regjistrohet. Pyetni kontabilistin.",
   "business.bills.error.KX005": "Nuk ka periudhë kontabël për datën e sotme. Pyetni kontabilistin.",
   "business.bills.error.KX007": "Pagesa nuk u pranua. Rifreskoni faqen dhe kontrolloni sa ka mbetur pa paguar.",
-  "business.bills.error.KX010": "Kjo pagesë është regjistruar tashmë."
+  "business.bills.error.KX010": "Kjo pagesë është regjistruar tashmë.",
+  "business.documents.editTitle": "Ndrysho draftin",
+  "business.documents.editLede": "Kontrollo atë që lexoi AI-ja, ndrysho çfarë duhet dhe regjistroje.",
+  "business.documents.draft.vat": "TVSH {amount} €"
 }

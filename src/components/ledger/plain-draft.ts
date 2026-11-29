@@ -39,6 +39,23 @@ export type FormData = {
   vatRegistered: boolean;
 };
 
+/**
+ * A saved draft the form opens with ("Ndrysho" on an AI draft, #110). Recording saves into the
+ * same draft (savePlainDraft with its id), so it is posted once and never copied.
+ */
+export type PlainInitial = {
+  draftId: string;
+  categoryId: string;
+  partnerId: string | null;
+  /** VAT included, as a database decimal string, or null when the draft has no lines. */
+  amount: string | null;
+  vatCodeId: string | null;
+  /** ISO date. */
+  entryDate: string;
+  paidBy: PaidBy | null;
+  documentId: string | null;
+};
+
 /** Why the form can't be sent yet. Shown next to "Regjistro"; never sent to the server. */
 export type FormProblem = "category" | "amount" | "date" | "sealed" | "paidBy" | "vat" | "partner" | "supplier" | "number";
 

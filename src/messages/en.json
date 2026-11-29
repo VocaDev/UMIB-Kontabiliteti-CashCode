@@ -955,5 +955,8 @@
   "business.bills.error.KX004": "This month is sealed, so the payment can't be recorded. Ask your accountant.",
   "business.bills.error.KX005": "There is no accounting period for today. Ask your accountant.",
   "business.bills.error.KX007": "The payment wasn't accepted. Refresh the page and check what is still open.",
-  "business.bills.error.KX010": "This payment is already recorded."
+  "business.bills.error.KX010": "This payment is already recorded.",
+  "business.documents.editTitle": "Change the draft",
+  "business.documents.editLede": "Check what the AI read, change what's needed, and record it.",
+  "business.documents.draft.vat": "VAT €{amount}"
 }
