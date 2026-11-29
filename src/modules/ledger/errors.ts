@@ -13,7 +13,8 @@ export type LocalErrorCode = (typeof LOCAL_ERROR_CODES)[number];
 
 export type LedgerErrorCode = DbErrorCode | LocalErrorCode;
 
-export type ActionResult<T> = { ok: true; data: T } | { ok: false; code: LedgerErrorCode };
+/** C: the codes an action may return, the ledger's by default. */
+export type ActionResult<T, C extends string = LedgerErrorCode> = { ok: true; data: T } | { ok: false; code: C };
 
 /** The key of the message in sq.json and en.json for a code. */
 export function errorMessageKey(code: LedgerErrorCode) {
