@@ -58,13 +58,14 @@ select set_config('test.entry', public.post_entry(current_setting('test.a')::uui
 reset role;
 insert into public.invoices (id, company_id, kind, partner_id, number, issue_date, due_date, net_total, vat_total, gross_total)
 values ('e1250000-0000-0000-0000-0000000000f1', current_setting('test.a')::uuid, 'sales',
-        'e1250000-0000-0000-0000-0000000000c1', 'SH-2026-0001', '2026-10-05', '2026-10-20', 100, 18, 118),
+        'e1250000-0000-0000-0000-0000000000c1', 'draft-1', '2026-10-05', '2026-10-20', 100, 18, 118),
        ('e1250000-0000-0000-0000-0000000000f2', current_setting('test.a')::uuid, 'sales',
-        'e1250000-0000-0000-0000-0000000000c1', 'SH-2026-0002', '2026-10-06', null, 0, 0, 0);
+        'e1250000-0000-0000-0000-0000000000c1', 'draft-2', '2026-10-06', null, 0, 0, 0);
 insert into public.invoice_lines (invoice_id, company_id, line_no, description, quantity, unit_price, vat_rate_id, net, vat)
 values ('e1250000-0000-0000-0000-0000000000f1', current_setting('test.a')::uuid, 1, 'Bukë', 2, 50,
         (select id from public.vat_rates where code = 'standard' order by valid_from desc limit 1), 100, 18);
-update public.invoices set status = 'posted', entry_id = current_setting('test.entry')::uuid
+-- A draft sale can't carry an SH- number (#167): the number is set when the invoice is marked posted.
+update public.invoices set number = 'SH-2026-0001', status = 'posted', entry_id = current_setting('test.entry')::uuid
 where id = 'e1250000-0000-0000-0000-0000000000f1';
 
 -- ---------------------------------------------------------------------------

@@ -18,7 +18,9 @@ import pytest
 from kontix_ai.backup import ZERO_HASH, backup_zip, cell, check_chain, process_backup, table_csv
 from kontix_ai.config import Settings
 from kontix_ai.jobs import run_pass
+from kontix_ai.pg_repository import PgRepository
 from kontix_ai.repository import MAX_ATTEMPTS, Job
+from test_pg_repository import Conn
 
 COMPANY = "aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa"
 
@@ -100,6 +102,19 @@ def test_a_broken_chain_is_still_backed_up_and_the_readme_says_where() -> None:
     assert check_chain([]) == "whole (0 entries)"
     readme = unzip(backup_zip(dict(DATA, chain=changed)))["README.txt"].decode("utf-8")
     assert "broken at entry 2" in readme
+
+
+def test_money_goes_from_the_database_s_json_to_the_csv_without_floats() -> None:
+    # raw JSON numbers, written as jsonb writes a numeric: with the column's scale
+    raw = ('{"company_id": "c", "chain": [], "tables": {'
+           '"journal_lines": [{"debit": 118.00, "credit": 0.10}, {"debit": 9999999999999999.99, "credit": 0.00}],'
+           '"invoice_lines": [{"quantity": 1.000, "unit_price": 0.0000001}],'
+           '"audit_log": [{"data": {"gross": 118.00, "lines": [0.10]}}]}}')
+    data = PgRepository(Conn({"backup_data": [(raw,)]})).backup_data(JOB)
+    files = unzip(backup_zip(data))
+    assert rows(files["journal_lines.csv"]) == [["credit", "debit"], ["0.10", "118.00"], ["0.00", "9999999999999999.99"]]
+    assert rows(files["invoice_lines.csv"])[1] == ["1.000", "0.0000001"]  # never 1E-7
+    assert rows(files["audit_log.csv"])[1] == ['{"gross": "118.00", "lines": ["0.10"]}']  # inside JSON: as text
 
 
 class Repo:

@@ -4,9 +4,13 @@ import { fromCents, toCents, type MoneyInput } from "../../lib/money";
 
 const BOM = "\uFEFF";
 
-/** A text cell. One that starts like a formula gets a leading ' so a spreadsheet shows it as text. */
+/**
+ * A text cell that a spreadsheet shows as text, never runs. A formula character (= + - @) gets a ' in
+ * front at the start, and also right after a ; or a tab (spaces between allowed): a spreadsheet that
+ * splits on those would start a new cell there.
+ */
 export function text(value: string | null | undefined): string {
-  const cell = value ?? "";
+  const cell = (value ?? "").replace(/([;\t\r\n])(\s*)([=+\-@])/g, "$1$2'$3");
   return /^[=+\-@\t\r]/.test(cell) ? `'${cell}` : cell;
 }
 
@@ -20,7 +24,8 @@ export function atkDate(isoDate: string): string {
   return `${match[3]}.${match[2]}.${match[1]}`;
 }
 
-const quote = (cell: string) => (/[",\r\n]/.test(cell) ? `"${cell.replaceAll('"', '""')}"` : cell);
+// A cell with a comma, ; or tab is quoted too, so a spreadsheet that splits on ; or tab keeps it whole.
+const quote = (cell: string) => (/[",;\t\r\n]/.test(cell) ? `"${cell.replaceAll('"', '""')}"` : cell);
 
 export function toCsv(rows: string[][]): string {
   return BOM + rows.map((row) => row.map(quote).join(",")).join("\r\n") + "\r\n";

@@ -680,5 +680,26 @@
   "opening.link.help": "Bankën, arkën dhe borxhet para se të regjistrosh të tjerat.",
   "opening.error.exists": "Gjendja fillestare është regjistruar tashmë. Për ta ndryshuar, bëje Storno te Ditari.",
   "opening.error.noAmounts": "Shkruaj të paktën një shumë mbi zero.",
-  "company.list": "Kompanitë tuaja ({count})"
+  "company.list": "Kompanitë tuaja ({count})",
+
+  "business.documents.status.rejected": "U refuzua",
+  "business.documents.noDrafts": "Nuk ka asgjë për të konfirmuar.",
+  "business.documents.draft.meta": "{partner} · {amount} € · {date}",
+  "business.documents.draft.changed": "E ndryshuat. Shtypni «Po» për ta regjistruar.",
+  "business.documents.draft.busy": "Duke u ruajtur…",
+  "business.documents.draft.accountantPosts": "Kontabilisti juaj e regjistron këtë.",
+  "business.documents.draft.noLines": "AI-ja nuk i lexoi dot shumat, ndaj s'ka ende çfarë të regjistrohet.",
+  "business.documents.upload.sending": "Duke u dërguar…",
+  "business.documents.upload.sent": "U dërgua.",
+  "business.documents.upload.dropHere": "ose tërhiqeni skedarin këtu",
+  "business.documents.upload.remove": "Hiqe",
+  "business.documents.error.fileType": "Ky lloj skedari nuk pranohet. Përdorni JPEG, PNG, WebP ose PDF.",
+  "business.documents.error.fileSize": "Skedari është më i madh se 10 MB.",
+  "business.documents.error.fileEmpty": "Skedari është bosh.",
+  "business.documents.error.duplicate": "Ky dokument është ngarkuar tashmë.",
+  "business.documents.error.signedOut": "Hyni përsëri në llogari për të vazhduar.",
+  "business.documents.error.invalid": "Kontrolloni të dhënat dhe provoni përsëri.",
+  "business.documents.error.notFound": "Ky dokument nuk gjendet më. Rifreskoni faqen.",
+  "business.documents.error.failed": "Nuk u ruajt. Provoni përsëri.",
+  "business.documents.aiOff": "Leximi me AI nuk është ndezur ende. Dokumenti ruhet; plotësoje me dorë."
 }

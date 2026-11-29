@@ -28,10 +28,10 @@ begin
       (v_entry, c, 1, v_bank, 100, 0),
       (v_entry, c, 2, v_rev, 0, 100);
     insert into public.invoices (company_id, kind, partner_id, number, issue_date, net_total, gross_total)
-      values (c, 'sales', v_partner, 'SH-2026-0001', '2026-10-20', 100, 100) returning id into v_invoice;
+      values (c, 'sales', v_partner, 'draft-1', '2026-10-20', 100, 100) returning id into v_invoice;
     insert into public.invoice_lines (invoice_id, company_id, line_no, description, unit_price, account_id, net)
       values (v_invoice, c, 1, 'Bukë', 100, v_rev, 100);
-    update public.invoices set status = 'posted', entry_id = v_entry where id = v_invoice;
+    update public.invoices set number = 'SH-2026-0001', status = 'posted', entry_id = v_entry where id = v_invoice;
     insert into public.audit_log (company_id, actor, action) values (c, 'system', 'post');
   end loop;
 end

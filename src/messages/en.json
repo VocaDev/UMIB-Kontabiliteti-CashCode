@@ -680,5 +680,26 @@
   "opening.link.help": "Bank, cash and debts, before you post anything else.",
   "opening.error.exists": "The opening balances are already posted. To change them, use Storno in the Journal.",
   "opening.error.noAmounts": "Enter at least one amount above zero.",
-  "company.list": "Your companies ({count})"
+  "company.list": "Your companies ({count})",
+
+  "business.documents.status.rejected": "Rejected",
+  "business.documents.noDrafts": "Nothing to confirm.",
+  "business.documents.draft.meta": "{partner} · {amount} € · {date}",
+  "business.documents.draft.changed": "You changed it. Tap “Yes” to record it.",
+  "business.documents.draft.busy": "Saving…",
+  "business.documents.draft.accountantPosts": "Your accountant records this.",
+  "business.documents.draft.noLines": "The AI couldn't read the amounts, so there is nothing to record yet.",
+  "business.documents.upload.sending": "Sending…",
+  "business.documents.upload.sent": "Sent.",
+  "business.documents.upload.dropHere": "or drag the file here",
+  "business.documents.upload.remove": "Remove",
+  "business.documents.error.fileType": "This file type isn't accepted. Use JPEG, PNG, WebP or PDF.",
+  "business.documents.error.fileSize": "The file is larger than 10 MB.",
+  "business.documents.error.fileEmpty": "The file is empty.",
+  "business.documents.error.duplicate": "This document is already uploaded.",
+  "business.documents.error.signedOut": "Sign in again to continue.",
+  "business.documents.error.invalid": "Check the details and try again.",
+  "business.documents.error.notFound": "This document is no longer there. Refresh the page.",
+  "business.documents.error.failed": "It wasn't saved. Try again.",
+  "business.documents.aiOff": "AI reading isn't on yet. The document is saved; fill it in by hand."
 }
