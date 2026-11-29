@@ -29,6 +29,7 @@ export function ReportsScreen({ pdf }: { pdf?: string }) {
       <>
         <PageHeader title={t("nav.reports")} lede={t("business.reports.lede")}>
           <ExportLink path="/api/export/trial-balance" period={period}>{t("export.trialBalance")}</ExportLink>
+          <ExportLink path="/api/export/trial-balance" params={{ format: "xlsx" }} period={period}>{t("export.trialBalanceExcel")}</ExportLink>
           <PdfButton kind="reports" target={period.id} back="/business-reports" label={t("export.pdf.reports")} />
           <Button disabledReason={t("business.reason.statements")}>{t("business.reports.official")}</Button>
         </PageHeader>
@@ -42,6 +43,9 @@ export function ReportsScreen({ pdf }: { pdf?: string }) {
               <Figure label={t("business.figures.expenses")} value={pl.expenses.total} explain={explain(<AccountLines lines={pl.expenses.lines} lang={lang} />)} />
               <Figure label={t("business.figures.profit")} value={pl.profit} total explain={explain(t("business.reports.profitExplain"))} />
             </List>
+            <p className="mt-3">
+              <ExportLink path="/api/export/income-statement" params={{ format: "xlsx" }} period={period}>{t("export.incomeStatementExcel")}</ExportLink>
+            </p>
           </Section>
 
           <Section title={t("business.reports.balanceTitle", { date: formatDate(periodEnd(period)) })}>
@@ -57,6 +61,9 @@ export function ReportsScreen({ pdf }: { pdf?: string }) {
                 )}
               />
             </List>
+            <p className="mt-3">
+              <ExportLink path="/api/export/balance-sheet" params={{ format: "xlsx" }} period={period}>{t("export.balanceSheetExcel")}</ExportLink>
+            </p>
           </Section>
         </div>
       </>
