@@ -140,10 +140,10 @@ it("sends the journal and the trial balance as Excel files", async () => {
   expect(balance).toContain(amountCell("F2", "1180.00"));
 });
 
-it("exports the income statement and the balance sheet of the month asked for", async () => {
+it.each(["admin", "owner"])("exports the requested income statement and balance sheet for an %s", async (role) => {
   const account = (code: string, type: string, debit: number, credit: number) => ({ code, type, nameSq: `Llogaria ${code}`,
     nameEn: `Account ${code}`, opening: BigInt(0), debit: BigInt(debit), credit: BigInt(credit), closing: BigInt(debit - credit) });
-  resolveBusinessPeriod.mockResolvedValue(ready(vi.fn()));
+  resolveBusinessPeriod.mockResolvedValue({ ...ready(vi.fn()), role });
   getChart.mockResolvedValue({ hasMovements: true, balances: [account("2610", "asset", 168000, 0),
     account("5100", "liability", 0, 18000), account("3100", "equity", 0, 40000), account("7010", "revenue", 0, 118000),
     account("6400", "expense", 8000, 0)] });
@@ -164,4 +164,7 @@ it("exports the income statement and the balance sheet of the month asked for", 
     "3100,Llogaria 3100,400.00", "export.statement.currentProfit,,1100.00", "export.statement.totalEquity,,1500.00",
     "export.statement.totalLiabilitiesEquity,,1680.00", // equal to the assets
   ]);
+  const balanceExcel = await exportBalanceSheet(new Request("https://kontix.test/api/export/balance-sheet?period=2026-09&format=xlsx"));
+  expect(balanceExcel.headers.get("content-disposition")).toBe('attachment; filename="export.file.balanceSheet-2026-09.xlsx"');
+  expect(await sheetOf(balanceExcel)).toContain(amountCell("C2", "1680.00"));
 });
