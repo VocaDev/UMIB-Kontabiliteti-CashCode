@@ -72,16 +72,31 @@ DRAFT = NewDraft(
 
 
 def test_claim_takes_one_queued_job_with_skip_locked_and_marks_it_running() -> None:
-    conn = Conn({"for update skip locked": [("j1", "c1", "d1", 0, "read_document", None)]})
+    conn = Conn({"attempts < %s": [("j1", "c1", "d1", 0, "read_document", None)]})
     job = PgRepository(conn).claim_next_job()
     assert job == Job("j1", "c1", "d1", 1) and conn.commits == 1
-    select, update = conn.statements
+    stale, select, update = conn.statements
+    assert "status = 'running' and attempts >= %s" in stale[0] and stale[1] == (3,)
     assert "type in ('read_document', 'export_pdf')" in select[0] and "for update skip locked" in select[0] and "limit 1" in select[0]
     assert update[0].startswith("update public.jobs set status = 'running'")
 
 
+def test_a_job_abandoned_on_its_last_attempt_is_failed_before_the_next_claim() -> None:
+    # Its worker died while it ran the third time: the claim never takes it again, so it is failed here,
+    # in the same transaction, with what fail_job does (a document job also rejects its document).
+    conn = Conn({"attempts >= %s": [("j9", "c1", "d9", 3, "read_document", None), ("j8", "c1", "p8", 3, "export_pdf", "reports")],
+                 "attempts < %s": []})
+    assert PgRepository(conn).claim_next_job() is None
+    assert conn.commits == 1 and conn.rollbacks == 0
+    stale, fail9, reject9, fail8, claim = conn.statements
+    assert "for update skip locked" in stale[0] and "updated_at < now() - interval '10 minutes'" in stale[0]
+    assert fail9[1] == ("failed", "worker_lost", "j9") and fail8[1] == ("failed", "worker_lost", "j8")
+    assert "documents set status = 'rejected'" in reject9[0] and reject9[1] == ("d9", "c1")
+    assert "attempts < %s" in claim[0]
+
+
 def test_claim_on_an_empty_queue_returns_none() -> None:
-    assert PgRepository(Conn({"for update skip locked": []})).claim_next_job() is None
+    assert PgRepository(Conn({"attempts < %s": []})).claim_next_job() is None
 
 
 def test_complete_job_is_one_transaction_and_logs_the_group_that_stands() -> None:
@@ -114,7 +129,7 @@ def test_fail_job_requeues_or_fails_and_rejects_the_document() -> None:
 
 
 def test_no_statement_touches_the_journal() -> None:
-    conn = Conn({"insert into public.entry_drafts": [("d", "safe")], "for update skip locked": [("j1", "c1", "d1", 0, "read_document", None)],
+    conn = Conn({"insert into public.entry_drafts": [("d", "safe")], "attempts < %s": [("j1", "c1", "d1", 0, "read_document", None)],
                  "export_pdf_data": [({"kind": "reports"},)]})
     repo = PgRepository(conn)
     repo.claim_next_job()
@@ -166,7 +181,7 @@ def test_storage_download_builds_a_safe_url_and_limits_the_size(monkeypatch: pyt
 
 
 def test_claim_takes_an_export_job_with_its_kind() -> None:
-    conn = Conn({"for update skip locked": [("j2", "c1", "p1", 0, "export_pdf", "reports")]})
+    conn = Conn({"attempts < %s": [("j2", "c1", "p1", 0, "export_pdf", "reports")]})
     assert PgRepository(conn).claim_next_job() == EXPORT_JOB
 
 
