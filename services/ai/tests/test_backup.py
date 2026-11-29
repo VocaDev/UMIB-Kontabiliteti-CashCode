@@ -81,6 +81,7 @@ def test_the_zip_has_every_table_the_chain_and_a_readme() -> None:
     assert rows(files["companies.csv"])[1] == [COMPANY, "Furra A", "", "true"]
     readme = files["README.txt"].decode("utf-8")
     assert f"company {COMPANY}" in readme and "Chain when the backup was made: whole (2 entries)" in readme
+    assert "raw values, with no formula guard: import every column as text" in readme
 
 
 def test_the_chain_file_gives_the_same_hashes_as_verify_chain() -> None:
