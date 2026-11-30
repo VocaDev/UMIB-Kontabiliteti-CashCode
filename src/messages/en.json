@@ -936,8 +936,6 @@
 
   "ledger.plain.paidBy.unpaid": "Not paid yet",
   "ledger.plain.partnerRequired": "Supplier",
-  "ledger.plain.amount.net": "How much without VAT?",
-  "ledger.plain.amountHint.net": "As on the supplier's bill. The VAT is added for you.",
   "ledger.plain.billNumber": "Bill number",
   "ledger.plain.billNumberHint": "As written on the supplier's bill.",
   "ledger.plain.blocked.supplier": "Choose the supplier.",
@@ -955,5 +953,7 @@
   "business.bills.error.KX004": "This month is sealed, so the payment can't be recorded. Ask your accountant.",
   "business.bills.error.KX005": "There is no accounting period for today. Ask your accountant.",
   "business.bills.error.KX007": "The payment wasn't accepted. Refresh the page and check what is still open.",
-  "business.bills.error.KX010": "This payment is already recorded."
+  "business.bills.error.KX010": "This payment is already recorded.",
+  "ledger.plain.billSplit": "Bill: net €{net} · VAT €{vat} · total €{total}",
+  "ledger.plain.blocked.billTotal": "This total can't come out exactly at this VAT rate. Check the amount on the bill."
 }

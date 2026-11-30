@@ -20,10 +20,11 @@ import {
   type DateFieldMessages,
   type PostingDateCheck,
 } from "../ui";
-import { formatMoney } from "../../lib/money";
+import { formatMoney, fromCents } from "../../lib/money";
 import { errorMessageKey } from "../../modules/ledger";
 import {
   FLOW_DIRECTION,
+  billPreview,
   checkPlainDraft,
   checkUnpaidBill,
   defaultVat,
@@ -180,7 +181,8 @@ function PlainForm({ mode, data, savePlainDraft, postDraft, saveUnpaidBill, docu
   };
   const unpaid = paidBy === "unpaid" && !!saveUnpaidBill;
   const check = checkPlainDraft(input, data);
-  const problem = check.ok ? (unpaid ? checkUnpaidBill(input, billNumber) : null) : check.problem;
+  const bill = unpaid ? billPreview(input, data.vatCodes) : null;
+  const problem = check.ok ? (unpaid ? checkUnpaidBill(input, billNumber, data.vatCodes) : null) : check.problem;
   const blocked = problem ? t(`ledger.plain.blocked.${problem}` as MessageKey) : undefined;
 
   function record() {
@@ -259,8 +261,8 @@ function PlainForm({ mode, data, savePlainDraft, postDraft, saveUnpaidBill, docu
         )}
       {field(
         <MoneyField
-          label={t(unpaid ? "ledger.plain.amount.net" : flow === "moneyOut" ? "ledger.plain.amount.out" : "ledger.plain.amount.in")}
-          hint={t(unpaid ? "ledger.plain.amountHint.net" : "ledger.plain.amountHint")}
+          label={t(flow === "moneyOut" ? "ledger.plain.amount.out" : "ledger.plain.amount.in")}
+          hint={t("ledger.plain.amountHint")}
           value={amount}
           onChange={setAmount}
           labels={moneyLabels(t)}
@@ -273,6 +275,12 @@ function PlainForm({ mode, data, savePlainDraft, postDraft, saveUnpaidBill, docu
           onChange={setVatCodeId}
           options={vat.map((c) => ({ value: c.id, label: t(`ledger.plain.vat.${c.rate}` as MessageKey) }))}
         />
+      )}
+      {/* An unpaid bill is posted from its net (post_invoice), so the split is shown before posting (B38). */}
+      {unpaid && bill && (
+        <p role="status" className={`text-sm ${bill.exact ? "text-ink-2" : "text-bad"}`}>
+          {t("ledger.plain.billSplit", { net: formatMoney(fromCents(bill.net)), vat: formatMoney(fromCents(bill.vat)), total: formatMoney(fromCents(bill.gross)) })}
+        </p>
       )}
       {field(
         <DateField

@@ -936,8 +936,6 @@
 
   "ledger.plain.paidBy.unpaid": "Ende s'e kam paguar",
   "ledger.plain.partnerRequired": "Furnitori",
-  "ledger.plain.amount.net": "Sa është pa TVSH?",
-  "ledger.plain.amountHint.net": "Si në faturën e furnitorit. TVSH-ja llogaritet vetë.",
   "ledger.plain.billNumber": "Numri i faturës",
   "ledger.plain.billNumberHint": "Ashtu siç shkruan në faturën e furnitorit.",
   "ledger.plain.blocked.supplier": "Zgjidhni furnitorin.",
@@ -955,5 +953,7 @@
   "business.bills.error.KX004": "Muaji i sotëm është mbyllur, ndaj pagesa nuk mund të regjistrohet. Pyetni kontabilistin.",
   "business.bills.error.KX005": "Nuk ka periudhë kontabël për datën e sotme. Pyetni kontabilistin.",
   "business.bills.error.KX007": "Pagesa nuk u pranua. Rifreskoni faqen dhe kontrolloni sa ka mbetur pa paguar.",
-  "business.bills.error.KX010": "Kjo pagesë është regjistruar tashmë."
+  "business.bills.error.KX010": "Kjo pagesë është regjistruar tashmë.",
+  "ledger.plain.billSplit": "Fatura: neto {net} € · TVSH {vat} € · gjithsej {total} €",
+  "ledger.plain.blocked.billTotal": "Ky total nuk del saktë me këtë normë TVSH-je. Kontrolloni shumën në faturë."
 }

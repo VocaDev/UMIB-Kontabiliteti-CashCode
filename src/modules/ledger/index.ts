@@ -2,7 +2,7 @@
 // Other modules and pages import from here, never from a file inside this folder.
 export { payBill, postDraft, rejectDraft, reverseEntry, saveDraft, savePlainDraft, saveUnpaidBill } from "./actions";
 export type { BillPayError, BillPayResult } from "./actions";
-export { billTotals, type BillMethod, type BillPaymentInput, type UnpaidBillInput } from "./bills-schema";
+export { billTotals, splitGross, type BillMethod, type BillPaymentInput, type UnpaidBillInput } from "./bills-schema";
 export { buildLines, checkVat, resolveVat } from "./build-lines";
 export type { PlainEntry, PostingAccounts, VatInfo } from "./build-lines";
 export { errorMessageKey, type ActionResult, type LedgerErrorCode } from "./errors";

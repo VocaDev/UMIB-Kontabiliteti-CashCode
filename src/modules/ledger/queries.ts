@@ -136,11 +136,14 @@ export async function getPlainFormData(
   directions: ("in" | "out")[],
   today = kosovoToday(),
 ) {
-  const [categories, vatCodes, partners, periods] = await Promise.all([
+  const [categories, codes, rates, partners, periods] = await Promise.all([
     readRows<FormCategoryRow>((from, to) => db.from("categories")
       .select("id,direction,label_sq,label_en,default_vat_code_id").eq("company_id", company.id).eq("is_active", true)
       .in("direction", directions).order("label_sq").order("id").range(from, to)),
-    readRows<{ id: string; code: string }>((from, to) => db.from("vat_codes").select("id,code").order("code").range(from, to)),
+    readRows<{ id: string; code: string; vat_rate_code: string | null }>((from, to) => db.from("vat_codes").select("id,code,vat_rate_code").order("code").range(from, to)),
+    // Rates are configuration (AGENTS.md rule 6): the form shows an unpaid bill's net and VAT with the rate valid today.
+    readRows<{ code: string; rate: number | string; valid_from: string; valid_to: string | null }>((from, to) => db.from("vat_rates")
+      .select("code,rate,valid_from,valid_to").order("code").order("valid_from").range(from, to)),
     readRows<{ id: string; name: string }>((from, to) => db.from("partners")
       .select("id,name").eq("company_id", company.id).order("name").order("id").range(from, to)),
     readRows<FormPeriodRow>((from, to) => db.from("periods")
@@ -151,7 +154,10 @@ export async function getPlainFormData(
     categories: categories.map((c) => ({
       id: c.id, direction: c.direction, labelSq: c.label_sq, labelEn: c.label_en, defaultVatCodeId: c.default_vat_code_id,
     })),
-    vatCodes,
+    vatCodes: codes.map(({ id, code, vat_rate_code }) => {
+      const valid = rates.filter((r) => r.code === vat_rate_code && r.valid_from <= today && (r.valid_to === null || r.valid_to >= today)).at(-1);
+      return { id, code, rate: valid ? String(valid.rate) : null };
+    }),
     partners,
     vatRegistered: company.vat_registered,
     posting: {

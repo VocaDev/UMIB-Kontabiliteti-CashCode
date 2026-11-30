@@ -5,6 +5,7 @@
 import type { ActionResult, LedgerErrorCode, PaidBy, PlainDraftInput, UnpaidBillInput } from "../../modules/ledger";
 import { checkPostingDate, isPostingAllowed, type PostingDateCheck } from "../ui/postingDate";
 import { toCents } from "../../lib/money";
+import { splitGross } from "../../modules/ledger/bills-schema";
 
 export type { ActionResult, LedgerErrorCode, PaidBy, PlainDraftInput, UnpaidBillInput };
 
@@ -24,7 +25,8 @@ export type FormCategory = {
   labelEn: string | null;
   defaultVatCodeId: string | null;
 };
-export type FormVatCode = { id: string; code: string };
+/** rate: the percent valid today, read from vat_rates ("18"), or null for a code without a rate. */
+export type FormVatCode = { id: string; code: string; rate?: string | null };
 export type FormPartner = { id: string; name: string };
 export type PostingContext = { today: string; openMonths: string[]; sealedMonths: { month: string; sealedBy: string }[] };
 
@@ -40,7 +42,7 @@ export type FormData = {
 };
 
 /** Why the form can't be sent yet. Shown next to "Regjistro"; never sent to the server. */
-export type FormProblem = "category" | "amount" | "date" | "sealed" | "paidBy" | "vat" | "partner" | "supplier" | "number";
+export type FormProblem = "category" | "amount" | "date" | "sealed" | "paidBy" | "vat" | "partner" | "supplier" | "number" | "billTotal";
 
 /**
  * The VAT choices in plain words, by category direction: 18%, 8% or none. The other codes
@@ -161,9 +163,10 @@ export type SaveUnpaidBill = (input: UnpaidBillInput) => Promise<ActionResult<{ 
  * An unpaid bill also needs the supplier and the bill's number, which a purchase invoice keeps.
  * Checked after checkPlainDraft; the amount is then the amount without VAT.
  */
-export function checkUnpaidBill(input: PlainDraftInput, number: string): FormProblem | null {
+export function checkUnpaidBill(input: PlainDraftInput, number: string, vatCodes: FormVatCode[] = []): FormProblem | null {
   if (!input.partnerId) return "supplier";
   if (!number.trim()) return "number";
+  if (billPreview(input, vatCodes)?.exact === false) return "billTotal";
   return null;
 }
 
@@ -171,6 +174,22 @@ export function checkUnpaidBill(input: PlainDraftInput, number: string): FormPro
 export function toUnpaidBill(input: PlainDraftInput, number: string): UnpaidBillInput {
   return {
     companyId: input.companyId, categoryId: input.categoryId, partnerId: input.partnerId ?? "", number: number.trim(),
-    issueDate: input.entryDate, net: input.amount, vatCodeId: input.vatCodeId, description: input.description,
+    issueDate: input.entryDate, gross: input.amount, vatCodeId: input.vatCodeId, description: input.description,
   };
+}
+
+/**
+ * Net, VAT and total of an unpaid bill as post_invoice will post them, for the form to show before posting
+ * (B38). null until the amount is a valid total. `exact` is false for a total no net can give at that rate.
+ */
+export function billPreview(input: Pick<PlainDraftInput, "amount" | "vatCodeId">, vatCodes: FormVatCode[]) {
+  let gross: bigint;
+  try {
+    gross = toCents(input.amount);
+  } catch {
+    return null;
+  }
+  if (gross <= BigInt(0)) return null;
+  const rate = vatCodes.find((v) => v.id === input.vatCodeId)?.rate;
+  return splitGross(gross, rate ? toCents(rate) : null);
 }

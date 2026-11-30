@@ -44,7 +44,7 @@ const ENTRY = uid(71);
 const RATE_18 = uid(72);
 const bill = (over: Record<string, unknown> = {}) => ({
   companyId: COMPANY, categoryId: EXPENSE, partnerId: PARTNER, number: "F-77", issueDate: "2026-11-26",
-  net: "84.75", vatCodeId: IN_18, description: "Qiraja · Pronat Gashi", ...over,
+  gross: "118.00", vatCodeId: IN_18, description: "Qiraja · Pronat Gashi", ...over,
 });
 const script = (vatRegistered = true) => {
   answers = {
@@ -76,14 +76,25 @@ describe("saveUnpaidBill", () => {
     });
     expect(op("invoice_lines", "insert")[0].payload).toEqual({
       company_id: COMPANY, invoice_id: INVOICE, line_no: 1, description: "Qiraja · Pronat Gashi",
-      quantity: "1", unit_price: "84.75", vat_rate_id: RATE_18, account_id: EXPENSE, net: "84.75", vat: "15.26",
+      quantity: "1", unit_price: "100.00", vat_rate_id: RATE_18, account_id: EXPENSE, net: "100.00", vat: "18.00",
     });
     expect(rpcCalls).toEqual([{ fn: "post_invoice", args: { p_invoice_id: INVOICE } }]);
   });
 
   it("saves no VAT rate when there is no VAT", async () => {
     expect(await saveUnpaidBill(bill({ vatCodeId: null }))).toMatchObject({ ok: true });
-    expect(op("invoice_lines", "insert")[0].payload).toMatchObject({ vat_rate_id: null, net: "84.75", vat: "0.00" });
+    expect(op("invoice_lines", "insert")[0].payload).toMatchObject({ vat_rate_id: null, unit_price: "118.00", net: "118.00", vat: "0.00" });
+  });
+
+  it("B38: takes the total with VAT, so 118.00 at 18% is posted as 100.00 + 18.00, not 139.24", async () => {
+    expect(await saveUnpaidBill(bill({ gross: "118.00" }))).toMatchObject({ ok: true });
+    const line = op("invoice_lines", "insert")[0].payload as Record<string, string>;
+    expect([line.net, line.vat]).toEqual(["100.00", "18.00"]);
+  });
+
+  it("refuses a total no net can give at the rate (100.00 at 18%), before saving anything", async () => {
+    expect(await saveUnpaidBill(bill({ gross: "100.00" }))).toEqual({ ok: false, code: "vat" });
+    expect(op("invoices", "insert")).toEqual([]);
   });
 
   it("refuses VAT for a company that isn't VAT-registered, and a code that isn't a plain purchase choice", async () => {

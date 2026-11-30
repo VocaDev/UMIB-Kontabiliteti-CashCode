@@ -9,7 +9,7 @@
 import { revalidatePath } from "next/cache";
 import { fromCents, toCents } from "../../lib/money";
 import { createClient } from "../../lib/supabase/server";
-import { billTotals, parseBillPayment, parseUnpaidBill } from "./bills-schema";
+import { parseBillPayment, parseUnpaidBill, splitGross } from "./bills-schema";
 import { buildLines, checkVat, resolveVat, type PostingAccounts, type VatCodeRow, type VatRateRow } from "./build-lines";
 import { fromDbError, type ActionResult, type LedgerErrorCode } from "./errors";
 import { parseDraft, parseDraftId, parsePlainDraft, parseReversal, toDbDraft, type DraftInput } from "./schema";
@@ -212,6 +212,9 @@ export async function saveUnpaidBill(input: unknown): Promise<ActionResult<{ inv
     if (!category.data || !company.data) return { ok: false, code: "invalid" };
     // A company that isn't VAT-registered deducts no VAT.
     if (!vat.ok || (vat.rate && !company.data.vat_registered)) return { ok: false, code: "vat" };
+    // The total with VAT, split as post_invoice will post it. A total no net can give is refused, never changed.
+    const totals = splitGross(toCents(bill.gross), vat.rate?.rate ?? null);
+    if (!totals.exact) return { ok: false, code: "vat" };
 
     const header = { company_id: bill.companyId, kind: "purchase", partner_id: bill.partnerId, number: bill.number, issue_date: bill.issueDate };
     const inserted = await supabase.from("invoices").insert(header).select("id").single();
@@ -229,11 +232,10 @@ export async function saveUnpaidBill(input: unknown): Promise<ActionResult<{ inv
     }
     if (!invoiceId) return { ok: false, code: "failed" };
 
-    // post_invoice recomputes these from the quantity, the price and the rate; they are saved for the draft.
-    const totals = billTotals(toCents(bill.net), vat.rate?.rate ?? null);
+    // post_invoice recomputes the net and VAT from the quantity, the price and the rate; they are saved for the draft.
     const line = await supabase.from("invoice_lines").insert({
       company_id: bill.companyId, invoice_id: invoiceId, line_no: 1, description: bill.description,
-      quantity: "1", unit_price: bill.net, vat_rate_id: vat.rate?.id ?? null, account_id: category.data.account_id,
+      quantity: "1", unit_price: fromCents(totals.net), vat_rate_id: vat.rate?.id ?? null, account_id: category.data.account_id,
       net: fromCents(totals.net), vat: fromCents(totals.vat),
     });
     if (line.error) return { ok: false, code: fromDbError(line.error) };

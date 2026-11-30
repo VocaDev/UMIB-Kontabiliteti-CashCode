@@ -1,7 +1,8 @@
 // "Ende s'e kam paguar" (#157, part C): a supplier bill that is paid later.
 // It is saved as a purchase invoice and posted by post_invoice (#155), and "Paguaj" calls record_payment.
-// The owner types the amount without VAT, as on the supplier's bill: post_invoice computes the VAT
-// from the net, so the total shown here is the total that is posted.
+// The owner types the total with VAT, as for a bill paid now, so the field never changes meaning (B38).
+// post_invoice computes the VAT from the net, so splitGross finds the net whose VAT gives back exactly
+// that total, and the form shows net, VAT and total before posting.
 import { parseDateInput } from "../../components/ui/postingDate";
 import { fromCents, toCents } from "../../lib/money";
 import type { Parsed } from "./schema";
@@ -13,8 +14,8 @@ export type UnpaidBillInput = {
   /** The supplier's bill number. A purchase keeps it (unique per supplier). */
   number: string;
   issueDate: string;
-  /** Without VAT, "84.75". */
-  net: string;
+  /** The total with VAT, "118.00", as on the bill. */
+  gross: string;
   /** One of the plain VAT choices (vat_codes.id), or null for none. */
   vatCodeId: string | null;
   description: string;
@@ -47,9 +48,9 @@ export function parseUnpaidBill(input: unknown): Parsed<UnpaidBillInput> {
   const description = text(input.description, MAX_TEXT);
   const issueDate = date(input.issueDate);
   if (!companyId || !categoryId || !partnerId || vatCodeId === undefined || !number || !description || !issueDate) return bad;
-  const raw = typeof input.net === "string" ? input.net.trim() : "";
+  const raw = typeof input.gross === "string" ? input.gross.trim() : "";
   if (!AMOUNT.test(raw) || toCents(raw) <= BigInt(0)) return { ok: false, code: "KX007" };
-  return { ok: true, data: { companyId, categoryId, partnerId, number, issueDate, net: fromCents(toCents(raw)), vatCodeId, description } };
+  return { ok: true, data: { companyId, categoryId, partnerId, number, issueDate, gross: fromCents(toCents(raw)), vatCodeId, description } };
 }
 
 export function parseBillPayment(input: unknown): Parsed<BillPaymentInput> {
@@ -71,4 +72,19 @@ const FULL = BigInt(10000); // 100 % in hundredths of a percent
 export function billTotals(netCents: bigint, rate: bigint | null) {
   const vat = rate ? (netCents * rate * BigInt(2) + FULL) / (FULL * BigInt(2)) : BigInt(0);
   return { net: netCents, vat, gross: netCents + vat };
+}
+
+/**
+ * The net of a total with VAT, as post_invoice will post it: 118.00 at 18% is 100.00 + 18.00.
+ * The VAT is rounded per bill, so a few totals can't be reached exactly (at 18%, about one in seven);
+ * then `exact` is false and the totals are the nearest ones, so the form can say so instead of posting another total.
+ */
+export function splitGross(grossCents: bigint, rate: bigint | null) {
+  if (!rate) return { ...billTotals(grossCents, null), exact: true };
+  const near = (grossCents * FULL * BigInt(2) + FULL + rate) / ((FULL + rate) * BigInt(2));
+  for (const net of [near, near - BigInt(1), near + BigInt(1)]) {
+    const totals = billTotals(net, rate);
+    if (totals.gross === grossCents) return { ...totals, exact: true };
+  }
+  return { ...billTotals(near, rate), exact: false };
 }
