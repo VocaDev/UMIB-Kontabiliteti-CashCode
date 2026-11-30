@@ -1,0 +1,2 @@
+# The tests hash these files (line_hash), so git must keep their bytes as they are.
+* -text

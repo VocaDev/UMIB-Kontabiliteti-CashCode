@@ -25,7 +25,9 @@ export function LedgerOpenAmounts({ rows, empty, t, linked, extra, hasExtra }: {
   );
 }
 
-export function PostedInvoices({ invoices, empty, t, linked }: { invoices: PostedInvoice[]; empty: string; t: T; linked?: boolean }) {
+export function PostedInvoices({ invoices, empty, t, linked, pdf }: {
+  invoices: PostedInvoice[]; empty: string; t: T; linked?: boolean; pdf?: (invoice: PostedInvoice) => ReactNode;
+}) {
   if (!invoices.length) return <p className="text-ink-2">{empty}</p>;
   return (
     <List>
@@ -41,6 +43,7 @@ export function PostedInvoices({ invoices, empty, t, linked }: { invoices: Poste
             {linked ? <Link href={`/sales/${invoice.partnerId}`} className="text-link underline">{invoice.partnerName}</Link> : invoice.partnerName}
             {" · "}{formatDate(invoice.issueDate)}
           </span>
+          {pdf && <div className="mt-2">{pdf(invoice)}</div>}
         </Row>
       ))}
     </List>

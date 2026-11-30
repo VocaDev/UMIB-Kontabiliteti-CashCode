@@ -2,7 +2,7 @@ import { Button } from "@/components/ui";
 import { getBank } from "@/modules/bank/queries";
 import { PeriodPage } from "./data-page";
 import { formatDate, type T } from "./i18n";
-import { Eur, List, Note, PageHeader, Row, Section, Tile, Tiles } from "./parts";
+import { Eur, LinkButton, List, Note, PageHeader, Row, Section, Tile, Tiles } from "./parts";
 
 type Line = Awaited<ReturnType<typeof getBank>>["lines"][number];
 
@@ -28,7 +28,9 @@ export function BankScreen() {
     return (
       <>
         <PageHeader title={t("nav.businessBank")} lede={t("business.bank.lede")}>
-          <Button disabledReason={t("data.actionUnavailable")}>{t("business.bank.import")}</Button>
+          <LinkButton href="/business-bank/new?kind=cash">{t("business.bank.cash")}</LinkButton>
+          {context.role === "owner" ? <Button disabledReason={t("io.blocked.role")}>{t("business.bank.import")}</Button>
+            : <LinkButton href="/business-bank/import">{t("business.bank.import")}</LinkButton>}
         </PageHeader>
         <Tiles>
           <Tile label={t("business.bank.atBank")} value={null} />

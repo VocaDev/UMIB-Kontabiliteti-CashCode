@@ -4,6 +4,8 @@ import { Button } from "@/components/ui";
 import { getReports } from "@/modules/reports/queries";
 import { periodEnd } from "@/modules/periods/calendar";
 import { PeriodPage } from "./data-page";
+import { ExportLink } from "./export-link";
+import { PdfButton, PdfStatus } from "./pdf-export";
 import { formatMoney } from "@/lib/money";
 import { formatDate, monthName } from "./i18n";
 import { AccountLines, Disclosure, Eur, List, PageHeader, Row, Section } from "./parts";
@@ -17,7 +19,7 @@ function Figure({ label, value, explain, total }: { label: string; value: bigint
   );
 }
 
-export function ReportsScreen() {
+export function ReportsScreen({ pdf }: { pdf?: string } = {}) {
   return <PeriodPage titleKey="nav.reports" render={async (context, { lang, t }) => {
     const { chart, pl, balance } = await getReports(context);
     const { period } = context;
@@ -26,8 +28,12 @@ export function ReportsScreen() {
     return (
       <>
         <PageHeader title={t("nav.reports")} lede={t("business.reports.lede")}>
+          <ExportLink path="/api/export/trial-balance" period={period}>{t("export.trialBalance")}</ExportLink>
+          <ExportLink path="/api/export/trial-balance" params={{ format: "xlsx" }} period={period}>{t("export.trialBalanceExcel")}</ExportLink>
+          <PdfButton kind="reports" target={period.id} back="/business-reports" label={t("export.pdf.reports")} />
           <Button disabledReason={t("business.reason.statements")}>{t("business.reports.official")}</Button>
         </PageHeader>
+        <PdfStatus context={context} jobId={pdf} back="/business-reports" t={t} />
 
         {!chart.hasMovements && <p className="text-ink-2">{t("data.noBalances")}</p>}
         <div className="grid gap-x-8 lg:grid-cols-2">
@@ -37,6 +43,9 @@ export function ReportsScreen() {
               <Figure label={t("business.figures.expenses")} value={pl.expenses.total} explain={explain(<AccountLines lines={pl.expenses.lines} lang={lang} />)} />
               <Figure label={t("business.figures.profit")} value={pl.profit} total explain={explain(t("business.reports.profitExplain"))} />
             </List>
+            <p className="mt-3">
+              <ExportLink path="/api/export/income-statement" params={{ format: "xlsx" }} period={period}>{t("export.incomeStatementExcel")}</ExportLink>
+            </p>
           </Section>
 
           <Section title={t("business.reports.balanceTitle", { date: formatDate(periodEnd(period)) })}>
@@ -52,6 +61,9 @@ export function ReportsScreen() {
                 )}
               />
             </List>
+            <p className="mt-3">
+              <ExportLink path="/api/export/balance-sheet" params={{ format: "xlsx" }} period={period}>{t("export.balanceSheetExcel")}</ExportLink>
+            </p>
           </Section>
         </div>
       </>

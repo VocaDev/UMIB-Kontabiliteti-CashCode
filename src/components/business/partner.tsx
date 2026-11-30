@@ -9,8 +9,9 @@ import { PeriodPage } from "./data-page";
 import { formatDate } from "./i18n";
 import { PostedInvoices } from "./open-amounts";
 import { PageHeader, Section, Tile, Tiles } from "./parts";
+import { PdfButton, PdfStatus } from "./pdf-export";
 
-export function PartnerScreen({ partnerId }: { partnerId: string }) {
+export function PartnerScreen({ partnerId, pdf }: { partnerId: string; pdf?: string }) {
   return <PeriodPage titleKey="nav.sales" render={async (context, { t }) => {
     const partner = await getPartner(context, partnerId);
     if (!partner) notFound();
@@ -33,6 +34,7 @@ export function PartnerScreen({ partnerId }: { partnerId: string }) {
       <>
         <p className="mb-2 text-sm"><Link href="/sales" className="text-link underline">{t("business.partner.back")}</Link></p>
         <PageHeader title={partner.name} lede={`${kind} · ${nui}`} />
+        <PdfStatus context={context} jobId={pdf} back={`/sales/${partnerId}`} t={t} />
         {groups.map(({ invoices, open, title }) => {
           if (!invoices) return null;
           const totals = (
@@ -48,7 +50,10 @@ export function PartnerScreen({ partnerId }: { partnerId: string }) {
               {!both && totals}
               <Section title={both ? title : t("business.partner.invoices")} count={invoices.length}>
                 {both && <div className="mb-4">{totals}</div>}
-                <PostedInvoices invoices={invoices} empty={t("data.noPartnerInvoices")} t={t} />
+                <PostedInvoices invoices={invoices} empty={t("data.noPartnerInvoices")} t={t} pdf={(invoice) => (
+                  <PdfButton kind="invoice" target={invoice.id} back={`/sales/${partnerId}`} label={t("export.pdf.invoice")}
+                    ariaLabel={t("export.pdf.invoiceLabel", { number: invoice.number })} />
+                )} />
               </Section>
             </Fragment>
           );
