@@ -356,6 +356,7 @@
   "partners.saving": "Saving…",
   "partners.saved": "Partner saved.",
   "partners.error.name": "Enter the partner’s name.",
+  "partners.error.nameTooLong": "Enter a name of at most 500 characters.",
   "partners.error.kind": "Choose customer, supplier, or both.",
   "partners.error.duplicateNui": "A partner in this company already uses this NUI.",
   "partners.error.notFound": "This partner could not be found in the active company.",

@@ -356,6 +356,7 @@
   "partners.saving": "Duke ruajtur…",
   "partners.saved": "Partneri u ruajt.",
   "partners.error.name": "Shkruaj emrin e partnerit.",
+  "partners.error.nameTooLong": "Shkruani një emër me jo më shumë se 500 shenja.",
   "partners.error.kind": "Zgjidh klient, furnitor ose të dyja.",
   "partners.error.duplicateNui": "Ky NUI përdoret tashmë nga një partner në këtë kompani.",
   "partners.error.notFound": "Partneri nuk u gjet në kompaninë aktive.",

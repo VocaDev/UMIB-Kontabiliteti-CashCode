@@ -4,10 +4,11 @@ import { useRef, useState, useTransition, type FormEvent } from "react";
 import { useT } from "@/components/shell/i18n";
 import { Button, SelectField, TextField } from "@/components/ui";
 import { savePartner, type SavePartnerResult } from "@/modules/partners/actions";
-import { PARTNER_KINDS, partnerKindKey, type PartnerFields } from "@/modules/partners/schema";
+import { PARTNER_KINDS, PARTNER_NAME_LIMIT, partnerKindKey, type PartnerFields } from "@/modules/partners/schema";
 
 const ERROR = {
   name: "partners.error.name",
+  nameTooLong: "partners.error.nameTooLong",
   nui: "company.err.badNui",
   kind: "partners.error.kind",
   signedOut: "data.signedOut",
@@ -48,7 +49,7 @@ export function PartnerForm({ companyId, partner }: { companyId: string; partner
     <form onSubmit={submit} className="max-w-2xl">
       <fieldset disabled={pending} className="grid min-w-0 gap-3 sm:grid-cols-2">
         <TextField name="name" label={t("partners.name")} defaultValue={partner?.name}
-          error={error === "name" ? t(ERROR.name) : undefined} required />
+          error={error === "name" || error === "nameTooLong" ? t(ERROR[error]) : undefined} maxLength={PARTNER_NAME_LIMIT} required />
         <TextField name="nui" label={t("partners.nui")} defaultValue={partner?.nui ?? ""}
           hint={t("company.nuiHint")} inputMode="numeric"
           error={error === "nui" || error === "duplicateNui" ? t(ERROR[error]) : undefined} />
