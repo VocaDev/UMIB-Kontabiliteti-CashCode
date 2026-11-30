@@ -24,7 +24,6 @@ export function SalesScreen() {
           <LinkButton href="/partners">{t("partners.title")}</LinkButton>
           <Button variant="primary" disabledReason={t("data.actionUnavailable")}>{t("business.sales.issue")}</Button>
           <LinkButton href="/sales/manual">{t("business.sales.manual")}</LinkButton>
-          <LinkButton href="/partners">{t("partners.title")}</LinkButton>
         </PageHeader>
         <Tiles>
           <Tile label={t("business.sales.month", { month: monthName(t, context.period) })} value={pl.revenue.total} sub={t("data.bookRevenue")} />
