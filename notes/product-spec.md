@@ -1,6 +1,6 @@
 # Kontix: Product Specification
 
-> **Last updated:** 2026-11-05 (version 2, after the professor's feedback)
+> **Last updated:** 2026-11-11 (version 2.1: the improvement plan of 8 Nov and Arianiti's analysis in #73. The owner does all of his accounting alone; the accountant is optional)
 > The complete description of what we are building: every user, flow, menu and decision, what we left out and why, and the build plan.
 > The prototype is live at https://vocadev.github.io/UMIB-Kontabiliteti-CashCode/ (`design/index.html`). It shows version 2: switch between Freelance, Biznesi im, CEO i klientit and Admin i platformës with the **Prototip** button (bottom right).
 
@@ -8,7 +8,7 @@
 
 - **Tier:** 1 = must ship, 2 = what makes it stand out, 3 = if there is time. We finish tier 1 before tier 2.
 - **Prototype:** Yes = you can click it today, Part = only partly shown, No = described here only.
-- The real app at https://kontix.onrender.com has the project setup and the app shell so far. Everything below still has to be built.
+- The real app at https://kontix.onrender.com has the app shell, the shared UI components and, with #76, the test sign-in. The database has its first tables. Everything else below still has to be built.
 
 ## Contents
 
@@ -79,9 +79,9 @@ On the website, a new user picks one of two buttons. The choice decides their sc
 ### How the two modes meet
 
 - **The freelancer invites the CEO.** From a client's page: "Fto pronarin". The CEO gets the dashboard of his own company, sends documents and answers questions. The freelancer no longer sends reports by hand.
-- **The owner invites an accountant.** In own-business mode: "Fto kontabilistin". The accountant's Kontix account (freelance mode) now lists this company. He checks the month, fixes what the owner couldn't, and seals it. The owner keeps working as before.
+- **The owner may invite an accountant, but doesn't have to.** Lorent's requirement (8 Nov 2026): in own-business mode **the owner does all of his accounting by himself**, including the month close, VAT, salaries, depreciation and the year end. Nothing depends on an accountant. If the owner wants help, "Fto kontabilistin" adds this company to the accountant's Kontix account (freelance mode), and the accountant can check and seal months with him.
 
-This is the strongest part of the product: one owner doing his own books with a freelancer checking them once a month replaces an accountant doing everything by hand.
+The law allows it: the director signs the financial statements of micro and small companies; only medium companies need a certified accountant's signature (Law 06/L-032, art. 8.2). Small and medium companies still attach an independent auditor's review report, or an audit opinion above €4 million of turnover (art. 8.1), so Kontix prepares the files for that auditor.
 
 ### Roles in a company
 
@@ -106,7 +106,7 @@ The **style of the screens** (accounting or plain words) comes from the user's c
 | Reverse a posted entry (Storno) | Yes | Yes | No |
 | VAT filing steps | Yes | Yes | No |
 | Seal a month | Yes | Yes | No |
-| Reopen a sealed month | Yes, logged. An invited accountant is told | No | No |
+| Reopen a sealed month | Yes, logged. If an invited accountant sealed it and is still a member, he must approve; if he has left, the admin reopens with a reason | No | No |
 | Answer questions | Yes | No | Yes |
 | Invite users | Yes | No | No |
 | Verify the books | Yes | Yes | Yes |
@@ -182,6 +182,25 @@ Rule: a bank line reaches the books only through reconciliation. It is either re
 
 This replaces chasing owners by phone and Viber.
 
+### The owner's eight jobs (tier 1)
+
+What an owner must be able to do alone, without an accountant (improvement plan 1.1). Each job is a short flow in plain words, and the AI does the accounting underneath.
+
+| # | Job | The owner | Kontix |
+|---|---|---|---|
+| 1 | Daily sales from the cash register | Photographs the Z report | The AI reads the totals by VAT rate and by cash or card, and drafts one entry per day. A day can't be booked twice |
+| 2 | Salaries (simple) | Types each person's gross pay | Works out the tax and pension contributions, posts the month's salary entry, and adds the payments to the deadlines. The rates come from ATK: to confirm |
+| 3 | Big purchases: depreciation (simple, #81) | Answers "A do ta përdorni këtë për vite?" | Records the asset and spreads its cost over its useful life, straight-line, one entry a month. Useful lives: to confirm |
+| 4 | "Kam gabuar" (I made a mistake) | Picks the entry and says what is wrong | The AI explains it, then posts a reversing entry and the correct one together. Nothing is ever edited |
+| 5 | The harder VAT cases | Answers plain questions ("A erdhi kjo nga jashtë Kosovës?") | Reverse charge on services bought abroad, import VAT from the customs document, and the quarterly sales and purchase books for companies that aren't VAT-registered |
+| 6 | Year end (#82) | Counts the stock and types its value | Closes the year (the result goes to retained earnings), opens the next one, and prepares **the five annual statements** of the law (art. 14.3): balance sheet, income statement, cash flow statement, statement of changes in equity, and notes, each with last year's figures. The books must be closed by the end of the business year (art. 20.1) |
+| 7 | Deadlines | Nothing | A calendar of every filing the company must make, by VAT status, from `notes/kosovo-rules.md`. It includes 30 April for the annual statements |
+| 8 | "Pse?" (why?) | Taps "Pse?" | Every AI decision shows its reason in plain words: the rule, the supplier's past entries, or how sure the AI was |
+
+### What the AI did ("Çka bëri AI-ja")
+
+A list on the owner's summary page: everything the AI prepared this week and you approved (with **Po**, or with **Mirato të sigurtat** for the safe group), each line with who approved it and when, **Pse?** and **Ndrysho**. The AI never posts. It makes the AI visible, and it is how an owner with nobody to check his work learns to trust it.
+
 ### The CEO dashboard
 
 - Income, expenses, profit and cash, compared with the same days of last month, with a chart that switches between them.
@@ -202,12 +221,13 @@ The only primary button is always the next step. In own-business mode, each step
 ### Month-end close
 
 1. The close checklist shows sales, purchases, bank, VAT and the trial balance. In own-business mode it is plain: "Të gjitha faturat janë regjistruar", "Banka përputhet", "TVSH-ja është dorëzuar".
-2. **The automatic checks run before sealing:** duplicate invoices, wrong VAT rates, missing NUIs, entries outside working hours, round amounts. Each problem links to the page that fixes it. These checks replace the auditor.
+2. **The automatic checks run before sealing:** duplicate invoices, wrong VAT rates, missing NUIs, entries outside working hours, round amounts. Each problem links to the page that fixes it. These checks replace the review inside the app. The review or audit the law asks for (art. 8) stays.
 3. **Vulos** unlocks only when every item is done. If it can't, the reason is written next to the button.
 4. Months close in order. October can't be sealed while September is open.
-5. Sealing requires a written reason, which is filled in from the VAT confirmation, and stores a **checkpoint hash** for that month.
+5. Sealing requires a written reason, which is filled in from the VAT confirmation, and stores a **checkpoint hash** and a **month hash** for that month. The electronic signature on the closed books (art. 20.2) comes later.
+6. **The VAT lock:** once the month's VAT is filed, no new line with VAT can be posted in it (`KX013`). Lines without VAT, like depreciation, can still be posted until the month is sealed.
 
-After sealing, nothing can be posted into that month. Reopening is only for `admin`, needs a reason, and is logged.
+After sealing, nothing can be posted into that month. Reopening is only for `admin`, needs a reason, and is logged. If an invited accountant sealed it and is still a member, he must approve.
 
 ### Proving the books weren't changed
 
@@ -264,8 +284,8 @@ After sealing, nothing can be posted into that month. Reopening is only for `adm
 
 | Element | What it does |
 |---|---|
-| **Sidebar** | Pinned at 232 px, or a 52 px icon rail that opens on hover. Pin button or `Ctrl \`. The choice is remembered |
-| **Your name** | Bottom of the sidebar, with your initials. It opens Cilësimet, which has no menu item |
+| **Sidebar** | Pinned at 232 px, or a 52 px icon rail that opens on hover or keyboard focus. Pin button or `Ctrl \`. The choice is remembered |
+| **Your name** | Bottom of the sidebar, with your initials. In freelance and own-business modes it opens Cilësimet (`/settings`) |
 | **Client switcher** | Freelance only. Shows the open client with its colour dot. `Ctrl Shift K` opens search and recent clients |
 | **Search** | `Ctrl K` finds pages, clients, partners, accounts and actions |
 | **Period chip** | "Periudha tetor 2026 · shtatori pa mbyllur". Warns about an older open month and opens a month grid |
@@ -284,11 +304,61 @@ After sealing, nothing can be posted into that month. Reopening is only for `adm
 
 ### Sidebar by view
 
-- **Freelance, firm level:** Klientët, Për miratim, Dokumentet e reja.
-- **Freelance, inside a client:** Puna e sotme, Regjistrimet, Faturat, Partnerët, Banka dhe arka, Pajtimi bankar, TVSH dhe librat, Raportet, Plani kontabël, Periudhat, Import dhe eksport, Historia e ndryshimeve, Verifikimi i librave.
-- **Own business:** Përmbledhja, Dokumentet, Shitjet, Shpenzimet, Banka, Muaji, Raportet, Kontabilisti. With **Pamja e kontabilistit** on, the accountant pages are added below.
-- **CEO of a freelancer's client:** Përmbledhja, Faturat, Raportet, Dërgo dokumente.
-- **Platform admin:** Përdoruesit, Kompanitë, Punët në sfond, Përdorimi i AI-së.
+Related pages sit under their main item. In the pinned sidebar and phone drawer, the current page opens its submenu. A separate chevron toggles the submenu and opens it as a flyout in the icon rail.
+
+- **Freelance, firm level (Zyra)**
+  - Klientët (`/clients`)
+  - Për miratim (`/approve`)
+  - Dokumentet e reja (`/documents`)
+- **Freelance, inside a client (Klienti i hapur)**
+  - Puna e sotme (`/today`)
+  - Regjistrimet (`/journal`)
+    - Plani kontabël (`/chart-of-accounts`)
+    - Historia e ndryshimeve (`/audit-trail`)
+    - Verifikimi i librave (`/verification`)
+  - Faturat (`/invoices`)
+    - Partnerët (`/partners`)
+  - Banka (heading that opens `/bank`)
+    - Banka dhe arka (`/bank`)
+    - Pajtimi bankar (`/reconciliation`)
+  - TVSH dhe periudhat (heading that opens `/vat`)
+    - TVSH dhe librat (`/vat`)
+    - Periudhat (`/periods`)
+  - Raportet (`/reports`)
+  - Import dhe eksport (`/import-export`)
+- **Own business (company name)**
+  - Përmbledhja (`/business-summary`)
+  - Dokumentet (`/business-documents`)
+    - Arka ditore (raporti Z) (`/daily-till`)
+  - Shitjet (`/sales`)
+  - Shpenzimet (`/expenses`)
+    - Pagat (`/salaries`)
+    - Pajisjet (`/equipment`)
+  - Banka (`/business-bank`)
+  - Muaji (`/month`)
+    - TVSH: raste të veçanta (`/vat-special-cases`)
+    - Kam gabuar (`/mistakes`)
+    - Afatet (`/deadlines`)
+    - Viti (`/year-end`)
+  - Raportet (`/business-reports`)
+  - Ndihmë nga kontabilisti (Help from an accountant, `/accountant`)
+- **Own business, accountant view (Pamja e kontabilistit)**
+  - Regjistrimet (`/journal`)
+    - Plani kontabël (`/chart-of-accounts`)
+    - Verifikimi i librave (`/verification`)
+- **CEO of a freelancer's client (company name)**
+  - Përmbledhja (`/summary`)
+  - Faturat (`/invoices`)
+  - Raportet (`/reports`)
+  - Dërgo dokumente (`/send-documents`)
+  - Verifikimi i librave (`/verification`)
+- **Platform admin (Platforma Kontix)**
+  - Përdoruesit (`/users`)
+  - Kompanitë (`/companies`)
+  - Punët në sfond (`/background-jobs`)
+  - Përdorimi i AI-së (`/ai-usage`)
+
+The seven own-business pages under Dokumentet, Shpenzimet and Muaji currently use the shared placeholder route.
 
 ### Freelance: firm level
 
@@ -346,7 +416,7 @@ See section 3. Actions per line: accept, accept partly, create the entry, find a
 The 4-step filing, the key VAT figures, the sales book, the purchase book, and a summary for EDI with a copy button next to each value. Hidden for companies that aren't VAT-registered.
 
 **Raportet (reports).** Tier 1, Prototype: Yes.
-Trial balance, income statement, balance sheet, account card. PDF and Excel export. Only posted entries count.
+Trial balance, income statement, balance sheet, account card, general ledger with running balances, and the partner ledger. **Every report gets its PDF and Excel export when it is built** (decided 10 Nov 2026). Only posted entries count.
 
 **Plani kontabël (chart of accounts).** Tier 1, Prototype: Yes.
 All accounts with code, name and type. A used account can only be deactivated, never deleted.
@@ -369,13 +439,13 @@ Opened from your name. Tabs: users and invitations, company (with VAT registrati
 ### Own business
 
 **Përmbledhja (summary).** Tier 1, Prototype: Yes.
-The home page. First **"Kërkon vëmendjen tuaj"**: the AI's short questions about documents and bank lines, each with **Po** and **Ndrysho**, and the next deadline in plain words ("Deri më 20 nëntor: TVSH-ja e tetorit"). Then the CEO dashboard (section 3).
+The home page. First **"Kërkon vëmendjen tuaj"**: the AI's short questions about documents and bank lines, each with **Po** and **Ndrysho**, and the next deadline in plain words ("Deri më 20 nëntor: TVSH-ja e tetorit"). Then **"Çka bëri AI-ja"**, what the AI prepared this week and you approved, with **Pse?** and **Ndrysho**, and the CEO dashboard (section 3).
 
 **Dokumentet (documents).** Tier 1, Prototype: Yes.
-A big **Fotografo** button for phones, file upload, and every document with its status: being read, waiting for you, recorded.
+A big **Fotografo** button for phones (a real file input that opens the camera), file upload, and every document with its status: being read, waiting for you, recorded. The Z report of the day is photographed here too.
 
 **Shitjet (sales).** Tier 1, Prototype: Yes.
-"Lësho faturë", the list of issued invoices, and **Kush më ka borxh** (who owes me), with a reminder button for overdue ones.
+"Lësho faturë" (it needs a customer), the list of issued invoices, and **Kush më ka borxh** (who owes me), with a reminder button for overdue ones. Each customer opens **the partner page**: their invoices, payments and open balance on one page.
 
 **Shpenzimet (expenses).** Tier 1, Prototype: Yes.
 Every expense by category (Qiraja, Rryma, Furnitorët, Pagat, Tjera), and **Çka kam për të paguar** (what I owe), with due dates.
@@ -384,20 +454,22 @@ Every expense by category (Qiraja, Rryma, Furnitorët, Pagat, Tjera), and **Çka
 Import the statement. The AI matches what it can, and the rest become questions on the summary page. The bank balance and the books' balance side by side.
 
 **Muaji (the month).** Tier 1, Prototype: Yes.
-The close checklist in plain words, the automatic checks, the VAT steps with explanations (if VAT-registered), and **Mbyll muajin**.
+The close checklist in plain words, the automatic checks, the VAT steps with explanations (if VAT-registered; they stop while NUIs are missing), the month's salaries and depreciation, and **Mbyll muajin**, which unlocks when the checklist is done.
+
+**Pagat (salaries), Pajisjet (equipment), Afatet (deadlines), Viti (year end), "Kam gabuar".** Tier 1, Prototype: Yes. The owner's jobs 2, 3, 7, 6 and 4 in section 3.
 
 **Raportet (reports).** Tier 1, Prototype: Yes.
 A plain profit and loss ("Të ardhurat, Shpenzimet, Fitimi") and a plain balance ("Çka kam, Çka kam borxh"), with **Shpjego** on every number. The official statements are one click away for the accountant or ATK.
 
-**Kontabilisti (your accountant).** Tier 1, Prototype: Yes.
-"Fto kontabilistin", and if one is invited: what they checked, what they fixed, and their questions.
+**Ndihmë nga kontabilisti (Help from an accountant).** Tier 1, Prototype: Yes.
+The owner can do everything himself and can use "Fto kontabilistin" to invite an accountant. If one is invited, this page shows what they checked, what they fixed, and their questions.
 
-**Pamja e kontabilistit (accountant view).** Tier 1, Prototype: Part (always shown as a menu group).
-A switch in the settings. It adds the accountant pages (journal, chart of accounts, account card) for someone who wants to see or learn the real books.
+**Pamja e kontabilistit (accountant view).** Tier 1, Prototype: Yes.
+This sidebar group lets the owner see the journal, chart of accounts and books verification.
 
 ### CEO of a freelancer's client
 
-**Përmbledhja** (the CEO dashboard), **Faturat** (read only), **Raportet** (plain), **Dërgo dokumente** (Fotografo and upload). Tier 1, Prototype: Yes.
+**Përmbledhja** (the CEO dashboard), **Faturat** (read only), **Raportet** (plain), **Dërgo dokumente** (Fotografo and upload), **Verifikimi i librave** (books verification). Tier 1 for the first four pages, tier 2 for books verification. Prototype: Yes.
 
 ### Platform admin
 
@@ -429,6 +501,12 @@ A switch in the settings. It adds the accountant pages (journal, chart of accoun
 | Excel/CSV import, Excel/CSV/PDF export | 1 | Part |
 | Audit trail | 1 | Yes |
 | Deadline bar with the weekend rule | 1 | Yes |
+| The owner's eight jobs: Z report, simple salaries, simple depreciation (#81), "Kam gabuar", harder VAT cases, year end, deadlines, "Pse?" (section 3) | 1 | Yes |
+| The five annual statements of the law, with last year's figures, in one yearly PDF (#82) | 1 | Part |
+| Partner page: invoices, payments and open balance | 1 | No |
+| General ledger report with running balances | 1 | No |
+| Credit notes, advances, foreign-currency bills in euro, aging | 1 | No |
+| PDF and Excel export of every report, built with the report | 1 | Part |
 | Platform admin: users, companies, jobs | 1 | Yes |
 | Search, keyboard shortcuts | 1 | Yes |
 | SQ/EN, light and dark theme | 1 | Yes |
@@ -447,26 +525,30 @@ A switch in the settings. It adds the accountant pages (journal, chart of accoun
 | Import agent | A messy Excel becomes drafts, with unsure rows flagged | 2 | Part |
 | Explain this number | Plain-language breakdown of any figure | 2 | Part |
 | Monthly summary for the owner | One page in Albanian, written from the books | 2 | No |
-| Recurring rules | A rule the user made ("rent, every month") prepares the draft by itself | 2 | No |
+| "Çka bëri AI-ja" | What the AI prepared this week and you approved, on the owner's summary, with Pse? and Ndrysho | 1 | Yes |
+| Learns per supplier | After the owner confirms a supplier once, its account and VAT are remembered | 1 | No |
+| Recurring rules | A rule the user made ("rent, every month") prepares the draft by itself | Not this semester | No |
 
 ### What else makes it stand out
 
 | Feature | What it does | Tier | Prototype |
 |---|---|---|---|
-| Tamper-evident ledger | Proves the books weren't changed, for the accountant and the owner | 2 | Yes |
+| Tamper-evident ledger | Proves the books weren't changed, for the accountant and the owner. The month hash comes with sealing; the electronic signature later (replaces the proof pack) | 2 | Yes |
 | Questions to the owner | Replaces chasing owners by phone | 1 | Yes |
-| Month readiness score | One percentage per client for how ready it is for ATK | 2 | Part |
+| Month readiness score | One percentage per client for how ready it is for ATK | Not this semester | Part |
+| Kompensimi (offsetting) and the balance confirmation letter | Settle what a partner owes against what we owe them, and confirm balances once a year (art. 12) | 2 | No |
 | Support access for the platform admin | Time-limited, given by the user, logged | 2 | No |
 | Full landing page | For the presentation | 2 | No |
-| Time machine | See the books exactly as they were on any past date | 3 | No |
+| Time machine | See the books exactly as they were on any past date | Not this semester | No |
 | Notes on everything | Comments on any entry, invoice or period | 3 | No |
 | Inspector link | Time-limited read-only link with an access log, for a bank, ATK or an external auditor. Large companies need it for their legal audit | 2 | No |
 | Firm with employees | Several accountants and assistants in one office | 3 | No |
 | Moving a company to another accountant | The owner takes his books to a new freelancer | 3 | No |
-| What-if sandbox | Try entries in a draft copy of the books | 3 | No |
+| What-if sandbox | Try entries in a draft copy of the books | Not this semester | No |
 | NUI check against ARBK | Warns about closed or unknown businesses | 3 | No |
 | Import from legacy ERPs | Moves an office's old data in | 3 | No |
-| Payroll, inventory, fixed assets | The accounting side of each | 3 | No |
+| Full payroll and fixed-asset modules | The simple versions are tier 1 (section 3); the full modules stay here | 3 | No |
+| Full stock management, single-industry features | Out: Kontix takes the daily totals; the industry's own software keeps the details | Out | No |
 | PWA install | Install the web app on a phone or laptop | 3 | No |
 
 ## 7. AI: what it does and doesn't do
@@ -485,7 +567,16 @@ A switch in the settings. It adds the accountant pages (journal, chart of accoun
 | Turns a messy Excel into drafts | Both | 2 |
 | Explains any number, and writes the monthly summary | Both | 2 |
 
-**What "safe" means.** A draft is safe only when every field was read with high confidence, the partner is known, the account and VAT follow the partner's history or a rule, and the amounts add up. Anything new or unusual is never safe. The thresholds are set in the Python service and tested on a set of sample documents (section 13).
+**What "safe" means.** A draft is safe only when every field was read with high confidence, the partner is known, the account and VAT follow the partner's history or a rule, and the amounts add up. Anything new or unusual is never safe. The thresholds are set in the Python service and tested on the AI test set (50 made-up documents with the right answers, `services/ai/testset/`).
+
+**Never safe**, enforced by the database, not only by the AI's code: the first 3 invoices from a supplier, foreign currency, reverse charge, credit notes, a date in an earlier month, and amounts above a limit each company sets.
+
+**The pipeline** (improvement plan 1.3)
+
+- Four document types: purchase invoices, receipts, Z reports and bank statements. JPEG, PNG, WebP and PDF only, up to 10 MB and 10 pages, and a daily limit per company.
+- **The model only extracts fields**, checked against a strict schema: a 9-digit NUI, real dates, amounts that add up. **Our code decides** the account, the VAT code and the group. The text of a document can never make itself "safe".
+- It learns per supplier, catches duplicates when the draft is made (the same file, or the same supplier NUI, number and total), and logs every decision: the model version, the fields read, how sure it was, the group, the reason and who approved it. "Pse?" reads this log.
+- **The model is Claude, through the Anthropic API** (decided 11 Nov 2026). Before real documents with personal data, the processing moves to an EU region; Kosovo's personal data law (06/L-082) may require it (section 12).
 
 **The rules**
 
@@ -539,7 +630,7 @@ The architecture is in `notes/architecture.md`, and the tables in `notes/databas
 |---|---|
 | **Two working modes, chosen at sign-up: freelance and own business** | The professor's direction: one person runs many companies, or a non-accountant runs his own |
 | **AI moves into tier 1** | Minimising manual work is the product now, not an extra |
-| **The auditor mode is removed** | The accountant plus the AI's checks replace the auditor. The hash chain stays as proof |
+| **The auditor mode is removed** | The AI's checks replace the review inside the app; the review or audit the law asks for (art. 8) stays, through the inspector link. The hash chain stays as proof |
 | **The "company accountant" mode is replaced by own business** | An accountant with one company uses freelance mode with one client |
 | **The CEO dashboard exists in both modes** | The freelancer doesn't report by hand, and the owner always sees his numbers |
 | **The current month is live on the dashboard, marked as not checked** | The owner sees something, and the accountant isn't blamed for unchecked numbers |
@@ -566,6 +657,14 @@ The architecture is in `notes/architecture.md`, and the tables in `notes/databas
 | Kontix as the name, CashCode as the team | "Konto" is the word every accountant uses daily |
 | Everything in English on GitHub, Albanian by default in the app | Professional repo, and the users speak Albanian |
 | Work in pairs | Backend, frontend and data can move at the same time |
+| **The owner does all of his accounting alone; an accountant is optional** (8 Nov 2026) | Lorent's requirement. The law lets the director sign the statements of micro and small companies (art. 8.2) |
+| **Design, features and the AI come first; sign-up with emails (#66) moves later** | A test sign-in for the team is enough to build on. Every table needs a signed-in user |
+| **Freelance mode is frozen as designed** | No new freelance features this semester; own business needs the time |
+| **Documents and AI reading come before invoices in the build order** | VAT moves onto the journal lines, so a draft from a receipt can be posted with VAT codes, and both VAT books are read from the lines |
+| **Simple salaries, simple depreciation and the five annual statements are tier 1** (#81, #82) | Without them the owner can't close a year alone, and the profit and balance sheet are wrong |
+| **Every report ships with its PDF and Excel export** (10 Nov 2026) | Exports are part of a report, not a later feature |
+| **Hash format `v2`: the VAT code and role of each line are in its hash** (11 Nov 2026) | Decided before the first posting, so there is only one format |
+| **The AI model is Claude, through the Anthropic API** (11 Nov 2026) | It reads photos and PDFs well and returns strict JSON. Real documents move to an EU region before launch |
 
 ## 11. What we left out and why
 
@@ -591,6 +690,18 @@ The architecture is in `notes/architecture.md`, and the tables in `notes/databas
 | Filing directly with ATK | ATK's EDI has no public API that we know of. Kontix prepares, and the user files |
 | Platform admin reading clients' books | Privacy. Support access must be given by the user |
 | Shadows, blurred backdrops, uppercase labels, floating buttons | The template look we decided against |
+
+### Removed or postponed by the improvement plan (8 Nov 2026)
+
+| Idea | Decision |
+|---|---|
+| New freelance features | Frozen: freelance mode stays as designed |
+| Time machine, what-if sandbox, month readiness score, recurring rules, the full landing page, the proof pack | Not this semester. The simple home page (#67) stays; the signed checkpoint replaces the proof pack |
+| Kompensimi, the balance confirmation letter, the inspector link | Tier 2 |
+| Our own email sender, CAPTCHA, two-factor sign-in | Later, with sign-up (#66). Supabase's built-in email only reaches the project's own team |
+| Features for a single industry (restaurant recipes and tables, fuel tanks and pumps), full stock management | Out. Kontix takes the daily totals; the industry's own software keeps the details |
+
+The cash flow statement was tier 2 in the plan; #82 (10 Nov 2026) moved it to tier 1, because it is one of the five annual statements the law requires.
 
 ### Postponed: good ideas for after tier 1
 
@@ -625,6 +736,12 @@ The architecture is in `notes/architecture.md`, and the tables in `notes/databas
 7. How does electronic fiscalization affect invoices?
 8. Is full UML documentation expected (use case, activity, class, deployment), or are the ER, sequence and state diagrams in `notes/architecture.md` enough?
 
+9. **From the improvement plan (8 Nov 2026):** which electronic signature art. 20.2 means; what micro companies must file (art. 5.2 and 9); how import VAT goes into the purchase book; whether VAT is due on an advance; which exchange rate the books use; and how Administrative Instruction 01/2026 on fiscal devices affects Kontix.
+10. The ATK payroll rates and the useful lives for depreciation (to confirm before salaries and #81).
+11. Sending documents to an AI provider abroad: does it need the authorisation of the Information and Privacy Agency (Law 06/L-082, art. 49)? The worker uses the Claude API now, on made-up test documents only.
+
+Question 2 is partly answered by the law: the director signs the statements of micro and small companies, and only medium companies need a certified accountant's signature (art. 8.2).
+
 ### For 2–3 practising accountants and 2–3 small business owners
 
 1. Accountants: would you approve a group of safe AI drafts at once, or do you want to see each one?
@@ -639,47 +756,46 @@ The architecture is in `notes/architecture.md`, and the tables in `notes/databas
 1. Confirm the name Kontix.
 2. "Klientët" means both the freelancer's companies and a company's customers. Do we rename one?
 3. Recurring rules (tier 2): may a rule the user made prepare and post a known monthly expense, or does it only prepare the draft?
-4. Should the owner of an own business be able to reopen a month his accountant sealed, or only ask for it?
+4. ~~Should the owner of an own business be able to reopen a month his accountant sealed, or only ask for it?~~ Answered in #73: he asks, and the accountant approves while he is a member; if the accountant has left, the owner (admin) reopens with a reason, logged.
 5. Does dark mode ship in version 1?
 6. In English, do amounts and dates keep the Kosovo format?
 
 ## 13. The build plan
 
-### Now: foundation week, due Sunday 8 November 2026, 18:00 (#49)
+### Done: foundation week (#49, merged 9 Nov 2026)
 
-| Pair | Who | Task | What version 2 changes |
-|---|---|---|---|
-| Backend and database | Genti | Setup (#50, done), architecture (#51) | Updated for version 2 |
-| | Arianiti | Database schema and migrations (#52) | Roles are `admin`, `accountant`, `owner`. New: account type on the profile, invitations, categories, VAT registration on the company. See `notes/database.md` |
-| Frontend | Alberti | App shell and SQ/EN (#53) | The menus follow section 5. "Company accountant" becomes own business. A follow-up issue after the merge |
-| | Albatriti | Shared UI components (#54) | Add the card components for the owner screens |
-| Data | Edoniki | Chart of accounts and Kosovo rules sheet (#55) | Add the plain-language categories and which account each one uses |
-| | Learti | Demo companies and one month of data (#56) | One freelancer with three clients, and one own business |
+Database migrations with RLS and 46 pgTAP tests (#69, Arianiti), the app shell with SQ/EN, light and dark and the menus of the four modes (#65, Alberti), the UI components and money in integer cents (#71, Albatriti), the Kosovo chart of accounts and VAT books (#72, Edoniki), two demo companies with one month of data (#75, Learti), and the improvement plan (#74).
 
-### After that: the build order
+### The build order (since 8 Nov 2026)
 
-Each step is a working slice, from the database to the screen. Every slice ships the freelance screen first and the own-business screen right after, on the same server functions.
+From the improvement plan (2.2) and Arianiti's analysis (#73). Own-business mode comes first; freelance is frozen as designed. Every step posts through the ledger functions of step 1.
 
-| Step | Slice | Both modes get |
+| Step | Slice | Size (#73) |
 |---|---|---|
-| 1 | Website, sign-up with the mode choice, sign-in, companies, roles, invitations | The two onboarding flows |
-| 2 | Chart of accounts, categories, journal posting, the hash chain | The core of everything |
-| 3 | Partners, sales and purchase invoices, VAT | "Lësho faturë" for the owner |
-| 4 | **Documents and AI reading: drafts, three groups, Për miratim, bulk approval, plain questions** | The heart of version 2 |
-| 5 | Bank import, rule matching, reconciliation, questions to the owner | Bank questions for the owner |
-| 6 | Reports and the CEO dashboard | Plain P&L and balance |
-| 7 | Periods, automatic checks, VAT filing, sealing | "Muaji" for the owner |
-| 8 | Import and export | |
-| 9 | Platform admin | |
-| 10 | Tier 2, starting with AI bank matching, learning from corrections and the monthly summary | |
+| 1 | Ledger core: `post_entry`, `reverse_entry`, `verify_chain`, `correct_entry`, VAT codes on lines (hash `v2`), no double posting | L |
+| 2 | Test sign-in, companies, periods, categories. The website runs in parallel (#67) | M |
+| 3 | **Documents and AI reading**: drafts, the AI decision log, "never safe" in the database, the three groups, plain questions | L |
+| 4 | Z reports and learning per supplier | M |
+| 5 | Invoices and VAT, with the harder VAT cases, credit notes, advances and foreign currency | L |
+| 6 | Bank statements and reconciliation | L |
+| 7 | Reports (general ledger, partner page, "Çka bëri AI-ja") and the CEO dashboard, each with PDF and Excel export | M |
+| 8 | Periods: checklist, sealing, the VAT lock, reopening, the month hash | M |
+| 9 | Simple salaries and depreciation (#81) | L |
+| 10 | Year end and the five annual statements (#82) | M |
+| 11 | Deadlines | S |
+| Later | Sign-up with emails and invitations (#66), import and export, platform admin, tier 2 | |
 
-### Who does what after foundation week
+**Estimate (11 Nov 2026):** the core loop (photo → AI draft → approve → VAT books → close the month → reports) around 20 December; the full tier 1 around mid-January. The course deadline and the grading are still to ask Lorent.
 
-| Pair | Work |
+### Week 2: 9 to 15 November 2026
+
+| Who | Work |
 |---|---|
-| Genti and Arianiti | Database functions, server actions, roles and invitations, the Python AI service. Genti starts with sign-up, sign-in and sign-out (#66) |
-| Alberti and Albatriti | Alberti: the freelance screens. Albatriti: the own-business and CEO screens. Both use the same components |
-| Edoniki and Learti | First the public website (#67), after their foundation tasks. Then the AI test set: 50 sample invoices (photos and PDFs) with the correct answers, so we can measure how often the AI is right. Demo data, categories, and testing every slice |
+| Genti | Pull request checks, the live database, the test sign-in at `/kycu`, the redirect from `/`, the first AI worker and the AI test set (#76). The spec, architecture and database notes, and the prototype (#77) |
+| Arianiti | The profile trigger first, then the ledger core, companies and periods, the seed loader, and the pgTAP step in the checks (#80) |
+| Alberti | The own-business screens and the accountant's view (#79) |
+| Albatriti | The money field, photo upload, phone table and date field (#78) |
+| Edoniki and Learti | The public website at `/` (#67) |
 
 ### The prototype
 

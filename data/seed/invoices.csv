@@ -1,0 +1,5 @@
+invoice_id,company_id,partner_id,type,date,subtotal,vat_amount,total_amount,account_code
+INV-2026-001,COMP_01,PART_02,sales,2026-10-05,1000.00,180.00,1180.00,7010
+INV-2026-002,COMP_01,PART_01,purchase,2026-10-10,500.00,90.00,590.00,6010
+INV-2026-003,COMP_02,PART_04,sales,2026-10-12,2000.00,360.00,2360.00,7010
+INV-2026-004,COMP_02,PART_03,purchase,2026-10-15,800.00,144.00,944.00,6010

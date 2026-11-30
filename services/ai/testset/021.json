@@ -1,0 +1,45 @@
+{
+  "document_kind": "invoice",
+  "supplier_name": "Mirëmbajtja Pastër Çdo Ditë",
+  "supplier_nui": "810000088",
+  "document_number": "F9880-26",
+  "date": "2026-11-12",
+  "currency": "EUR",
+  "payment_method": null,
+  "line_items": [
+    {
+      "description": "Kurs trajnimi i liruar nga TVSH",
+      "quantity": "1",
+      "unit_price": "136.92",
+      "net": "136.92",
+      "vat_rate": "0",
+      "vat_amount": "0.00",
+      "gross": null
+    }
+  ],
+  "totals_by_rate": [
+    {
+      "vat_rate": "0",
+      "net": "136.92",
+      "vat": "0.00",
+      "gross": "136.92"
+    }
+  ],
+  "total_net": "136.92",
+  "total_vat": "0.00",
+  "total_gross": "136.92",
+  "confidence": {
+    "document_kind": 1.0,
+    "supplier_name": 1.0,
+    "supplier_nui": 1.0,
+    "document_number": 1.0,
+    "date": 1.0,
+    "currency": 1.0,
+    "payment_method": 1.0,
+    "line_items": 1.0,
+    "totals_by_rate": 1.0,
+    "total_net": 1.0,
+    "total_vat": 1.0,
+    "total_gross": 1.0
+  }
+}

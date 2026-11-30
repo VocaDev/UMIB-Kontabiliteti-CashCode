@@ -1,0 +1,54 @@
+{
+  "document_kind": "invoice",
+  "supplier_name": "Example Cloud Services Inc.",
+  "supplier_nui": null,
+  "document_number": "INV-560472",
+  "date": "2026-09-22",
+  "currency": "USD",
+  "payment_method": null,
+  "line_items": [
+    {
+      "description": "Backup storage 500 GB",
+      "quantity": "1",
+      "unit_price": "10.25",
+      "net": "10.25",
+      "vat_rate": "0",
+      "vat_amount": "0.00",
+      "gross": "10.25"
+    },
+    {
+      "description": "Backup storage 500 GB",
+      "quantity": "1",
+      "unit_price": "11.19",
+      "net": "11.19",
+      "vat_rate": "0",
+      "vat_amount": "0.00",
+      "gross": "11.19"
+    }
+  ],
+  "totals_by_rate": [
+    {
+      "vat_rate": "0",
+      "net": "21.44",
+      "vat": "0.00",
+      "gross": "21.44"
+    }
+  ],
+  "total_net": "21.44",
+  "total_vat": "0.00",
+  "total_gross": "21.44",
+  "confidence": {
+    "document_kind": 1.0,
+    "supplier_name": 1.0,
+    "supplier_nui": 1.0,
+    "document_number": 1.0,
+    "date": 1.0,
+    "currency": 1.0,
+    "payment_method": 1.0,
+    "line_items": 1.0,
+    "totals_by_rate": 1.0,
+    "total_net": 1.0,
+    "total_vat": 1.0,
+    "total_gross": 1.0
+  }
+}

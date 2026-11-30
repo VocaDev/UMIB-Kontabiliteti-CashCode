@@ -1,0 +1,63 @@
+{
+  "document_kind": "invoice",
+  "supplier_name": "Qiradhënia Shtëpia e Lisit Sh.p.k.",
+  "supplier_nui": "810000021",
+  "document_number": "F8681-26",
+  "date": "2026-10-24",
+  "currency": "EUR",
+  "payment_method": "cash",
+  "line_items": [
+    {
+      "description": "Shpenzime të përbashkëta - tetor 2026",
+      "quantity": "1",
+      "unit_price": "36.98",
+      "net": "36.98",
+      "vat_rate": "18",
+      "vat_amount": null,
+      "gross": null
+    },
+    {
+      "description": "Qira e zyrës - tetor 2026",
+      "quantity": "1",
+      "unit_price": "565.72",
+      "net": "565.72",
+      "vat_rate": "18",
+      "vat_amount": null,
+      "gross": null
+    },
+    {
+      "description": "Shpenzime të përbashkëta - tetor 2026",
+      "quantity": "1",
+      "unit_price": "55.81",
+      "net": "55.81",
+      "vat_rate": "18",
+      "vat_amount": null,
+      "gross": null
+    }
+  ],
+  "totals_by_rate": [
+    {
+      "vat_rate": "18",
+      "net": "658.51",
+      "vat": "118.54",
+      "gross": null
+    }
+  ],
+  "total_net": "658.51",
+  "total_vat": "118.54",
+  "total_gross": "777.05",
+  "confidence": {
+    "document_kind": 1.0,
+    "supplier_name": 1.0,
+    "supplier_nui": 1.0,
+    "document_number": 1.0,
+    "date": 1.0,
+    "currency": 1.0,
+    "payment_method": 1.0,
+    "line_items": 1.0,
+    "totals_by_rate": 1.0,
+    "total_net": 1.0,
+    "total_vat": 1.0,
+    "total_gross": 1.0
+  }
+}

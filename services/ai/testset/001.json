@@ -1,0 +1,63 @@
+{
+  "document_kind": "invoice",
+  "supplier_name": "Letra & Lapsi Çlirimi Sh.p.k.",
+  "supplier_nui": "810000033",
+  "document_number": "F3864-26",
+  "date": "2026-09-03",
+  "currency": "EUR",
+  "payment_method": null,
+  "line_items": [
+    {
+      "description": "Toner për printer LJ-200",
+      "quantity": "2",
+      "unit_price": "48.30",
+      "net": "96.60",
+      "vat_rate": "18",
+      "vat_amount": null,
+      "gross": null
+    },
+    {
+      "description": "Fletore A5 me vija",
+      "quantity": "18",
+      "unit_price": "1.18",
+      "net": "21.24",
+      "vat_rate": "18",
+      "vat_amount": null,
+      "gross": null
+    },
+    {
+      "description": "Letër A4 80g, pako 500 fletë",
+      "quantity": "16",
+      "unit_price": "4.01",
+      "net": "64.16",
+      "vat_rate": "18",
+      "vat_amount": null,
+      "gross": null
+    }
+  ],
+  "totals_by_rate": [
+    {
+      "vat_rate": "18",
+      "net": "182.00",
+      "vat": "32.76",
+      "gross": null
+    }
+  ],
+  "total_net": "182.00",
+  "total_vat": "32.76",
+  "total_gross": "214.76",
+  "confidence": {
+    "document_kind": 1.0,
+    "supplier_name": 1.0,
+    "supplier_nui": 1.0,
+    "document_number": 1.0,
+    "date": 1.0,
+    "currency": 1.0,
+    "payment_method": 1.0,
+    "line_items": 1.0,
+    "totals_by_rate": 1.0,
+    "total_net": 1.0,
+    "total_vat": 1.0,
+    "total_gross": 1.0
+  }
+}

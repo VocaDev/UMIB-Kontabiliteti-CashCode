@@ -1,0 +1,79 @@
+# The checks on every pull request (#76). A failing check blocks the merge once
+# the check is required in the "Mbrojtja e main" ruleset.
+# The database tests (pgTAP) run in their own job (#80).
+name: CI
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  app:
+    name: App checks
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    env:
+      # The build doesn't talk to Supabase. Placeholders keep the code paths that read them happy.
+      NEXT_PUBLIC_SUPABASE_URL: https://example.supabase.co
+      NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY: ci-placeholder
+      NEXT_TELEMETRY_DISABLED: 1
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - name: Lint
+        run: npm run lint
+      - name: Types
+        run: npm run typecheck
+      - name: Unit tests
+        run: npm test
+      - name: Build
+        run: npm run build
+
+
+  ai:
+    name: AI service checks
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    defaults:
+      run:
+        working-directory: services/ai
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+          cache: pip
+          cache-dependency-path: services/ai/requirements.txt
+      - run: pip install -r requirements.txt
+      - name: Tests (no network, no API key)
+        run: python -m pytest -q
+
+  database:
+    name: Database tests
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      # The same CLI version the team runs with npx, so CI and laptops build the same database.
+      - uses: supabase/setup-cli@v1
+        with:
+          version: 2.121.0
+      # A local, empty database in Docker: every migration in supabase/migrations runs in order.
+      # No secrets and no link to the cloud project.
+      - name: Start the database
+        run: supabase db start
+      - name: pgTAP tests
+        run: supabase test db

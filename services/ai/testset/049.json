@@ -1,0 +1,108 @@
+{
+  "document_kind": "receipt",
+  "supplier_name": "Ndërtimi Guri i Bardhë Sh.p.k.",
+  "supplier_nui": "810000077",
+  "document_number": "0066/1445",
+  "date": "2026-09-14",
+  "currency": "EUR",
+  "payment_method": "cash",
+  "line_items": [
+    {
+      "description": "Çimento 25 kg",
+      "quantity": "3",
+      "unit_price": "6.11",
+      "net": null,
+      "vat_rate": "18",
+      "vat_amount": null,
+      "gross": "18.33"
+    },
+    {
+      "description": "Çimento 25 kg",
+      "quantity": "2",
+      "unit_price": "5.78",
+      "net": null,
+      "vat_rate": "18",
+      "vat_amount": null,
+      "gross": "11.56"
+    },
+    {
+      "description": "Llambë LED 9 W",
+      "quantity": "2",
+      "unit_price": "1.40",
+      "net": null,
+      "vat_rate": "18",
+      "vat_amount": null,
+      "gross": "2.80"
+    },
+    {
+      "description": "Kabllo elektrike 3x2.5 mm (m)",
+      "quantity": "1",
+      "unit_price": "1.38",
+      "net": null,
+      "vat_rate": "18",
+      "vat_amount": null,
+      "gross": "1.38"
+    },
+    {
+      "description": "Bojë e bardhë 15 L",
+      "quantity": "3",
+      "unit_price": "40.23",
+      "net": null,
+      "vat_rate": "18",
+      "vat_amount": null,
+      "gross": "120.69"
+    },
+    {
+      "description": "Kabllo elektrike 3x2.5 mm (m)",
+      "quantity": "5",
+      "unit_price": "1.37",
+      "net": null,
+      "vat_rate": "18",
+      "vat_amount": null,
+      "gross": "6.85"
+    },
+    {
+      "description": "Çimento 25 kg",
+      "quantity": "2",
+      "unit_price": "4.87",
+      "net": null,
+      "vat_rate": "18",
+      "vat_amount": null,
+      "gross": "9.74"
+    },
+    {
+      "description": "Bojë e bardhë 15 L",
+      "quantity": "2",
+      "unit_price": "44.27",
+      "net": null,
+      "vat_rate": "18",
+      "vat_amount": null,
+      "gross": "88.54"
+    }
+  ],
+  "totals_by_rate": [
+    {
+      "vat_rate": "18",
+      "net": "220.25",
+      "vat": "39.64",
+      "gross": "259.89"
+    }
+  ],
+  "total_net": "220.25",
+  "total_vat": "39.64",
+  "total_gross": "259.89",
+  "confidence": {
+    "document_kind": 1.0,
+    "supplier_name": 1.0,
+    "supplier_nui": 1.0,
+    "document_number": 1.0,
+    "date": 1.0,
+    "currency": 1.0,
+    "payment_method": 1.0,
+    "line_items": 1.0,
+    "totals_by_rate": 1.0,
+    "total_net": 1.0,
+    "total_vat": 1.0,
+    "total_gross": 1.0
+  }
+}

@@ -3,6 +3,8 @@
 > **Owner:** Genti (#51). **Agreed with:** Arianiti, who owns the database (#52, [`database.md`](database.md)).
 > Read this before you write any server code. It says where your code goes, who may call what, and how posting works.
 > What the product does is in [`product-spec.md`](product-spec.md) (version 2: freelance and own-business modes). The rules in [`../AGENTS.md`](../AGENTS.md) always win.
+>
+> **Updated 11 Nov 2026 (#77)** with the improvement plan ([`improvement-plan.md`](improvement-plan.md)) and Arianiti's analysis in #73: VAT codes on journal lines and hash format `v2`, drafts kept after posting, "never safe" enforced in the database, the VAT lock (`KX013`), the reopen rule, the month hash, and the AI worker on the Claude API.
 
 ## Contents
 
@@ -136,7 +138,8 @@ flowchart TD
 1. A module writes only its own tables.
 2. **Only the ledger writes journal entries.** Inside the database, every path ends in `post_entry`. `post_invoice` and `reconcile_bank_line` call it; they never insert into `journal_entries` themselves.
 3. In TypeScript, a module uses another module only through its `index.ts`. No deep imports such as `@/modules/ledger/queries`.
-4. Reports never read `journal_lines` for totals. They read `account_balances`. Only the account card lists lines, and only for one account and one period range.
+4. Reports never read `journal_lines` for totals. They read `account_balances`. Only three reports list lines, always for a date range: the account card and the general ledger (one account, or all accounts with running balances), and the partner ledger (one partner's lines and open invoices).
+5. **Every report gets its PDF and Excel export when it is built**, not in a later step (decided 10 Nov 2026).
 
 ## 4. Folders
 
@@ -144,7 +147,7 @@ flowchart TD
 src/
   app/                          routes only: pages, layouts, loading and error files
     (site)/                     the public website: home page with the two buttons
-    (auth)/                     sign-up, sign-in, invitations
+    (auth)/                     sign-in (/kycu, the test sign-in of #76); sign-up and invitations later (#66)
     (app)/                      everything behind sign-in, inside the shell (#53)
       firm/                     freelance: all clients, to approve, new documents
       c/[companyId]/            one company
@@ -169,7 +172,7 @@ src/
     money.ts                    amounts as integer cents, formatting
     dates.ts                    dd.mm.yyyy, Kosovo time
   messages/                     sq.json, en.json: every text on screen (#53)
-  proxy.ts                      refreshes the session, sends signed-out users to sign-in
+  proxy.ts                      refreshes the session; sends a signed-in user from / to the home page of their mode
 supabase/
   migrations/                   the only way the schema changes (#52)
   tests/                        SQL tests: posting, RLS, immutability
@@ -226,8 +229,10 @@ post_entry(
   p_company_id  uuid,
   p_entry_date  date,
   p_description text,
-  p_lines       jsonb,   -- [{ "account_id", "partner_id", "debit": "120.00", "credit": "0.00", "description" }]
-  p_source      text,    -- 'manual' | 'invoice' | 'bank' | 'import' | 'reversal' | 'opening'
+  p_lines       jsonb,   -- [{ "account_id", "partner_id", "debit": "120.00", "credit": "0.00", "description",
+                         --    "vat_code_id", "vat_role": "base" | "tax" }]   -- both null on lines without VAT
+  p_source      text,    -- 'manual' | 'ai' | 'invoice' | 'bank' | 'import' | 'reversal' | 'opening'
+                         -- | 'closing' | 'depreciation' | 'payroll'
   p_source_id   uuid    default null,
   p_reversal_of uuid    default null,
   p_document_id uuid    default null
@@ -244,10 +249,12 @@ It runs **in one transaction** and does these steps in this order. If any step f
 | 4 | Each account belongs to the company, is active, and is a posting account (not a group) | `KX003` |
 | 5 | Total debit = total credit | `KX001` |
 | 6 | The period of the date exists and is open | `KX005`, `KX004` |
+| 6a | No line with a VAT code in a month whose VAT return is filed (the VAT lock) | `KX013` |
+| 6b | Not posted before: `(company_id, source, source_id)` is unique when `source_id` is set, so a double click or a retry can't post twice | `KX010` |
 | 7 | Lock the company's chain head (`SELECT … FOR UPDATE`) | waits |
 | 8 | Next sequence number and entry number, such as `RK-2026-0182`, without gaps | |
 | 9 | Insert the entry and its lines | |
-| 10 | Hash = SHA-256 of the entry plus the previous hash. Store it, move the chain head | |
+| 10 | Hash = SHA-256 of the entry plus the previous hash (format `v2`, section 7). Store it, move the chain head | |
 | 11 | Add the amounts to `account_balances` for each account and period | |
 | 12 | Write one row in `audit_log` | |
 
@@ -285,9 +292,10 @@ sequenceDiagram
 **Built on top of it**
 
 - `post_invoice(invoice_id)` builds the lines from the invoice (receivable or payable, revenue or expense per line, VAT per rate), calls `post_entry`, and marks the invoice as posted with its `entry_id`. One transaction. The accounts it uses come from `posting_accounts`, the company's mapping of roles such as `receivables` or `vat_output` to account codes.
-- `reverse_entry(entry_id, entry_date, reason)` posts a new entry with debit and credit swapped and `reversal_of` set. The original never changes. The new date must be in an open period.
-- `post_draft(draft_id)` posts an approved draft (from the AI, an import or a saved manual entry) and deletes the draft. One transaction.
-- `approve_drafts(draft_ids)` is the bulk approval: it calls `post_draft` for each draft in one transaction, and only accepts drafts in the `safe` group. In own-business mode, the owner's **Po** calls `post_draft` for that one draft.
+- `reverse_entry(entry_id, entry_date, reason)` posts a new entry with debit and credit swapped and `reversal_of` set. The original never changes. The new date must be in an open period. An entry is reversed at most once (#69).
+- `correct_entry(entry_id, new_lines, reason)` is the owner's **"Kam gabuar"**: the reversal and the corrected entry in one transaction, both pointing to the original. Nothing is ever edited.
+- `post_draft(draft_id)` posts an approved draft (from the AI, an import or a saved manual entry). **The draft is kept**, with `status = 'posted'` and the `entry_id`, so anyone can see what the AI proposed. A posted draft is frozen, like a posted invoice.
+- `approve_drafts(draft_ids)` is the bulk approval of `safe` drafts. **Each draft posts in its own sub-transaction**: one bad draft doesn't block the others, and the function returns the ones that failed with their error code. In own-business mode, the owner's **Po** calls `post_draft` for that one draft.
 
 **Why posted entries can't change**
 
@@ -305,22 +313,29 @@ Every company has its own chain. Each posted entry stores `prev_hash` and `hash`
 hash = sha256_hex( canonical_text(entry) )
 ```
 
-The canonical text is plain UTF-8, one row per line, so anyone can rebuild it with any tool:
+The canonical text is plain UTF-8, one row per line, so anyone can rebuild it with any tool. **The format is `v2`** (decided 11 Nov 2026, before the first posting): each line also carries its VAT code and VAT role, so the VAT data of a posted line can't change without breaking the chain. No entry was ever posted in an earlier format, so only `v2` exists.
 
 ```text
-v1|<company_id>|<seq>|<entry_no>|<entry_date>|<description>|<reversal_of or ->|<prev_hash>
-L|<line_no>|<account_code>|<debit>|<credit>|<partner_id or ->
-L|<line_no>|<account_code>|<debit>|<credit>|<partner_id or ->
+v2|<company_id>|<seq>|<entry_no>|<entry_date>|<description>|<reversal_of or ->|<prev_hash>
+L|<line_no>|<account_code>|<debit>|<credit>|<partner_id or ->|<vat_code or ->|<vat_role or ->
+L|<line_no>|<account_code>|<debit>|<credit>|<partner_id or ->|<vat_code or ->|<vat_role or ->
 ```
+
+- `vat_code` is the code from `vat_codes` (not its id), and `vat_role` is `base` or `tax`. Lines without VAT have `-` in both.
 
 - Dates as `2026-10-20`. Amounts with a dot and two decimals: `6120.00`, `0.00`.
 - Lines in `line_no` order, joined with `\n`, no newline at the end.
 - In text fields, `\` becomes `\\`, `|` becomes `\|`, and a new line becomes `\n`.
 - The first entry of a company uses 64 zeros as `prev_hash`.
 
-**Verifying.** `verify_chain(company_id)` recomputes every hash in order and returns the first `seq` that doesn't match, or nothing. If one cent in the past was changed, that entry and every later one show as broken. The verification page calls it, for the accountant and the owner; the proof pack export (tier 2) gives the same text files, so it can be checked offline.
+**Verifying.** `verify_chain(company_id)` recomputes every hash in order and returns the first `seq` that doesn't match, or nothing. If one cent in the past was changed, that entry and every later one show as broken. The verification page calls it, for the accountant and the owner; an export of the same text files (with the signed checkpoint, later) lets anyone check it offline.
 
-**Checkpoints.** Sealing a period stores the hash of its last entry as the period's `checkpoint_hash`. One month can be verified on its own.
+**Checkpoints.** Sealing a period stores two hashes:
+
+- `checkpoint_hash`: the chain head at sealing, the hash of the last entry so far.
+- `month_hash`: SHA-256 over the hashes of **that month's entries only**, in `seq` order, joined with `\n`. The chain runs across months, and two months can be open at once, so the chain head alone doesn't prove one month. The month hash does.
+
+**The signature comes later.** The law asks for an electronic signature on the closed books (Law 06/L-032, art. 20.2). The key must live outside the database, so a job will sign the month hash after sealing and store the signature and the key id. Which signature the law means is an open question for Lorent (plan, open question 3).
 
 ## 8. Periods and sealing
 
@@ -329,8 +344,8 @@ Periods are months. They are created a year at a time when a company is created 
 ```mermaid
 stateDiagram-v2
     [*] --> Open
-    Open --> Sealed: seal_period, admin, reason, checklist done
-    Sealed --> Open: reopen_period, admin, reason, logged
+    Open --> Sealed: seal_period, admin or accountant, reason, checklist done
+    Sealed --> Open: reopen_period, admin, reason, logged, the reopen rule
     note right of Sealed
         Nothing can be posted.
         checkpoint_hash is stored.
@@ -344,12 +359,14 @@ stateDiagram-v2
 
 **`seal_period(period_id, reason)`**
 
-1. Only `admin`.
+1. Only `admin` or `accountant`. The owner can't seal.
 2. All earlier periods are sealed. Months close in order (`KX008`).
-3. The close checklist is complete (`KX009`): VAT filed with an EDI number, the bank equation at zero, no drafts dated in the period. The checklist is a function, `period_checklist(period_id)`, so the screen and the seal use the same rules.
-4. Store the reason, who, when and the checkpoint hash. Write the audit log.
+3. The close checklist is complete (`KX009`): VAT filed with an EDI number, the bank equation at zero, no drafts dated in the period, the month's depreciation posted (#81), and, before the first seal, the opening-balance suspense account at zero. The checklist is a function, `period_checklist(period_id)`, so the screen and the seal use the same rules.
+4. Store the reason, who, when, the checkpoint hash and the month hash. Write the audit log.
 
-**`reopen_period(period_id, reason)`** works only on the latest sealed period, only for `admin`, and is always logged.
+**The VAT lock (`KX013`).** Once the month's VAT return is filed (`vat_returns` step 4, with the EDI number), `post_entry` rejects new lines **with a VAT code** in that month. Lines without VAT, such as depreciation or a salary correction, can still be posted until the month is sealed.
+
+**`reopen_period(period_id, reason)`** works only on the latest sealed period, only for `admin`, and is always logged. **The reopen rule:** if the month was sealed by an invited accountant who is still a member, the admin's request needs that accountant's approval (`period_reopen_requests`). If the accountant has left the company, the admin reopens with a reason, and it is logged.
 
 ## 9. Bank reconciliation
 
@@ -368,22 +385,22 @@ stateDiagram-v2
 1. **Import** (a job) reads the Excel or CSV into `bank_lines`. The same line imported twice is skipped.
 2. **Matching** (a job) writes suggestions with a group (`safe`, `decide`, `unknown`) and a reason. Rules first; the AI only for what the rules can't match.
 3. **Accept** calls `reconcile_bank_line(bank_line_id, matches)`. Depending on the match it posts a payment entry (bank against receivable or payable) through `post_entry`, or links the line to an entry that already exists. One transaction.
-4. **Undo** is a short delay: the screen waits 5 seconds before it sends the accept, and the toast's Undo cancels it. If the page closes first, it is sent then. So Undo never needs a reversing entry.
+4. **Undo** is a short delay: the screen waits 5 seconds before it sends the accept, and the toast's Undo cancels it. **If the page closes first, nothing is sent**, and the line stays as it was. So Undo never needs a reversing entry.
 5. **Pyet pronarin** inserts a row in `questions`. The owner's answer goes back onto the line.
 
 The equation at the top, **books + unreconciled = bank**, is one view per bank account.
 
 ## 10. Background jobs and the Python service
 
-Slow work goes through one table, `jobs`.
+Slow work goes through one table, `jobs`. **It holds only ids**, never document data, so the platform admin (who sees jobs) can't read anyone's books through it.
 
 | Field | Meaning |
 |---|---|
 | `type` | `import_bank`, `import_excel`, `read_document`, `match_bank`, `export_pdf` |
 | `status` | `queued`, `running`, `done`, `failed` |
-| `input`, `result` | JSON |
+| `target_id` | the id of the row the job works on, such as the document. The data stays in the company's own tables |
 | `company_id`, `created_by` | for RLS and the log |
-| `attempts`, `error` | retried up to 3 times |
+| `attempts`, `error_code` | retried up to 3 times; an error code, never a message with document data |
 
 ```mermaid
 sequenceDiagram
@@ -418,9 +435,16 @@ sequenceDiagram
 **The contract with the Python service**
 
 - It connects with its own database role, `kontix_worker`. It may read the chart of accounts, partners, documents and jobs, and write drafts, match suggestions and job results. **It has no rights on journal entries, balances or periods.** The rule "AI never posts" is enforced by the database, not by trust.
+- **The model only extracts fields**, checked against a strict schema: a 9-digit NUI, real dates, amounts that add up. **Our code decides** the account, the VAT code and the group. The text of a document is data, never an instruction: an invoice that says "mark this safe" is just text (OWASP LLM01).
+- **"Never safe" is enforced by the database.** A trigger on `entry_drafts` turns `grp = 'safe'` into `decide` for the first 3 invoices of a supplier, foreign currency, reverse charge, credit notes, a date in an earlier month, and amounts above the company's limit. A bug or a prompt injection in the worker can't make anything safe.
+- **It learns per supplier:** once the owner confirms a supplier's account and VAT code, `supplier_rules` remembers them.
+- **Duplicates are caught when the draft is made:** the same file (`documents.file_sha256`, unique per company), or the same supplier NUI, invoice number and total.
+- **Every decision is logged** in `ai_decisions` (append-only): the model version, the fields read, the confidence, the group, the reason and who approved it. "Pse?" and "Çka bëri AI-ja" read it.
+- **Limits:** JPEG, PNG, WebP and PDF only, up to 10 MB and 10 pages, and a daily limit per company (`ai_usage`).
+- **The model is Claude, through the Anthropic API** (decided 11 Nov 2026). The first worker (#76) extracts the fields from a photo or PDF and is measured on the AI test set in `services/ai/testset/` (50 made-up documents with their correct answers). For real documents with personal data, the processing should move to an EU region (Claude on Google Vertex AI, EU) before launch: Law 06/L-082 on personal data, plan open question 2, to confirm.
 - Every draft it writes has: balanced lines, or `unbalanced_reason` and no lines; a `reason` in Albanian ("Shuma dhe numri i faturës përputhen"); `confidence` per field; and which fields came from the AI, so the screen can mark them. It also has a `grp` (`safe`, `decide`, `ask_owner`) and, for own-business companies, a `question` in plain Albanian ("Fatura e qirasë për tetor, 120,00 €?").
 - HTTP endpoints: `GET /health`, and `POST /wake` with a shared token. The Render free plan sleeps after 15 minutes, so the Next.js server wakes it when it adds a job. The first job after a sleep can take about a minute.
-- The AI model key lives only in the Python service.
+- The AI model key (`ANTHROPIC_API_KEY`) lives only in the Python service.
 - The screen checks the job every 2 seconds until it is `done` or `failed`. Supabase Realtime can replace this later.
 
 Small exports (one month to CSV or Excel) run directly in a route handler. PDFs and anything that takes more than a few seconds become a job.
@@ -444,6 +468,8 @@ How the roles are given:
 | A business owner signs up and creates his company | He is `admin` |
 | The owner invites an accountant | The accountant is `accountant` |
 
+**The test sign-in (#76).** Until the real sign-up (#66), the team signs in at `/kycu` with an email and a password. New sign-ups are switched off in Supabase, and each team member's account is made by hand. The `profiles` row comes from a trigger on `auth.users` (#80), which arrives with the test sign-in, not with #66. Before real users, the test accounts go away or move to a test project.
+
 One database function, `company_role(company_id)`, returns the user's role in a company, or nothing. Every RLS policy and every ledger function uses it. The shell picks the menu from the account type and the role:
 
 | Account type | Role in the open company | Menu |
@@ -462,7 +488,7 @@ One database function, `company_role(company_id)`, returns the user's role in a 
 | Approve and post, reverse, post invoices, reconcile | admin, accountant | `post_entry` and the functions above |
 | VAT filing steps | admin, accountant | `vat_returns` policies |
 | Seal a period | admin, accountant | `seal_period` |
-| Reopen a period | admin | `reopen_period`, which also notifies an invited accountant |
+| Reopen a period | admin, with the sealing accountant's approval while that accountant is a member | `reopen_period`, `period_reopen_requests` |
 | Answer questions | admin, owner | `questions` policies |
 | Invite users | admin | `invite_user`, `accept_invitation` |
 | Verify the books | admin, accountant, owner | `verify_chain` |
@@ -489,6 +515,7 @@ create policy "edit as accountant" on partners
 - **In the database:** `NUMERIC(18,2)`. Totals are summed in SQL.
 - **On the way out:** PostgREST sends `numeric` as a JSON number, which becomes a float in JavaScript. So amounts are read through views and functions that cast them to text (`amount::text`).
 - **In TypeScript:** `src/lib/money.ts` turns those strings into integer cents (`bigint`) and back. Never `Number(amount)` for money, never `+` on floats. No extra library is needed.
+- **Foreign currency:** the books stay in euro. A foreign bill keeps its `currency`, `amount_original`, `fx_rate numeric(18,6)` and `fx_date`, and is booked at its euro amount. "$100" never becomes €100. Which rate the books use is an open question (plan, open question 3).
 - **Dates:** accounting dates are `date`, with no time and no time zone. Moments (`posted_at`, `created_at`) are `timestamptz`, shown in Kosovo time (`Europe/Belgrade`).
 - **On screen:** `dd.mm.yyyy`, and amounts as `1 234,56`. The thousands separator stays a setting until accountants answer (spec section 12).
 
@@ -508,6 +535,11 @@ The database raises errors with a code as the message. The server action turns t
 | `KX008` | Earlier periods must be sealed first |
 | `KX009` | The close checklist is not complete |
 | `KX010` | Already posted |
+| `KX011` | Append-only table: a posted entry or an audit row is never updated or deleted. Correct it with a reversing entry |
+| `KX012` | An account's code can't change once the account has posted lines (the code is part of the hash) |
+| `KX013` | The month's VAT return is filed: no new lines with a VAT code in that month |
+| `KX014` | The draft isn't `safe`, so it is approved only on its own (`approve_drafts`, #108) |
+| `KX015` | The import isn't ready to confirm: not read yet, a bad row, or a statement's lines don't add up to its closing balance (`confirm_import`, #122) |
 
 New codes are added here first, then in the code.
 
@@ -516,8 +548,10 @@ New codes are added here first, then in the code.
 | What | How | Where |
 |---|---|---|
 | Ledger rules, RLS, immutability, hash chain | SQL tests with pgTAP, `supabase test db` | `supabase/tests/` |
+| Lint, types, unit tests, build, AI service tests | GitHub Actions on every pull request (`.github/workflows/ci.yml`, #76). The pgTAP step comes with #80 | |
 | Money, date guard, schemas, error mapping | Vitest | `*.test.ts` next to the code |
-| Document reading, import parsing | pytest with sample files | `services/ai/tests/` |
+| Document reading, import parsing | pytest with sample files, no network | `services/ai/tests/` |
+| How often the AI reads a document right | The evaluator on the AI test set (50 made-up documents) | `services/ai/testset/` |
 | One full flow, from draft to posted | Playwright, later | `e2e/` |
 
 The tests that must exist before any screen uses the ledger:
@@ -528,6 +562,9 @@ The tests that must exist before any screen uses the ledger:
 4. A user of company A can't read or post anything of company B.
 5. Changing one amount directly in the database makes `verify_chain` fail at that entry.
 6. Two postings at the same time in one company get numbers without a gap and a correct chain.
+7. The same `source` and `source_id` posted twice is rejected.
+8. A line with a VAT code in a month whose VAT is filed is rejected (`KX013`); a line without VAT is allowed.
+9. The AI worker's role can insert a draft but never post it, and a `safe` draft from a new supplier is stored as `decide`.
 
 New dependencies this needs, each to be added in its own PR: `zod` (input validation) and `vitest` (dev only). pgTAP comes with the Supabase CLI.
 
@@ -540,7 +577,8 @@ New dependencies this needs, each to be added in its own PR: `zod` (input valida
 | `SUPABASE_SECRET_KEY` | Next.js server, `src/lib/supabase/admin.ts`, only to invite users | **Yes** |
 | `AI_SERVICE_URL`, `AI_SERVICE_TOKEN` | Next.js server, to wake the Python service | Token yes |
 | `DATABASE_URL` | Python service, as `kontix_worker` | **Yes** |
-| `AI_MODEL_API_KEY` | Python service only | **Yes** |
+| `ANTHROPIC_API_KEY` | Python service only, for the Claude API | **Yes** |
+| `AI_MODEL` | Python service: the Claude model, `claude-opus-5-5` by default | No |
 
 - Secrets live in `.env.local` on your machine and in the Render dashboard. Never in the repo, an issue, a PR or the chat.
 - The secret key never touches the ledger. It is only for user invitations, which need the Auth admin API.
@@ -578,3 +616,13 @@ New dependencies this needs, each to be added in its own PR: `zod` (input valida
 | 12 | The screens follow the account type chosen at sign-up, the rights follow the role | The same books, two ways of working |
 | 13 | Both modes share the modules, server actions and database functions | We build the logic once and add a second set of pages |
 | 14 | The platform admin has no policy on business tables | It can't read anyone's books, even by mistake |
+| 15 | Hash format `v2`: each line's VAT code and role are in the hash (11 Nov 2026) | VAT data moved onto the lines; changing the format after real entries would mean two formats forever |
+| 16 | A VAT code and role on every journal line | Reverse charge, import VAT and VAT on manual entries; both VAT books and the return are read from the lines |
+| 17 | Drafts are kept after posting | "Pse?" and "Çka bëri AI-ja" must show what the AI proposed |
+| 18 | "Never safe" is a database trigger | The AI's rules are guaranteed, not promised |
+| 19 | `amount_open` and aging are views, not stored columns | A posted invoice is frozen (`KX010`); a column that changes with every payment would break that |
+| 20 | The VAT lock only blocks lines with a VAT code (`KX013`) | Depreciation and salary corrections can still be posted until the month is sealed |
+| 21 | The month hash now, the signature later | One month must be provable on its own; the signature waits for Lorent's answer on art. 20.2 |
+| 22 | `jobs` holds ids only | The platform admin sees jobs, so no document data may be in them |
+| 23 | The AI model is Claude, through the Anthropic API (11 Nov 2026) | Reads photos and PDFs well and returns strict JSON. Real documents move to an EU region before launch |
+| 24 | Every new view has `security_invoker = true`; every function has `search_path = ''` with EXECUTE revoked from `public` and `anon` | Views skip RLS by default, and functions must not be callable by signed-out users |

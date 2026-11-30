@@ -1,0 +1,7 @@
+code,name_sq,name_en,type,parent
+1000,Aktivet afatgjata,Non-current assets,asset,
+1200,Pajisjet,Equipment,asset,1000
+1210,Automjetet,Vehicles,asset,1000
+4010,Furnitorët,Payables,liability,
+6100,Qiraja,Rent,expense,
+7100,Shitjet,Sales,revenue,

@@ -1,0 +1,108 @@
+{
+  "document_kind": "invoice",
+  "supplier_name": "Libraria Faqja e Dytë",
+  "supplier_nui": "810000010",
+  "document_number": "368/2026",
+  "date": "2026-10-26",
+  "currency": "EUR",
+  "payment_method": null,
+  "line_items": [
+    {
+      "description": "Fjalor shqip-anglisht",
+      "quantity": "4",
+      "unit_price": "10.49",
+      "net": "41.96",
+      "vat_rate": "8",
+      "vat_amount": null,
+      "gross": null
+    },
+    {
+      "description": "Libër: Bazat e kontabilitetit",
+      "quantity": "3",
+      "unit_price": "24.13",
+      "net": "72.39",
+      "vat_rate": "8",
+      "vat_amount": null,
+      "gross": null
+    },
+    {
+      "description": "Fjalor shqip-anglisht",
+      "quantity": "1",
+      "unit_price": "12.02",
+      "net": "12.02",
+      "vat_rate": "8",
+      "vat_amount": null,
+      "gross": null
+    },
+    {
+      "description": "Fjalor shqip-anglisht",
+      "quantity": "1",
+      "unit_price": "13.43",
+      "net": "13.43",
+      "vat_rate": "8",
+      "vat_amount": null,
+      "gross": null
+    },
+    {
+      "description": "Fjalor shqip-anglisht",
+      "quantity": "1",
+      "unit_price": "14.79",
+      "net": "14.79",
+      "vat_rate": "8",
+      "vat_amount": null,
+      "gross": null
+    },
+    {
+      "description": "Libër: Bazat e kontabilitetit",
+      "quantity": "3",
+      "unit_price": "21.86",
+      "net": "65.58",
+      "vat_rate": "8",
+      "vat_amount": null,
+      "gross": null
+    },
+    {
+      "description": "Fjalor shqip-anglisht",
+      "quantity": "4",
+      "unit_price": "15.89",
+      "net": "63.56",
+      "vat_rate": "8",
+      "vat_amount": null,
+      "gross": null
+    },
+    {
+      "description": "Revistë mujore e biznesit",
+      "quantity": "17",
+      "unit_price": "3.47",
+      "net": "58.99",
+      "vat_rate": "8",
+      "vat_amount": null,
+      "gross": null
+    }
+  ],
+  "totals_by_rate": [
+    {
+      "vat_rate": "8",
+      "net": "342.72",
+      "vat": "27.41",
+      "gross": null
+    }
+  ],
+  "total_net": "342.72",
+  "total_vat": "27.41",
+  "total_gross": "370.13",
+  "confidence": {
+    "document_kind": 1.0,
+    "supplier_name": 1.0,
+    "supplier_nui": 1.0,
+    "document_number": 1.0,
+    "date": 1.0,
+    "currency": 1.0,
+    "payment_method": 1.0,
+    "line_items": 1.0,
+    "totals_by_rate": 1.0,
+    "total_net": 1.0,
+    "total_vat": 1.0,
+    "total_gross": 1.0
+  }
+}

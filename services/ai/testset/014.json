@@ -1,0 +1,114 @@
+{
+  "document_kind": "receipt",
+  "supplier_name": "Farmacia Gjethja e Çajit",
+  "supplier_nui": "810000055",
+  "document_number": "0083/3835",
+  "date": "2026-09-27",
+  "currency": "EUR",
+  "payment_method": "cash",
+  "line_items": [
+    {
+      "description": "Vitaminë C 1000 mg",
+      "quantity": "3",
+      "unit_price": "6.90",
+      "net": null,
+      "vat_rate": "8",
+      "vat_amount": null,
+      "gross": "20.70"
+    },
+    {
+      "description": "Paracetamol 500 mg, 20 tableta",
+      "quantity": "1",
+      "unit_price": "2.17",
+      "net": null,
+      "vat_rate": "8",
+      "vat_amount": null,
+      "gross": "2.17"
+    },
+    {
+      "description": "Paracetamol 500 mg, 20 tableta",
+      "quantity": "2",
+      "unit_price": "2.92",
+      "net": null,
+      "vat_rate": "8",
+      "vat_amount": null,
+      "gross": "5.84"
+    },
+    {
+      "description": "Paracetamol 500 mg, 20 tableta",
+      "quantity": "2",
+      "unit_price": "2.36",
+      "net": null,
+      "vat_rate": "8",
+      "vat_amount": null,
+      "gross": "4.72"
+    },
+    {
+      "description": "Vitaminë C 1000 mg",
+      "quantity": "3",
+      "unit_price": "5.26",
+      "net": null,
+      "vat_rate": "8",
+      "vat_amount": null,
+      "gross": "15.78"
+    },
+    {
+      "description": "Fasho elastike",
+      "quantity": "2",
+      "unit_price": "2.91",
+      "net": null,
+      "vat_rate": "8",
+      "vat_amount": null,
+      "gross": "5.82"
+    },
+    {
+      "description": "Krem duarsh 75 ml",
+      "quantity": "3",
+      "unit_price": "4.13",
+      "net": null,
+      "vat_rate": "18",
+      "vat_amount": null,
+      "gross": "12.39"
+    },
+    {
+      "description": "Fasho elastike",
+      "quantity": "3",
+      "unit_price": "1.92",
+      "net": null,
+      "vat_rate": "8",
+      "vat_amount": null,
+      "gross": "5.76"
+    }
+  ],
+  "totals_by_rate": [
+    {
+      "vat_rate": "18",
+      "net": "10.50",
+      "vat": "1.89",
+      "gross": "12.39"
+    },
+    {
+      "vat_rate": "8",
+      "net": "56.29",
+      "vat": "4.50",
+      "gross": "60.79"
+    }
+  ],
+  "total_net": "66.79",
+  "total_vat": "6.39",
+  "total_gross": "73.18",
+  "confidence": {
+    "document_kind": 1.0,
+    "supplier_name": 1.0,
+    "supplier_nui": 1.0,
+    "document_number": 1.0,
+    "date": 1.0,
+    "currency": 1.0,
+    "payment_method": 1.0,
+    "line_items": 1.0,
+    "totals_by_rate": 1.0,
+    "total_net": 1.0,
+    "total_vat": 1.0,
+    "total_gross": 1.0
+  }
+}

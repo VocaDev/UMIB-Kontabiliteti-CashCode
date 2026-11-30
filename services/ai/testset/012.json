@@ -1,0 +1,45 @@
+{
+  "document_kind": "invoice",
+  "supplier_name": "Alpenblick Musterhandel AG",
+  "supplier_nui": null,
+  "document_number": "RE-78240",
+  "date": "2026-10-04",
+  "currency": "CHF",
+  "payment_method": null,
+  "line_items": [
+    {
+      "description": "Spare part: filter set",
+      "quantity": "1",
+      "unit_price": "74.22",
+      "net": "74.22",
+      "vat_rate": "0",
+      "vat_amount": "0.00",
+      "gross": "74.22"
+    }
+  ],
+  "totals_by_rate": [
+    {
+      "vat_rate": "0",
+      "net": "74.22",
+      "vat": "0.00",
+      "gross": "74.22"
+    }
+  ],
+  "total_net": "74.22",
+  "total_vat": "0.00",
+  "total_gross": "74.22",
+  "confidence": {
+    "document_kind": 1.0,
+    "supplier_name": 1.0,
+    "supplier_nui": 1.0,
+    "document_number": 1.0,
+    "date": 1.0,
+    "currency": 1.0,
+    "payment_method": 1.0,
+    "line_items": 1.0,
+    "totals_by_rate": 1.0,
+    "total_net": 1.0,
+    "total_vat": 1.0,
+    "total_gross": 1.0
+  }
+}

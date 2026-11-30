@@ -1,0 +1,108 @@
+{
+  "document_kind": "receipt",
+  "supplier_name": "Kafeneja Çaji dhe Ëndrra",
+  "supplier_nui": "810000099",
+  "document_number": "0013/8403",
+  "date": "2026-09-14",
+  "currency": "EUR",
+  "payment_method": "cash",
+  "line_items": [
+    {
+      "description": "Lëng portokalli i freskët",
+      "quantity": "3",
+      "unit_price": "1.65",
+      "net": null,
+      "vat_rate": "18",
+      "vat_amount": null,
+      "gross": "4.95"
+    },
+    {
+      "description": "Kafe makiato",
+      "quantity": "4",
+      "unit_price": "1.27",
+      "net": null,
+      "vat_rate": "18",
+      "vat_amount": null,
+      "gross": "5.08"
+    },
+    {
+      "description": "Ujë 0.5 L",
+      "quantity": "5",
+      "unit_price": "0.71",
+      "net": null,
+      "vat_rate": "18",
+      "vat_amount": null,
+      "gross": "3.55"
+    },
+    {
+      "description": "Kroasant",
+      "quantity": "4",
+      "unit_price": "1.09",
+      "net": null,
+      "vat_rate": "18",
+      "vat_amount": null,
+      "gross": "4.36"
+    },
+    {
+      "description": "Çaj i zi",
+      "quantity": "6",
+      "unit_price": "1.16",
+      "net": null,
+      "vat_rate": "18",
+      "vat_amount": null,
+      "gross": "6.96"
+    },
+    {
+      "description": "Lëng portokalli i freskët",
+      "quantity": "1",
+      "unit_price": "1.98",
+      "net": null,
+      "vat_rate": "18",
+      "vat_amount": null,
+      "gross": "1.98"
+    },
+    {
+      "description": "Kroasant",
+      "quantity": "1",
+      "unit_price": "1.12",
+      "net": null,
+      "vat_rate": "18",
+      "vat_amount": null,
+      "gross": "1.12"
+    },
+    {
+      "description": "Çaj i zi",
+      "quantity": "1",
+      "unit_price": "0.74",
+      "net": null,
+      "vat_rate": "18",
+      "vat_amount": null,
+      "gross": "0.74"
+    }
+  ],
+  "totals_by_rate": [
+    {
+      "vat_rate": "18",
+      "net": "24.36",
+      "vat": "4.38",
+      "gross": null
+    }
+  ],
+  "total_net": "24.36",
+  "total_vat": "4.38",
+  "total_gross": "28.74",
+  "confidence": {
+    "document_kind": 1.0,
+    "supplier_name": 1.0,
+    "supplier_nui": 1.0,
+    "document_number": 1.0,
+    "date": 1.0,
+    "currency": 1.0,
+    "payment_method": 1.0,
+    "line_items": 1.0,
+    "totals_by_rate": 1.0,
+    "total_net": 1.0,
+    "total_vat": 1.0,
+    "total_gross": 1.0
+  }
+}

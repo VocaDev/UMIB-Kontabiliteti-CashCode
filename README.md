@@ -10,7 +10,7 @@ Group project for the course **Accounting in IT & ERP** (*Kontabiliteti në IT &
 >
 > **How it is built:** [`notes/architecture.md`](notes/architecture.md) (modules, posting, roles, diagrams) and [`notes/database.md`](notes/database.md) (the tables and the ER diagram).
 >
-> **Current work:** foundation week, [#49](https://github.com/VocaDev/UMIB-Kontabiliteti-CashCode/issues/49). **Prototype:** https://vocadev.github.io/UMIB-Kontabiliteti-CashCode/ It combines the best of all proposals and is the one reference for the look and logic of the app. It updates by itself a minute after every change to `design/` lands on `main`. The research behind it is in [`design/ux-research.md`](design/ux-research.md).
+> **Current work:** week 2 (9 to 15 November), after the [improvement plan](notes/improvement-plan.md): [#76](https://github.com/VocaDev/UMIB-Kontabiliteti-CashCode/issues/76) to [#80](https://github.com/VocaDev/UMIB-Kontabiliteti-CashCode/issues/80) and the website, [#67](https://github.com/VocaDev/UMIB-Kontabiliteti-CashCode/issues/67). **Prototype:** https://vocadev.github.io/UMIB-Kontabiliteti-CashCode/ It combines the best of all proposals and is the one reference for the look and logic of the app. It updates by itself a minute after every change to `design/` lands on `main`. The research behind it is in [`design/ux-research.md`](design/ux-research.md).
 >
 
 ## Team

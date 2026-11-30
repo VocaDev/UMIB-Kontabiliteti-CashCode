@@ -1,6 +1,6 @@
 # CashCode — Project Overview
 
-> **Last updated:** 2026-11-05
+> **Last updated:** 2026-11-11
 > This is the project's memory. Humans and AI agents read it before starting work, and update it when something changes.
 
 ## What this is
@@ -19,6 +19,7 @@ Non-negotiables so far:
 - **Import/Export is a must:** Excel and CSV import, plus Excel, CSV and PDF export.
 - **AI that does real work, not a chatbot.** AI agents prepare drafts (entries, matches, checks) and an accountant approves them. AI never posts on its own.
 - **As few people as possible, close to one** (the professor's direction, 5 Nov 2026): one freelance accountant runs many companies, and an owner who isn't an accountant runs his own. Both choose their mode on the website.
+- **The owner can do all of his accounting alone** (Lorent's requirement, 8 Nov 2026). An accountant is optional help.
 
 ## Team
 
@@ -45,26 +46,32 @@ Non-negotiables so far:
 - #50: project setup done. The app is live at https://kontix.onrender.com
 - #27: UI/UX review closed on 29 Oct 2026. Proposals merged for Genti, Alberti, Arianiti and Albatriti in `design/proposals/{name}/`
 
-**In progress**
-- #3: idea tasks are done. All six idea cards (#4–#9) were closed on 20 Oct 2026.
+- #49: foundation week, merged on 9 Nov 2026: database migrations with RLS and pgTAP tests (#69), the app shell (#65), the UI components (#71), the Kosovo chart of accounts and VAT books (#72), demo data (#75)
+- #74: the improvement plan (`notes/improvement-plan.md`), approved by Arianiti in #73
+- 11 Nov 2026: the four migrations of #69 are applied to the cloud database
+
+**In progress: week 2, due Sunday 15 Nov, 18:00**
+- #76 Genti: pull request checks, the test sign-in, the redirect from `/`, the first AI worker and the AI test set
+- #77 Genti: the spec, architecture and database notes, and the prototype, after the plan
+- #78 Albatriti: money field, photo upload, phone table, date field
+- #79 Alberti: the own-business screens and the accountant's view
+- #80 Arianiti: the profile trigger, the ledger core, companies and periods, the seed loader, the pgTAP step
+- #67 Edoniki and Learti: the public website at `/`
+- Backlog, tier 1: simple depreciation (#81), the five annual statements and the year-end duties (#82)
 - Product name: **Kontix** proposed on 20 Oct, waiting for the team to confirm
-- #49: foundation week, due Sunday 8 Nov, 18:00. Everyone has their own issue (#50–#56):
-  - **Backend and database:** Genti (#51 architecture) and Arianiti (#52 database schema)
-  - **Frontend:** Alberti (#53 app shell and SQ/EN) and Albatriti (#54 shared UI components). Both can start now
-  - **Data:** Edoniki (#55 chart of accounts and Kosovo rules sheet) and Learti (#56 demo data)
 
 **Not decided yet**
 - Product name (Kontix proposed, team confirms)
-- Module split after foundation week (who owns which module)
-- Sprint length and dates
 - Project deadline and grading criteria (to ask Lorent)
+- The questions for Lorent in the plan (open question 3): the electronic signature, micro companies, import VAT, VAT on advances, the exchange rate, fiscal devices
+- Where real documents may be sent for AI reading (Law 06/L-082)
 
 ## Next steps
 
-1. Finish foundation week (#49), due Sunday 8 Nov, 18:00, with the version 2 changes in `notes/product-spec.md` section 13
-2. Ask the professor the tax rules for small businesses that keep their own books (spec section 12)
+1. Finish week 2 (#76 to #80, #67), due Sunday 15 Nov, 18:00
+2. Ask Lorent the open questions in `notes/product-spec.md` section 12, and the course deadline
 3. Confirm the product name (Kontix)
-4. Start the build order in spec section 13, with the pairs proposed there
+4. Follow the build order in `notes/product-spec.md` section 13
 
 ## Decision log
 
@@ -97,3 +104,10 @@ Append new decisions at the bottom. Never delete old ones.
 - **2026-11-05:** The professor reviewed the idea and liked it. Version 2 of the product, following his direction: a website where the user picks **freelance** (one accountant, many companies) or **own business** (an owner who isn't an accountant runs his own books), and AI that minimises manual work so the books need as few people as possible. AI document reading, the three groups (safe, need your decision, ask the owner), bulk approval and plain questions move into tier 1. The CEO dashboard stays in both modes, and the current month is shown live but marked as not yet checked. The platform admin stays and can't see the books. **Removed:** the auditor mode and role (the accountant and the AI's checks replace it, and the tier 3 inspector link covers outside access) and the "company accountant" mode (replaced by own business). Roles are now `admin`, `accountant` and `owner`. Updated: `product-spec.md`, `project-idea.md`, `architecture.md`, `database.md`.
 - **2026-11-05:** Two answers from the TeamLead. **Own business is for every company:** small and large, VAT-registered or not; the menus adapt. Large companies must have an external audit by law, so the **inspector link moves from tier 3 to tier 2**. **The admin is the platform admin:** users, companies and changes on a user's account when needed, never the books or other confidential data. Which account changes the admin may make is decided later.
 - **2026-11-05:** After foundation week, Genti, Arianiti, Alberti and Albatriti build the system. Edoniki and Learti build the public website (#67) once #55 and #56 are done. Genti starts step 1 with sign-up, sign-in and sign-out (#66). Both are due Sunday 15 Nov, 18:00.
+- **2026-11-08:** Improvement plan in `notes/improvement-plan.md`, after research on ERP systems, Kosovo law and the official security guidance. Lorent's requirement: in own-business mode the owner does all of his accounting by himself, and an accountant is optional. Design, features and the AI come first. Sign-up and sign-in (#66) move later, with a test sign-in for the team now. Freelance mode stays as designed. The plan is a proposal until Arianiti's analysis (#73).
+- **2026-11-08:** Arianiti's analysis (#73) approves the plan, with changes: `amount_open` is a view, not a stored column; VAT codes and roles on the journal lines; the VAT lock (`KX013`) only on lines with VAT; the reopen rule when the accountant has left; the month hash now and the signature later; "never safe" enforced by the database; the profile trigger with the test sign-in; Arianiti builds the ledger functions. Build order in 11 steps (`notes/product-spec.md` section 13).
+- **2026-11-09:** Week 2 issues opened: #76 and #77 (Genti), #78 (Albatriti), #79 (Alberti), #80 (Arianiti). Edoniki and Learti work only on the website (#67), with their own text files.
+- **2026-11-10:** Every report gets its PDF and Excel export when it is built. Simple depreciation (#81) and the five annual statements with the year-end duties of Law 06/L-032 (#82) are tier 1; the cash flow statement moves from tier 2 to tier 1 as one of the five.
+- **2026-11-11:** Hash format `v2`: each journal line's VAT code and VAT role are part of its hash. Decided before the first posting, so only one format exists (`notes/architecture.md` section 7).
+- **2026-11-11:** The AI worker uses Claude through the Anthropic API. The test set is made-up documents only; before real documents with personal data, the processing moves to an EU region (Law 06/L-082, to confirm).
+- **2026-11-11:** The four migrations of #69 are applied to the cloud project `kontix`. The spec, architecture and database notes are updated from the plan and #73 (#77).

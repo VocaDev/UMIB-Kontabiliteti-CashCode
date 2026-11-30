@@ -1,0 +1,47 @@
+{
+  "document_kind": "z_report",
+  "supplier_name": "Farmacia Gjethja e Çajit",
+  "supplier_nui": "810000055",
+  "document_number": "354",
+  "date": "2026-09-27",
+  "currency": "EUR",
+  "payment_method": null,
+  "line_items": [],
+  "totals_by_rate": [
+    {
+      "vat_rate": "18",
+      "net": "399.98",
+      "vat": "72.00",
+      "gross": "471.98"
+    },
+    {
+      "vat_rate": "8",
+      "net": "344.59",
+      "vat": "27.57",
+      "gross": "372.16"
+    },
+    {
+      "vat_rate": "0",
+      "net": "0.00",
+      "vat": "0.00",
+      "gross": "0.00"
+    }
+  ],
+  "total_net": "744.57",
+  "total_vat": "99.57",
+  "total_gross": "844.14",
+  "confidence": {
+    "document_kind": 1.0,
+    "supplier_name": 1.0,
+    "supplier_nui": 1.0,
+    "document_number": 1.0,
+    "date": 1.0,
+    "currency": 1.0,
+    "payment_method": 1.0,
+    "line_items": 1.0,
+    "totals_by_rate": 1.0,
+    "total_net": 1.0,
+    "total_vat": 1.0,
+    "total_gross": 1.0
+  }
+}

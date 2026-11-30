@@ -1,0 +1,45 @@
+{
+  "document_kind": "invoice",
+  "supplier_name": "Karburante Rruga e Gjelbër Sh.p.k.",
+  "supplier_nui": "810000066",
+  "document_number": "FT-2026-00428",
+  "date": "2026-09-24",
+  "currency": "EUR",
+  "payment_method": "cash",
+  "line_items": [
+    {
+      "description": "Lëng xhamash 4 L",
+      "quantity": "3",
+      "unit_price": "4.24",
+      "net": "12.72",
+      "vat_rate": "18",
+      "vat_amount": null,
+      "gross": null
+    }
+  ],
+  "totals_by_rate": [
+    {
+      "vat_rate": "18",
+      "net": "12.72",
+      "vat": "2.29",
+      "gross": null
+    }
+  ],
+  "total_net": "12.72",
+  "total_vat": "2.29",
+  "total_gross": "15.01",
+  "confidence": {
+    "document_kind": 1.0,
+    "supplier_name": 1.0,
+    "supplier_nui": 1.0,
+    "document_number": 1.0,
+    "date": 1.0,
+    "currency": 1.0,
+    "payment_method": 1.0,
+    "line_items": 1.0,
+    "totals_by_rate": 1.0,
+    "total_net": 1.0,
+    "total_vat": 1.0,
+    "total_gross": 1.0
+  }
+}
