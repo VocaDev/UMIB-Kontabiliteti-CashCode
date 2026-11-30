@@ -4,6 +4,7 @@ import { PageHeader } from "@/components/business/parts";
 import { DraftForm } from "@/components/ledger/draft-form";
 import { postDraft, savePlainDraft, saveUnpaidBill } from "@/modules/ledger";
 import { getOpenBills, getPlainFormData } from "@/modules/ledger/queries";
+import { addSupplier } from "@/modules/ledger/supplier-actions";
 
 export const generateMetadata = () => pageMetadata("ledger.plain.titleExpense");
 
@@ -18,7 +19,7 @@ export default function NewExpensePage() {
         ? <p className="text-ink-2">{t("ledger.plain.noRole")}</p>
         : <DraftForm layout="plain" mode="expense" data={await getPlainFormData(context, ["in"])}
             savePlainDraft={savePlainDraft} postDraft={postDraft} backHref="/expenses"
-            saveUnpaidBill={(await getOpenBills(context)) === null ? undefined : saveUnpaidBill} />}
+            saveUnpaidBill={(await getOpenBills(context)) === null ? undefined : saveUnpaidBill} addSupplier={addSupplier} />}
     </>
   )} />;
 }

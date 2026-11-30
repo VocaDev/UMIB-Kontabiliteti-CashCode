@@ -40,6 +40,7 @@ import {
   type PlainDraftInput,
   type SaveUnpaidBill,
 } from "./plain-draft";
+import { NewSupplier, type AddSupplier } from "./new-supplier";
 
 type T = ReturnType<typeof useI18n>["t"];
 
@@ -118,6 +119,8 @@ type PlainProps = {
    * payment functions (#155) are on the database, so the choice stays hidden until then.
    */
   saveUnpaidBill?: SaveUnpaidBill;
+  /** "+ Furnitor i ri" (B15): adds a supplier and returns it. Without it, the list is only the company's partners. */
+  addSupplier?: AddSupplier;
   /** The photographed document this is typed from ("Plotëso me dorë" on Dokumentet). */
   documentId?: string | null;
   /** Where "Kthehu" goes after recording. */
@@ -132,7 +135,14 @@ export function DraftForm(props: DraftFormProps) {
   return <PlainForm key={round} {...props} onAnother={() => setRound((r) => r + 1)} />;
 }
 
-function PlainForm({ mode, data, savePlainDraft, postDraft, saveUnpaidBill, documentId = null, backHref, onAnother }: PlainProps & { onAnother: () => void }) {
+function PlainForm({
+  mode, data: given, savePlainDraft, postDraft, saveUnpaidBill, addSupplier, documentId = null, backHref, onAnother,
+}: PlainProps & { onAnother: () => void }) {
+  // Suppliers added here join the list at once, for the choice and for the checks.
+  const [added, setAdded] = useState<FormData["partners"]>([]);
+  // The page's refresh may already bring them from the server, so each id is listed once.
+  const extra = added.filter((p) => !given.partners.some((g) => g.id === p.id));
+  const data = extra.length ? { ...given, partners: [...given.partners, ...extra] } : given;
   const { t, lang } = useI18n();
   const [busy, startTransition] = useTransition();
   const [flow, setFlow] = useState<Flow>(mode === "income" ? "moneyIn" : "moneyOut");
@@ -259,6 +269,12 @@ function PlainForm({ mode, data, savePlainDraft, postDraft, saveUnpaidBill, docu
             options={data.partners.map((p) => ({ value: p.id, label: p.name }))}
           />,
         )}
+      {flow === "moneyOut" && addSupplier && (
+        <div className="-mt-3 max-w-md">
+          <NewSupplier companyId={data.companyId} addSupplier={addSupplier}
+            onAdded={(p) => { setAdded((list) => [...list, p]); setPartnerId(p.id); }} />
+        </div>
+      )}
       {field(
         <MoneyField
           label={t(flow === "moneyOut" ? "ledger.plain.amount.out" : "ledger.plain.amount.in")}

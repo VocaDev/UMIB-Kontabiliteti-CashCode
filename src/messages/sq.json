@@ -955,5 +955,18 @@
   "business.bills.error.KX007": "Pagesa nuk u pranua. Rifreskoni faqen dhe kontrolloni sa ka mbetur pa paguar.",
   "business.bills.error.KX010": "Kjo pagesë është regjistruar tashmë.",
   "ledger.plain.billSplit": "Fatura: neto {net} € · TVSH {vat} € · gjithsej {total} €",
-  "ledger.plain.blocked.billTotal": "Ky total nuk del saktë me këtë normë TVSH-je. Kontrolloni shumën në faturë."
+  "ledger.plain.blocked.billTotal": "Ky total nuk del saktë me këtë normë TVSH-je. Kontrolloni shumën në faturë.",
+  "ledger.supplier.add": "+ Furnitor i ri",
+  "ledger.supplier.name": "Emri i furnitorit",
+  "ledger.supplier.nui": "NUI (nuk është e detyrueshme)",
+  "ledger.supplier.nuiHint": "9 shifra, siç shkruan në faturë. Pa NUI, fatura nuk hyn në deklarimin e TVSH-së.",
+  "ledger.supplier.save": "Shto furnitorin",
+  "ledger.supplier.saving": "Duke u shtuar…",
+  "ledger.supplier.cancel": "Anulo",
+  "ledger.supplier.error.name": "Shkruani emrin e furnitorit.",
+  "ledger.supplier.error.nui": "NUI ka 9 shifra.",
+  "ledger.supplier.error.duplicateNui": "Një partner me këtë NUI ekziston tashmë. Zgjidheni nga lista.",
+  "ledger.supplier.error.signedOut": "Hyni përsëri për të vazhduar.",
+  "ledger.supplier.error.unauthorized": "Vetëm administratori ose kontabilisti mund të shtojë furnitorë.",
+  "ledger.supplier.error.failed": "Furnitori nuk u shtua. Provoni përsëri."
 }

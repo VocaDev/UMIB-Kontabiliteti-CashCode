@@ -76,3 +76,13 @@ it("billErrorKey gives a bill its own words for KX004, KX007, KX010 and notOpen,
     .toEqual(["KX004", "KX007", "KX010", "notOpen", "beforeIssue"].map((c) => `business.bills.error.${c}`));
   expect(billErrorKey("KX006")).toBe("ledger.error.KX006");
 });
+
+it("offers \"+ Furnitor i ri\" for money out when the page passes addSupplier (B15)", () => {
+  const html = (addSupplier?: () => Promise<never>) => renderToStaticMarkup(
+    <I18nProvider initialLang="sq">
+      <DraftForm layout="plain" mode="expense" data={data(true)} backHref="/expenses" savePlainDraft={vi.fn()} postDraft={vi.fn()} addSupplier={addSupplier} />
+    </I18nProvider>,
+  );
+  expect(html(vi.fn())).toContain("+ Furnitor i ri");
+  expect(html()).not.toContain("+ Furnitor i ri");
+});
