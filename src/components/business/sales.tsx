@@ -2,8 +2,8 @@ import { Button } from "@/components/ui";
 import { sumCents } from "@/lib/money";
 import { overdue, todayInKosovo } from "@/modules/invoices";
 import { getSalesInvoices } from "@/modules/invoices/queries";
-import { getPartnerBalances, outstanding } from "@/modules/partners/queries";
-import { getReports } from "@/modules/reports/queries";
+import { getPartnerBalances, outstanding } from "@/modules/partners";
+import { getReports } from "@/modules/reports";
 import { PeriodPage } from "./data-page";
 import { monthName } from "./i18n";
 import { LedgerOpenAmounts } from "./open-amounts";
@@ -24,6 +24,7 @@ export function SalesScreen() {
           <LinkButton href="/partners">{t("partners.title")}</LinkButton>
           <Button variant="primary" disabledReason={t("data.actionUnavailable")}>{t("business.sales.issue")}</Button>
           <LinkButton href="/sales/manual">{t("business.sales.manual")}</LinkButton>
+          <LinkButton href="/partners">{t("partners.title")}</LinkButton>
         </PageHeader>
         <Tiles>
           <Tile label={t("business.sales.month", { month: monthName(t, context.period) })} value={pl.revenue.total} sub={t("data.bookRevenue")} />

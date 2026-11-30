@@ -3,7 +3,7 @@ import { formatDate, serverT } from "@/components/business/i18n";
 import { Disclosure, Note, PageHeader, Section } from "@/components/business/parts";
 import { Button } from "@/components/ui";
 import { getHashChain } from "@/lib/demo";
-import { getVerification } from "@/modules/audit/queries";
+import { getVerification } from "@/modules/audit";
 
 const short = (hash: string) => `${hash.slice(0, 10)}…${hash.slice(-10)}`;
 

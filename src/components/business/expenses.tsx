@@ -1,7 +1,7 @@
 import { getInvoices, getVatDue } from "@/modules/invoices/queries";
 import { getExpenseCategories } from "@/modules/ledger/queries";
-import { getPartnerBalances, outstanding } from "@/modules/partners/queries";
-import { getReports } from "@/modules/reports/queries";
+import { getPartnerBalances, outstanding } from "@/modules/partners";
+import { getReports } from "@/modules/reports";
 import { PeriodPage } from "./data-page";
 import { monthName } from "./i18n";
 import { LedgerOpenAmounts, PostedInvoices, VatRow } from "./open-amounts";

@@ -34,7 +34,7 @@ vi.mock("./pdf-export", () => ({ PdfButton: () => null, PdfStatus: () => null })
 vi.mock("@/components/ui", () => import("../ui"));
 vi.mock("@/lib/money", () => import("../../lib/money"));
 vi.mock("@/modules/periods/calendar", () => import("../../modules/periods/calendar"));
-vi.mock("@/modules/reports/queries", () => ({ getReports: async () => ({
+vi.mock("@/modules/reports", () => ({ getReports: async () => ({
   chart: { hasMovements: true, balances: [] },
   pl: { revenue: group, expenses: group, profit: zero },
   balance: { assets: group, liabilities: group, equity: group, currentProfit: zero, netWorth: zero },

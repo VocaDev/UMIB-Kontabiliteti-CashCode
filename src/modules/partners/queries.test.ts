@@ -16,7 +16,7 @@ it("nets partial and full settlements using opposite directions for receivables 
     global: { fetch: async (url) => {
       const params = new URL(String(url)).searchParams;
       expect(params.get("company_id")).toBe("eq.company");
-      expect(params.get("journal_entries.entry_date")).toBe("lte.2026-10-31");
+      expect(params.getAll("journal_entries.entry_date")).toEqual(["gte.2026-10-01", "lte.2026-10-31"]);
       return Response.json([
         line("ar", "partial", "1180.01", "0"),
         line("ar", "partial", "0", "300.00"),
@@ -31,4 +31,40 @@ it("nets partial and full settlements using opposite directions for receivables 
   const { receivables, payables } = await getPartnerBalances(context);
   expect(outstanding(receivables)).toEqual([{ partnerId: "partial", partnerName: "partial", amountOpen: BigInt("88001") }]);
   expect(outstanding(payables)).toEqual([{ partnerId: "supplier", partnerName: "supplier", amountOpen: BigInt("79999") }]);
+});
+
+it("includes opening balances and older invoices through the selected month", async () => {
+  const company = { id: "company", name: "Company", nui: null, color: null, vat_registered: false };
+  const period = { id: "october", year: 2026, month: 10, status: "open" } as const;
+  const periods = [
+    { id: "november", year: 2026, month: 11, status: "open" } as const,
+    period,
+    { id: "july", year: 2026, month: 7, status: "sealed" } as const,
+  ];
+  const fetch = vi.fn(async (url: RequestInfo | URL) => {
+    const params = new URL(String(url)).searchParams;
+    const [from, to] = params.getAll("journal_entries.entry_date");
+    expect([from, to]).toEqual(["gte.2026-07-01", "lte.2026-10-31"]);
+    expect(params.get("company_id")).toBe("eq.company");
+    const line = (partner_id: string | null, debit: string) => ({
+      account_id: "ar", partner_id, debit, credit: "0", partner: partner_id ? { name: partner_id } : null,
+    });
+    const lines = [
+      { date: "2026-06-30", ...line("out-of-range", "100.00") },
+      { date: "2026-07-01", ...line("opening", "14.02") },
+      { date: "2026-07-01", ...line(null, "12.00") },
+      { date: "2026-07-18", ...line("invoice", "118.00") },
+      { date: "2026-10-31", ...line("invoice", "0"), credit: "40.00" },
+      { date: "2026-11-01", ...line("invoice", "0"), credit: "78.00" },
+    ];
+    return Response.json(lines.filter(({ date }) => date >= from.slice(4) && date <= to.slice(4)));
+  });
+  const db = createClient("https://test.kontix.invalid", "test-key", { global: { fetch } });
+  const context: PeriodContext = { status: "ready", db, company, role: "owner", period, periods, memberships: [] };
+  const { receivables, unattributed } = await getPartnerBalances(context);
+  expect(outstanding(receivables)?.map(({ partnerId, amountOpen }) => [partnerId, amountOpen])).toEqual([
+    ["invoice", BigInt(7800)], ["opening", BigInt(1402)],
+  ]);
+  expect(unattributed).toBe(true);
+  expect(fetch).toHaveBeenCalledTimes(1);
 });

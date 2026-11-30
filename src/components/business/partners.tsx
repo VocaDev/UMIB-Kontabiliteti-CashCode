@@ -1,5 +1,5 @@
 import Link from "next/link";
-import { getPartners } from "@/modules/partners/queries";
+import { getPartners } from "@/modules/partners";
 import { partnerKindKey } from "@/modules/partners/schema";
 import type { CompanyContext } from "@/modules/tenancy/queries";
 import type { T } from "./i18n";
