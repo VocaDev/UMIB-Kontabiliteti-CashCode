@@ -1,3 +1,4 @@
+import { ledgerCanonicalText } from "../../lib/ledger-hash";
 import { readRows } from "../../lib/supabase/read";
 import type { CompanyContext } from "../tenancy/queries";
 
@@ -10,8 +11,6 @@ type HashLine = {
   };
 };
 
-const escape = (text: string) => text.replaceAll("\\", "\\\\").replaceAll("|", "\\|").replaceAll("\n", "\\n");
-
 /** Reproduce ledger_canonical_text v2 for independent verification of one posted entry. */
 export async function getOwnerHashedEntry({ db, company }: CompanyContext, sequence: string) {
   const rows = await readRows<HashLine>((from, to) => db.from("journal_lines")
@@ -21,9 +20,11 @@ export async function getOwnerHashedEntry({ db, company }: CompanyContext, seque
   const entry = rows[0]?.journal_entries;
   if (!entry) return null;
 
-  const head = ["v2", company.id, entry.seq, escape(entry.entry_no), entry.entry_date, escape(entry.description),
-    entry.reversal_of ?? "-", entry.prev_hash].join("|");
-  const lines = rows.map((row) => ["L", row.line_no, escape(row.accounts.code), row.debit, row.credit,
-    row.partner_id ?? "-", row.vat_codes ? escape(row.vat_codes.code) : "-", row.vat_role ?? "-"].join("|"));
-  return [head, ...lines].join("\n");
+  return ledgerCanonicalText({
+    companyId: company.id, seq: entry.seq, entryNo: entry.entry_no, entryDate: entry.entry_date,
+    description: entry.description, reversalOf: entry.reversal_of, prevHash: entry.prev_hash,
+  }, rows.map((row) => ({
+    lineNo: row.line_no, accountCode: row.accounts.code, debit: row.debit, credit: row.credit,
+    partnerId: row.partner_id, vatCode: row.vat_codes?.code, vatRole: row.vat_role,
+  })));
 }

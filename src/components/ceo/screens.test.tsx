@@ -78,11 +78,16 @@ const render = async (screen: Screen, context: PeriodContext, lang: Lang) => {
   const content = await screen().props.render(context, { lang, t: (key, vars) => translate(lang, key, vars) });
   return renderToStaticMarkup(<I18nProvider initialLang={lang}>{content}</I18nProvider>);
 };
-const invoice = (overrides: Partial<OwnerInvoice> = {}): OwnerInvoice => ({
+type PostedInvoice = Extract<OwnerInvoice, { draft: false }>;
+const invoice = (overrides: Partial<PostedInvoice> = {}): PostedInvoice => ({
   id: "i1", kind: "sales", draft: false, number: "SH-1", partnerName: "Bjeshka", issueDate: "2026-09-01",
-  dueDate: "2026-10-01", grossTotal: cents(10000), amountOpen: cents(9700), amountPaid: cents(300), ...overrides,
-  netTotal: overrides.netTotal ?? cents(8000), vatTotal: overrides.vatTotal ?? cents(2000),
+  dueDate: "2026-10-01", grossTotal: cents(10000), amountOpen: cents(9700), amountPaid: cents(300),
+  netTotal: cents(8000), vatTotal: cents(2000), ...overrides,
 });
+const draftInvoice = {
+  ...invoice(), id: "draft", draft: true, number: "DRAFT-77",
+  netTotal: null, vatTotal: null, grossTotal: null, amountOpen: null, amountPaid: cents(0),
+} as const;
 const amountLine = { accountCode: "4", nameSq: "Të hyrat nga shitja", nameEn: "Sales revenue", amount: cents(10000) };
 const figure = (total: number, lines = [amountLine]) => ({ total: cents(total), lines });
 const job = "0b0c0d0e-0000-4000-8000-000000000001";
@@ -204,6 +209,27 @@ describe.each(["owner", "admin"] as const)("CEO summary for %s membership", (rol
   });
 });
 
+it.each(["sq", "en"] as const)("dates the live summary lists in %s and explains their time basis for past months", async (lang) => {
+  const current = await render(OwnerSummaryScreen, context("owner"), lang);
+  const past = await render(OwnerSummaryScreen, { ...context("owner"), period: previous }, lang);
+  const [open, due, note] = lang === "sq" ? [
+    "Faturat e hapura sot, më 21.01.2027",
+    "Çfarë duhet të paguani në 30 ditët e ardhshme, nga 21.01.2027",
+    "Këto lista pasqyrojnë gjendjen e sotme. Gjendja në libra më sipër i përket fundit të muajit të zgjedhur.",
+  ] : [
+    "Open invoices today, 21.01.2027",
+    "What you need to pay in the next 30 days from 21.01.2027",
+    "These lists reflect today’s position. The book balances above are for the end of the selected month.",
+  ];
+  for (const html of [current, past]) {
+    expect(html).toContain(`${open}</h3>`);
+    expect(html).toContain(`${due}</h3>`);
+  }
+  expect(past).toContain("31.12.2026");
+  expect(past.split(note)).toHaveLength(2);
+  expect(current).not.toContain(note);
+});
+
 it.each([
   ["sq", 1234, "TVSH-ja për janar 2027 është dorëzuar në EDI: 12,34 €, numri EDI-17."],
   ["en", 1234, "VAT for January 2027 was filed in EDI: 12,34 €, reference EDI-17."],
@@ -285,7 +311,7 @@ describe.each(["owner", "admin"] as const)("CEO invoices for %s membership", (ro
   it.each(["sq", "en"] as const)("filters and searches stored invoices in %s", async (lang) => {
     vi.mocked(getOwnerInvoices).mockResolvedValue([
       invoice({ id: "paid", number: "PAID-03", amountOpen: cents(0) }),
-      invoice({ id: "draft", draft: true, number: "DRAFT-77", amountOpen: cents(0) }),
+      draftInvoice,
       invoice({ id: "old", number: "OVERDUE-12", partnerName: "Furra Bjeshka" }),
     ]);
     const filtered = await render(() => OwnerInvoicesScreen({ filter: "overdue", search: "furra" }), context(role), lang);
@@ -305,8 +331,7 @@ describe.each(["owner", "admin"] as const)("CEO invoices for %s membership", (ro
 it.each(["sq", "en"] as const)("totals only posted invoice cents across all filters in %s", async (lang) => {
   vi.mocked(getOwnerInvoices).mockResolvedValue([
     invoice({ netTotal: cents(1001), vatTotal: cents(180), grossTotal: cents(1181), amountOpen: cents(1181) }),
-    invoice({ id: "draft", draft: true, number: "DRAFT-77", netTotal: cents(2002), vatTotal: cents(360),
-      grossTotal: cents(2362), amountOpen: cents(0) }),
+    draftInvoice,
   ]);
   const label = lang === "sq" ? "Gjithsej · fatura: 1" : "Totals · invoices: 1";
   const note = lang === "sq" ? "Draftet nuk përfshihen në total." : "Drafts are excluded from totals.";
@@ -320,7 +345,10 @@ it.each(["sq", "en"] as const)("totals only posted invoice cents across all filt
   const drafts = await render(() => OwnerInvoicesScreen({ filter: "draft" }), context("owner"), lang);
   expect(drafts).toContain("DRAFT-77");
   expect(drafts).toContain(note);
-  expect(drafts).not.toMatch(/Gjithsej ·|Totals ·|0,00 €/);
+  expect(drafts).toContain(lang === "sq" ? "Shumat e draftit shfaqen pasi kontabilisti ta regjistrojë faturën."
+    : "Draft amounts appear after your accountant posts the invoice.");
+  expect(drafts.match(/>–<\/dd>/g)).toHaveLength(4);
+  expect(drafts).not.toMatch(/Gjithsej ·|Totals ·|0[,.]00/);
 });
 
 describe.each(["owner", "admin"] as const)("CEO reports for %s membership", (role) => {

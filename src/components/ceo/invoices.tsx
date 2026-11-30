@@ -40,17 +40,18 @@ export function OwnerInvoicesScreen({ tab, filter, search, sortBy }: {
     const matching = lists[selected].filter((row) => [row.number, row.partnerName].some((value) => value.toLocaleLowerCase(lang).includes(needle)));
     if (sort === "date") matching.sort((a, b) => b.issueDate.localeCompare(a.issueDate));
     if (sort === "number") matching.sort((a, b) => a.number.localeCompare(b.number, lang, { numeric: true }));
-    const isOverdue = (row: (typeof rows)[number]) => row.amountOpen > BigInt(0) && !!row.dueDate && row.dueDate < today;
+    const isUnpaid = (row: (typeof rows)[number]) => !row.draft && row.amountOpen > BigInt(0);
+    const isOverdue = (row: (typeof rows)[number]) => isUnpaid(row) && !!row.dueDate && row.dueDate < today;
     const byStatus = {
       all: matching,
       draft: matching.filter((row) => row.draft),
-      unpaid: matching.filter((row) => row.amountOpen > BigInt(0)),
+      unpaid: matching.filter(isUnpaid),
       overdue: matching.filter(isOverdue),
     };
     const visible = byStatus[status];
     const posted = visible.filter((row) => !row.draft);
     const hasDrafts = visible.length > posted.length;
-    const values = (row: (typeof rows)[number]) => [row.netTotal, row.vatTotal, row.grossTotal, row.draft ? null : row.amountOpen];
+    const values = (row: (typeof rows)[number]) => [row.netTotal, row.vatTotal, row.grossTotal, row.amountOpen];
     const fields = (values: (bigint | null)[]) => amounts.map((key, index) => ({ label: t(`ceo.invoices.${key}`), value: values[index] }));
     return <>
       <PageHeader title={t("nav.invoices")} lede={t("ceo.invoices.lede", { date: formatDate(periodEnd(context.period)) })} />
@@ -81,14 +82,14 @@ export function OwnerInvoicesScreen({ tab, filter, search, sortBy }: {
       </nav>
       {visible.length === 0 && <p className="mb-3 text-ink-2">{t(lists[selected].length ? "ceo.invoices.noMatches" : "ceo.invoices.none")}</p>}
       <List>{visible.map((row) => {
-        const status = invoiceStatus(row);
+        const status = row.draft ? null : invoiceStatus(row);
         return <li key={row.id} className="min-w-0 p-4">
           <p className="font-medium wrap-anywhere">{row.partnerName}</p>
           <p className="text-sm text-ink-2 wrap-anywhere">{row.number} · {formatDate(row.issueDate)} · {t(
             row.kind === "sales" ? "ceo.invoices.salesInvoice" : "ceo.invoices.purchaseInvoice",
           )}</p>
           <p className="mt-1 flex flex-wrap items-center gap-x-2 gap-y-1 text-sm text-ink-2">
-            {row.draft ? <StatusTag tone="warn">{t("ceo.invoices.draft")}</StatusTag>
+            {status === null ? <StatusTag tone="warn">{t("ceo.invoices.draft")}</StatusTag>
               : <StatusTag tone={TONES[status]}>{t(`invoiceList.status.${status}`)}</StatusTag>}
             <span className="wrap-anywhere">
               {row.dueDate ? t("ceo.invoices.due", { date: formatDate(row.dueDate) }) : t("ceo.invoices.noDue")}
@@ -104,7 +105,9 @@ export function OwnerInvoicesScreen({ tab, filter, search, sortBy }: {
           <MoneyFields fields={fields(amounts.map((_, index) => sumCents(posted.flatMap((row) => values(row)[index] ?? []))))} />
         </li>}
       </List>
-      {(hasDrafts || status === "draft") && <p className="mt-2 text-sm text-ink-2">{t("ceo.invoices.draftsExcluded")}</p>}
+      {(hasDrafts || status === "draft") && <p className="mt-2 text-sm text-ink-2">
+        {t("ceo.invoices.draftsExcluded")} {t("ceo.invoices.draftAmounts")}
+      </p>}
     </>;
   }} />;
 }

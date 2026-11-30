@@ -156,13 +156,16 @@ describe.each(["owner", "admin"] as const)("CEO queries for %s membership", (rol
     expect(calls.some((call) => call[1] === "gt")).toBe(false);
   });
 
-  it("reads stored invoice drafts without assigning an open balance or exposing reversed invoices", async () => {
+  it("reads stored invoice drafts with unknown amounts and excludes reversed invoices", async () => {
+    const draftId = "00000000-0000-4000-8000-000000000001";
     const { context } = fixture(role, { partners: [{ id: "p", name: "Partner" }], invoices: [
-      { id: "draft", status: "draft", kind: "sales", partner_id: "p", gross_total: "2.23", net_total: "2.00", vat_total: "0.23" },
+      { id: draftId, company_id: "company", status: "draft", kind: "sales", partner_id: "p",
+        number: `draft-${draftId}`, issue_date: "2028-02-05", due_date: "2028-02-28",
+        gross_total: "0.00", net_total: "0.00", vat_total: "0.00" },
       { id: "reversed", status: "posted", partner_id: "p", gross_total: "1.00", net_total: "1.00", vat_total: "0.00" },
-    ] });
+    ], invoice_lines: [{ invoice_id: draftId, quantity: "2", unit_price: "5.00", net: "10.00", vat: "0.00" }] });
     const rows = await getOwnerInvoices(context, "throughPeriod");
-    expect(rows).toEqual([expect.objectContaining({ id: "draft", draft: true, amountOpen: BigInt(0), grossTotal: BigInt(223) })]);
+    expect(rows).toEqual([expect.objectContaining({ id: draftId, draft: true, amountOpen: null, grossTotal: null, netTotal: null, vatTotal: null })]);
   });
 
   it("filters the summary invoice list to open amounts and orders it by due date", async () => {

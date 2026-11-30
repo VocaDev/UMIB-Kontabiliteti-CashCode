@@ -32,22 +32,31 @@ export async function getOwnerInvoices({ db, company, period }: PeriodContext, l
   const names = new Map(partners.map(({ id, name }) => [id, name]));
   const byInvoice = new Map(totals.map((row) => [row.id, row]));
   const drafts = totals.filter((row) => row.status === "draft").map((row) => ({
-    ...row, invoice_id: row.id, amount_open: "0", amount_paid: "0",
+    ...row, invoice_id: row.id, draft: true as const,
   }));
-  const rows = [...invoices, ...drafts].map((row) => {
+  const rows = [...invoices.map((row) => ({ ...row, draft: false as const })), ...drafts].map((row) => {
     const partnerName = names.get(row.partner_id);
     if (partnerName === undefined) throw new Error("Invoice without a partner");
+    const details = {
+      id: row.invoice_id, kind: row.kind, number: row.number,
+      partnerName, issueDate: row.issue_date, dueDate: row.due_date,
+    };
+    if (row.draft) {
+      return { ...details, draft: true as const, grossTotal: null, amountOpen: null, amountPaid: BigInt(0), netTotal: null, vatTotal: null };
+    }
     const tax = byInvoice.get(row.invoice_id);
     if (list === "throughPeriod" && !tax) throw new Error("Missing invoice tax totals");
     return {
-      id: row.invoice_id, kind: row.kind, draft: tax?.status === "draft", number: row.number,
-      partnerName, issueDate: row.issue_date, dueDate: row.due_date,
+      ...details, draft: false as const,
       grossTotal: toCents(row.gross_total), amountOpen: toCents(row.amount_open), amountPaid: toCents(row.amount_paid),
       netTotal: tax ? toCents(tax.net_total) : null, vatTotal: tax ? toCents(tax.vat_total) : null,
     };
   });
   if (list === "open") return rows;
-  return [...rows.filter((row) => row.amountOpen > BigInt(0)), ...rows.filter((row) => row.amountOpen <= BigInt(0))];
+  return [
+    ...rows.filter((row) => !row.draft && row.amountOpen > BigInt(0)),
+    ...rows.filter((row) => row.draft || row.amountOpen <= BigInt(0)),
+  ];
 }
 
 export type OwnerInvoice = Awaited<ReturnType<typeof getOwnerInvoices>>[number];

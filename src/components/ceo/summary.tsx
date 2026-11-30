@@ -17,12 +17,12 @@ import { DocumentList } from "./document-list";
 import { checkedThrough, percentChange, TrendChart, UpcomingPayments } from "./summary-figures";
 
 function OpenInvoices({ rows, balance, end, today, t }: {
-  rows: OwnerInvoice[]; balance: bigint | null; end: string; today: string; t: T;
+  rows: Extract<OwnerInvoice, { draft: false }>[]; balance: bigint | null; end: string; today: string; t: T;
 }) {
   return <>
     <p className="text-lg font-medium"><Eur value={balance} /></p>
     <p className="mb-3 text-sm text-ink-2">{t("ceo.monthEndBalance", { date: end })}</p>
-    <h3 className="mb-2 text-sm font-medium">{t("ceo.invoices.openToday")}</h3>
+    <h3 className="mb-2 text-sm font-medium">{t("ceo.invoices.openToday", { date: formatDate(today) })}</h3>
     {rows.length ? <List>{rows.slice(0, 4).map((invoice) => (
       <Row key={invoice.id} aside={<Eur value={invoice.amountOpen} />}>
         <p className="font-medium wrap-anywhere">{invoice.partnerName}</p>
@@ -57,7 +57,8 @@ export function OwnerSummaryScreen({ chartMetric }: { chartMetric?: string } = {
       company.vat_registered && !vatReturn ? getVatDue(context) : null,
     ]);
     const month = monthName(t, period);
-    const end = formatDate(periodEnd(period));
+    const endDate = periodEnd(period);
+    const end = formatDate(endDate);
     const today = todayInKosovo();
     const receivables = chart.balances.find(({ id }) => id === posting.get("receivables"))?.closing;
     const payables = chart.balances.find(({ id }) => id === posting.get("payables"))?.closing;
@@ -112,13 +113,15 @@ export function OwnerSummaryScreen({ chartMetric }: { chartMetric?: string } = {
       </Note>}
       <div className="grid gap-x-8 lg:grid-cols-2">
         <Section title={t("business.owed.title")}>
-          <OpenInvoices rows={openInvoices.filter(({ kind }) => kind === "sales")} balance={receivables ?? null} {...{ end, today, t }} />
+          <OpenInvoices rows={openInvoices.filter((row) => !row.draft).filter(({ kind }) => kind === "sales")}
+            balance={receivables ?? null} {...{ end, today, t }} />
         </Section>
         <Section title={t("business.owe.title")}>
           <p className="text-lg font-medium"><Eur value={payables === undefined ? null : -payables} /></p>
           <p className="mb-3 text-sm text-ink-2">{t("ceo.monthEndBalance", { date: end })}</p>
           <UpcomingPayments invoices={openInvoices} vat={vat} {...{ month, today, t }} />
         </Section>
+        {endDate < today && <p className="mt-3 text-sm text-ink-2 lg:col-span-2">{t("ceo.summary.todayLists")}</p>}
         <Section title={t("ceo.entries.title")}>
           {entries.length ? <List>{entries.map((entry) => <Row key={entry.id} aside={<Eur value={entry.total} />}>
             <p className="font-medium wrap-anywhere">{entry.description}</p>

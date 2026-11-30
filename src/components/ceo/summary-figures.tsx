@@ -79,7 +79,7 @@ export function UpcomingPayments({ invoices, vat, month, today, t }: {
   const due = [];
   const other = [];
   for (const invoice of invoices) {
-    if (invoice.kind !== "purchase" || invoice.amountOpen <= zero) continue;
+    if (invoice.draft || invoice.kind !== "purchase" || invoice.amountOpen <= zero) continue;
     if (!invoice.dueDate || invoice.dueDate > cutoff) {
       other.push(invoice.amountOpen);
     } else {
@@ -91,7 +91,7 @@ export function UpcomingPayments({ invoices, vat, month, today, t }: {
   }
   due.sort((a, b) => a.date.localeCompare(b.date));
   return <>
-    <h3 className="mb-2 text-sm font-medium">{t("ceo.due.title")}</h3>
+    <h3 className="mb-2 text-sm font-medium">{t("ceo.due.title", { date: formatDate(today) })}</h3>
     {due.length ? <List>{due.map((item) => <Row key={item.id} aside={<Eur value={item.amount} />}>
       <p className="font-medium wrap-anywhere">{item.name}</p>
       <p className="text-sm text-ink-2 wrap-anywhere">
