@@ -1,0 +1,78 @@
+// "Lësho faturë" (#157, B11): a minimal sales invoice. The input checks, the VAT choices and the totals.
+// Pure, so the browser may import it and the tests need no database. post_invoice decides in the end:
+// it recomputes every line, numbers the invoice SH-YYYY-NNNN and posts it.
+// Relative imports, so vitest can load this file (it has no "@/" alias).
+import { parseDateInput } from "../../components/ui/postingDate";
+import { fromCents, toCents } from "../../lib/money";
+
+/** The VAT choices of the minimal form. "0%" is exempt, like "Jo" on the plain form (out_exempt). */
+export const ISSUE_RATE_CODES = ["standard", "reduced", "exempt"] as const;
+export type IssueRateCode = (typeof ISSUE_RATE_CODES)[number];
+
+export type IssueLine = { description: string; net: string; rateCode: IssueRateCode | null };
+export type IssueInput = {
+  companyId: string;
+  /** Made once per form by the screen: the draft's placeholder number, so a retry finds the same draft. */
+  requestId: string;
+  customerId: string;
+  categoryId: string;
+  issueDate: string;
+  dueDate: string | null;
+  lines: IssueLine[];
+};
+
+export type IssueErrorCode = "invalid" | "customer" | "lines" | "dueDate" | "KX007";
+export const MAX_LINES = 20;
+
+const UUID = /^[\da-f]{8}-(?:[\da-f]{4}-){3}[\da-f]{12}$/i;
+const AMOUNT = /^\d{1,16}(\.\d{1,2})?$/;
+const isObject = (v: unknown): v is Record<string, unknown> => typeof v === "object" && v !== null && !Array.isArray(v);
+const uuid = (v: unknown) => (typeof v === "string" && UUID.test(v) ? v.toLowerCase() : null);
+const date = (v: unknown) => (typeof v === "string" ? parseDateInput(v) : null);
+
+export function parseIssue(input: unknown): { ok: true; data: IssueInput } | { ok: false; code: IssueErrorCode } {
+  if (!isObject(input)) return { ok: false, code: "invalid" };
+  const companyId = uuid(input.companyId);
+  const requestId = uuid(input.requestId);
+  const categoryId = uuid(input.categoryId);
+  const issueDate = date(input.issueDate);
+  if (!companyId || !requestId || !categoryId || !issueDate) return { ok: false, code: "invalid" };
+  const customerId = uuid(input.customerId);
+  if (!customerId) return { ok: false, code: "customer" };
+  const dueDate = input.dueDate == null || input.dueDate === "" ? null : date(input.dueDate);
+  if (dueDate === null && input.dueDate != null && input.dueDate !== "") return { ok: false, code: "dueDate" };
+  if (dueDate && dueDate < issueDate) return { ok: false, code: "dueDate" };
+  if (!Array.isArray(input.lines) || input.lines.length === 0 || input.lines.length > MAX_LINES) return { ok: false, code: "lines" };
+
+  const lines: IssueLine[] = [];
+  for (const raw of input.lines) {
+    if (!isObject(raw)) return { ok: false, code: "lines" };
+    const description = typeof raw.description === "string" ? raw.description.trim() : "";
+    const rateCode = raw.rateCode == null ? null : ISSUE_RATE_CODES.find((c) => c === raw.rateCode);
+    if (!description || description.length > 500 || rateCode === undefined) return { ok: false, code: "lines" };
+    const net = typeof raw.net === "string" ? raw.net.trim() : "";
+    if (!AMOUNT.test(net) || toCents(net) <= BigInt(0)) return { ok: false, code: "KX007" };
+    lines.push({ description, net: fromCents(toCents(net)), rateCode });
+  }
+  return { ok: true, data: { companyId, requestId, customerId, categoryId, issueDate, dueDate, lines } };
+}
+
+const FULL = BigInt(10000); // 100 % in hundredths of a percent
+
+/**
+ * The totals as post_invoice will post them: per line, VAT = net × rate, rounded to the cent, half up.
+ * `rates` maps a rate code to hundredths of a percent (18 % is 1800); a missing code is no VAT.
+ */
+export function issueTotals(lines: { net: string; rateCode: string | null }[], rates: Map<string, bigint>) {
+  let net = BigInt(0);
+  let vat = BigInt(0);
+  const perLine = lines.map((line) => {
+    const n = toCents(line.net);
+    const rate = line.rateCode ? rates.get(line.rateCode) ?? BigInt(0) : BigInt(0);
+    const v = (n * rate * BigInt(2) + FULL) / (FULL * BigInt(2));
+    net += n;
+    vat += v;
+    return { net: n, vat: v };
+  });
+  return { lines: perLine, net, vat, gross: net + vat };
+}

@@ -21,7 +21,10 @@ export function SalesScreen() {
     return (
       <>
         <PageHeader title={t("nav.sales")} lede={t("business.sales.lede")}>
-          <Button variant="primary" disabledReason={t("data.actionUnavailable")}>{t("business.sales.issue")}</Button>
+          {/* B11: the minimal invoice form; the owner can't post, so the button says why. */}
+          {context.role === "owner"
+            ? <Button variant="primary" disabledReason={t("ledger.plain.noRole")}>{t("business.sales.issue")}</Button>
+            : <LinkButton href="/sales/issue">{t("business.sales.issue")}</LinkButton>}
           <LinkButton href="/sales/manual">{t("business.sales.manual")}</LinkButton>
         </PageHeader>
         <Tiles>
