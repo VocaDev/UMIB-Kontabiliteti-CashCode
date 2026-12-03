@@ -1,5 +1,7 @@
 import { getInvoices, getVatDue } from "@/modules/invoices/queries";
-import { getExpenseCategories } from "@/modules/ledger/queries";
+import { OpenBills } from "@/components/ledger/open-bills";
+import { payBill } from "@/modules/ledger";
+import { getExpenseCategories, getOpenBills, kosovoToday } from "@/modules/ledger/queries";
 import { getPartnerBalances, outstanding } from "@/modules/partners/queries";
 import { getReports } from "@/modules/reports/queries";
 import { PeriodPage } from "./data-page";
@@ -10,8 +12,8 @@ import { AccountLines, Disclosure, Eur, LinkButton, List, Note, PageHeader, Row,
 export function ExpensesScreen() {
   return <PeriodPage titleKey="nav.expenses" render={async (context, { lang, t }) => {
     const { period } = context;
-    const [{ chart, pl }, balances, vat, invoices] = await Promise.all([
-      getReports(context), getPartnerBalances(context), getVatDue(context), getInvoices(context, "purchase"),
+    const [{ chart, pl }, balances, vat, invoices, bills] = await Promise.all([
+      getReports(context), getPartnerBalances(context), getVatDue(context), getInvoices(context, "purchase"), getOpenBills(context),
     ]);
     const categories = await getExpenseCategories(context, chart, pl.expenses.lines);
     return (
@@ -42,6 +44,12 @@ export function ExpensesScreen() {
             {balances.unattributed && <Note>{t("data.unattributed")}</Note>}
           </Section>
         </div>
+        {bills && (
+          <Section title={t("business.bills.title")} count={bills.length}>
+            <OpenBills companyId={context.company.id} bills={bills} today={kosovoToday()}
+              canPay={context.role !== "owner"} payBill={payBill} />
+          </Section>
+        )}
         <Section title={t("data.purchaseInvoices")} count={invoices.length}>
           <PostedInvoices invoices={invoices} empty={t("data.noPurchases")} t={t} />
         </Section>

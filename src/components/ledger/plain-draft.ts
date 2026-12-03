@@ -2,11 +2,12 @@
 // PlainDraftInput is what the ledger module's savePlainDraft receives (#116); its parsePlainDraft
 // and build-lines check it again on the server and turn it into balanced journal lines.
 // Type-only import from the ledger module's index, so the tests don't load its server code.
-import type { ActionResult, LedgerErrorCode, PaidBy, PlainDraftInput } from "../../modules/ledger";
+import type { ActionResult, LedgerErrorCode, PaidBy, PlainDraftInput, UnpaidBillInput } from "../../modules/ledger";
 import { checkPostingDate, isPostingAllowed, type PostingDateCheck } from "../ui/postingDate";
 import { toCents } from "../../lib/money";
+import { splitGross } from "../../modules/ledger/bills-schema";
 
-export type { ActionResult, LedgerErrorCode, PaidBy, PlainDraftInput };
+export type { ActionResult, LedgerErrorCode, PaidBy, PlainDraftInput, UnpaidBillInput };
 
 /**
  * categories.direction, as in the database's category templates:
@@ -24,7 +25,8 @@ export type FormCategory = {
   labelEn: string | null;
   defaultVatCodeId: string | null;
 };
-export type FormVatCode = { id: string; code: string };
+/** rate: the percent valid today, read from vat_rates ("18"), or null for a code without a rate. */
+export type FormVatCode = { id: string; code: string; rate?: string | null };
 export type FormPartner = { id: string; name: string };
 export type PostingContext = { today: string; openMonths: string[]; sealedMonths: { month: string; sealedBy: string }[] };
 
@@ -40,7 +42,7 @@ export type FormData = {
 };
 
 /** Why the form can't be sent yet. Shown next to "Regjistro"; never sent to the server. */
-export type FormProblem = "category" | "amount" | "date" | "sealed" | "paidBy" | "vat" | "partner";
+export type FormProblem = "category" | "amount" | "date" | "sealed" | "paidBy" | "vat" | "partner" | "supplier" | "number" | "billTotal";
 
 /**
  * The VAT choices in plain words, by category direction: 18%, 8% or none. The other codes
@@ -152,4 +154,42 @@ export async function saveAndPost(input: PlainDraftInput, draftId: string | null
     // A lost connection, for example: a message next to the button, not the error page.
     return { ok: false, code: "failed", draftId: id };
   }
+}
+
+/** "Ende s'e kam paguar" (#157, part C): saveUnpaidBill of @/modules/ledger. */
+export type SaveUnpaidBill = (input: UnpaidBillInput) => Promise<ActionResult<{ invoiceId: string; entryId: string }>>;
+
+/**
+ * An unpaid bill also needs the supplier and the bill's number, which a purchase invoice keeps.
+ * Checked after checkPlainDraft; the amount is then the amount without VAT.
+ */
+export function checkUnpaidBill(input: PlainDraftInput, number: string, vatCodes: FormVatCode[] = []): FormProblem | null {
+  if (!input.partnerId) return "supplier";
+  if (!number.trim()) return "number";
+  if (billPreview(input, vatCodes)?.exact === false) return "billTotal";
+  return null;
+}
+
+/** The plain form's answer as an unpaid bill. */
+export function toUnpaidBill(input: PlainDraftInput, number: string): UnpaidBillInput {
+  return {
+    companyId: input.companyId, categoryId: input.categoryId, partnerId: input.partnerId ?? "", number: number.trim(),
+    issueDate: input.entryDate, gross: input.amount, vatCodeId: input.vatCodeId, description: input.description,
+  };
+}
+
+/**
+ * Net, VAT and total of an unpaid bill as post_invoice will post them, for the form to show before posting
+ * (B38). null until the amount is a valid total. `exact` is false for a total no net can give at that rate.
+ */
+export function billPreview(input: Pick<PlainDraftInput, "amount" | "vatCodeId">, vatCodes: FormVatCode[]) {
+  let gross: bigint;
+  try {
+    gross = toCents(input.amount);
+  } catch {
+    return null;
+  }
+  if (gross <= BigInt(0)) return null;
+  const rate = vatCodes.find((v) => v.id === input.vatCodeId)?.rate;
+  return splitGross(gross, rate ? toCents(rate) : null);
 }
