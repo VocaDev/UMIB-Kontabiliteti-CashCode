@@ -1033,5 +1033,8 @@
   "ledger.customer.error.duplicateNui": "Një partner me këtë NUI ekziston tashmë. Zgjidheni nga lista.",
   "ledger.customer.error.signedOut": "Hyni përsëri për të vazhduar.",
   "ledger.customer.error.unauthorized": "Vetëm administratori ose kontabilisti mund të shtojë klientë.",
-  "ledger.customer.error.failed": "Klienti nuk u shtua. Provoni përsëri."
+  "ledger.customer.error.failed": "Klienti nuk u shtua. Provoni përsëri.",
+  "templates.chartHelp": "Një rresht për çdo llogari: kodi, emri në shqip, emri në anglisht dhe tipi.",
+  "templates.openingHelp": "Vendosni gjendjet fillestare sipas qëllimit: bank, cash, receivables ose payables.",
+  "templates.bankHelp": "Importoni datën, përshkrimin, shumën me shenjë dhe referencën e transaksionit."
 }
