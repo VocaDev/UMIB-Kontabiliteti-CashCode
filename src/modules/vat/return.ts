@@ -76,6 +76,15 @@ export function firstStep(p: Pick<VatPreview, "filed" | "problems" | "monthEnded
   return p.problems.length || !p.monthEnded ? 1 : 2;
 }
 
+/**
+ * The step to show: the one the owner reached, unless the database now says otherwise. After saving,
+ * the refreshed preview is filed, and a problem that appeared in the meantime sends the steps back to 1.
+ */
+export function currentStep(p: Pick<VatPreview, "filed" | "problems" | "monthEnded">, reached: VatStep): VatStep {
+  const first = firstStep(p);
+  return first === 2 && typeof reached === "number" && reached > 2 ? reached : first;
+}
+
 /** The boxes worth listing: the ones that aren't zero, in the books' column order. */
 export const nonZero = (b: Record<string, string>) => Object.entries(b).filter(([, v]) => toCents(v) !== BigInt(0));
 

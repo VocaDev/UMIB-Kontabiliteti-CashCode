@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { filingErrorCode, firstStep, nonZero, parseFiling, parsePreview } from "./return";
+import { currentStep, filingErrorCode, firstStep, nonZero, parseFiling, parsePreview } from "./return";
 
 const PERIOD = "11111111-1111-4111-8111-111111111111";
 // The example of #186's contract: October with a sale at 18%, electricity at 8% and a supplier without a NUI.
@@ -37,6 +37,20 @@ describe("firstStep", () => {
     expect(firstStep({ filed: false, monthEnded: false, problems: [] })).toBe(1);
     expect(firstStep({ filed: false, monthEnded: true, problems: [] })).toBe(2);
     expect(firstStep({ filed: true, monthEnded: true, problems: [] })).toBe("filed");
+  });
+});
+
+describe("currentStep (B18)", () => {
+  const ready = { filed: false, monthEnded: true, problems: [] };
+  it("keeps the step the owner reached while the books stay ready", () => {
+    expect(currentStep(ready, 4)).toBe(4);
+    expect(currentStep(ready, 3)).toBe(3);
+  });
+  it("shows the month as filed once the refreshed preview says so, instead of the form of step 4", () => {
+    expect(currentStep({ ...ready, filed: true }, 4)).toBe("filed");
+  });
+  it("goes back to step 1 when a problem appeared in the meantime", () => {
+    expect(currentStep({ ...ready, problems: [{} as never] }, 4)).toBe(1);
   });
 });
 

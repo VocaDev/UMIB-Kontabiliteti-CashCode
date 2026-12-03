@@ -9,7 +9,7 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useState, useTransition, type FormEvent, type ReactNode } from "react";
 import { fileVatReturn } from "../../modules/vat/actions";
-import { EDI_REF_MAX, FILING_ERROR_KEYS, firstStep, nonZero, type VatPreview, type VatStep } from "../../modules/vat/return";
+import { currentStep, EDI_REF_MAX, FILING_ERROR_KEYS, firstStep, nonZero, type VatPreview, type VatStep } from "../../modules/vat/return";
 import { useT } from "../shell/i18n";
 import { Button, StatusTag, TextField, formatDate, formatMoney } from "../ui";
 
@@ -25,7 +25,8 @@ export function VatFiling({ preview, canFile, exports }: {
 }) {
   const t = useT();
   const router = useRouter();
-  const [step, setStep] = useState<VatStep>(() => firstStep(preview));
+  const [reached, setStep] = useState<VatStep>(() => firstStep(preview));
+  const step = currentStep(preview, reached);
   const [error, setError] = useState<string | null>(null);
   const [pending, start] = useTransition();
   const filed = step === "filed";
