@@ -1,7 +1,7 @@
 import Link from "next/link";
 import type { ReactNode } from "react";
 import type { PostedInvoice } from "@/modules/invoices/queries";
-import type { PartnerBalance } from "@/modules/partners/queries";
+import type { PartnerBalance } from "@/modules/partners";
 import type { Period } from "@/modules/periods/calendar";
 import { formatDate, monthName, type T } from "./i18n";
 import { Eur, List, Row } from "./parts";

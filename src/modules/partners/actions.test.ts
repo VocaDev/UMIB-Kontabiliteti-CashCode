@@ -3,6 +3,7 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 import { revalidatePath } from "next/cache";
 import { resolveCompany } from "../tenancy/queries";
 import { savePartner } from "./actions";
+import { PARTNER_NAME_LIMIT } from "./schema";
 
 vi.mock("next/cache", () => ({ revalidatePath: vi.fn() }));
 vi.mock("../tenancy/queries", () => ({ resolveCompany: vi.fn() }));
@@ -62,6 +63,13 @@ describe("savePartner", () => {
     expect(await savePartner(COMPANY.id, partnerId, form({ name: "N\0UI" }))).toEqual({ ok: false, code: "name" });
     expect(await savePartner(COMPANY.id, partnerId, form({ kind: "unknown" }))).toEqual({ ok: false, code: "kind" });
     expect(request).not.toHaveBeenCalled();
+  });
+
+  it("enforces the 500-character name limit before writing", async () => {
+    const name = "A".repeat(PARTNER_NAME_LIMIT);
+    expect(await savePartner(COMPANY.id, null, form({ name: name + "B" }))).toEqual({ ok: false, code: "nameTooLong" });
+    expect(request).not.toHaveBeenCalled();
+    expect(await savePartner(COMPANY.id, null, form({ name }))).toEqual({ ok: true });
   });
 
   it("rejects an invalid NUI on add and a changed invalid NUI on edit", async () => {

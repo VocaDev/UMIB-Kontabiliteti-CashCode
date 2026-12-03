@@ -1,7 +1,7 @@
 import type { ReactNode } from "react";
 import { AppShell } from "@/components/shell/app-shell";
 import { readClientId, readMode } from "@/components/shell/server";
-import { resolveBusinessPeriod } from "@/modules/periods/queries";
+import { resolveBusinessPeriod } from "@/modules/periods";
 import { resolveCompany } from "@/modules/tenancy/queries";
 
 export default async function ShellLayout({ children }: { children: ReactNode }) {

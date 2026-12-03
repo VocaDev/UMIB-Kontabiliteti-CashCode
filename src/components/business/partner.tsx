@@ -3,7 +3,7 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import { sumCents } from "@/lib/money";
 import { getInvoices } from "@/modules/invoices/queries";
-import { getPartner, getPartnerBalances } from "@/modules/partners/queries";
+import { getPartner, getPartnerBalances } from "@/modules/partners";
 import { periodEnd } from "@/modules/periods/calendar";
 import { PeriodPage } from "./data-page";
 import { formatDate } from "./i18n";
