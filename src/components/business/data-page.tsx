@@ -3,7 +3,7 @@ import Link from "next/link";
 import { unstable_rethrow } from "next/navigation";
 import { Suspense, type ReactNode } from "react";
 import type { MessageKey } from "@/components/shell/messages";
-import { resolveBusinessPeriod, type PeriodContext } from "@/modules/periods/queries";
+import { resolveBusinessPeriod, type PeriodContext } from "@/modules/periods";
 import { BUSINESS_RETURN_TO_HEADER, COMPANY_SETUP_PATH, safeNext, SIGN_IN_PATH } from "@/modules/tenancy/home";
 import { resolveCompany, type CompanyContext } from "@/modules/tenancy/queries";
 import { serverT } from "./i18n";

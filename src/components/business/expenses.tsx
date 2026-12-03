@@ -2,8 +2,8 @@ import { getInvoices, getVatDue } from "@/modules/invoices/queries";
 import { OpenBills } from "@/components/ledger/open-bills";
 import { payBill } from "@/modules/ledger";
 import { getExpenseCategories, getOpenBills, kosovoToday } from "@/modules/ledger/queries";
-import { getPartnerBalances, outstanding } from "@/modules/partners/queries";
-import { getReports } from "@/modules/reports/queries";
+import { getPartnerBalances, outstanding } from "@/modules/partners";
+import { getReports } from "@/modules/reports";
 import { PeriodPage } from "./data-page";
 import { monthName } from "./i18n";
 import { LedgerOpenAmounts, PostedInvoices, VatRow } from "./open-amounts";
@@ -19,6 +19,7 @@ export function ExpensesScreen() {
     return (
       <>
         <PageHeader title={t("nav.expenses")} lede={t("business.expenses.lede", { month: monthName(t, period) })}>
+          <LinkButton href="/partners">{t("partners.title")}</LinkButton>
           <LinkButton href="/business-documents">{t("business.expenses.add")}</LinkButton>
           <LinkButton href="/expenses/new">{t("business.expenses.manual")}</LinkButton>
         </PageHeader>

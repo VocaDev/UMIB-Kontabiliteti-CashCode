@@ -1,7 +1,7 @@
 // Raportet: a plain profit and loss and a plain balance, with "Shpjego" on every number.
 import type { ReactNode } from "react";
 import { Button } from "@/components/ui";
-import { getReports } from "@/modules/reports/queries";
+import { getReports } from "@/modules/reports";
 import { periodEnd } from "@/modules/periods/calendar";
 import { PeriodPage } from "./data-page";
 import { ExportLink } from "./export-link";
