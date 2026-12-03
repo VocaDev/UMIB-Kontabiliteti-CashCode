@@ -86,3 +86,19 @@ it("offers \"+ Furnitor i ri\" for money out when the page passes addSupplier (B
   expect(html(vi.fn())).toContain("+ Furnitor i ri");
   expect(html()).not.toContain("+ Furnitor i ri");
 });
+
+it("a sale can be \"not paid yet\" when the page passes issueUnpaidSale (B95), and only then", () => {
+  const income: FormData = {
+    ...data(true),
+    categories: [{ id: "sales", direction: "out", labelSq: "Shitje produktesh", labelEn: "Product sales", defaultVatCodeId: "v-out_18" }],
+    vatCodes: ["out_18", "out_8", "out_exempt"].map((code) => ({ id: `v-${code}`, code })),
+  };
+  const draw = (on: boolean) => renderToStaticMarkup(
+    <I18nProvider initialLang="sq">
+      <DraftForm layout="plain" mode="income" data={income} backHref="/sales" savePlainDraft={vi.fn()} postDraft={vi.fn()}
+        issueUnpaidSale={on ? vi.fn() : undefined} addCustomer={on ? vi.fn() : undefined} />
+    </I18nProvider>,
+  );
+  expect(draw(true)).toContain("Ende s&#x27;është paguar");
+  expect(draw(false)).not.toContain("Ende s&#x27;është paguar");
+});

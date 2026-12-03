@@ -1,5 +1,5 @@
 import { describe as group, expect, it } from "vitest";
-import { FLOW_DIRECTION, checkPlainDraft, billPreview, checkUnpaidBill, defaultVat, describe, saveAndPost, toUnpaidBill, vatChoices, type FormCategory, type PlainDraftInput } from "./plain-draft";
+import { FLOW_DIRECTION, checkPlainDraft, billPreview, checkUnpaidBill, checkUnpaidSale, defaultVat, describe, isCustomer, saveAndPost, toUnpaidBill, toUnpaidSale, vatChoices, type FormCategory, type PlainDraftInput } from "./plain-draft";
 
 const vatCodes = ["in_18", "in_8", "in_vat_free", "in_invest_18", "in_invest_8", "out_18", "out_8", "out_exempt"].map((code) => ({ id: `v-${code}`, code }));
 // As in the database: "in" is a purchase or an expense, "out" is a sale or income.
@@ -172,5 +172,39 @@ group("an unpaid bill (#157, part C)", () => {
     });
     expect(checkUnpaidBill({ ...bill, amount: "118.00", vatCodeId: "v-in_18" }, "F-77", codes)).toBeNull();
     expect(checkUnpaidBill({ ...bill, amount: "100.00", vatCodeId: "v-in_18" }, "F-77", codes)).toBe("billTotal");
+  });
+});
+
+group("a manual sale not paid yet (B95)", () => {
+  const codes = [{ id: "v-out_18", code: "out_18", rate: "18" }, { id: "v-out_8", code: "out_8", rate: "8" }, { id: "v-out_exempt", code: "out_exempt", rate: "0" }];
+  const sale = { ...rent, categoryId: "sales", description: "Shërbime", paidBy: "unpaid" as const, partnerId: "c1", amount: "118.00", vatCodeId: "v-out_18" };
+
+  it("needs the customer, and a total that splits exactly at the rate", () => {
+    expect(checkUnpaidSale({ ...sale, partnerId: null }, codes)).toBe("customer");
+    expect(checkUnpaidSale(sale, codes)).toBeNull();
+    expect(checkUnpaidSale({ ...sale, amount: "100.00" }, codes)).toBe("billTotal");
+  });
+
+  it("becomes a one-line sales invoice: 118.00 with 18% is a 100.00 line at the standard rate, no due date", () => {
+    expect(toUnpaidSale(sale, "r1", codes)).toEqual({
+      companyId: sale.companyId, requestId: "r1", customerId: "c1", categoryId: "sales", issueDate: sale.entryDate, dueDate: null,
+      lines: [{ description: "Shërbime", net: "100.00", rateCode: "standard" }],
+    });
+  });
+
+  it("8% is reduced, \"Jo\" is exempt, and a company without VAT sends no rate", () => {
+    expect(toUnpaidSale({ ...sale, amount: "108.00", vatCodeId: "v-out_8" }, "r1", codes)?.lines).toEqual([{ description: "Shërbime", net: "100.00", rateCode: "reduced" }]);
+    expect(toUnpaidSale({ ...sale, amount: "50.00", vatCodeId: "v-out_exempt" }, "r1", codes)?.lines).toEqual([{ description: "Shërbime", net: "50.00", rateCode: "exempt" }]);
+    expect(toUnpaidSale({ ...sale, amount: "50.00", vatCodeId: null }, "r1", codes)?.lines).toEqual([{ description: "Shërbime", net: "50.00", rateCode: null }]);
+  });
+
+  it("sends nothing without a customer, for a total that doesn't split, or for a code that isn't a sale's", () => {
+    expect(toUnpaidSale({ ...sale, partnerId: null }, "r1", codes)).toBeNull();
+    expect(toUnpaidSale({ ...sale, amount: "100.00" }, "r1", codes)).toBeNull();
+    expect(toUnpaidSale({ ...sale, vatCodeId: "v-in_18" }, "r1", [...codes, { id: "v-in_18", code: "in_18", rate: "18" }])).toBeNull();
+  });
+
+  it("lists customers and partners that are both, not suppliers", () => {
+    expect(["customer", "both", "supplier", undefined].map((kind) => isCustomer({ id: "p", name: "P", kind }))).toEqual([true, true, false, true]);
   });
 });

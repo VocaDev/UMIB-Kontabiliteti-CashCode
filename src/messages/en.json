@@ -1033,5 +1033,10 @@
   "ledger.customer.error.duplicateNui": "A partner with this NUI already exists. Pick it from the list.",
   "ledger.customer.error.signedOut": "Sign in again to continue.",
   "ledger.customer.error.unauthorized": "Only the admin or the accountant can add customers.",
-  "ledger.customer.error.failed": "The customer wasn't added. Try again."
+  "ledger.customer.error.failed": "The customer wasn't added. Try again.",
+
+  "ledger.plain.receivedBy.unpaid": "Not paid yet",
+  "ledger.plain.customer": "Customer",
+  "ledger.plain.blocked.customer": "Choose the customer.",
+  "ledger.plain.doneSale": "Invoice {number} to {partner} for €{amount} is recorded. It stays open on Sales until you collect it."
 }

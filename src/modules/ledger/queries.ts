@@ -144,8 +144,9 @@ export async function getPlainFormData(
     // Rates are configuration (AGENTS.md rule 6): the form shows an unpaid bill's net and VAT with the rate valid today.
     readRows<{ code: string; rate: number | string; valid_from: string; valid_to: string | null }>((from, to) => db.from("vat_rates")
       .select("code,rate,valid_from,valid_to").order("code").order("valid_from").range(from, to)),
-    readRows<{ id: string; name: string }>((from, to) => db.from("partners")
-      .select("id,name").eq("company_id", company.id).order("name").order("id").range(from, to)),
+    // The kind, so a sale not paid yet (B95) lists customers only.
+    readRows<{ id: string; name: string; kind: string }>((from, to) => db.from("partners")
+      .select("id,name,kind").eq("company_id", company.id).order("name").order("id").range(from, to)),
     readRows<FormPeriodRow>((from, to) => db.from("periods")
       .select("year,month,status").eq("company_id", company.id).order("year").order("month").range(from, to)),
   ]);
