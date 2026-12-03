@@ -1,10 +1,13 @@
 "use client";
 
 // "Faturat e papaguara" on Shpenzimet (#157, part C): the supplier bills saved as "Ende s'e kam paguar",
-// each with "Paguaj". Paying asks cash or bank, then pays what is still open through payBill (record_payment).
+// each with "Paguaj". Paying asks the date (today unless changed, B93) and cash or bank, then pays what is
+// still open through payBill (record_payment).
 import { useState, useTransition } from "react";
 import { useI18n } from "../shell/i18n";
-import { Button, formatDate, formatMoney } from "../ui";
+import { Button, DateField, checkPostingDate, formatDate, formatMoney, isPostingAllowed, type PostingDateCheck } from "../ui";
+import { dateMessages } from "./draft-form";
+import type { PostingContext } from "./plain-draft";
 import { errorMessageKey, type BillMethod, type BillPayError, type BillPayResult, type LedgerErrorCode } from "../../modules/ledger";
 import type { OpenBill } from "../../modules/ledger/queries";
 
@@ -19,33 +22,50 @@ export const billErrorKey = (code: PayError) =>
   ownText(code) ? (`business.bills.error.${code}` as const) : errorMessageKey(code as LedgerErrorCode);
 
 
-export function OpenBills({ companyId, bills, today, canPay, payBill }: {
-  companyId: string; bills: OpenBill[]; today: string; canPay: boolean; payBill: PayBill;
+/**
+ * Why a payment date can't be used yet, or null: a date that isn't a date or is in a closed or missing month
+ * (the DateField says which), or one before the bill's date (record_payment refuses it too).
+ */
+export function payDateProblem(check: PostingDateCheck | null, issueDate: string): "date" | "beforeIssue" | null {
+  if (!check || !isPostingAllowed(check) || !("date" in check)) return "date";
+  return check.date < issueDate ? "beforeIssue" : null;
+}
+
+export function OpenBills({ companyId, bills, posting, canPay, payBill }: {
+  companyId: string; bills: OpenBill[];
+  /** Today and the open and sealed months, for the payment date. */
+  posting: PostingContext; canPay: boolean; payBill: PayBill;
 }) {
   const { t } = useI18n();
   if (!bills.length) return <p className="text-ink-2">{t("business.bills.none")}</p>;
   return (
     <ul className="divide-y divide-rule rounded-(--r-lg) border border-rule">
-      {bills.map((bill) => <BillRow key={bill.id} bill={bill} companyId={companyId} today={today} canPay={canPay} payBill={payBill} />)}
+      {bills.map((bill) => <BillRow key={bill.id} bill={bill} companyId={companyId} posting={posting} canPay={canPay} payBill={payBill} />)}
     </ul>
   );
 }
 
-function BillRow({ bill, companyId, today, canPay, payBill }: {
-  bill: OpenBill; companyId: string; today: string; canPay: boolean; payBill: PayBill;
+function BillRow({ bill, companyId, posting, canPay, payBill }: {
+  bill: OpenBill; companyId: string; posting: PostingContext; canPay: boolean; payBill: PayBill;
 }) {
   const { t } = useI18n();
   const [busy, startTransition] = useTransition();
   const [choosing, setChoosing] = useState(false);
   const [error, setError] = useState<PayError | null>(null);
+  // The payment's date: today, unless the owner paid on another day (B93).
+  const [date, setDate] = useState<PostingDateCheck | null>(() => checkPostingDate(formatDate(posting.today), posting));
   const amount = formatMoney(bill.amountOpen);
+  const problem = payDateProblem(date, bill.issueDate);
+  const blocked = problem === "beforeIssue" ? t("business.bills.error.beforeIssue") : problem ? t("business.bills.blocked.date") : undefined;
 
   function pay(method: BillMethod) {
+    if (problem || !date || !("date" in date)) return;
+    const paidOn = date.date;
     startTransition(async () => {
       setError(null);
       // A new request id for each submit. A payment that went through but lost its answer can't be
       // paid again: the server pays only what is still open, so the second one is refused (notOpen).
-      const result = await payBill({ companyId, invoiceId: bill.id, method, paidOn: today, requestId: crypto.randomUUID() })
+      const result = await payBill({ companyId, invoiceId: bill.id, method, paidOn, requestId: crypto.randomUUID() })
         .catch(() => ({ ok: false as const, code: "failed" as const }));
       if (!result.ok) setError(result.code);
     });
@@ -64,12 +84,19 @@ function BillRow({ bill, companyId, today, canPay, payBill }: {
         <span className="shrink-0 whitespace-nowrap">{amount} €</span>
       </div>
       {canPay && (choosing ? (
-        <div className="flex flex-wrap items-center gap-2">
-          <span className="text-sm text-ink-2">{t("business.bills.confirm", { amount })}:</span>
-          <Button variant="primary" disabled={busy} onClick={() => pay("cash")}>{t("ledger.plain.paidBy.cash")}</Button>
-          <Button variant="primary" disabled={busy} onClick={() => pay("bank")}>{t("ledger.plain.paidBy.bank")}</Button>
-          <Button disabled={busy} onClick={() => setChoosing(false)}>{t("business.bills.cancel")}</Button>
-          {busy && <span role="status" className="text-sm text-ink-2">{t("business.bills.busy")}</span>}
+        <div className="flex flex-col gap-3">
+          <div className="max-w-xs">
+            <DateField label={t("business.bills.date")} placeholder={t("ledger.date.placeholder")} defaultValue={posting.today}
+              today={posting.today} openMonths={posting.openMonths} sealedMonths={posting.sealedMonths}
+              messages={dateMessages(t)} onCheck={setDate} />
+          </div>
+          <div className="flex flex-wrap items-center gap-2">
+            <span className="text-sm text-ink-2">{t("business.bills.confirm", { amount })}:</span>
+            <Button variant="primary" disabled={busy} disabledReason={busy ? undefined : blocked} onClick={() => pay("cash")}>{t("ledger.plain.paidBy.cash")}</Button>
+            <Button variant="primary" disabled={busy} disabledReason={busy ? undefined : blocked} onClick={() => pay("bank")}>{t("ledger.plain.paidBy.bank")}</Button>
+            <Button disabled={busy} onClick={() => setChoosing(false)}>{t("business.bills.cancel")}</Button>
+            {busy && <span role="status" className="text-sm text-ink-2">{t("business.bills.busy")}</span>}
+          </div>
         </div>
       ) : (
         <div><Button onClick={() => setChoosing(true)}>{t("business.bills.pay")}</Button></div>

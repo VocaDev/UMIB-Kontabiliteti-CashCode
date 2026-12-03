@@ -86,3 +86,16 @@ it("offers \"+ Furnitor i ri\" for money out when the page passes addSupplier (B
   expect(html(vi.fn())).toContain("+ Furnitor i ri");
   expect(html()).not.toContain("+ Furnitor i ri");
 });
+
+it("Paguaj takes today or another date in an open month, never one before the bill (B93)", async () => {
+  const { payDateProblem } = await import("./open-bills");
+  const { checkPostingDate } = await import("../ui");
+  const posting = { today: "2026-12-03", openMonths: ["2026-11", "2026-12"], sealedMonths: [{ month: "2026-10", sealedBy: "" }] };
+  const on = (date: string) => payDateProblem(checkPostingDate(date, posting), "2026-11-20");
+  expect(on("03.12.2026")).toBeNull();
+  expect(on("25.11.2026")).toBeNull();
+  expect(on("19.11.2026")).toBe("beforeIssue");
+  expect(on("15.10.2026")).toBe("date");
+  expect(on("32.11.2026")).toBe("date");
+  expect(payDateProblem(null, "2026-11-20")).toBe("date");
+});
