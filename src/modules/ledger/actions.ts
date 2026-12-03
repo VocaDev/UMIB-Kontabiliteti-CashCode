@@ -7,18 +7,22 @@
 // This file is the one place that names the functions of #108; see "Contract with #108" in the PR.
 // Relative imports, so vitest can load this file (it has no "@/" alias).
 import { revalidatePath } from "next/cache";
+import { fromCents, toCents } from "../../lib/money";
 import { createClient } from "../../lib/supabase/server";
+import { parseBillPayment, parseUnpaidBill, splitGross } from "./bills-schema";
 import { buildLines, checkVat, resolveVat, type PostingAccounts, type VatCodeRow, type VatRateRow } from "./build-lines";
-import { fromDbError, type ActionResult } from "./errors";
+import { fromDbError, type ActionResult, type LedgerErrorCode } from "./errors";
 import { parseDraft, parseDraftId, parsePlainDraft, parseReversal, toDbDraft, type DraftInput } from "./schema";
 
 type Supabase = Awaited<ReturnType<typeof createClient>>;
 
-// The pages that show the books. A posted draft changes the journal, the balances and the inbox.
-const PAGES = ["/journal", "/expenses", "/business-documents", "/business-summary", "/business-bank", "/business-reports", "/month"];
+// The pages that show the books. A posted draft changes the journal, the balances and the inbox (a hand-written sale shows on Shitjet).
+const PAGES = ["/journal", "/expenses", "/sales", "/business-documents", "/business-summary", "/business-bank", "/business-reports", "/month"];
 const refresh = () => PAGES.forEach((p) => revalidatePath(p));
 
-async function asUser<T>(work: (supabase: Supabase) => Promise<ActionResult<T>>): Promise<ActionResult<T>> {
+async function asUser<T, C extends string = LedgerErrorCode>(
+  work: (supabase: Supabase) => Promise<ActionResult<T, C | LedgerErrorCode>>,
+): Promise<ActionResult<T, C | LedgerErrorCode>> {
   try {
     const supabase = await createClient();
     const { data } = await supabase.auth.getUser();
@@ -156,6 +160,119 @@ export async function reverseEntry(input: unknown): Promise<ActionResult<{ entry
   return asUser(async (supabase) => {
     const { data, error } = await supabase.rpc("reverse_entry", { p_entry_id: entryId, p_entry_date: entryDate, p_reason: reason });
     if (error) return { ok: false, code: fromDbError(error) };
+    if (typeof data !== "string") return { ok: false, code: "failed" };
+    refresh();
+    return { ok: true, data: { entryId: data } };
+  });
+}
+
+// ---- Supplier bills paid later (#157, part C) ----
+
+// The plain form's VAT choices for a purchase (PLAIN_VAT in components/ledger/plain-draft.ts).
+// Pajisje and Automjete send the investment codes (post_invoice then books the rate's own purchase code).
+const BILL_VAT_CODES = ["in_18", "in_8", "in_vat_free", "in_invest_18", "in_invest_8"];
+
+/** Why "Paguaj" was refused, besides the ledger's codes: nothing is left to pay, or the date is before the bill. */
+export type BillPayError = "notOpen" | "beforeIssue";
+export type BillPayResult = ActionResult<{ entryId: string }, BillPayError | LedgerErrorCode>;
+
+/** The vat_rates row that a plain VAT choice stands for on the date: { id, rate in hundredths of a percent }. */
+async function billRate(supabase: Supabase, vatCodeId: string | null, date: string) {
+  if (!vatCodeId) return { ok: true as const, rate: null };
+  const { data: code, error } = await supabase.from("vat_codes").select("code, vat_rate_code").eq("id", vatCodeId).maybeSingle();
+  if (error) throw error;
+  if (!code || !BILL_VAT_CODES.includes(code.code)) return { ok: false as const };
+  if (!code.vat_rate_code) return { ok: true as const, rate: null };
+  const { data: rates, error: ratesError } = await supabase.from("vat_rates").select("id, code, rate, valid_from, valid_to").eq("code", code.vat_rate_code);
+  if (ratesError) throw ratesError;
+  const valid = (rates as (VatRateRow & { id: string })[])
+    .filter((r) => r.valid_from <= date && (r.valid_to === null || r.valid_to >= date))
+    .sort((a, b) => (a.valid_from < b.valid_from ? 1 : -1))[0];
+  return valid ? { ok: true as const, rate: { id: valid.id, rate: toCents(String(valid.rate)) } } : { ok: false as const };
+}
+
+/**
+ * "Ende s'e kam paguar": saves the supplier's bill as a purchase invoice with one line and posts it
+ * with post_invoice (payable / expense / deductible VAT), so it shows as open until "Paguaj".
+ * A retry finds the bill by supplier and number: a draft left by a failed post gets this line instead, a posted one is KX010.
+ */
+export async function saveUnpaidBill(input: unknown): Promise<ActionResult<{ invoiceId: string; entryId: string }>> {
+  const parsed = parseUnpaidBill(input);
+  if (!parsed.ok) return { ok: false, code: parsed.code };
+  const bill = parsed.data;
+
+  return asUser(async (supabase) => {
+    const [category, company, vat] = await Promise.all([
+      supabase.from("categories").select("account_id").eq("company_id", bill.companyId).eq("id", bill.categoryId)
+        .eq("direction", "in").eq("is_active", true).maybeSingle(),
+      supabase.from("companies").select("vat_registered").eq("id", bill.companyId).maybeSingle(),
+      billRate(supabase, bill.vatCodeId, bill.issueDate),
+    ]);
+    if (category.error || company.error) return { ok: false, code: "failed" };
+    if (!category.data || !company.data) return { ok: false, code: "invalid" };
+    // A company that isn't VAT-registered deducts no VAT.
+    if (!vat.ok || (vat.rate && !company.data.vat_registered)) return { ok: false, code: "vat" };
+    // The total with VAT, split as post_invoice will post it. A total no net can give is refused, never changed.
+    const totals = splitGross(toCents(bill.gross), vat.rate?.rate ?? null);
+    if (!totals.exact) return { ok: false, code: "vat" };
+
+    const header = { company_id: bill.companyId, kind: "purchase", partner_id: bill.partnerId, number: bill.number, issue_date: bill.issueDate };
+    const inserted = await supabase.from("invoices").insert(header).select("id").single();
+    let invoiceId = inserted.data?.id as string | undefined;
+    if (inserted.error) {
+      if (inserted.error.code !== "23505") return { ok: false, code: fromDbError(inserted.error) };
+      const found = await supabase.from("invoices").select("id, status").eq("company_id", bill.companyId).eq("kind", "purchase")
+        .eq("partner_id", bill.partnerId).eq("number", bill.number).maybeSingle();
+      if (found.error || !found.data) return { ok: false, code: "failed" };
+      if (found.data.status === "posted") return { ok: false, code: "KX010" };
+      invoiceId = found.data.id;
+      const dated = await supabase.from("invoices").update({ issue_date: bill.issueDate }).eq("id", invoiceId);
+      const cleared = await supabase.from("invoice_lines").delete().eq("invoice_id", invoiceId);
+      if (dated.error || cleared.error) return { ok: false, code: fromDbError(dated.error ?? cleared.error) };
+    }
+    if (!invoiceId) return { ok: false, code: "failed" };
+
+    // post_invoice recomputes the net and VAT from the quantity, the price and the rate; they are saved for the draft.
+    const line = await supabase.from("invoice_lines").insert({
+      company_id: bill.companyId, invoice_id: invoiceId, line_no: 1, description: bill.description,
+      quantity: "1", unit_price: fromCents(totals.net), vat_rate_id: vat.rate?.id ?? null, account_id: category.data.account_id,
+      net: fromCents(totals.net), vat: fromCents(totals.vat),
+    });
+    if (line.error) return { ok: false, code: fromDbError(line.error) };
+
+    const { data, error } = await supabase.rpc("post_invoice", { p_invoice_id: invoiceId });
+    if (error) return { ok: false, code: fromDbError(error) };
+    if (typeof data !== "string") return { ok: false, code: "failed" };
+    refresh();
+    return { ok: true, data: { invoiceId, entryId: data } };
+  });
+}
+
+/**
+ * "Paguaj": pays what is still open on a supplier bill, by cash or bank, through record_payment.
+ * The amount is read here, never taken from the screen, so a payment sent twice is refused (nothing is
+ * left open, KX007) as well as a request id sent twice (KX010). KX007 is explained from the bill as read just before.
+ */
+export async function payBill(input: unknown): Promise<BillPayResult> {
+  const parsed = parseBillPayment(input);
+  if (!parsed.ok) return { ok: false, code: parsed.code };
+  const pay = parsed.data;
+
+  return asUser<{ entryId: string }, BillPayError>(async (supabase) => {
+    const open = await supabase.from("invoice_open_amounts").select("amount_open::text, issue_date").eq("company_id", pay.companyId)
+      .eq("invoice_id", pay.invoiceId).eq("kind", "purchase").maybeSingle();
+    if (open.error) return { ok: false, code: "failed" };
+    if (!open.data) return { ok: false, code: "invalid" };
+    if (toCents(open.data.amount_open) <= BigInt(0)) return { ok: false, code: "notOpen" };
+    const { data, error } = await supabase.rpc("record_payment", {
+      p_invoice_id: pay.invoiceId, p_amount: open.data.amount_open, p_paid_on: pay.paidOn, p_method: pay.method, p_request_id: pay.requestId,
+    });
+    if (error) {
+      const code = fromDbError(error);
+      if (code !== "KX007") return { ok: false, code };
+      // record_payment refuses an amount above what is open (paid meanwhile) and a date before the bill.
+      return { ok: false, code: pay.paidOn < open.data.issue_date ? "beforeIssue" : "notOpen" };
+    }
     if (typeof data !== "string") return { ok: false, code: "failed" };
     refresh();
     return { ok: true, data: { entryId: data } };

@@ -1,4 +1,6 @@
-"""The job loop: from a `read_document` job to a draft.
+"""The job loop: from a `read_document` job to a draft, an `export_pdf` job to a PDF (`exports.py`),
+an `export_backup` job to a zip (`backup.py`) and an `import_bank`/`import_excel` job to the
+rows of an import preview (`import_job.py`).
 
 One pass takes jobs one at a time until the queue is empty. For each job: download the
 file, read it with the model, let our code build the draft (`drafting.py`), and save the
@@ -22,8 +24,11 @@ import anthropic
 
 from .config import Settings
 from .drafting import DraftError, build_draft, parse_date
+from .backup import process_backup
+from .exports import process_export
 from .extract import ExtractionResult, extract_document
 from .files import DocumentRejected
+from .import_job import IMPORT_JOB_TYPES, process_import
 from .repository import MAX_ATTEMPTS, Job, Repository
 from .validate import parse_money
 
@@ -36,6 +41,8 @@ MAX_JOBS_PER_PASS = 50
 
 class FileStore(Protocol):
     def download(self, storage_path: str) -> bytes: ...
+
+    def upload(self, storage_path: str, data: bytes, content_type: str) -> None: ...
 
 
 Extractor = Callable[[bytes], ExtractionResult]
@@ -115,7 +122,14 @@ def run_pass(
             break
         handled += 1
         try:
-            process_job(job, repo, files, settings, extractor, today)
+            if job.type == "export_pdf":
+                process_export(job, repo, files)
+            elif job.type == "export_backup":
+                process_backup(job, repo, files)
+            elif job.type in IMPORT_JOB_TYPES:
+                process_import(job, repo, files)
+            else:
+                process_job(job, repo, files, settings, extractor, today)
         except Exception as exc:  # noqa: BLE001 - one bad job must not stop the queue
             # Only the exception's type is logged: its text could hold document data.
             log.error("job %s crashed: %s", job.id, type(exc).__name__)

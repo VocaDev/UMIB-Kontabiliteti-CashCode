@@ -1,11 +1,11 @@
 import Link from "next/link";
 import { Button } from "@/components/ui";
-import { getBookCash } from "@/modules/bank/queries";
+import { getBookCash } from "@/modules/bank";
 import { getVatDue } from "@/modules/invoices/queries";
 import { getAiActivity } from "@/modules/ledger/queries";
-import { getPartnerBalances, outstanding } from "@/modules/partners/queries";
+import { getPartnerBalances, outstanding } from "@/modules/partners";
 import { periodEnd } from "@/modules/periods/calendar";
-import { getReports } from "@/modules/reports/queries";
+import { getReports } from "@/modules/reports";
 import { formatMoney } from "@/lib/money";
 import { PeriodPage } from "./data-page";
 import { formatDate, monthName } from "./i18n";
