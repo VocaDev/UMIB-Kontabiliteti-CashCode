@@ -10,7 +10,7 @@ import { ReportsScreen } from "./reports";
 const zero = BigInt(0);
 const group = { total: zero, lines: [] };
 const context = { company: { id: "company-a", vat_registered: true }, role: "admin",
-  period: { id: "october", year: 2026, month: 10, status: "open" } };
+  period: { id: "october", year: 2026, month: 10, status: "open" }, periods: [] };
 const t = (key: keyof typeof sq) => sq[key];
 
 // The screen hands its render function to PeriodPage, which reads the session. Here we call it with our own data.

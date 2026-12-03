@@ -13,6 +13,7 @@ import type { ActionResult, BankAccountOption, BatchView, ImportKind, ImportRow,
 import { useT } from "../shell/i18n";
 import type { MessageKey } from "../shell/messages";
 import { Button, DataTable, Money, SelectField, formatDate, type Column } from "../ui";
+import { StatementGuide } from "./statement-guide";
 
 type Step = "choose" | "sending" | "reading" | "preview" | "confirmed" | "cancelled";
 
@@ -162,6 +163,7 @@ export function ImportFlow({ kind, companyId, bankAccounts = [], backHref }: Imp
   const blocked = kind === "bank_statement" && !bankAccountId ? t("io.blocked.account") : !file ? t("io.blocked.file") : undefined;
   return (
     <div className="flex max-w-md flex-col gap-5">
+      {kind === "bank_statement" && <StatementGuide />}
       {kind === "bank_statement" && (
         <SelectField
           label={t("io.bankAccount")}

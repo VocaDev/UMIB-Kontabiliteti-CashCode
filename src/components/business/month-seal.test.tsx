@@ -33,7 +33,8 @@ const checklist = (over: Partial<Checklist> = {}): Checklist => ({ earlierOpen: 
 
 async function screen(role: "admin" | "accountant" | "owner" = "admin", lang: Lang = "sq") {
   const context = { db: {}, company: { id: "company-a", vat_registered: true }, role,
-    period: { id: "11111111-1111-4111-8111-111111111111", year: 2026, month: 10, status: close.status } };
+    period: { id: "11111111-1111-4111-8111-111111111111", year: 2026, month: 10, status: close.status },
+    periods: [{ id: "p9", year: 2026, month: 9, status: "open" }, { id: "p8", year: 2026, month: 8, status: "open" }] };
   renderToStaticMarkup(MonthScreen());
   const body = await render(context, { lang, t: (key: MessageKey, vars?: MessageVars) => translate(lang, key, vars) });
   return renderToStaticMarkup(<I18nProvider initialLang={lang}>{body}</I18nProvider>);
@@ -68,6 +69,20 @@ describe("Muaji, an open month", () => {
     expect(html).toContain(sq["period.close.chain.open"]);
     expect(html).toContain('href="/business-documents"');
     expect(html).not.toContain("<dialog");
+    // B17: the way to the earlier month that is still open.
+    expect(button(html, "Shko te tetor 2026")).toBeTruthy();
+  });
+
+  it("offers no way to an earlier month when they are all sealed", async () => {
+    expect(await screen()).not.toContain("Shko te");
+  });
+
+  it("goes to the first earlier month still open, across years (B17)", async () => {
+    const { firstOpenBefore } = await import("./month-close");
+    const month = (year: number, m: number, status: "open" | "sealed" = "open") => ({ id: `${year}-${m}`, year, month: m, status });
+    const periods = [month(2026, 3), month(2026, 1, "sealed"), month(2025, 12), month(2026, 2), month(2026, 11)];
+    expect(firstOpenBefore(periods, month(2026, 10))?.id).toBe("2025-12");
+    expect(firstOpenBefore(periods, month(2025, 12))).toBeUndefined();
   });
 
   it("lets the owner read the checklist but not seal, and says why", async () => {
