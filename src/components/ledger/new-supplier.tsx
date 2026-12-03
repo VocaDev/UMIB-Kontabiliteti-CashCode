@@ -10,10 +10,14 @@ import { Button, TextField } from "../ui";
 
 export type AddSupplier = (input: { companyId: string; name: string; nui: string }) => Promise<NewSupplierResult>;
 
-export function NewSupplier({ companyId, addSupplier, onAdded }: {
+export function NewSupplier({ companyId, addSupplier, onAdded, kind = "supplier" }: {
   companyId: string; addSupplier: AddSupplier; onAdded: (partner: { id: string; name: string }) => void;
+  /** "customer": the same fields as "+ Klient i ri" on "Lësho faturë" (B11). */
+  kind?: "supplier" | "customer";
 }) {
-  const { t } = useI18n();
+  const { t: translate } = useI18n();
+  // The customer's texts sit next to the supplier's: ledger.customer.* instead of ledger.supplier.*.
+  const t = (key: `ledger.supplier.${string}`) => translate((kind === "customer" ? key.replace("ledger.supplier.", "ledger.customer.") : key) as never);
   const [open, setOpen] = useState(false);
   const [name, setName] = useState("");
   const [nui, setNui] = useState("");

@@ -15,12 +15,23 @@ export type NewSupplierResult = { ok: true; partner: { id: string; name: string 
 
 const UUID = /^[\da-f]{8}-(?:[\da-f]{4}-){3}[\da-f]{12}$/i;
 
-export async function addSupplier(input: { companyId: unknown; name: unknown; nui: unknown }): Promise<NewSupplierResult> {
+type PartnerInput = { companyId: unknown; name: unknown; nui: unknown };
+
+export async function addSupplier(input: PartnerInput): Promise<NewSupplierResult> {
+  return addPartner(input, "supplier");
+}
+
+/** "+ Klient i ri" on "Lësho faturë" (B11): the same, for a customer. */
+export async function addCustomer(input: PartnerInput): Promise<NewSupplierResult> {
+  return addPartner(input, "customer");
+}
+
+async function addPartner(input: PartnerInput, kind: "supplier" | "customer"): Promise<NewSupplierResult> {
   if (typeof input?.companyId !== "string" || !UUID.test(input.companyId)) return { ok: false, code: "unauthorized" };
   const form = new FormData();
   form.set("name", typeof input.name === "string" ? input.name : "");
   if (typeof input.nui === "string" && input.nui.trim()) form.set("nui", input.nui);
-  form.set("kind", "supplier");
+  form.set("kind", kind);
   const parsed = parsePartner(form);
   if (!parsed.ok) return { ok: false, code: parsed.code === "nui" ? "nui" : "name" };
 
@@ -34,7 +45,7 @@ export async function addSupplier(input: { companyId: unknown; name: unknown; nu
     if (error?.code === "23505") return { ok: false, code: "duplicateNui" };
     if (error?.code === "42501") return { ok: false, code: "unauthorized" };
     if (error || !data) return { ok: false, code: "failed" };
-    for (const path of ["/partners", "/expenses", "/expenses/new"]) revalidatePath(path);
+    for (const path of ["/partners", "/expenses", "/expenses/new", "/sales", "/sales/issue"]) revalidatePath(path);
     return { ok: true, partner: { id: data.id as string, name: data.name as string } };
   } catch (error) {
     // Only the error's name reaches the log, never the name or NUI.
