@@ -107,10 +107,10 @@ export function Disclosure({ label, children }: { label: string; children: React
   );
 }
 
-/** A link that looks like a quiet button, for moving to another page. */
-export function LinkButton({ href, children }: { href: string; children: ReactNode }) {
+/** A link that looks like a button, for moving to another page. One primary per page; the rest stay outlined or ghost. */
+export function LinkButton({ href, children, variant = "soft" }: { href: string; children: ReactNode; variant?: "primary" | "soft" | "ghost" }) {
   return (
-    <Link href={href} className={buttonClass("soft")}>
+    <Link href={href} className={buttonClass(variant)}>
       {children}
     </Link>
   );
