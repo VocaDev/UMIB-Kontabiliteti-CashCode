@@ -65,8 +65,8 @@ export function PhotoUpload({ labels, onFile, disabled = false }: PhotoUploadPro
         onDragLeave={() => setDragging(false)}
         onDrop={onDrop}
         aria-describedby={`${uid}-hint`}
-        className={`flex flex-col items-center gap-3 rounded-(--r) border border-dashed px-4 py-6 text-center ${
-          dragging ? "border-ink-2 bg-sel" : problem ? "border-bad" : "border-input bg-head"
+        className={`flex flex-col items-center gap-3 rounded-(--r) border px-4 py-8 text-center ${
+          dragging ? "border-ink-2 bg-sel" : problem ? "border-bad" : "border-rule-2 bg-head"
         }`}
       >
         <p className="font-medium">{labels.title}</p>

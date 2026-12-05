@@ -373,6 +373,7 @@
   "business.summary.lede": "{company}, {month}. Ju i mbani librat vetë: AI-ja përgatit regjistrimet, ju i miratoni.",
   "business.summary.attention": "Kërkon vëmendjen tuaj",
   "business.summary.noQuestions": "AI-ja nuk ka pyetje për ju.",
+  "business.summary.allClear": "Nuk ka asgjë që kërkon vëmendjen tuaj.",
   "business.summary.deadline": "Deri më {date}: TVSH-ja për {month}, {amount} €.",
   "business.summary.monthLink": "Shiko çka mbetet këtë muaj",
   "business.ai.title": "Çka bëri AI-ja këtë javë",
