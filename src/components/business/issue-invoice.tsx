@@ -68,7 +68,7 @@ export function IssueInvoiceForm({ data, issueInvoice, addCustomer }: {
     return (
       <div role="status" className="flex flex-col items-start gap-3 rounded-(--r-lg) bg-ok-bg p-4">
         <p className="font-medium text-ok">{t("invoice.issue.done", { number: done.number, amount: formatMoney(done.gross) })}</p>
-        <Link href="/sales" className="inline-flex h-9 items-center rounded-(--r) px-3.5 text-sm font-medium text-ink-2 hover:bg-hover">{t("invoice.issue.back")}</Link>
+        <Link href="/sales" className="inline-flex h-10 items-center rounded-(--r) px-3.5 sm:h-9 text-sm font-medium text-ink-2 hover:bg-hover">{t("invoice.issue.back")}</Link>
       </div>
     );
   }
