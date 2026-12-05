@@ -1,14 +1,13 @@
 // "Kopja e plotë e kompanisë" (#128), on the accountant view until Cilësimet → Kompania exists. Only the
 // company's admin sees the button; the database and the bucket check the admin again.
 import { unstable_rethrow } from "next/navigation";
+import { buttonClass } from "@/components/ui";
 import type { MessageKey } from "@/components/shell/messages";
 import { getBackupJob } from "@/modules/exports/backup";
 import { requestBackup } from "@/modules/exports/backup-actions";
 import { resolveCompany } from "@/modules/tenancy/queries";
 import type { T } from "./i18n";
 import { Section } from "./parts";
-
-const SOFT = "inline-flex h-9 items-center justify-center gap-2 whitespace-nowrap rounded-(--r) bg-soft px-3.5 text-sm font-medium text-ink transition-colors hover:bg-soft-2";
 
 export async function BackupSection({ jobId, t }: { jobId?: string; t: T }) {
   let context: Awaited<ReturnType<typeof resolveCompany>>;
@@ -37,7 +36,7 @@ export async function BackupSection({ jobId, t }: { jobId?: string; t: T }) {
       <p className="text-ink-2">{t("backup.help")}</p>
       {admin ? (
         <form action={requestBackup} className="mt-4">
-          <button type="submit" className={SOFT}>{t("backup.make")}</button>
+          <button type="submit" className={buttonClass("soft")}>{t("backup.make")}</button>
         </form>
       ) : <p className="mt-4 text-sm text-ink-2">{t("backup.adminOnly")}</p>}
       {admin && status && (
