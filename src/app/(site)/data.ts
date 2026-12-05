@@ -13,6 +13,14 @@ export const invoice = {
   ],
 } as const;
 
+// "Ndrysho" in the hero card: what the visitor says the invoice was. Same amounts, another expense account.
+export type EntryCategory = "electricity" | "other";
+const otherExpense = { code: "6840", name: "site.views.other", debit: "196.74", credit: null } as const;
+
+export function entryLines(category: EntryCategory) {
+  return category === "other" ? ([otherExpense, ...invoice.lines.slice(1)] as const) : invoice.lines;
+}
+
 // Amounts from the sample company's sales book, in cents.
 export const vatBook = {
   rows: [

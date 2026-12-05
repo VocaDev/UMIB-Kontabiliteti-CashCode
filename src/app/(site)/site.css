@@ -958,7 +958,6 @@
   align-self: flex-start;
   min-width: 136px;
   min-height: 56px;
-  margin-top: auto;
   border-radius: 9px;
   background: #13254a;
   color: #fff;
@@ -968,6 +967,18 @@
 .kontix-site .site-try-yes:hover { background: #22386a; }
 [data-theme="dark"] .kontix-site .site-try-yes { background: #e9eefb; color: #0b1733; }
 .site-try-yes { transition: transform .12s var(--site-ease); }
+.site-try-actions { display: flex; flex-wrap: wrap; align-items: flex-start; gap: 10px; margin-top: auto; }
+.kontix-site :is(.site-try-change, .site-try-option) {
+  min-height: 56px;
+  padding-inline: 22px;
+  border: 1px solid var(--input);
+  border-radius: 9px;
+  font-size: 17px;
+  font-weight: 600;
+}
+.kontix-site .site-try-option { text-align: left; }
+.kontix-site :is(.site-try-change, .site-try-option):hover { background: var(--hover); }
+.site-try-options { display: grid; gap: 10px; margin-top: 18px; }
 .site-try-yes[data-pressing="true"] { transform: scale(.97); }
 .site-try-done {
   display: flex;
@@ -982,6 +993,10 @@
 }
 .site-try-posted .site-journal-invoice { margin-top: 6px; font-size: 14px; }
 .site-try-posted .site-journal-invoice :is(th, td) { padding-block: 7px; }
+@media (width < 430px) {
+  /* "Shpenzime të tjera" wraps here: equal rows keep the card one size when the visitor changes the account. */
+  .site-try-posted .site-journal-invoice tbody :is(th, td) { height: 58px; }
+}
 .site-try-after { margin-top: 8px; color: var(--ink-2); font-size: 14px; line-height: 1.45; }
 .site-try-again {
   align-self: flex-start;
@@ -1058,7 +1073,8 @@
   .site-try-panel { grid-area: auto; }
   .site-try-panel[data-current="false"] { visibility: visible; }
   .site-try-posted { margin-top: 18px; border-top: 1px solid var(--rule-2); }
-  .kontix-site :is(.site-try-yes, .site-try-again) { display: none; }
+  .kontix-site :is(.site-try-yes, .site-try-again, .site-try-change, .site-try-option) { display: none; }
+  .site-try-edit { display: none; }
 }
 
 @media (prefers-reduced-motion: no-preference) {

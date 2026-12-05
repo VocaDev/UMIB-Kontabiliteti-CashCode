@@ -102,7 +102,7 @@ function Questions({ t }: { t: SiteT }) {
       <div className="site-wrap site-faq" data-site-reveal>
         <h2 id="site-questions-title">{t("site.faq.title")}</h2>
         <div>
-          {([1, 2, 3, 4, 5, 6] as const).map((item) => (
+          {([1, 2, 3, 4, 5, 6, 7] as const).map((item) => (
             <details key={item}>
               <summary>{t(`site.faq.${item}.q`)}<SiteIcon name="next" /></summary>
               <p>{t(`site.faq.${item}.a`)}</p>

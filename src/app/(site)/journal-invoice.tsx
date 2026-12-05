@@ -1,7 +1,7 @@
-import { euros, invoice } from "./data";
+import { entryLines, euros, invoice, type EntryCategory } from "./data";
 import type { SiteT } from "./messages";
 
-export function JournalInvoice({ t }: { t: SiteT }) {
+export function JournalInvoice({ t, category = "electricity" }: { t: SiteT; category?: EntryCategory }) {
   return (
     <table className="site-journal-invoice">
       <thead>
@@ -12,7 +12,7 @@ export function JournalInvoice({ t }: { t: SiteT }) {
         </tr>
       </thead>
       <tbody>
-        {invoice.lines.map((line) => (
+        {entryLines(category).map((line) => (
           <tr key={line.code}>
             <th scope="row"><span>{line.code}</span> {t(line.name)}</th>
             <td>{euros(line.debit)}</td>
