@@ -19,11 +19,11 @@ const data = (vatRegistered: boolean): FormData => ({
   posting: { today: "2026-11-25", openMonths: ["2026-11"], sealedMonths: [] },
   vatRegistered,
 });
-const render = (vatRegistered: boolean) =>
+const render = (vatRegistered: boolean, billsOn = false) =>
   renderToStaticMarkup(
     <I18nProvider initialLang="sq">
       <DraftForm layout="plain" mode="expense" data={data(vatRegistered)} backHref="/expenses"
-        savePlainDraft={vi.fn()} postDraft={vi.fn()} />
+        savePlainDraft={vi.fn()} postDraft={vi.fn()} saveUnpaidBill={billsOn ? vi.fn() : undefined} />
     </I18nProvider>,
   );
 
@@ -32,6 +32,10 @@ it("offers cash or bank, but not \"not paid yet\" until payments are live (#155)
   expect(html).toContain("Para në dorë");
   expect(html).toContain("Nga banka");
   expect(html).not.toContain("Ende s");
+});
+
+it("offers \"not paid yet\" once the payment functions are on the database (#157, part C)", () => {
+  expect(render(true, true)).toContain("Ende s&#x27;e kam paguar");
 });
 
 it("asks about VAT only when the company is VAT-registered", () => {
@@ -64,4 +68,37 @@ it("income mode asks where the money came from and how it was paid, with no supp
   expect(html).toContain("Në bankë");
   expect(html).not.toContain("Furnitori");
   expect(html).not.toContain("Si e paguat?");
+});
+
+it("billErrorKey gives a bill its own words for KX004, KX007, KX010 and notOpen, and the ledger's for the rest", async () => {
+  const { billErrorKey } = await import("./open-bills");
+  expect(["KX004", "KX007", "KX010", "notOpen", "beforeIssue"].map((c) => billErrorKey(c as never)))
+    .toEqual(["KX004", "KX007", "KX010", "notOpen", "beforeIssue"].map((c) => `business.bills.error.${c}`));
+  expect(billErrorKey("KX006")).toBe("ledger.error.KX006");
+});
+
+it("offers \"+ Furnitor i ri\" for money out when the page passes addSupplier (B15)", () => {
+  const html = (addSupplier?: () => Promise<never>) => renderToStaticMarkup(
+    <I18nProvider initialLang="sq">
+      <DraftForm layout="plain" mode="expense" data={data(true)} backHref="/expenses" savePlainDraft={vi.fn()} postDraft={vi.fn()} addSupplier={addSupplier} />
+    </I18nProvider>,
+  );
+  expect(html(vi.fn())).toContain("+ Furnitor i ri");
+  expect(html()).not.toContain("+ Furnitor i ri");
+});
+
+it("a sale can be \"not paid yet\" when the page passes issueUnpaidSale (B95), and only then", () => {
+  const income: FormData = {
+    ...data(true),
+    categories: [{ id: "sales", direction: "out", labelSq: "Shitje produktesh", labelEn: "Product sales", defaultVatCodeId: "v-out_18" }],
+    vatCodes: ["out_18", "out_8", "out_exempt"].map((code) => ({ id: `v-${code}`, code })),
+  };
+  const draw = (on: boolean) => renderToStaticMarkup(
+    <I18nProvider initialLang="sq">
+      <DraftForm layout="plain" mode="income" data={income} backHref="/sales" savePlainDraft={vi.fn()} postDraft={vi.fn()}
+        issueUnpaidSale={on ? vi.fn() : undefined} addCustomer={on ? vi.fn() : undefined} />
+    </I18nProvider>,
+  );
+  expect(draw(true)).toContain("Ende s&#x27;është paguar");
+  expect(draw(false)).not.toContain("Ende s&#x27;është paguar");
 });

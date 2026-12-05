@@ -13,7 +13,12 @@ it("reads the plain form's data for the user's company, with open and sealed mon
       seen[table] = u.searchParams;
       const rows: Record<string, unknown[]> = {
         categories: [{ id: "cat", direction: "in", label_sq: "Qiraja", label_en: "Rent", default_vat_code_id: "v18" }],
-        vat_codes: [{ id: "v18", code: "in_18" }],
+        vat_codes: [{ id: "v18", code: "in_18", vat_rate_code: "standard" }, { id: "vfree", code: "in_vat_free", vat_rate_code: null }],
+        // The 16% of before 2015 has ended; the form takes the rate valid today.
+        vat_rates: [
+          { code: "standard", rate: 16, valid_from: "2010-01-01", valid_to: "2015-08-31" },
+          { code: "standard", rate: 18, valid_from: "2015-09-01", valid_to: null },
+        ],
         partners: [{ id: "p1", name: "KEDS" }],
         periods: [
           { year: 2026, month: 10, status: "sealed" },
@@ -29,7 +34,7 @@ it("reads the plain form's data for the user's company, with open and sealed mon
   expect(await getPlainFormData(context, ["in"], "2026-11-24")).toEqual({
     companyId: "company",
     categories: [{ id: "cat", direction: "in", labelSq: "Qiraja", labelEn: "Rent", defaultVatCodeId: "v18" }],
-    vatCodes: [{ id: "v18", code: "in_18" }],
+    vatCodes: [{ id: "v18", code: "in_18", rate: "18" }, { id: "vfree", code: "in_vat_free", rate: null }],
     partners: [{ id: "p1", name: "KEDS" }],
     vatRegistered: true,
     posting: { today: "2026-11-24", openMonths: ["2026-11", "2026-12"], sealedMonths: [{ month: "2026-10", sealedBy: "" }] },

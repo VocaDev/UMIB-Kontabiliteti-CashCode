@@ -3,7 +3,7 @@
 -- Run with: npx supabase test db
 begin;
 create extension if not exists pgtap with schema extensions;
-select plan(37);
+select plan(39);
 
 -- Fixture, as the migration owner. A is admin of Furra, O its owner (view only), B admin of Market.
 insert into auth.users (id, email) values
@@ -189,6 +189,22 @@ select lives_ok($$select public.post_invoice((select id from inv where key = 'ka
   'The same company posts a sale without a VAT rate');
 
 select is(public.verify_chain(current_setting('test.furra')::uuid), null::bigint, 'The chain of Furra is whole');
+
+-- ---------------------------------------------------------------------------
+-- Company separation of the rows (#190): B gets nothing of A's invoices or of the entries they posted
+-- ---------------------------------------------------------------------------
+select set_config('request.jwt.claims', '{"sub":"11111111-1111-1111-1111-111111111111"}', true);
+select ok((select count(*) from public.invoices where company_id = current_setting('test.furra')::uuid and status = 'posted') > 0
+  and (select count(*) from public.invoice_lines where company_id = current_setting('test.furra')::uuid) > 0
+  and (select count(*) from public.journal_lines where company_id = current_setting('test.furra')::uuid) > 0,
+  'A reads its posted invoices, their lines and their entry lines');
+select set_config('request.jwt.claims', '{"sub":"22222222-2222-2222-2222-222222222222"}', true);
+select is((select count(*)::int from public.invoices where company_id = current_setting('test.furra')::uuid)
+          + (select count(*)::int from public.invoice_lines where company_id = current_setting('test.furra')::uuid)
+          + (select count(*)::int from public.journal_entries where company_id = current_setting('test.furra')::uuid)
+          + (select count(*)::int from public.journal_lines where company_id = current_setting('test.furra')::uuid), 0,
+  'B sees none of A''s invoices, invoice lines, entries or entry lines');
+select set_config('request.jwt.claims', '{"sub":"11111111-1111-1111-1111-111111111111"}', true);
 
 -- ---------------------------------------------------------------------------
 -- The SH- series belongs to post_invoice (checked as the owner, so the rule holds for every writer)

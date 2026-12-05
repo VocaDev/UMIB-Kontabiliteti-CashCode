@@ -1,5 +1,5 @@
 import { Button } from "@/components/ui";
-import { getBank } from "@/modules/bank/queries";
+import { getBank } from "@/modules/bank";
 import { PeriodPage } from "./data-page";
 import { formatDate, type T } from "./i18n";
 import { Eur, LinkButton, List, Note, PageHeader, Row, Section, Tile, Tiles } from "./parts";

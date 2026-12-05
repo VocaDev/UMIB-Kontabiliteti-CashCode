@@ -10,7 +10,7 @@ import { ReportsScreen } from "./reports";
 const zero = BigInt(0);
 const group = { total: zero, lines: [] };
 const context = { company: { id: "company-a", vat_registered: true }, role: "admin",
-  period: { id: "october", year: 2026, month: 10, status: "open" } };
+  period: { id: "october", year: 2026, month: 10, status: "open" }, periods: [] };
 const t = (key: keyof typeof sq) => sq[key];
 
 // The screen hands its render function to PeriodPage, which reads the session. Here we call it with our own data.
@@ -24,6 +24,8 @@ vi.mock("@/components/business/export-link", () => import("./export-link"));
 vi.mock("@/components/business/parts", () => import("./parts"));
 vi.mock("@/modules/invoices/queries", () => ({ getVatDue: async () => ({ amount: zero, dueDate: "2026-11-20" }), getInvoices: async () => [] }));
 vi.mock("@/modules/ledger/opening-queries", () => ({ getActiveOpening: async () => ({ id: "opening" }) }));
+// The VAT return of #182 has its own tests (vat-filing.test.tsx); here the steps stay as text.
+vi.mock("@/modules/vat/queries", () => ({ getVatReturn: async () => null }));
 vi.mock("@/modules/ledger/queries", () => ({ getJournal: async () => [] }));
 vi.mock("@/modules/periods/close", () => ({ getMonthClose: async () => ({ status: "sealed", sealedAt: null, reason: null, monthHash: null }) }));
 vi.mock("@/lib/demo", () => ({}));
@@ -34,7 +36,7 @@ vi.mock("./pdf-export", () => ({ PdfButton: () => null, PdfStatus: () => null })
 vi.mock("@/components/ui", () => import("../ui"));
 vi.mock("@/lib/money", () => import("../../lib/money"));
 vi.mock("@/modules/periods/calendar", () => import("../../modules/periods/calendar"));
-vi.mock("@/modules/reports/queries", () => ({ getReports: async () => ({
+vi.mock("@/modules/reports", () => ({ getReports: async () => ({
   chart: { hasMovements: true, balances: [] },
   pl: { revenue: group, expenses: group, profit: zero },
   balance: { assets: group, liabilities: group, equity: group, currentProfit: zero, netWorth: zero },

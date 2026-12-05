@@ -2,8 +2,8 @@ import { Button } from "@/components/ui";
 import { sumCents } from "@/lib/money";
 import { overdue, todayInKosovo } from "@/modules/invoices";
 import { getSalesInvoices } from "@/modules/invoices/queries";
-import { getPartnerBalances, outstanding } from "@/modules/partners/queries";
-import { getReports } from "@/modules/reports/queries";
+import { getPartnerBalances, outstanding } from "@/modules/partners";
+import { getReports } from "@/modules/reports";
 import { PeriodPage } from "./data-page";
 import { monthName } from "./i18n";
 import { LedgerOpenAmounts } from "./open-amounts";
@@ -21,7 +21,11 @@ export function SalesScreen() {
     return (
       <>
         <PageHeader title={t("nav.sales")} lede={t("business.sales.lede")}>
-          <Button variant="primary" disabledReason={t("data.actionUnavailable")}>{t("business.sales.issue")}</Button>
+          <LinkButton href="/partners">{t("partners.title")}</LinkButton>
+          {/* B11: the minimal invoice form; the owner can't post, so the button says why. */}
+          {context.role === "owner"
+            ? <Button variant="primary" disabledReason={t("ledger.plain.noRole")}>{t("business.sales.issue")}</Button>
+            : <LinkButton href="/sales/issue">{t("business.sales.issue")}</LinkButton>}
           <LinkButton href="/sales/manual">{t("business.sales.manual")}</LinkButton>
         </PageHeader>
         <Tiles>
