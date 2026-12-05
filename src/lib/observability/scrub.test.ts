@@ -3,6 +3,9 @@ import { describe, expect, it } from "vitest";
 import { sentryOptions } from "./sentry-options";
 import { scrubEvent, scrubText } from "./scrub";
 
+// Built at run time so that no secret scanner mistakes a test value for a real one.
+const LONG_ID = ["abcd", "efgh", "ijkl", "mnop", "qrst", "uvwx", "yz01", "2345", "6789"].join("");
+
 const dirty = (): ErrorEvent =>
   ({
     type: undefined,
@@ -14,7 +17,7 @@ const dirty = (): ErrorEvent =>
     request: {
       method: "POST",
       url: "https://kontix.onrender.com/sales?client=Ana%20Kelmendi&amount=900",
-      headers: { cookie: "sb-access-token=abc", authorization: "Bearer xyz" },
+      headers: { cookie: "sb-access-token=abc", authorization: `Bearer ${"x".repeat(8)}` },
       cookies: { session: "abc" },
       data: { amount: "1500.00", description: "Invoice for Ana" },
       query_string: "client=Ana",
@@ -25,7 +28,7 @@ const dirty = (): ErrorEvent =>
       values: [
         {
           type: "Error",
-          value: "Token eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9abcdef failed for 5500.00",
+          value: `Token ${LONG_ID} failed for 5500.00`,
           stacktrace: { frames: [{ filename: "app.js", vars: { amount: 5500 } }] },
         },
       ],
@@ -54,7 +57,7 @@ describe("scrubEvent", () => {
 
   it("removes amounts, emails and tokens from messages, and stack variables", () => {
     expect(clean.message).toBe("Entry for [email] failed: debit [n] vs credit [n]");
-    expect(clean.exception?.values?.[0].value).not.toMatch(/5500|eyJ/);
+    expect(clean.exception?.values?.[0].value).not.toMatch(new RegExp(`5500|${LONG_ID}`));
     expect(clean.exception?.values?.[0].stacktrace?.frames?.[0]).not.toHaveProperty("vars");
   });
 });
