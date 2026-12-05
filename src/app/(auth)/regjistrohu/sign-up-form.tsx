@@ -157,6 +157,16 @@ export function SignUpForm({ mode }: { mode?: AccountType }) {
         <FormAlert error={state.error} />
         <SubmitButton pending={pending} label={t("auth.signUp.submit")} pendingLabel={t("auth.signUp.submitting")} />
       </form>
+      <p className="mt-4 text-xs leading-5 text-ink-3">
+        {t("site.legal.signUpNotice")}{" "}
+        <Link href="/privatesia" className="font-medium text-link underline underline-offset-4">
+          {t("site.legal.privacy")}
+        </Link>{" "}
+        {t("site.legal.and")}{" "}
+        <Link href="/kushtet" className="font-medium text-link underline underline-offset-4">
+          {t("site.legal.terms")}
+        </Link>
+      </p>
       <SwitchLine text={t("auth.signUp.haveAccount")} href={SIGN_IN_PATH} link={t("auth.signUp.toSignIn")} />
     </>
   );

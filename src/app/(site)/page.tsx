@@ -7,8 +7,6 @@ import { useI18n, useT } from "@/components/shell/i18n";
 import { Icon } from "@/components/shell/icons";
 import { setTheme } from "@/components/shell/preferences";
 
-import "./site.css";
-
 export default function SiteHome() {
   const t = useT();
   const { lang, setLang } = useI18n();
@@ -194,6 +192,10 @@ export default function SiteHome() {
       <footer className="site-footer">
         <Link href="/" className="site-brand" aria-label="Kontix"><Image src="/logo-mark.svg" alt="" width="24" height="24" unoptimized /><span>Kontix</span></Link>
         <p>{t("site.footer")}</p>
+        <nav className="site-footer-links" aria-label={t("site.legal.footerNavigation")}>
+          <Link href="/privatesia">{t("site.legal.privacy")}</Link>
+          <Link href="/kushtet">{t("site.legal.terms")}</Link>
+        </nav>
       </footer>
     </div>
   );
