@@ -1153,5 +1153,10 @@
   "ledger.customer.error.duplicateNui": "Një partner me këtë NUI ekziston tashmë. Zgjidheni nga lista.",
   "ledger.customer.error.signedOut": "Hyni përsëri për të vazhduar.",
   "ledger.customer.error.unauthorized": "Vetëm administratori ose kontabilisti mund të shtojë klientë.",
-  "ledger.customer.error.failed": "Klienti nuk u shtua. Provoni përsëri."
+  "ledger.customer.error.failed": "Klienti nuk u shtua. Provoni përsëri.",
+
+  "ledger.plain.receivedBy.unpaid": "Ende s'është paguar",
+  "ledger.plain.customer": "Klienti",
+  "ledger.plain.blocked.customer": "Zgjidhni klientin.",
+  "ledger.plain.doneSale": "U regjistrua fatura {number} për {partner}, {amount} €. Mbetet e hapur te Shitjet derisa ta arkëtoni."
 }
