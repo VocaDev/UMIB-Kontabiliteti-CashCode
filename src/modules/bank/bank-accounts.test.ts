@@ -1,7 +1,7 @@
 import { createClient } from "@supabase/supabase-js";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { revalidatePath } from "next/cache";
-import { getPostingAccounts } from "../ledger/queries";
+import { getPostingAccounts, type PostingPurpose } from "../ledger/queries";
 import { resolveCompany } from "../tenancy/queries";
 import { getBankLedgerChoices } from "./accounts";
 import { addBankAccount } from "./actions";
@@ -15,6 +15,9 @@ const COMPANY = { id: "company-a", name: "Company A", nui: null, color: null, va
 const A2610 = "aa000000-0000-0000-0000-000000002610";
 const A2620 = "aa000000-0000-0000-0000-000000002620";
 const A2650 = "aa000000-0000-0000-0000-000000002650";
+const A2660 = "aa000000-0000-0000-0000-000000002660";
+const A1200 = "aa000000-0000-0000-0000-000000001200";
+const A2410 = "aa000000-0000-0000-0000-000000002410";
 
 function form(values: Record<string, string> = {}) {
   const input = new FormData();
@@ -147,11 +150,14 @@ describe("getBankLedgerChoices", () => {
         { id: A2610, code: "2610", name_sq: "Banka, ProCredit", name_en: "Bank - ProCredit" },
         { id: A2620, code: "2620", name_sq: "Banka, TEB", name_en: null },
         { id: A2650, code: "2650", name_sq: "Arka", name_en: "Cash on hand" },
-      ]));
-    vi.mocked(getPostingAccounts).mockResolvedValue(new Map(bank ? [["bank", bank]] : []));
+        { id: A2660, code: "2660", name_sq: "Pagesat me kartelë në pritje", name_en: null },
+        { id: A1200, code: "1200", name_sq: "Pajisjet", name_en: "Equipment" },
+        { id: A2410, code: "2410", name_sq: "Klientët vendorë", name_en: null },
+      ].sort((a, b) => a.code.localeCompare(b.code))));
+    vi.mocked(getPostingAccounts).mockResolvedValue(new Map([...(bank ? [["bank", bank]] : []), ["cash", A2650]] as [PostingPurpose, string][]));
   }
 
-  it("lists the free active asset accounts and preselects the bank posting account", async () => {
+  it("lists the free bank accounts of the ledger (the bank account's group, not Arka) and preselects the bank posting account (B16)", async () => {
     const context = signIn();
     chart([]);
     const result = await getBankLedgerChoices(context, "en");
@@ -159,7 +165,7 @@ describe("getBankLedgerChoices", () => {
       choices: [
         { id: A2610, code: "2610", name: "Bank - ProCredit" },
         { id: A2620, code: "2620", name: "Banka, TEB" },
-        { id: A2650, code: "2650", name: "Cash on hand" },
+        { id: A2660, code: "2660", name: "Pagesat me kartelë në pritje" },
       ],
       preselected: A2610,
     });
@@ -172,8 +178,14 @@ describe("getBankLedgerChoices", () => {
     const context = signIn();
     chart([A2610]);
     const result = await getBankLedgerChoices(context);
-    expect(result.choices.map((choice) => choice.code)).toEqual(["2620", "2650"]);
+    expect(result.choices.map((choice) => choice.code)).toEqual(["2620", "2660"]);
     expect(result.choices[0].name).toBe("Banka, TEB");
     expect(result.preselected).toBeNull();
+  });
+
+  it("offers every free asset account when the company has no bank posting account", async () => {
+    const context = signIn();
+    chart([], "");
+    expect((await getBankLedgerChoices(context)).choices.map((choice) => choice.code)).toEqual(["1200", "2410", "2610", "2620", "2650", "2660"]);
   });
 });

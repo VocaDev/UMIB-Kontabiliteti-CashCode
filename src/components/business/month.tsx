@@ -3,12 +3,14 @@ import type { MessageKey } from "@/components/shell/messages";
 import { formatMoney } from "@/lib/money";
 import { getInvoices, getVatDue } from "@/modules/invoices/queries";
 import { getActiveOpening } from "@/modules/ledger/opening-queries";
+import { periodKey } from "@/modules/periods/calendar";
 import { getMonthClose } from "@/modules/periods/close";
 import { getVatReturn } from "@/modules/vat/queries";
 import { PeriodPage } from "./data-page";
 import { ExportLink } from "./export-link";
+import { GoToMonth } from "./go-to-month";
 import { formatDate, monthName, type T } from "./i18n";
-import { CloseChecklist, SealedMonth } from "./month-close";
+import { CloseChecklist, SealedMonth, firstOpenBefore } from "./month-close";
 import { List, Note, PageHeader, Row, Section } from "./parts";
 import { SealMonth } from "./seal-month";
 import { VatFiling } from "./vat-filing";
@@ -30,6 +32,7 @@ export function MonthScreen() {
     const [vat, purchases, opening, close, vatReturn] = await Promise.all([getVatDue(context), getInvoices(context, "purchase"),
       getActiveOpening(context.db, context.company.id), getMonthClose(context), getVatReturn(context)]);
     const month = monthName(t, period);
+    const firstOpen = firstOpenBefore(context.periods, period);
     const missingNuis = [...new Set(purchases.filter((invoice) => !invoice.nui).map((invoice) => invoice.partnerName))];
     return (
       <>
@@ -44,7 +47,8 @@ export function MonthScreen() {
         </Note>}
         {close.status === "sealed"
           ? <Section title={t("period.sealed.title")}><SealedMonth close={close} t={t} /></Section>
-          : <Section title={t("business.month.checklist")}><CloseChecklist checklist={close.checklist} t={t} /></Section>}
+          : <Section title={t("business.month.checklist")}><CloseChecklist checklist={close.checklist} t={t}
+            earlierFix={firstOpen && <GoToMonth periodKey={periodKey(firstOpen)} label={t("business.month.goTo", { month: monthName(t, firstOpen) })} />} /></Section>}
         <Section title={t("business.month.checks")}>
           <List>
             <UnavailableCheck label="data.duplicateCheck" t={t} />
