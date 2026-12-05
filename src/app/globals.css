@@ -20,6 +20,9 @@
   --ink-3: #6b707a;
   --primary: #13254a;
   --primary-ink: #ffffff;
+  /* The filled button inside the app. Navy on light, a soft white on dark; the gold stays for the brand. */
+  --action: #13254a;
+  --action-ink: #ffffff;
   --link: #1f3a70;
   --bad: #b42318;
   --bad-bg: #fdf0ef;
@@ -66,6 +69,8 @@
   --ink-3: #9295a0;
   --primary: #e2b13c;
   --primary-ink: #111214;
+  --action: #e9eaec;
+  --action-ink: #111214;
   --link: #a9bee6;
   --bad: #f28b80;
   --bad-bg: #2a1715;
@@ -96,6 +101,8 @@
   --color-ink-3: var(--ink-3);
   --color-primary: var(--primary);
   --color-primary-ink: var(--primary-ink);
+  --color-action: var(--action);
+  --color-action-ink: var(--action-ink);
   --color-link: var(--link);
   --color-bad: var(--bad);
   --color-bad-bg: var(--bad-bg);
