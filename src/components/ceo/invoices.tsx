@@ -55,6 +55,7 @@ export function OwnerInvoicesScreen({ tab, filter, search, sortBy }: {
     const fields = (values: (bigint | null)[]) => amounts.map((key, index) => ({ label: t(`ceo.invoices.${key}`), value: values[index] }));
     return <>
       <PageHeader title={t("nav.invoices")} lede={t("ceo.invoices.lede", { date: formatDate(periodEnd(context.period)) })} />
+      <p className="mb-4 text-sm text-ink-2">{t("ceo.invoices.journalNote")}</p>
       <nav aria-label={t("ceo.invoices.tabs")} className="mb-4 flex flex-wrap gap-2">
         {tabs.map((key) => <a key={key} href={href(key, "all")} aria-current={selected === key ? "page" : undefined} className={activeStyle}>
           {t(`ceo.invoices.${key}`)} · {lists[key].length}
