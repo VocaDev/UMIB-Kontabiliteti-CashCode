@@ -3,7 +3,7 @@ import { createHash } from 'node:crypto';
 import { setTimeout as delay } from 'node:timers/promises';
 import { createClient } from '@supabase/supabase-js';
 
-const login = { email: 'biznesi-im@kontix.test', password: 'Dardani-Demo-Only-2026!' };
+const login = { email: 'biznesi-im@kontix.test', password: process.env.DEMO_SEED_PASSWORD ?? '' };
 const ownerName = 'Pronari i Kafesë Dardani';
 const companyName = 'Kafe Dardani Sh.p.k.';
 const companyNui = '990726801';
@@ -470,6 +470,7 @@ async function verify({ company, rpc, scope, periodFor, posting, chart, expected
 }
 
 async function main() {
+  assert(login.password.length >= 12, 'Set DEMO_SEED_PASSWORD (at least 12 characters) in the env file: the password of the local demo user');
   const rawUrl = process.env.SUPABASE_URL ?? process.env.NEXT_PUBLIC_SUPABASE_URL;
   assert(rawUrl, 'Set SUPABASE_URL (or NEXT_PUBLIC_SUPABASE_URL) in the env file');
   const url = new URL(rawUrl);
