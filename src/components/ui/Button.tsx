@@ -4,10 +4,18 @@ type Variant = "primary" | "soft" | "danger" | "ghost";
 
 const VARIANTS: Record<Variant, string> = {
   primary: "bg-primary text-primary-ink hover:opacity-90",
-  soft: "bg-soft text-ink hover:bg-soft-2",
-  danger: "bg-bad-bg text-bad hover:opacity-90",
+  soft: "border border-rule-2 bg-bg text-ink hover:bg-hover",
+  danger: "border border-rule-2 bg-bg text-bad hover:bg-bad-bg",
   ghost: "text-ink-2 hover:bg-hover",
 };
+
+/**
+ * The look of a button, for a link that moves to another page. 40 px tall on a phone, 36 px
+ * on a desktop. A disabled button is plain grey: no dashes, and the reason is written next to it.
+ */
+export function buttonClass(variant: Variant = "soft") {
+  return `inline-flex h-10 items-center justify-center gap-2 whitespace-nowrap rounded-(--r) px-3.5 text-sm font-medium transition-colors sm:h-9 disabled:cursor-not-allowed disabled:border-transparent disabled:bg-soft disabled:text-ink-3 disabled:hover:bg-soft ${VARIANTS[variant]}`;
+}
 
 type ButtonProps = ButtonHTMLAttributes<HTMLButtonElement> & {
   variant?: Variant;
@@ -30,7 +38,7 @@ export function Button({
       type={type}
       disabled={disabled || !!disabledReason}
       aria-describedby={disabledReason ? reasonId : undefined}
-      className={`inline-flex h-9 items-center justify-center gap-2 whitespace-nowrap rounded-(--r) px-3.5 text-sm font-medium transition-colors disabled:cursor-not-allowed disabled:border disabled:border-dashed disabled:border-input disabled:bg-head disabled:text-ink-3 disabled:hover:opacity-100 ${VARIANTS[variant]} ${className}`}
+      className={`${buttonClass(variant)} ${className}`}
       {...rest}
     >
       {children}
