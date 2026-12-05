@@ -1,0 +1,64 @@
+// The VAT return in four steps on Muaji (#182).
+import { renderToStaticMarkup } from "react-dom/server";
+import { expect, it, vi } from "vitest";
+import { parsePreview } from "../../modules/vat/return";
+import { I18nProvider } from "../shell/i18n";
+import { VatFiling } from "./vat-filing";
+
+vi.mock("next/navigation", () => ({ useRouter: () => ({ refresh: () => {} }) }));
+vi.mock("../../modules/vat/actions", () => ({ fileVatReturn: vi.fn() }));
+vi.mock("@/messages/sq.json", async () => ({ default: (await import("../../messages/sq.json")).default }));
+vi.mock("@/messages/en.json", async () => ({ default: (await import("../../messages/en.json")).default }));
+
+const base = {
+  period_id: "11111111-1111-4111-8111-111111111111",
+  sales: { c12: "100.00", k1: "18.00", c30: "18.00" }, purchases: { c45: "50.00", k1: "4.00", c67: "4.00" },
+  sales_vat: "18.00", purchase_vat: "4.00", vat_due: "14.00",
+  problems: [], month_ended: true, filed: false, edi_ref: null, filed_at: null, ready: true,
+};
+const draw = (over: Record<string, unknown> = {}, canFile = true) => renderToStaticMarkup(
+  <I18nProvider initialLang="sq">
+    <VatFiling preview={parsePreview({ ...base, ...over })!} canFile={canFile} exports={<span>Libri i shitjeve</span>} />
+  </I18nProvider>,
+);
+
+it("stops at step 1 with the supplier to fix, and offers no next step", () => {
+  const html = draw({ ready: false, problems: [{ problem: "missing_supplier_nui", entry_id: "e1", entry_date: "2026-10-15", document_no: "RK-2026-0003", partner_name: "Furnitori pa NUI" }] });
+  expect(html).toContain("Furnitori pa NUI nuk ka NUI (RK-2026-0003, 15.10.2026).");
+  expect(html).toContain('href="/partners"');
+  expect(html).not.toContain("I shkarkova");
+});
+
+it("says the month hasn't ended, and doesn't move on", () => {
+  const html = draw({ month_ended: false, ready: false });
+  expect(html).toContain("Muaji ende nuk ka përfunduar.");
+  expect(html).not.toContain("I shkarkova");
+});
+
+it("with the books in order, the only next step is the download (step 2)", () => {
+  const html = draw();
+  expect(html).toContain("Libri i shitjeve");
+  expect(html).toContain("I shkarkova");
+  expect(html).not.toContain("E dorëzova në EDI");
+  expect(html).not.toContain("Numri i konfirmimit nga EDI");
+});
+
+it("a filed month shows its EDI number and no form", () => {
+  const html = draw({ filed: true, ready: false, edi_ref: "EDI-2026-10-778", filed_at: "2026-11-05T09:00:00+00:00" });
+  expect(html).toContain("U deklarua më 05.11.2026. Numri i EDI: EDI-2026-10-778.");
+  expect(html).not.toContain("I shkarkova");
+  expect(html).not.toContain("<form");
+});
+
+it("lists the boxes that aren't zero by book, so the two K1 boxes stay apart", () => {
+  const html = draw();
+  expect(html).toContain("Shitjet, kutia K1");
+  expect(html).toContain("Blerjet, kutia K1");
+  expect(html).toContain("Shitjet, kutia 30");
+});
+
+it("a purchase with no supplier says so, instead of a blank name", () => {
+  const html = draw({ ready: false, problems: [{ problem: "missing_supplier_nui", entry_id: "e2", entry_date: "2026-10-20", document_no: "RK-2026-0007", partner_name: null }] });
+  expect(html).toContain("RK-2026-0007 (20.10.2026) është blerje pa furnitor");
+  expect(html).not.toContain('href="/partners"');
+});

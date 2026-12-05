@@ -4,12 +4,14 @@ import { formatMoney } from "@/lib/money";
 import { getInvoices, getVatDue } from "@/modules/invoices/queries";
 import { getActiveOpening } from "@/modules/ledger/opening-queries";
 import { getMonthClose } from "@/modules/periods/close";
+import { getVatReturn } from "@/modules/vat/queries";
 import { PeriodPage } from "./data-page";
 import { ExportLink } from "./export-link";
 import { formatDate, monthName, type T } from "./i18n";
 import { CloseChecklist, SealedMonth } from "./month-close";
 import { List, Note, PageHeader, Row, Section } from "./parts";
 import { SealMonth } from "./seal-month";
+import { VatFiling } from "./vat-filing";
 
 const STEPS: [MessageKey, MessageKey][] = [
   ["business.vat.step1", "business.vat.step1Help"],
@@ -25,8 +27,8 @@ function UnavailableCheck({ label, t }: { label: MessageKey; t: T }) {
 export function MonthScreen() {
   return <PeriodPage titleKey="nav.month" render={async (context, { t }) => {
     const { period } = context;
-    const [vat, purchases, opening, close] = await Promise.all([getVatDue(context), getInvoices(context, "purchase"),
-      getActiveOpening(context.db, context.company.id), getMonthClose(context)]);
+    const [vat, purchases, opening, close, vatReturn] = await Promise.all([getVatDue(context), getInvoices(context, "purchase"),
+      getActiveOpening(context.db, context.company.id), getMonthClose(context), getVatReturn(context)]);
     const month = monthName(t, period);
     const missingNuis = [...new Set(purchases.filter((invoice) => !invoice.nui).map((invoice) => invoice.partnerName))];
     return (
@@ -63,6 +65,14 @@ export function MonthScreen() {
               : vat.amount === BigInt(0) ? t("data.vatZero")
                 : t("business.vat.due", { amount: formatMoney(vat.amount), date: formatDate(vat.dueDate) })}
           </p>
+          {/* The four steps on the VAT return of #186; without it, the steps as text only. */}
+          {/* Keyed by the month, so choosing another month starts its steps afresh. */}
+          {vatReturn ? <VatFiling key={vatReturn.periodId} preview={vatReturn} canFile={context.role !== "owner"} exports={<>
+            <ExportLink path="/api/export/vat-books" params={{ book: "sales" }} period={period}>{t("export.salesBook")}</ExportLink>
+            <ExportLink path="/api/export/vat-books" params={{ book: "purchases" }} period={period}>{t("export.purchaseBook")}</ExportLink>
+            <ExportLink path="/api/export/vat-books" params={{ book: "sales", format: "xlsx" }} period={period}>{t("export.salesBookExcel")}</ExportLink>
+            <ExportLink path="/api/export/vat-books" params={{ book: "purchases", format: "xlsx" }} period={period}>{t("export.purchaseBookExcel")}</ExportLink>
+          </>} /> : <>
           <p className="mb-3 text-sm text-ink-2">{t("data.vatStepsUnavailable")}</p>
           <ol className="divide-y divide-rule rounded-(--r-lg) border border-rule">
             {STEPS.map(([title, help], i) => <li key={title} className="p-4">
@@ -76,6 +86,7 @@ export function MonthScreen() {
               </span>}
             </li>)}
           </ol>
+          </>}
         </section>}
 
         <Note>

@@ -21,6 +21,8 @@ vi.mock("../../modules/periods/actions", () => ({ sealMonth: vi.fn() }));
 vi.mock("@/modules/periods/close", () => ({ getMonthClose: async () => close }));
 vi.mock("@/modules/invoices/queries", () => ({ getVatDue: async () => ({ amount: zero, dueDate: "2026-11-20" }), getInvoices: async () => [] }));
 vi.mock("@/modules/ledger/opening-queries", () => ({ getActiveOpening: async () => ({ id: "opening" }) }));
+// The VAT return of #182 has its own tests (vat-filing.test.tsx); here the steps stay as text.
+vi.mock("@/modules/vat/queries", () => ({ getVatReturn: async () => null }));
 // Vitest runs without a config file, so it doesn't know the "@/" alias. Each module is the real one unless said.
 vi.mock("@/components/ui", () => import("../ui"));
 vi.mock("@/lib/money", () => import("../../lib/money"));
