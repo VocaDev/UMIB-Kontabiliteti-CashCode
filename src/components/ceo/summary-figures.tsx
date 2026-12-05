@@ -76,7 +76,7 @@ export function UpcomingPayments({ invoices, vat, month, today, t }: {
   const date = new Date(`${today}T00:00:00Z`);
   date.setUTCDate(date.getUTCDate() + 30);
   const cutoff = date.toISOString().slice(0, 10);
-  const due = [];
+  const due: { id: string; name: string; number: string | null; date: string; amount: bigint }[] = [];
   const other = [];
   for (const invoice of invoices) {
     if (invoice.draft || invoice.kind !== "purchase" || invoice.amountOpen <= zero) continue;
@@ -86,19 +86,30 @@ export function UpcomingPayments({ invoices, vat, month, today, t }: {
       due.push({ id: invoice.id, name: invoice.partnerName, number: invoice.number, date: invoice.dueDate, amount: invoice.amountOpen });
     }
   }
-  if (vat && vat.amount > zero) {
+  if (vat && vat.amount > zero && vat.dueDate <= cutoff) {
     due.push({ id: "vat", name: t("ceo.due.vat", { month }), number: null, date: vat.dueDate, amount: vat.amount });
   }
   due.sort((a, b) => a.date.localeCompare(b.date));
+  const overdue = due.filter((item) => item.date < today);
+  const upcoming = due.filter((item) => item.date >= today);
+  const rows = (items: typeof due) => <List>{items.map((item) => <Row key={item.id} aside={<Eur value={item.amount} />}>
+    <p className="font-medium wrap-anywhere">{item.name}</p>
+    <p className="text-sm text-ink-2 wrap-anywhere">
+      {item.number && <>{item.number} · </>}{t("ceo.invoices.due", { date: formatDate(item.date) })}
+    </p>
+  </Row>)}</List>;
   return <>
+    {overdue.length > 0 && <div className="mb-4">
+      <h3 className="mb-2 text-sm font-medium text-warn">
+        {t("ceo.due.overdue", { amount: formatMoney(sumCents(overdue.map((item) => item.amount))) })}
+      </h3>
+      {rows(overdue)}
+    </div>}
     <h3 className="mb-2 text-sm font-medium">{t("ceo.due.title", { date: formatDate(today) })}</h3>
-    {due.length ? <List>{due.map((item) => <Row key={item.id} aside={<Eur value={item.amount} />}>
-      <p className="font-medium wrap-anywhere">{item.name}</p>
-      <p className="text-sm text-ink-2 wrap-anywhere">
-        {item.number && <>{item.number} · </>}{t("ceo.invoices.due", { date: formatDate(item.date) })}
-        {item.date < today && <> · <span className="text-warn">{t("ceo.invoices.overdue")}</span></>}
-      </p>
-    </Row>)}</List> : <p className="text-sm text-ink-2">{t("ceo.due.none")}</p>}
+    {upcoming.length ? rows(upcoming) : <p className="text-sm text-ink-2">{t("ceo.due.none")}</p>}
+    {vat && vat.amount > zero && vat.dueDate > cutoff && <p className="mt-2 text-sm text-ink-2 wrap-anywhere">
+      {t("ceo.due.vatLater", { month, amount: formatMoney(vat.amount), date: formatDate(vat.dueDate) })}
+    </p>}
     {other.length > 0 && <p className="mt-2 text-sm text-ink-2 wrap-anywhere">
       {t("ceo.due.other", { count: other.length, amount: formatMoney(sumCents(other)) })}
     </p>}
