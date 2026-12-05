@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { homeForAccountType, homePathFor, isBusinessReadPath, isPublicPath, modeForAccountType, safeNext } from "./home";
+import { landingForMemberships, homeForAccountType, homePathFor, isBusinessReadPath, isPublicPath, modeForAccountType, safeNext } from "./home";
 
 describe("homeForAccountType", () => {
   it("sends an accountant to the firm home and a business owner to the summary", () => {
@@ -68,4 +68,24 @@ it("lets only #109 read-only pages show their own sign-in message", () => {
   expect(isBusinessReadPath("/sales-archive")).toBe(false);
   expect(isBusinessReadPath("/sales/partner-id/edit")).toBe(false);
   expect(safeNext("/business-summary")).toBe("/business-summary");
+});
+
+describe("landingForMemberships", () => {
+  it.each(["accountant", "business"] as const)("opens CEO mode for owner-only memberships (%s)", (accountType) => {
+    expect(landingForMemberships(accountType, [{ role: "owner" }, { role: "owner" }]))
+      .toEqual({ mode: "owner", path: "/summary" });
+  });
+
+  it("keeps the existing landing for mixed, empty and unavailable memberships", () => {
+    expect(landingForMemberships("accountant", [{ role: "owner" }, { role: "admin" }]))
+      .toEqual({ mode: "firm", path: "/clients" });
+    expect(landingForMemberships("business", [{ role: "accountant" }]))
+      .toEqual({ mode: "business", path: "/business-summary" });
+    expect(landingForMemberships("business", []))
+      .toEqual({ mode: "business", path: "/kompania-e-re" });
+    expect(landingForMemberships("business", null))
+      .toEqual({ mode: "business", path: "/business-summary" });
+    expect(landingForMemberships("accountant", []))
+      .toEqual({ mode: "firm", path: "/clients" });
+  });
 });

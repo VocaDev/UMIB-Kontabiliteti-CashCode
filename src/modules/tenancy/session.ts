@@ -1,8 +1,9 @@
 // Server only: used by the auth actions and the email-link route.
 import { cookies, headers } from "next/headers";
 import { MODE_COOKIE } from "@/components/shell/preferences";
+import { readRows } from "@/lib/supabase/read";
 import type { createClient } from "@/lib/supabase/server";
-import { COMPANY_SETUP_PATH, homeForAccountType, modeForAccountType } from "./home";
+import { landingForMemberships } from "./home";
 
 type Supabase = Awaited<ReturnType<typeof createClient>>;
 
@@ -18,23 +19,17 @@ export async function landingFor(supabase: Supabase): Promise<string> {
   const { data: profile } = await supabase.from("profiles").select("account_type").eq("id", user.id).maybeSingle();
   const accountType = profile?.account_type ?? user.user_metadata?.account_type;
 
-  const mode = modeForAccountType(accountType);
+  const memberships = await readRows<{ role: string }>((from, to) => supabase
+    .from("company_members").select("role").eq("user_id", user.id)
+    .order("company_id").range(from, to)).catch(() => null);
+  const { mode, path } = landingForMemberships(accountType, memberships);
   (await cookies()).set(MODE_COOKIE, mode, {
     path: "/",
     maxAge: 60 * 60 * 24 * 365,
     sameSite: "lax",
   });
 
-  // An own-business user with no company yet makes one first (#154). If the count can't be
-  // read, the home page still says so and links there.
-  if (mode === "business") {
-    const { count, error } = await supabase
-      .from("company_members")
-      .select("company_id", { count: "exact", head: true })
-      .eq("user_id", user.id);
-    if (!error && count === 0) return COMPANY_SETUP_PATH;
-  }
-  return homeForAccountType(accountType);
+  return path;
 }
 
 // The address of this app as the browser sees it, for the links in auth emails.
