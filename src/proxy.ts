@@ -34,6 +34,6 @@ export async function proxy(request: NextRequest) {
 }
 
 export const config = {
-  // Every path except Next.js files, robots.txt, and static images and videos.
-  matcher: ["/((?!_next/static|_next/image|favicon.ico|robots.txt|.*\\.(?:svg|png|jpg|jpeg|gif|webp|ico|avif|webm|mp4)$).*)"],
+  // Every path except Next.js files, robots.txt, the uptime check (/api/health, #250), and static images and videos.
+  matcher: ["/((?!_next/static|_next/image|favicon.ico|robots.txt|api/health$|.*\\.(?:svg|png|jpg|jpeg|gif|webp|ico|avif|webm|mp4)$).*)"],
 };

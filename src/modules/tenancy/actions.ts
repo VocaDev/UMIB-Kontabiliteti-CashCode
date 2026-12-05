@@ -18,6 +18,7 @@ import {
   type SignInField,
   type SignUpField,
 } from "./schema";
+import { clientKey, resetGuard, signInGuard, signUpGuard } from "./rate-limits";
 import { landingFor, siteOrigin } from "./session";
 
 // What a form shows after the server answers: errors on the fields, one error for
@@ -58,9 +59,14 @@ export async function signIn(_previous: FormState<SignInField>, form: FormData):
   // A password this long can't be right, and it isn't worth sending.
   if (input.data.password.length > 254) return { error: "auth.err.invalid", values };
 
+  // The sixth failed try in a minute is refused here, before Supabase is asked (#250).
+  const client = await clientKey();
+  if (signInGuard.blocked(client, input.data.email)) return { error: "auth.err.rateLimited", values };
+
   const supabase = await createClient();
   const { error } = await supabase.auth.signInWithPassword(input.data);
   if (error) {
+    signInGuard.failed(client, input.data.email);
     // Supabase says this only when the password was right, so it reveals nothing new.
     if (error.code === "email_not_confirmed") return { error: "auth.err.notConfirmed", values };
     const general = fromAuthError(error.code);
@@ -68,6 +74,7 @@ export async function signIn(_previous: FormState<SignInField>, form: FormData):
     return { error: general === "auth.err.rateLimited" ? general : "auth.err.invalid", values };
   }
 
+  signInGuard.succeeded(input.data.email);
   const home = await landingFor(supabase);
   redirect(safeNext(form.get("next")) ?? home);
 }
@@ -77,6 +84,7 @@ export async function signUp(_previous: FormState<SignUpField>, form: FormData):
   const input = parseSignUp(form);
   if (!input.ok) return { fields: input.fields, values };
   const { fullName, email, password, accountType } = input.data;
+  if (signUpGuard.tooMany(await clientKey())) return { error: "auth.err.rateLimited", values };
 
   const supabase = await createClient();
   const { data, error } = await supabase.auth.signUp({
@@ -135,6 +143,7 @@ export async function requestPasswordReset(_previous: FormState<ForgotField>, fo
   const values = typed(form, "email");
   const input = parseForgot(form);
   if (!input.ok) return { fields: input.fields, values };
+  if (resetGuard.tooMany(await clientKey(), input.data.email)) return { error: "auth.err.rateLimited", values };
 
   const supabase = await createClient();
   const { error } = await supabase.auth.resetPasswordForEmail(input.data.email, {
@@ -166,6 +175,7 @@ export async function resendEmail(kind: "signup" | "reset", rawEmail: string): P
   const input = parseForgot({ get: () => rawEmail });
   if (!input.ok) return { ok: false, error: "auth.err.failed" };
   const { email } = input.data;
+  if (resetGuard.tooMany(await clientKey(), email)) return { ok: false, error: "auth.err.rateLimited" };
 
   const supabase = await createClient();
   const origin = await siteOrigin();
