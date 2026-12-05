@@ -67,7 +67,7 @@ export function Row({ children, aside }: { children: ReactNode; aside?: ReactNod
  */
 export function Tiles({ children }: { children: ReactNode }) {
   return (
-    <div className="grid grid-cols-2 gap-px overflow-hidden rounded-(--r-lg) border border-rule bg-rule lg:grid-cols-[repeat(auto-fit,minmax(0,1fr))] lg:grid-flow-col">
+    <div className="grid grid-cols-2 gap-px overflow-hidden rounded-(--r-lg) border border-rule bg-rule max-lg:[&>*:last-child:nth-child(odd)]:col-span-2 lg:grid-flow-col lg:auto-cols-fr">
       {children}
     </div>
   );
