@@ -2,8 +2,8 @@ import { getOwnerHashedEntry } from "../../modules/audit/owner-queries";
 import { getVerification } from "../../modules/audit/queries";
 import { CompanyPage } from "../business/data-page";
 import { formatDate } from "../business/i18n";
-import { Note, PageHeader, Section } from "../business/parts";
-import { Button } from "../ui/Button";
+import { Note, PageHeader, Section, StatCell, Tiles } from "../business/parts";
+import { VerifyNowButton } from "./verify-now";
 import { StatusTag } from "../ui/StatusTag";
 
 export function OwnerVerificationScreen({ entry }: { entry?: string } = {}) {
@@ -19,25 +19,13 @@ export function OwnerVerificationScreen({ entry }: { entry?: string } = {}) {
     });
     return <>
       <PageHeader title={t("nav.verification")} lede={t("books.verify.lede")}>
-        <form action="/verification" method="get">
-          {selected && <input type="hidden" name="entry" value={selected.seq} />}
-          <Button type="submit" variant="primary">{t("books.verify.now")}</Button>
-        </form>
+        <VerifyNowButton />
       </PageHeader>
-      <dl className="grid gap-3 sm:grid-cols-3">
-        <div className="rounded-(--r-lg) border border-rule p-4">
-          <dt className="text-sm text-ink-2">{t("books.verify.entries")}</dt>
-          <dd className="text-lg font-medium">{chain.length}</dd>
-        </div>
-        <div className="min-w-0 rounded-(--r-lg) border border-rule p-4">
-          <dt className="text-sm text-ink-2">{t("books.verify.head")}</dt>
-          <dd className="font-mono text-sm break-all">{chain.at(-1)?.hash ?? "–"}</dd>
-        </div>
-        {result.status !== "error" && <div className="rounded-(--r-lg) border border-rule p-4">
-          <dt className="text-sm text-ink-2">{t("ceo.verify.checkedAt")}</dt>
-          <dd className="text-sm font-medium">{time.format(new Date())}</dd>
-        </div>}
-      </dl>
+      <Tiles>
+        <StatCell label={t("books.verify.entries")}>{chain.length}</StatCell>
+        {result.status !== "error" && <StatCell label={t("ceo.verify.checkedAt")}>{time.format(new Date())}</StatCell>}
+        <StatCell label={t("books.verify.head")}><span className="font-mono text-sm">{chain.at(-1)?.hash ?? "–"}</span></StatCell>
+      </Tiles>
       {result.status === "error" ? <p role="alert" className="mt-4 text-bad">{t("data.verifyError")}</p>
         : result.status === "broken" ? <Note tone="warn">{t("data.verifyBroken", { seq: result.seq })}</Note>
           : <Note>{t(result.status === "valid" ? "data.verifyValid" : "data.verifyEmpty")}</Note>}
@@ -65,7 +53,7 @@ export function OwnerVerificationScreen({ entry }: { entry?: string } = {}) {
                 </div>
                 <a href={`/verification?entry=${entry.seq}#${anchor}`} aria-current={current ? "true" : undefined}
                   className="mt-2 inline-block text-sm font-medium text-link underline">{t("ceo.verify.details")}</a>
-                {current && <div id={anchor} className="mt-2 rounded-(--r) bg-info-bg p-3 text-sm text-ink-2">
+                {current && <div id={anchor} className="mt-2 rounded-(--r) bg-soft p-3 text-sm text-ink-2">
                   <dl className="grid min-w-0 gap-2">
                     <div><dt>{t("ceo.verify.hash")}</dt><dd className="font-mono text-xs break-all">{entry.hash}</dd></div>
                     <div><dt>{t("ceo.verify.previous")}</dt><dd className="font-mono text-xs break-all">{entry.prev_hash}</dd></div>

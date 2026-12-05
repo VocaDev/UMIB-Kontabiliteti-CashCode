@@ -515,15 +515,16 @@ html[data-theme="dark"] .shell-moon {
 }
 
 .shell-title {
-  font-size: 28px;
-  font-weight: 500;
-  letter-spacing: -0.025em;
+  font-size: var(--fs-title);
+  font-weight: 600;
+  letter-spacing: -0.02em;
   line-height: 1.25;
   overflow-wrap: anywhere;
 }
 
 .shell-lede {
-  margin-top: 4px;
+  margin-top: 6px;
+  max-width: 64ch;
   color: var(--ink-3);
 }
 
@@ -977,7 +978,7 @@ html[data-theme="dark"] .shell-moon {
   }
 
   .shell-title {
-    font-size: 22px;
+    font-size: 21px;
   }
 }
 

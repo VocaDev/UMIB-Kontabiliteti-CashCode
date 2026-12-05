@@ -327,9 +327,9 @@ describe.each(["owner", "admin"] as const)("CEO documents for %s membership", (r
       : ["Choose a file", "With your accountant", "Recorded", "Rejected"];
     for (const label of [upload, "reading.pdf", "waiting.pdf", "22.01.2027"]) expect(html).toContain(label);
     expect(html.split(waiting)).toHaveLength(3);
-    expect(html).toMatch(new RegExp(`bg-warn-bg text-warn"[^>]*><span[^>]*></span>${waiting}</span>`));
-    expect(html).toMatch(new RegExp(`bg-ok-bg text-ok"[^>]*><span[^>]*></span>${done}</span>`));
-    expect(html).toMatch(new RegExp(`bg-bad-bg text-bad"[^>]*><span[^>]*></span>${rejected}</span>`));
+    expect(html).toMatch(new RegExp(`<span[^>]*rounded-full bg-warn"></span>${waiting}</span>`));
+    expect(html).toMatch(new RegExp(`<span[^>]*rounded-full bg-ok"></span>${done}</span>`));
+    expect(html).toMatch(new RegExp(`<span[^>]*rounded-full bg-bad"></span>${rejected}</span>`));
     expect(html).not.toMatch(/Hidden draft|<form|>(Po|Yes|Post|Approve|Pay|Seal|Mirato|Paguaj|Vulos)<\/button>/);
     expect(getDocumentsPage).toHaveBeenCalledWith(expect.objectContaining({ role, company: expect.objectContaining({ id: "c1" }) }));
   });
@@ -355,9 +355,9 @@ describe.each(["owner", "admin"] as const)("CEO invoices for %s membership", (ro
     const html = sales + purchases;
     for (const label of [...labels, "31.01.2027", "SH-1", "BL-1", "01.10.2026", "160,00", "197,00",
       lang === "sq" ? "Vlera pa TVSH" : "Amount excluding VAT"]) expect(html).toContain(label);
-    for (const [status, tone] of [["open", "bg-info-bg text-link"], ["partlyPaid", "bg-warn-bg text-warn"], ["paid", "bg-ok-bg text-ok"]] as const) {
+    for (const [status, tone] of [["open", "bg-link"], ["partlyPaid", "bg-warn"], ["paid", "bg-ok"]] as const) {
       const label = translate(lang, `invoiceList.status.${status}`);
-      expect(html).toMatch(new RegExp(`${tone}"[^>]*><span[^>]*></span>${label}</span>`));
+      expect(html).toMatch(new RegExp(`<span[^>]*rounded-full ${tone}"></span>${label}</span>`));
     }
     expect(html).not.toMatch(/href="\/sales|method="post"/);
     expect(getOwnerInvoices).toHaveBeenCalledWith(expect.objectContaining({ role, period }), "throughPeriod");
@@ -523,7 +523,7 @@ describe.each(["owner", "admin"] as const)("CEO verification for %s membership",
     const html = await render(OwnerVerificationScreen, context(role), lang);
     expect(html).toContain(hash);
     expect(html).toContain("RK-1");
-    expect(html).toContain('action="/verification"');
+    expect(html).not.toContain('method="post"');
     expect(html.match(/<button/g)).toHaveLength(1);
     expect(html).toContain(`>${translate(lang, "books.verify.now")}</button>`);
     expect(html).toContain(lang === "sq" ? "Si funksionon verifikimi" : "How verification works");

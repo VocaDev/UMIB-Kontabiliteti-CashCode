@@ -1,22 +1,22 @@
 // "PDF" on Raportet and on a posted invoice (#125): a form that queues the job, and the line that says
 // how the PDF of ?pdf=<job id> is doing. No browser code: the user refreshes until it is ready.
+import { buttonClass } from "@/components/ui";
 import type { MessageKey } from "@/components/shell/messages";
 import { getPdfJob } from "@/modules/exports/pdf";
 import { requestPdf } from "@/modules/exports/pdf-actions";
 import type { CompanyContext } from "@/modules/tenancy/queries";
 import type { T } from "./i18n";
 
-const SOFT = "inline-flex h-9 items-center justify-center gap-2 whitespace-nowrap rounded-(--r) bg-soft px-3.5 text-sm font-medium text-ink transition-colors hover:bg-soft-2";
 
-export function PdfButton({ kind, target, back, label, ariaLabel }: {
-  kind: "reports" | "invoice"; target: string; back: string; label: string; ariaLabel?: string;
+export function PdfButton({ kind, target, back, label, ariaLabel, primary }: {
+  kind: "reports" | "invoice"; target: string; back: string; label: string; ariaLabel?: string; primary?: boolean;
 }) {
   return (
     <form action={requestPdf}>
       <input type="hidden" name="kind" value={kind} />
       <input type="hidden" name="target" value={target} />
       <input type="hidden" name="back" value={back} />
-      <button type="submit" className={SOFT} aria-label={ariaLabel}>{label}</button>
+      <button type="submit" className={buttonClass(primary ? "primary" : "soft")} aria-label={ariaLabel}>{label}</button>
     </form>
   );
 }
