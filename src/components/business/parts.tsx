@@ -83,6 +83,16 @@ export function Tile({ label, value, sub }: { label: string; value: bigint | nul
   );
 }
 
+/** A cell of a figures strip that holds text, not money (a hash, a time, a count). Used inside `Tiles`. */
+export function StatCell({ label, children }: { label: string; children: ReactNode }) {
+  return (
+    <div className="min-w-0 bg-bg px-4 py-4 sm:px-5 sm:py-5">
+      <div className="text-[13px] text-ink-3">{label}</div>
+      <div className="mt-2 break-all text-base font-medium">{children}</div>
+    </div>
+  );
+}
+
 /**
  * A note above the lists: a quiet outlined line, never a coloured block. A warning only gets a
  * warm dot in front; the words stay in ink-2, which keeps 4.5:1 contrast.

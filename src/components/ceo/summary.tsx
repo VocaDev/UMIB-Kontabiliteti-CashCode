@@ -75,6 +75,18 @@ export function OwnerSummaryScreen({ chartMetric }: { chartMetric?: string } = {
     };
     return <>
       <PageHeader title={t("nav.summary")} lede={t("ceo.summary.lede", { company: company.name, month })} />
+      <div>
+        {!chart.hasMovements && <p className="mb-3 text-sm text-ink-2">{t("data.noBalances")}</p>}
+        <Tiles>
+          <Tile label={t("business.figures.profit")} value={pl.profit} sub={comparison(pl.profit, past?.pl.profit, true)} />
+          <Tile label={t("business.figures.revenue")} value={pl.revenue.total} sub={comparison(pl.revenue.total, past?.pl.revenue.total)} />
+          <Tile label={t("business.figures.expenses")} value={pl.expenses.total} sub={comparison(pl.expenses.total, past?.pl.expenses.total)} />
+          <Tile label={t("business.figures.cash")} value={cash} sub={cash === null
+            ? t("data.unavailable") : comparison(cash, previousCash) ?? t("business.figures.perBooks", { date: end })} />
+        </Tiles>
+      </div>
+      <Note tone={period.status === "open" ? "warn" : "info"}>{t(`ceo.period.${period.status}`)}</Note>
+      {checkedLabel && <p className="mt-2 text-sm text-ink-2">{checkedLabel.charAt(0).toLocaleUpperCase(lang) + checkedLabel.slice(1)}</p>}
       {questionCount > 0 && <Section title={t(questionCount === 1 ? "ceo.questions.one" : "ceo.questions.title", { count: questionCount })}>
         <p className="mb-3 text-sm text-ink-2">{t("ceo.questions.readOnly")}</p>
         <List>
@@ -90,18 +102,6 @@ export function OwnerSummaryScreen({ chartMetric }: { chartMetric?: string } = {
           </Row>)}
         </List>
       </Section>}
-      <Note tone={period.status === "open" ? "warn" : "info"}>{t(`ceo.period.${period.status}`)}</Note>
-      {checkedLabel && <p className="mt-2 text-sm text-ink-2">{checkedLabel.charAt(0).toLocaleUpperCase(lang) + checkedLabel.slice(1)}</p>}
-      <div className="mt-4">
-        {!chart.hasMovements && <p className="mb-3 text-sm text-ink-2">{t("data.noBalances")}</p>}
-        <Tiles>
-          <Tile label={t("business.figures.revenue")} value={pl.revenue.total} sub={comparison(pl.revenue.total, past?.pl.revenue.total)} />
-          <Tile label={t("business.figures.expenses")} value={pl.expenses.total} sub={comparison(pl.expenses.total, past?.pl.expenses.total)} />
-          <Tile label={t("business.figures.profit")} value={pl.profit} sub={comparison(pl.profit, past?.pl.profit, true)} />
-          <Tile label={t("business.figures.cash")} value={cash} sub={cash === null
-            ? t("data.unavailable") : comparison(cash, previousCash) ?? t("business.figures.perBooks", { date: end })} />
-        </Tiles>
-      </div>
       <TrendChart points={trend} selected={chartMetric} t={t} />
       {vatReturn && <Note>
         {t(filedCredit ? "ceo.vatFiledCredit" : vatReturn.amount === BigInt(0) ? "ceo.vatFiledZero" : "ceo.vatFiled", {
