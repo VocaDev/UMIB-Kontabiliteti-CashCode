@@ -373,6 +373,7 @@
   "business.summary.lede": "{company}, {month}. You keep the books yourself: the AI prepares the entries, you approve them.",
   "business.summary.attention": "Needs your attention",
   "business.summary.noQuestions": "The AI has no questions for you.",
+  "business.summary.allClear": "Nothing needs your attention.",
   "business.summary.deadline": "By {date}: the VAT for {month}, {amount} €.",
   "business.summary.monthLink": "See what is left this month",
   "business.ai.title": "What the AI did this week",

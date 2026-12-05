@@ -90,7 +90,7 @@ export function Tile({ label, value, sub }: { label: string; value: bigint | nul
 export function Note({ tone = "info", children }: { tone?: "info" | "warn"; children: ReactNode }) {
   const dot = tone === "warn" ? "bg-warn" : "bg-ink-3";
   return (
-    <p className="mt-4 flex items-start gap-3 rounded-(--r-lg) border border-rule px-4 py-3 text-sm text-ink-2">
+    <p className="mt-3 flex items-start gap-3 [h2+&]:mt-0 [header+&]:mt-0 rounded-(--r-lg) border border-rule px-4 py-3 text-sm text-ink-2">
       <span aria-hidden className={`mt-[0.45em] h-1.5 w-1.5 shrink-0 rounded-full ${dot}`} />
       <span className="min-w-0">{children}</span>
     </p>

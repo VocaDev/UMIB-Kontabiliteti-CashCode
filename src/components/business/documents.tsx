@@ -29,8 +29,6 @@ export function DocumentsScreen() {
         <PageHeader title={t("nav.businessDocuments")} lede={t("business.documents.lede")} />
 
         <DocumentUpload companyId={context.company.id} />
-        {/* AI reading is not on in the MVP (#157): uploads are kept, and the owner types them by hand. */}
-        <Note>{t("business.documents.aiOff")}</Note>
         <Note>{t("business.documents.zReport")}</Note>
 
         <Section title={t("business.summary.attention")} count={questions.length}>
