@@ -409,7 +409,7 @@ describe.each(["owner", "admin"] as const)("CEO verification for %s membership",
     const html = await render(OwnerVerificationScreen, context(role), lang);
     expect(html).toContain(hash);
     expect(html).toContain("RK-1");
-    expect(html).toContain('action="/verification"');
+    expect(html).not.toContain('method="post"');
     expect(html.match(/<button/g)).toHaveLength(1);
     expect(html).toContain(`>${translate(lang, "books.verify.now")}</button>`);
     expect(html).toContain(lang === "sq" ? "Si funksionon verifikimi" : "How verification works");

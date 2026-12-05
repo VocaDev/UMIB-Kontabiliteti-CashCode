@@ -249,6 +249,7 @@
   "ceo.verify.afterBreak": "Zinxhiri është prishur",
   "ceo.verify.checkedAt": "Kontrolluar më",
   "ceo.verify.progress": "{checked} nga {total} regjistrime të kontrolluara",
+  "ceo.verify.running": "Po verifikohet…",
   "nav.users": "Përdoruesit",
   "nav.companies": "Kompanitë",
   "nav.backgroundJobs": "Punët në sfond",

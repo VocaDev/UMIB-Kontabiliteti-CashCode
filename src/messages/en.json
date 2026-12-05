@@ -249,6 +249,7 @@
   "ceo.verify.afterBreak": "Chain broken",
   "ceo.verify.checkedAt": "Checked at",
   "ceo.verify.progress": "{checked} of {total} entries checked",
+  "ceo.verify.running": "Verifying…",
   "nav.users": "Users",
   "nav.companies": "Companies",
   "nav.backgroundJobs": "Background jobs",
