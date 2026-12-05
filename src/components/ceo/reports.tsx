@@ -5,8 +5,9 @@ import { PeriodPage } from "../business/data-page";
 import { ExportLink } from "../business/export-link";
 import { formatDate, monthName } from "../business/i18n";
 import { AccountLines, Disclosure, Eur, List, PageHeader, Row, Section } from "../business/parts";
-import { PdfButton, PdfStatus } from "../business/pdf-export";
+import { PdfButton } from "../business/pdf-export";
 import { AccountCard, TrialBalance } from "./account-reports";
+import { OwnerPdfStatus } from "./pdf-status";
 
 const tabs = ["income", "balance", "trial", "card"] as const;
 type Tab = (typeof tabs)[number];
@@ -41,7 +42,7 @@ export function OwnerReportsScreen({ tab, accountCode, pdf }: { tab?: string; ac
         path: "/api/export/balance-sheet", download: t("export.balanceSheetExcel") },
     } as const;
     const statement = selected === "income" || selected === "balance" ? statements[selected] : undefined;
-    const status = await PdfStatus({ context, jobId: pdf, back: "/reports", t });
+    const status = await OwnerPdfStatus({ context, jobId: pdf, t });
     return <>
       <PageHeader title={t("nav.reports")} lede={t("business.reports.lede")}>
         <PdfButton kind="reports" target={period.id} back="/reports" label={t("export.pdf.reports")} />

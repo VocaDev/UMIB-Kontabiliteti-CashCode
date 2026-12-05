@@ -9,7 +9,7 @@ import { getVatReturn } from "@/modules/vat/queries";
 import { PeriodPage } from "./data-page";
 import { ExportLink } from "./export-link";
 import { GoToMonth } from "./go-to-month";
-import { formatDate, monthName, type T } from "./i18n";
+import { formatDate, monthName } from "./i18n";
 import { CloseChecklist, SealedMonth, firstOpenBefore } from "./month-close";
 import { List, Note, PageHeader, Row, Section } from "./parts";
 import { SealMonth } from "./seal-month";
@@ -21,10 +21,6 @@ const STEPS: [MessageKey, MessageKey][] = [
   ["business.vat.step3", "business.vat.step3Help"],
   ["business.vat.step4", "business.vat.step4Help"],
 ];
-
-function UnavailableCheck({ label, t }: { label: MessageKey; t: T }) {
-  return <Row><span className="block font-medium">{t(label)}</span><span className="text-sm text-ink-2">{t("data.unavailable")}</span></Row>;
-}
 
 export function MonthScreen() {
   return <PeriodPage titleKey="nav.month" render={async (context, { t }) => {
@@ -49,17 +45,15 @@ export function MonthScreen() {
           ? <Section title={t("period.sealed.title")}><SealedMonth close={close} t={t} /></Section>
           : <Section title={t("business.month.checklist")}><CloseChecklist checklist={close.checklist} t={t}
             earlierFix={firstOpen && <GoToMonth periodKey={periodKey(firstOpen)} label={t("business.month.goTo", { month: monthName(t, firstOpen) })} />} /></Section>}
-        <Section title={t("business.month.checks")}>
+        {vat && <Section title={t("business.month.checks")}>
           <List>
-            <UnavailableCheck label="data.duplicateCheck" t={t} />
-            <UnavailableCheck label="data.vatRateCheck" t={t} />
-            {vat && <Row>
+            <Row>
               {purchases.length === 0 ? t("data.noPurchases") : missingNuis.length
                 ? t("business.month.nui.open", { names: missingNuis.join(", ") })
                 : t("business.month.nui.done")}
-            </Row>}
+            </Row>
           </List>
-        </Section>
+        </Section>}
 
         {vat && <section id="vat" aria-labelledby="vat-title" className="mt-8 scroll-mt-20">
           <h2 id="vat-title" className="mb-1 text-base font-semibold">{t("business.vat.title", { month })}</h2>

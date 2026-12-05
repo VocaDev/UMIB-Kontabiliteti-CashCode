@@ -253,7 +253,7 @@ function PlainForm({
           <Button variant="primary" onClick={onAnother}>
             {t("ledger.plain.another")}
           </Button>
-          <Link href={backHref} className="inline-flex h-9 items-center rounded-(--r) px-3.5 text-sm font-medium text-ink-2 hover:bg-hover">
+          <Link href={backHref} className="inline-flex h-10 items-center rounded-(--r) px-3.5 sm:h-9 text-sm font-medium text-ink-2 hover:bg-hover">
             {t("ledger.plain.back")}
           </Link>
         </div>

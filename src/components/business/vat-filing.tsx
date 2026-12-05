@@ -2,7 +2,8 @@
 
 // The VAT return of a month in four steps on Muaji (#182): check the books, download them for EDI,
 // file on ATK's site, then save the EDI confirmation number (file_vat_return, #186).
-// Only the next step has a primary button. Steps 2 and 3 happen outside Kontix, so the screen moves
+// The buttons are outlined: the one filled primary on Muaji is "Vulos muajin".
+// Only the next step has a button. Steps 2 and 3 happen outside Kontix, so the screen moves
 // through them on the owner's word; the database checks everything again at step 4.
 // Relative imports, so vitest can load this file (it has no "@/" alias).
 import Link from "next/link";
@@ -83,14 +84,14 @@ export function VatFiling({ preview, canFile, exports }: {
           <p className="text-sm text-ink-2">{t("business.vat.step2Help")}</p>
           <div className="mt-2 flex flex-wrap gap-2">
             {exports}
-            {step === 2 && <Button variant="primary" onClick={() => setStep(3)}>{t("business.vat.downloaded")}</Button>}
+            {step === 2 && <Button onClick={() => setStep(3)}>{t("business.vat.downloaded")}</Button>}
           </div>
         </li>
 
         <li className="p-4">
           {head(3)}
           <p className="text-sm text-ink-2">{t("business.vat.step3Help")}</p>
-          {step === 3 && <div className="mt-2"><Button variant="primary" onClick={() => setStep(4)}>{t("business.vat.submitted")}</Button></div>}
+          {step === 3 && <div className="mt-2"><Button onClick={() => setStep(4)}>{t("business.vat.submitted")}</Button></div>}
         </li>
 
         <li className="p-4">
@@ -106,7 +107,7 @@ export function VatFiling({ preview, canFile, exports }: {
                 <form onSubmit={submit} className="mt-2 flex max-w-md flex-col gap-3">
                   <TextField name="ediRef" required maxLength={EDI_REF_MAX} autoComplete="off" label={t("business.vat.ediRef")} hint={t("business.vat.ediRefHint")} />
                   {error && <p role="alert" className="text-sm text-bad">{error}</p>}
-                  <div><Button type="submit" variant="primary" disabled={pending}>{t(pending ? "business.vat.saving" : "business.vat.save")}</Button></div>
+                  <div><Button type="submit" disabled={pending}>{t(pending ? "business.vat.saving" : "business.vat.save")}</Button></div>
                 </form>
               ) : <p className="mt-2 text-sm text-ink-2">{t("business.vat.noRole")}</p>)}
             </>
