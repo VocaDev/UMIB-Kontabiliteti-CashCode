@@ -398,6 +398,7 @@
   "business.expenses.add": "Add an invoice",
   "business.expenses.byCategory": "By category",
   "business.expenses.toPay": "What I have to pay",
+  "business.expenses.suppliers": "Suppliers: {count}",
   "business.documents.lede": "Photograph or upload your invoices. The AI reads them and asks you only when it is not sure.",
   "business.documents.drop": "Photograph the invoice or choose a file",
   "business.documents.rules": "JPEG, PNG, WebP or PDF, up to 10 MB and 10 pages. The same document is never uploaded twice.",

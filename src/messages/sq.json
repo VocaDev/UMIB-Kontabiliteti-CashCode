@@ -398,6 +398,7 @@
   "business.expenses.add": "Shto faturë",
   "business.expenses.byCategory": "Sipas kategorive",
   "business.expenses.toPay": "Çka kam për të paguar",
+  "business.expenses.suppliers": "Furnitorë: {count}",
   "business.documents.lede": "Fotografoni ose ngarkoni faturat. AI-ja i lexon dhe ju pyet vetëm kur nuk është e sigurt.",
   "business.documents.drop": "Fotografoni faturën ose zgjidhni një skedar",
   "business.documents.rules": "JPEG, PNG, WebP ose PDF, deri në 10 MB dhe 10 faqe. I njëjti dokument nuk ngarkohet dy herë.",
