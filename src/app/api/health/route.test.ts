@@ -16,12 +16,15 @@ describe("GET /api/health", () => {
   });
 
   it("answers 200 when the database answers", async () => {
-    fetchMock.mockResolvedValue(Response.json([]));
+    fetchMock.mockResolvedValue(Response.json(1));
     const response = await GET();
     expect(response.status).toBe(200);
     expect(await response.json()).toEqual({ status: "ok" });
     expect(response.headers.get("cache-control")).toBe("no-store");
-    expect(fetchMock.mock.calls[0][0]).toBe("https://db.kontix.invalid/rest/v1/companies?select=id&limit=1");
+    // The ping is a function anon may run, not a table read (the tables are closed to anon).
+    const [url, init] = fetchMock.mock.calls[0];
+    expect(url).toBe("https://db.kontix.invalid/rest/v1/rpc/health_ping");
+    expect(init).toMatchObject({ method: "POST", headers: { apikey: "publishable-test-key" } });
   });
 
   it("answers 503 when the database is down", async () => {
