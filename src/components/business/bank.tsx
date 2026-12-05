@@ -30,11 +30,11 @@ export function BankScreen() {
         <PageHeader title={t("nav.businessBank")} lede={t("business.bank.lede")}>
           <LinkButton href="/business-bank/new?kind=cash">{t("business.bank.cash")}</LinkButton>
           {context.role === "owner" ? <Button disabledReason={t("io.blocked.role")}>{t("business.bank.import")}</Button>
-            : <LinkButton href="/business-bank/import">{t("business.bank.import")}</LinkButton>}
+            : <LinkButton href="/business-bank/import" variant="primary">{t("business.bank.import")}</LinkButton>}
         </PageHeader>
         <Tiles>
-          <Tile label={t("business.bank.atBank")} value={null} />
           <Tile label={t("business.bank.inBooks")} value={bookBalance} />
+          <Tile label={t("business.bank.atBank")} value={null} />
           <Tile label={t("business.bank.unexplained")} value={null} sub={t("business.bank.lines", { count: unmatched.length })} />
         </Tiles>
         <Note>{t("data.statementUnavailable")}</Note>
