@@ -1,6 +1,6 @@
 // Regjistrimet, in the accountant view: the real double-entry books under the owner's screens. Storno (a reversing entry) is the only action.
 import { formatDate, monthName, serverT } from "@/components/business/i18n";
-import { PageHeader } from "@/components/business/parts";
+import { LinkButton, PageHeader } from "@/components/business/parts";
 import { Button, Money, StatusTag } from "@/components/ui";
 import { DEMO_PERIOD, getAccounts, getJournal as getDemoJournal } from "@/lib/demo";
 import type { Period } from "@/modules/periods/calendar";
@@ -43,6 +43,7 @@ function JournalView({ entries, period, lang, t, demo, role, today }: Awaited<Re
       <>
         <PageHeader title={t("nav.journal")} lede={t("books.journal.lede", { month: monthName(t, period) })}>
           {demo && <Button disabledReason={t("business.reason.database")}>{t("books.journal.new")}</Button>}
+          {role && role !== "owner" && <LinkButton href="/journal/new" variant="primary">{t("books.journal.new")}</LinkButton>}
           {!demo && <ExportLink path="/api/export/journal" period={period} label={t("export.journalLabel", { month: monthName(t, period) })}>
             {t("export.journal")}
           </ExportLink>}
