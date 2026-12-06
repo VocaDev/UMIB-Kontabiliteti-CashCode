@@ -16,11 +16,13 @@ type Props = {
   client: Client;
   // On the firm's own pages no client is open, so the firm is shown instead.
   firmLevel: boolean;
+  /** The freelance accountant's real clients (#226); empty while the user has none, and the sample clients show. */
+  clients?: Client[];
   onChange: (clientId: string) => void;
 };
 
 // Shows which company is open, so nobody posts to the wrong client.
-export function ClientSwitcher({ mode, client, firmLevel, readOnly, companies, onChange }: Props) {
+export function ClientSwitcher({ mode, client, firmLevel, readOnly, companies, clients = [], onChange }: Props) {
   const t = useT();
   const router = useRouter();
   const { open, toggle, close, buttonRef, panelRef } = usePopover<HTMLDivElement>();
@@ -49,7 +51,7 @@ export function ClientSwitcher({ mode, client, firmLevel, readOnly, companies, o
       {!firmLevel && <span className="shell-dot" style={{ backgroundColor: client.color }} />}
       <span className="shell-context-name">{firmLevel ? FIRM.name : client.name}</span>
       <span className="shell-context-sub">
-        {firmLevel ? t("client.count", { count: FIRM.clientCount }) : client.nui && t("client.nui", { nui: client.nui })}
+        {firmLevel ? t("client.count", { count: clients.length || FIRM.clientCount }) : client.nui && t("client.nui", { nui: client.nui })}
       </span>
     </>
   );
@@ -73,7 +75,8 @@ export function ClientSwitcher({ mode, client, firmLevel, readOnly, companies, o
   }
 
   const search = query.trim().toLowerCase();
-  const matches = CLIENTS.filter((c) => `${c.name} ${c.nui}`.toLowerCase().includes(search));
+  const real = clients.length > 0;
+  const matches = (real ? clients : CLIENTS).filter((c) => `${c.name} ${c.nui}`.toLowerCase().includes(search));
   const goTo = (href: string, clientId?: string) => {
     close();
     setQuery("");
@@ -108,7 +111,7 @@ export function ClientSwitcher({ mode, client, firmLevel, readOnly, companies, o
           <div className="shell-pop-heading">{t("nav.group.office")}</div>
           <button type="button" className="shell-item" onClick={() => goTo("/clients")}>
             {t("client.all")}
-            <small>{FIRM.clientCount}</small>
+            <small>{real ? clients.length : FIRM.clientCount}</small>
           </button>
           <div className="shell-pop-heading">{t("client.recent")}</div>
           {matches.map((c) => (
@@ -117,7 +120,8 @@ export function ClientSwitcher({ mode, client, firmLevel, readOnly, companies, o
               type="button"
               className="shell-item"
               aria-current={!firmLevel && c.id === client.id ? "true" : undefined}
-              onClick={() => goTo("/today", c.id)}
+              // A real client opens on its journal: Puna e sotme still shows sample data (#235).
+              onClick={() => goTo(real ? "/journal" : "/today", c.id)}
             >
               <span className="shell-dot" style={{ backgroundColor: c.color }} />
               <span className="shell-item-name">{c.name}</span>

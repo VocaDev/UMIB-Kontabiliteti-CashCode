@@ -608,6 +608,12 @@
   "placeholder.lede": "Kjo faqe ende nuk është ndërtuar.",
 
   "firm.demoBooks": "Të dhëna demo. Disa klientë i ndajnë të njëjtat libra, ata të kompanisë demo: {company}",
+  "firm.realBooks": "Librat e vërteta të {company}, nga baza e të dhënave.",
+  "firm.real.lede": "Kompanitë ku jeni kontabilist ose administrator: {count}.",
+  "firm.real.admin": "Administrator",
+  "firm.real.accountant": "Kontabilist",
+  "firm.real.isOpen": "E hapur tani",
+  "firm.real.open": "Hap librat",
   "firm.clients.lede": "{count} klientë, {due} kërkojnë veprim",
   "firm.clients.new": "Klient i ri",
   "firm.clients.demo": "Shfaqen {shown} nga {count} klientë. Çdo numër llogaritet nga librat demo të klientit.",

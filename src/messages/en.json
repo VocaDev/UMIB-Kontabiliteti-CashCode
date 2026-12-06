@@ -608,6 +608,12 @@
   "placeholder.lede": "This page isn't built yet.",
 
   "firm.demoBooks": "Demo data. Several clients share the same books, those of the demo company: {company}",
+  "firm.realBooks": "{company}'s real books, from the database.",
+  "firm.real.lede": "The companies where you are the accountant or an admin: {count}.",
+  "firm.real.admin": "Admin",
+  "firm.real.accountant": "Accountant",
+  "firm.real.isOpen": "Open now",
+  "firm.real.open": "Open the books",
   "firm.clients.lede": "{count} clients, {due} need action",
   "firm.clients.new": "New client",
   "firm.clients.demo": "Showing {shown} of {count} clients. Every number is counted from the client's demo books.",
