@@ -7,10 +7,11 @@
 -- file ten nil returns first (months seal in order, KX008).
 --
 -- Bank: per bank account, the equation of section 9 as at the month's end, not today:
---   closing balance of the latest statement with to_date <= month end
+--   the bank on the month's last day (the latest statement that started by then: its opening balance
+--   plus its own lines dated up to the month's end, so a statement that crosses the month counts too)
 --   = books of the bank's ledger account through this month (account_balances)
 --   + bank lines dated <= month end that are not reconciled.
--- A bank account with no statement up to the month's end has nothing to compare and doesn't block.
+-- A bank account with no statement started by the month's end has nothing to compare and doesn't block.
 
 create or replace function public.period_checklist(p_period_id uuid)
 returns jsonb
@@ -87,7 +88,12 @@ begin
            'difference', (x.statement_balance - x.books - x.unreconciled)::numeric(18,2)::text) order by x.bank_name, x.id), '[]'::jsonb)
   into v_bank_issues
   from (
-    select a.id, a.bank_name, s.closing_balance as statement_balance,
+    -- The bank on the month's last day: the opening balance of the latest statement that started by then,
+    -- plus that statement's own lines dated up to the month's end. A statement that runs past the month's
+    -- end (16 Oct - 15 Nov) counts only its October lines; one that ends in the month gives its closing balance.
+    select a.id, a.bank_name,
+           s.opening_balance + coalesce((select sum(sl.amount) from public.bank_lines sl
+                                         where sl.statement_id = s.id and sl.booking_date <= v_month_end), 0) as statement_balance,
            coalesce((select sum(b.debit - b.credit) from public.account_balances b
                      join public.periods p on p.id = b.period_id
                      where b.company_id = a.company_id and b.account_id = a.account_id
@@ -96,9 +102,9 @@ begin
                      where l.bank_account_id = a.id and l.booking_date <= v_month_end
                        and l.status <> 'reconciled'), 0) as unreconciled
     from public.bank_accounts a
-    join lateral (select st.closing_balance from public.bank_statements st
-                  where st.bank_account_id = a.id and st.to_date <= v_month_end
-                  order by st.to_date desc, st.created_at desc limit 1) s on true
+    join lateral (select st.id, st.opening_balance from public.bank_statements st
+                  where st.bank_account_id = a.id and coalesce(st.from_date, st.to_date) <= v_month_end
+                  order by coalesce(st.from_date, st.to_date) desc, st.created_at desc limit 1) s on true
     where a.company_id = v_period.company_id
   ) x
   where x.statement_balance - x.books - x.unreconciled <> 0;

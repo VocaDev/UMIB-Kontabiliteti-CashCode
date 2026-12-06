@@ -4,7 +4,7 @@
 -- Run with: npx supabase test db
 begin;
 create extension if not exists pgtap with schema extensions;
-select plan(21);
+select plan(23);
 
 -- Fixture, as the migration owner. A is admin of Furra (VAT-registered) and of Kafe (no VAT); B is admin of Market.
 insert into auth.users (id, email) values
@@ -43,6 +43,29 @@ insert into public.bank_lines (id, company_id, bank_account_id, statement_id, ro
   ('5f000000-0000-0000-0000-000000000011', current_setting('test.furra')::uuid, '5b000000-0000-0000-0000-0000000000a1',
    '5e000000-0000-0000-0000-000000000011', 2, '2026-11-05', -30.00, 'Komision', 'h11');
 
+-- Furra's TEB account on 2620 (the review's example): a statement 1-15 Oct closing at 1,000.00, and one
+-- from 16 Oct to 15 Nov that crosses October's end, with +118.00 on 20 Oct and -30.00 on 5 Nov.
+-- A third one starts after October (16 Nov - 15 Dec) and must not be taken for October.
+insert into public.bank_accounts (id, company_id, account_id, bank_name)
+values ('5b000000-0000-0000-0000-0000000000a2', current_setting('test.furra')::uuid,
+        (select id from public.accounts where company_id = current_setting('test.furra')::uuid and code = '2620'), 'TEB');
+insert into public.import_batches (id, company_id, kind, bank_account_id, file_name, status) values
+  ('5d000000-0000-0000-0000-000000000012', current_setting('test.furra')::uuid, 'bank_statement', '5b000000-0000-0000-0000-0000000000a2', 'teb-1.csv', 'confirmed'),
+  ('5d000000-0000-0000-0000-000000000013', current_setting('test.furra')::uuid, 'bank_statement', '5b000000-0000-0000-0000-0000000000a2', 'teb-2.csv', 'confirmed'),
+  ('5d000000-0000-0000-0000-000000000014', current_setting('test.furra')::uuid, 'bank_statement', '5b000000-0000-0000-0000-0000000000a2', 'teb-3.csv', 'confirmed');
+insert into public.bank_statements (id, company_id, bank_account_id, batch_id, opening_balance, closing_balance, from_date, to_date, file_sha256) values
+  ('5e000000-0000-0000-0000-000000000012', current_setting('test.furra')::uuid, '5b000000-0000-0000-0000-0000000000a2',
+   '5d000000-0000-0000-0000-000000000012', 1000.00, 1000.00, '2026-10-01', '2026-10-15', repeat('c', 64)),
+  ('5e000000-0000-0000-0000-000000000013', current_setting('test.furra')::uuid, '5b000000-0000-0000-0000-0000000000a2',
+   '5d000000-0000-0000-0000-000000000013', 1000.00, 1088.00, '2026-10-16', '2026-11-15', repeat('d', 64)),
+  ('5e000000-0000-0000-0000-000000000014', current_setting('test.furra')::uuid, '5b000000-0000-0000-0000-0000000000a2',
+   '5d000000-0000-0000-0000-000000000014', 1088.00, 1088.00, '2026-11-16', '2026-12-15', repeat('e', 64));
+insert into public.bank_lines (id, company_id, bank_account_id, statement_id, row_no, booking_date, amount, reference, line_hash) values
+  ('5f000000-0000-0000-0000-000000000012', current_setting('test.furra')::uuid, '5b000000-0000-0000-0000-0000000000a2',
+   '5e000000-0000-0000-0000-000000000013', 2, '2026-10-20', 118.00, 'SH-2026-0002', 'h12'),
+  ('5f000000-0000-0000-0000-000000000013', current_setting('test.furra')::uuid, '5b000000-0000-0000-0000-0000000000a2',
+   '5e000000-0000-0000-0000-000000000013', 3, '2026-11-05', -30.00, 'Komision', 'h13');
+
 -- A line of Furra by account code, and October's id.
 create function pg_temp.l(p_code text, p_debit text, p_credit text, p_vat text default null, p_role text default null,
                           p_partner uuid default null)
@@ -66,6 +89,8 @@ select set_config('request.jwt.claims', '{"sub":"5a000000-0000-0000-0000-0000000
 -- October: the bank's opening balance in the books, and a sale with 18% VAT paid into the bank.
 select lives_ok($$select public.post_entry(current_setting('test.furra')::uuid, '2026-10-01', 'Gjendja fillestare e bankës', jsonb_build_array(
   pg_temp.l('2610', '1000.00', null), pg_temp.l('3010', null, '1000.00')))$$, 'The bank''s opening 1,000.00 is in the books');
+select lives_ok($$select public.post_entry(current_setting('test.furra')::uuid, '2026-10-01', 'Gjendja fillestare e TEB', jsonb_build_array(
+  pg_temp.l('2620', '1000.00', null), pg_temp.l('3010', null, '1000.00')))$$, 'TEB''s opening 1,000.00 is in the books too');
 select lives_ok($$select public.post_entry(current_setting('test.furra')::uuid, '2026-10-20', 'Shitje', jsonb_build_array(
   pg_temp.l('2410', '118.00', null, null, null, '5c000000-0000-0000-0000-000000000001'),
   pg_temp.l('7010', null, '100.00', 'out_18', 'base', '5c000000-0000-0000-0000-000000000001'),
@@ -104,6 +129,9 @@ select set_config('test.oct', pg_temp.check('test.furra', 10)::text, true);
 select is((select (c ->> 'bank_ok') || ' ' || (c -> 'bank_issues' -> 0 ->> 'bank_name') || ' ' || (c -> 'bank_issues' -> 0 ->> 'difference')
            from (select current_setting('test.oct')::jsonb as c) x),
   'false ProCredit 50.00', 'The checklist names the bank and the difference: 1,118.00 - 950.00 - 118.00 = 50.00');
+select is((select jsonb_array_length(c -> 'bank_issues')::text || ' ' || (c -> 'bank_issues' -> 0 ->> 'bank_name')
+           from (select current_setting('test.oct')::jsonb as c) x),
+  '1 ProCredit', 'TEB''s statement crosses the month''s end and still adds up on 31 Oct: 1,000.00 + its October line 118.00 = books 1,000.00 + unreconciled 118.00');
 select is((select (c -> 'bank_issues' -> 0 ->> 'statement_balance') || ' ' || (c -> 'bank_issues' -> 0 ->> 'books_balance')
                   || ' ' || (c -> 'bank_issues' -> 0 ->> 'unreconciled') from (select current_setting('test.oct')::jsonb as c) x),
   '1118.00 950.00 118.00', 'with the statement, the books and the unreconciled lines it compared');
