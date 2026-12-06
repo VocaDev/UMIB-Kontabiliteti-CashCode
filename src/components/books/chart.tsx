@@ -35,6 +35,7 @@ function ChartView({ balances, period, lang, t, demo, canImport }: Awaited<Retur
 }) {
   return <>
       <PageHeader title={t("nav.chartOfAccounts")} lede={t("books.coa.lede", { count: balances.length, date: formatDate(periodEnd(period)) })}>
+        {canImport && <LinkButton href="/chart-of-accounts/new" variant="primary">{t("books.coa.new")}</LinkButton>}
         {canImport && <LinkButton href="/chart-of-accounts/import">{t("books.coa.import")}</LinkButton>}
         {demo && <DisabledActions labels={[t("books.coa.new"), t("books.coa.import")]} reason={t("business.reason.database")} primary={false} />}
       </PageHeader>
