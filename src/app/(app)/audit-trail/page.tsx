@@ -1,0 +1,118 @@
+import Link from "next/link";
+import { redirect, unstable_rethrow } from "next/navigation";
+import { pageMetadata, serverT } from "@/components/business/i18n";
+import { LinkButton, PageHeader } from "@/components/business/parts";
+import { buttonClass } from "@/components/ui";
+import { resolveAuditCompany } from "@/modules/audit/context";
+import { auditCursor, auditPresentation, AUDIT_ACTIONS, filterActions, HISTORY_PAGE_SIZE, readAuditCursor, readAuditFilters } from "@/modules/audit/history";
+import { auditActorNames, readAuditRows } from "@/modules/audit/history-queries";
+
+export const generateMetadata = () => pageMetadata("nav.auditTrail");
+
+const control = "h-10 min-w-0 w-full rounded-(--r) border border-input bg-field px-2 text-base";
+const selectedValue = (params: URLSearchParams, key: string) => params.get(key) ?? "";
+
+export default async function AuditPage(props: PageProps<"/audit-trail">) {
+  try {
+    return await renderAuditPage(props);
+  } catch (error) {
+    unstable_rethrow(error);
+    const { t } = await serverT();
+    return <><PageHeader title={t("nav.auditTrail")} /><p role="alert" className="text-bad">{t("data.error")}</p></>;
+  }
+}
+
+async function renderAuditPage({ searchParams }: PageProps<"/audit-trail">) {
+  const [{ t, lang }, search] = await Promise.all([serverT(), searchParams]);
+  const params = new URLSearchParams();
+  for (const [key, value] of Object.entries(search)) if (typeof value === "string") params.set(key, value);
+  const filters = readAuditFilters(params);
+  const cursor = readAuditCursor(params.get("before"));
+  const title = t("nav.auditTrail");
+
+  const result = await resolveAuditCompany(params.get("company"));
+  if (result.status === "signedOut") redirect("/kycu?next=/audit-trail");
+  if (result.status !== "ready") {
+    return <><PageHeader title={title} /><p>{t(result.status === "noCompany" ? "data.noCompany" : "data.companyUnavailable")}</p></>;
+  }
+  const { context, choices } = result;
+  const batch = context && filters ? await readAuditRows(context, filters, cursor, HISTORY_PAGE_SIZE + 1) : [];
+  const rows = batch.slice(0, HISTORY_PAGE_SIZE);
+  const names = context && filters ? await auditActorNames(context, rows, true) : new Map<string, string>();
+  const people = [...names].sort((a, b) => a[1].localeCompare(b[1], lang));
+  if (filters?.person && !["ai", "system"].includes(filters.person) && !names.has(filters.person)) {
+    people.push([filters.person, t("audit.unknown")]);
+  }
+
+  params.delete("before");
+  if (context) params.set("company", context.company.id);
+  const exportUrl = `/api/export/audit-trail?${params}`;
+  const detailQuery = new URLSearchParams(context ? { company: context.company.id } : {});
+  const time = new Intl.DateTimeFormat(lang, { timeZone: "Europe/Belgrade", dateStyle: "short", timeStyle: "short" });
+  const headers = [t("audit.time"), t("audit.person"), t("audit.action"), t("export.description")];
+
+  return (
+    <>
+      <PageHeader title={title} lede={context?.company.name}>
+        {context && filters && <a download className={buttonClass("soft")} href={exportUrl}>{t("audit.csv")}</a>}
+      </PageHeader>
+      <form action="/audit-trail" className="mb-6 grid grid-cols-2 items-end gap-3 sm:flex sm:flex-wrap">
+        {result.mode === "firm" && <label className="col-span-2 min-w-0 text-sm">
+          {t("data.chooseCompany")}
+          <select className={control} name="company" defaultValue={context?.company.id ?? ""} required>
+            <option value="">{t("data.chooseCompany")}</option>
+            {choices.map(({ company }) => <option key={company.id} value={company.id}>{company.name}</option>)}
+          </select>
+        </label>}
+        <label className="min-w-0 text-sm">{t("audit.person")}
+          <select className={control} name="person" defaultValue={selectedValue(params, "person")}>
+            <option value="">{t("audit.all")}</option>
+            <option value="ai">{t("audit.ai")}</option><option value="system">{t("audit.system")}</option>
+            {people.map(([id, name]) => <option key={id} value={id}>{name}</option>)}
+          </select>
+        </label>
+        <label className="min-w-0 text-sm">{t("audit.action")}
+          <select className={control} name="action" defaultValue={selectedValue(params, "action")}>
+            <option value="">{t("audit.all")}</option>
+            {filterActions.map((action) => <option key={action} value={action}>{t(AUDIT_ACTIONS[action])}</option>)}
+          </select>
+        </label>
+        <label className="min-w-0 text-sm">{t("audit.from")}
+          <input className={control} name="from" type="date" defaultValue={selectedValue(params, "from")} />
+        </label>
+        <label className="min-w-0 text-sm">{t("audit.to")}
+          <input className={control} name="to" type="date" defaultValue={selectedValue(params, "to")} />
+        </label>
+        <button className={buttonClass("primary")} type="submit">{t("audit.filter")}</button>
+      </form>
+
+      {!filters ? <p role="alert" className="text-bad">{t("audit.badFilters")}</p>
+        : !context ? <p className="text-ink-2">{t("data.chooseCompany")}</p>
+        : !rows.length ? <p className="text-ink-2">{t("audit.empty")}</p>
+        : <div className="max-w-full overflow-x-auto" tabIndex={0} role="region" aria-label={title}>
+          <table className="w-full min-w-[32rem] border-collapse text-left text-sm">
+            <thead className="bg-head"><tr>{headers.map((header) =>
+              <th key={header} scope="col" className="px-3 py-2">{header}</th>)}</tr></thead>
+            <tbody>{rows.map((row) => {
+              const item = auditPresentation(row, names, t);
+              const period = row.entity === "periods" ? row.entity_id : null;
+              const target = item.entryId ? `entry/${item.entryId}` : period ? `period/${period}` : null;
+              return <tr key={row.id} className="border-b border-rule align-top">
+                <td className="p-3"><time dateTime={row.at}>{time.format(new Date(row.at))}</time></td>
+                <td className="p-3 wrap-anywhere">{item.person}</td>
+                <td className="p-3 wrap-anywhere">{item.action}</td>
+                <td className="p-3 wrap-anywhere">{target
+                  ? <Link className="text-link underline" href={`/audit-trail/${target}?${detailQuery}`}>{item.description}</Link>
+                  : item.description}</td>
+              </tr>;
+            })}</tbody>
+          </table>
+        </div>}
+      {batch.length > HISTORY_PAGE_SIZE && <div className="mt-4">
+        <LinkButton href={`/audit-trail?${params}&before=${encodeURIComponent(auditCursor(rows.at(-1)!))}`}>
+          {t("audit.more")}
+        </LinkButton>
+      </div>}
+    </>
+  );
+}

@@ -26,7 +26,7 @@ describe("the menus (#87)", () => {
     expect(outline("business", sq)).toEqual([
       "client: Përmbledhja; Dokumentet > Arka ditore (raporti Z); Shitjet; Shpenzimet > Pagat, Pajisjet; Banka; " +
         "Muaji > TVSH: raste të veçanta, Afatet, Viti; Raportet; Ndihmë nga kontabilisti",
-      "Pamja e kontabilistit: Regjistrimet > Plani kontabël, Verifikimi i librave",
+      "Pamja e kontabilistit: Regjistrimet > Plani kontabël, Historia e ndryshimeve, Verifikimi i librave",
     ]);
   });
 

@@ -102,7 +102,7 @@ export const MENUS: Record<Mode, MenuGroup[]> = {
         "accountant",
       ],
     },
-    { title: "nav.group.accountantView", items: [{ page: "journal", sub: ["chart-of-accounts", "verification"] }] },
+    { title: "nav.group.accountantView", items: [{ page: "journal", sub: ["chart-of-accounts", "audit-trail", "verification"] }] },
   ],
   owner: [{ title: "client", items: ["summary", "invoices", "reports", "send-documents", "verification"] }],
   admin: [{ title: "nav.group.platform", items: ["users", "companies", "background-jobs", "ai-usage"] }],
