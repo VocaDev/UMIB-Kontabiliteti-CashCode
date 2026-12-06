@@ -5,7 +5,7 @@ import { getInvoices, getVatDue } from "@/modules/invoices/queries";
 import { getActiveOpening } from "@/modules/ledger/opening-queries";
 import { periodKey } from "@/modules/periods/calendar";
 import { getMonthClose } from "@/modules/periods/close";
-import { getVatReturn } from "@/modules/vat/queries";
+import { countLedgerPurchaseRows, getVatReturn } from "@/modules/vat/queries";
 import { PeriodPage } from "./data-page";
 import { ExportLink } from "./export-link";
 import { GoToMonth } from "./go-to-month";
@@ -25,8 +25,9 @@ const STEPS: [MessageKey, MessageKey][] = [
 export function MonthScreen() {
   return <PeriodPage titleKey="nav.month" render={async (context, { t }) => {
     const { period } = context;
-    const [vat, purchases, opening, close, vatReturn] = await Promise.all([getVatDue(context), getInvoices(context, "purchase"),
-      getActiveOpening(context.db, context.company.id), getMonthClose(context), getVatReturn(context)]);
+    const [vat, purchases, opening, close, vatReturn, ledgerPurchases] = await Promise.all([getVatDue(context), getInvoices(context, "purchase"),
+      getActiveOpening(context.db, context.company.id), getMonthClose(context), getVatReturn(context),
+      context.company.vat_registered ? countLedgerPurchaseRows(context) : 0]);
     const month = monthName(t, period);
     const firstOpen = firstOpenBefore(context.periods, period);
     const missingNuis = [...new Set(purchases.filter((invoice) => !invoice.nui).map((invoice) => invoice.partnerName))];
@@ -52,6 +53,7 @@ export function MonthScreen() {
                 ? t("business.month.nui.open", { names: missingNuis.join(", ") })
                 : t("business.month.nui.done")}
             </Row>
+            {ledgerPurchases > 0 && <Row>{t("business.month.ledgerPurchases", { count: ledgerPurchases })}</Row>}
           </List>
         </Section>}
 
