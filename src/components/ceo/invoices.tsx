@@ -4,7 +4,7 @@ import { invoiceStatus, todayInKosovo, type InvoiceStatus } from "../../modules/
 import { periodEnd } from "../../modules/periods/calendar";
 import { PeriodPage } from "../business/data-page";
 import { formatDate } from "../business/i18n";
-import { Eur, Note, PageHeader, Tile, Tiles } from "../business/parts";
+import { Disclosure, Eur, Note, PageHeader, Tile, Tiles } from "../business/parts";
 import { buttonClass } from "../ui/Button";
 import { CONTROL } from "../ui/Field";
 import { StatusTag, type Tone } from "../ui/StatusTag";
@@ -65,6 +65,9 @@ export function OwnerInvoicesScreen({ tab, filter, search, sortBy }: {
           {figureOrder.map((label) => <Tile key={label} label={t(`ceo.invoices.${label}`)}
             value={sumCents(posted.flatMap((row) => row[amountFields[label]] ?? []))} />)}
         </Tiles>
+        <p className="mt-2 text-[13px] tabular-nums text-ink-3">
+          {t("ceo.invoices.figuresCaption", { tab: t(`ceo.invoices.${selected}`), count: posted.length })}
+        </p>
       </div>
       <div className="mt-(--gap-section) text-sm font-medium">
         <TabNav label={t("ceo.invoices.tabs")} items={tabs.map((key) => ({
@@ -147,6 +150,13 @@ export function OwnerInvoicesScreen({ tab, filter, search, sortBy }: {
         {t("ceo.invoices.draftsExcluded")} {t("ceo.invoices.draftAmounts")}
       </p>}
       <Note>{t("ceo.invoices.journalNote")}</Note>
+      <Disclosure label={t("ceo.invoices.missingNumber")}>
+        <ul className="list-disc space-y-1 pl-4">
+          <li>{t("ceo.invoices.missingNumber.manual")}</li>
+          <li>{t("ceo.invoices.missingNumber.cancelled")}</li>
+          <li>{t("ceo.invoices.missingNumber.later")}</li>
+        </ul>
+      </Disclosure>
     </>;
   }} />;
 }

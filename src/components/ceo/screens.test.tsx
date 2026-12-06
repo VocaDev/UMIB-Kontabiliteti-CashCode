@@ -352,6 +352,8 @@ describe.each(["owner", "admin"] as const)("CEO invoices for %s membership", (ro
     expect(purchases).toContain('href="/invoices?tab=purchases" aria-current="page"');
     expect(sales).toMatch(/(?:Shitjet|Sales)<span[^>]*>· 2<\/span>/);
     expect(purchases).toMatch(/(?:Blerjet|Purchases)<span[^>]*>· 1<\/span>/);
+    expect(sales).toContain(lang === "sq" ? "Shitjet · 2 fatura" : "Sales · 2 invoices");
+    expect(purchases).toContain(lang === "sq" ? "Blerjet · 1 fatura" : "Purchases · 1 invoices");
     const html = sales + purchases;
     for (const label of [...labels, "31.01.2027", "SH-1 · 01.09.2026", "BL-1 · 01.09.2026", "01.10.2026",
       lang === "sq" ? "Vlera pa TVSH" : "Amount excluding VAT"]) expect(html).toContain(label);
@@ -366,16 +368,31 @@ describe.each(["owner", "admin"] as const)("CEO invoices for %s membership", (ro
     expect(getOwnerInvoices).toHaveBeenCalledWith(expect.objectContaining({ role, period }), "throughPeriod");
   });
 
-  it.each(["sq", "en"] as const)("explains the invoice date cutoff after the empty state in %s", async (lang) => {
+  it.each(["sq", "en"] as const)("explains missing invoice numbers after the empty state in %s", async (lang) => {
     vi.mocked(getOwnerInvoices).mockResolvedValue([]);
     const html = await render(OwnerInvoicesScreen, context(role), lang);
     expect(html).toContain(translate(lang, "ceo.invoices.none"));
+    expect(html).toContain(lang === "sq" ? "Shitjet · 0 fatura" : "Sales · 0 invoices");
     const note = lang === "sq"
       ? "Lista përfshin faturat e regjistruara që janë lëshuar deri në fund të muajit të zgjedhur."
       : "This list covers recorded invoices issued through the end of the selected month.";
     expect(html).toContain(note);
     expect(html.indexOf(note)).toBeGreaterThan(html.indexOf("</header>"));
     expect(html.indexOf(note)).toBeGreaterThan(html.indexOf(translate(lang, "ceo.invoices.none")));
+    const [label, ...reasons] = lang === "sq" ? [
+      "Pse mungon një numër?",
+      "Regjistrimi është importuar ose futur me dorë pa faturë.",
+      "Fatura është anuluar me një regjistrim të mëvonshëm.",
+      "Fatura është lëshuar pas muajit të zgjedhur.",
+    ] : [
+      "Why is a number missing?",
+      "The entry was imported or entered by hand without an invoice.",
+      "A later entry cancelled the invoice.",
+      "The invoice was issued after the selected month.",
+    ];
+    const disclosure = html.slice(html.indexOf(note)).match(/<details[^>]*>[\s\S]*?<\/details>/)?.[0];
+    expect(disclosure).toContain(`>${label}</summary>`);
+    expect(disclosure?.match(/<li>[^<]*<\/li>/g)).toEqual(reasons.map((reason) => `<li>${reason}</li>`));
   });
 
   it.each(["sq", "en"] as const)("filters and searches stored invoices in %s", async (lang) => {
@@ -406,6 +423,7 @@ it.each(["sq", "en"] as const)("shows figures for visible posted invoice cents i
     draftInvoice,
   ]);
   const note = lang === "sq" ? "Draftet nuk përfshihen në total." : "Drafts are excluded from totals.";
+  const caption = (count: number) => lang === "sq" ? `Shitjet · ${count} fatura` : `Sales · ${count} invoices`;
   const figures = (html: string) => Array.from(
     html.slice(0, html.indexOf("<nav")).matchAll(/>([\d.]+)<span[^>]*>(,\d{2})<\/span><\/span>\s*€/g),
     ([, whole, fraction]) => whole + fraction,
@@ -417,6 +435,7 @@ it.each(["sq", "en"] as const)("shows figures for visible posted invoice cents i
   ] as const) {
     const html = await render(() => OwnerInvoicesScreen({ filter }), context("owner"), lang);
     expect(figures(html)).toEqual(expected);
+    expect(html.slice(0, html.indexOf("<nav"))).toContain(caption(filter === "overdue" ? 1 : 2));
     expect(html.includes(note)).toBe(filter === "all");
   }
   const drafts = await render(() => OwnerInvoicesScreen({ filter: "draft" }), context("owner"), lang);
@@ -426,6 +445,9 @@ it.each(["sq", "en"] as const)("shows figures for visible posted invoice cents i
     : "Draft amounts appear after your accountant posts the invoice.");
   expect(drafts.match(/>–<\/span>/g)).toHaveLength(4);
   expect(figures(drafts)).toEqual(["0,00", "0,00", "0,00", "0,00"]);
+  expect(drafts).toContain(caption(0));
+  const matched = await render(() => OwnerInvoicesScreen({ search: "SH-20" }), context("owner"), lang);
+  expect(matched).toContain(caption(1));
   const noMatches = await render(() => OwnerInvoicesScreen({ search: "UNKNOWN" }), context("owner"), lang);
   expect(noMatches).toContain(translate(lang, "ceo.invoices.noMatches"));
   expect(figures(noMatches)).toEqual(["0,00", "0,00", "0,00", "0,00"]);
