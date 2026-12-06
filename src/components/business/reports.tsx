@@ -1,6 +1,5 @@
 // Raportet: a plain profit and loss and a plain balance, with "Shpjego" on every number.
 import type { ReactNode } from "react";
-import { Button } from "@/components/ui";
 import { getReports } from "@/modules/reports";
 import { periodEnd } from "@/modules/periods/calendar";
 import { PeriodPage } from "./data-page";
@@ -30,8 +29,7 @@ export function ReportsScreen({ pdf }: { pdf?: string } = {}) {
         <PageHeader title={t("nav.reports")} lede={t("business.reports.lede")}>
           <ExportLink path="/api/export/trial-balance" period={period}>{t("export.trialBalance")}</ExportLink>
           <ExportLink path="/api/export/trial-balance" params={{ format: "xlsx" }} period={period}>{t("export.trialBalanceExcel")}</ExportLink>
-          <PdfButton kind="reports" target={period.id} back="/business-reports" label={t("export.pdf.reports")} />
-          <Button disabledReason={t("business.reason.statements")}>{t("business.reports.official")}</Button>
+          <PdfButton kind="reports" target={period.id} back="/business-reports" label={t("export.pdf.reports")} primary />
         </PageHeader>
         <PdfStatus context={context} jobId={pdf} back="/business-reports" t={t} />
 

@@ -86,15 +86,16 @@ async function redirectedTo(work: Promise<void>): Promise<string> {
   throw new Error("no redirect");
 }
 
-it("queues the reports of the month as the user, wakes the worker and comes back with the job", async () => {
+it.each(["/business-reports", "/reports"])("queues reports and returns to %s", async (back) => {
   const { context } = ready(async (url, init) => {
     expect(url.pathname).toBe("/rest/v1/rpc/request_export_pdf");
     expect(JSON.parse(String(init?.body))).toEqual({ p_company_id: "company-a", p_kind: "reports", p_target_id: PERIOD });
     return Response.json(JOB);
   });
   resolveCompany.mockResolvedValue(context);
-  expect(await redirectedTo(requestPdf(form({ kind: "reports", target: PERIOD, back: "/business-reports" }))))
-    .toBe(`/business-reports?pdf=${JOB}`);
+  wakeWorker.mockClear();
+  expect(await redirectedTo(requestPdf(form({ kind: "reports", target: PERIOD, back }))))
+    .toBe(`${back}?pdf=${JOB}`);
   expect(after).toHaveBeenCalledTimes(1);
   after.mock.calls[0][0]();
   expect(wakeWorker).toHaveBeenCalledTimes(1);
@@ -108,6 +109,8 @@ it("says failed when the database refuses, and never sends the user to another s
   expect(await redirectedTo(requestPdf(form({ kind: "invoice", target: "x", back: partner })))).toBe(`${partner}?pdf=failed`);
   expect(await redirectedTo(requestPdf(form({ kind: "reports", target: PERIOD, back: "https://evil.example" }))))
     .toBe("/business-reports");
+  expect(await redirectedTo(requestPdf(form({ kind: "reports", target: PERIOD, back: "/reports/x" })))).toBe("/business-reports");
+  expect(await redirectedTo(requestPdf(form({ kind: "reports", target: PERIOD, back: "/reports?tab=trial" })))).toBe("/business-reports");
   expect(after).not.toHaveBeenCalled();
   resolveCompany.mockResolvedValue({ status: "signedOut" });
   expect(await redirectedTo(requestPdf(form({ kind: "reports", target: PERIOD, back: "/business-reports" })))).toBe("/kycu");
