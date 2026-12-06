@@ -4,8 +4,9 @@
 // Type-only import from the ledger module's index, so the tests don't load its server code.
 import type { ActionResult, LedgerErrorCode, PaidBy, PlainDraftInput, UnpaidBillInput } from "../../modules/ledger";
 import { checkPostingDate, isPostingAllowed, type PostingDateCheck } from "../ui/postingDate";
-import { toCents } from "../../lib/money";
+import { fromCents, toCents } from "../../lib/money";
 import { splitGross } from "../../modules/ledger/bills-schema";
+import type { IssueRateCode } from "../../modules/invoices/issue";
 
 export type { ActionResult, LedgerErrorCode, PaidBy, PlainDraftInput, UnpaidBillInput };
 
@@ -27,7 +28,8 @@ export type FormCategory = {
 };
 /** rate: the percent valid today, read from vat_rates ("18"), or null for a code without a rate. */
 export type FormVatCode = { id: string; code: string; rate?: string | null };
-export type FormPartner = { id: string; name: string };
+/** kind: partners.kind ("customer", "supplier" or "both"), so a sale lists customers only. */
+export type FormPartner = { id: string; name: string; kind?: string };
 export type PostingContext = { today: string; openMonths: string[]; sealedMonths: { month: string; sealedBy: string }[] };
 
 /** Everything the form needs from the server. */
@@ -42,7 +44,7 @@ export type FormData = {
 };
 
 /** Why the form can't be sent yet. Shown next to "Regjistro"; never sent to the server. */
-export type FormProblem = "category" | "amount" | "date" | "sealed" | "paidBy" | "vat" | "partner" | "supplier" | "number" | "billTotal";
+export type FormProblem = "category" | "amount" | "date" | "sealed" | "paidBy" | "vat" | "partner" | "supplier" | "customer" | "number" | "billTotal";
 
 /**
  * The VAT choices in plain words, by category direction: 18%, 8% or none. The other codes
@@ -175,6 +177,45 @@ export function toUnpaidBill(input: PlainDraftInput, number: string): UnpaidBill
   return {
     companyId: input.companyId, categoryId: input.categoryId, partnerId: input.partnerId ?? "", number: number.trim(),
     issueDate: input.entryDate, gross: input.amount, vatCodeId: input.vatCodeId, description: input.description,
+  };
+}
+
+// ---- A manual sale not paid yet (B95) ----
+
+/** issueInvoice of @/modules/invoices/issue-actions (B11): a sales invoice, posted by post_invoice. */
+export type IssueUnpaidSale = (input: IssueInput) => Promise<{ ok: true; number: string; gross: string } | { ok: false; code: string }>;
+export type IssueInput = {
+  companyId: string; requestId: string; customerId: string; categoryId: string; issueDate: string; dueDate: null;
+  lines: { description: string; net: string; rateCode: IssueRateCode | null }[];
+};
+
+/** The plain form's sale VAT codes as the invoice's rate codes: "Jo" is exempt, as on "Lësho faturë". */
+const SALE_RATE: Record<string, IssueRateCode> = { out_18: "standard", out_8: "reduced", out_exempt: "exempt" };
+
+/** A partner a sales invoice may go to. Without a kind (older data), it is listed. */
+export const isCustomer = (p: FormPartner) => !p.kind || p.kind === "customer" || p.kind === "both";
+
+/** A sale not paid yet needs the customer; the total must split exactly, as for an unpaid bill. */
+export function checkUnpaidSale(input: PlainDraftInput, vatCodes: FormVatCode[] = []): FormProblem | null {
+  if (!input.partnerId) return "customer";
+  if (billPreview(input, vatCodes)?.exact === false) return "billTotal";
+  return null;
+}
+
+/**
+ * The plain form's sale as a one-line sales invoice. The amount typed is the total with VAT, so the line's
+ * amount is the net that post_invoice turns back into that total. null while the amount doesn't split.
+ */
+export function toUnpaidSale(input: PlainDraftInput, requestId: string, vatCodes: FormVatCode[]): IssueInput | null {
+  const split = billPreview(input, vatCodes);
+  if (!split?.exact || !input.partnerId) return null;
+  const code = vatCodes.find((v) => v.id === input.vatCodeId)?.code;
+  const rateCode = input.vatCodeId === null ? null : (code && SALE_RATE[code]) || null;
+  if (input.vatCodeId !== null && !rateCode) return null;
+  return {
+    companyId: input.companyId, requestId, customerId: input.partnerId, categoryId: input.categoryId,
+    issueDate: input.entryDate, dueDate: null,
+    lines: [{ description: input.description, net: fromCents(split.net), rateCode }],
   };
 }
 

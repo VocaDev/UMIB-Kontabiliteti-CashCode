@@ -1,4 +1,4 @@
-export { Button } from "./Button";
+export { Button, buttonClass } from "./Button";
 export { DataTable, type Column, type DataTableLabels } from "./DataTable";
 export { TextField, SelectField } from "./Field";
 export { Money } from "./Money";

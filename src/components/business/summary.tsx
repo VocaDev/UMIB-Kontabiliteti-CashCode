@@ -1,5 +1,5 @@
 import Link from "next/link";
-import { Button } from "@/components/ui";
+import { buttonClass } from "@/components/ui";
 import { getBookCash } from "@/modules/bank";
 import { getVatDue } from "@/modules/invoices/queries";
 import { getAiActivity } from "@/modules/ledger/queries";
@@ -24,36 +24,26 @@ export function SummaryScreen() {
     return (
       <>
         <PageHeader title={t("nav.summary")} lede={t("business.summary.lede", { company: company.name, month })}>
-          <Button variant="primary" disabledReason={t("business.reason.upload")}>{t("business.photo")}</Button>
+          <Link href="/business-documents" className={buttonClass("primary")}>{t("business.photo")}</Link>
         </PageHeader>
+        {!chart.hasMovements && <p className="mb-3 text-ink-2">{t("data.noBalances")}{" "}
+          <Link href="/opening-balances" className="font-medium text-link underline">{t("opening.link")}</Link></p>}
+        <Tiles>
+          <Tile label={t("business.figures.profit")} value={pl.profit} sub={t("data.forMonth", { month })} />
+          <Tile label={t("business.figures.revenue")} value={pl.revenue.total} sub={t("data.forMonth", { month })} />
+          <Tile label={t("business.figures.expenses")} value={pl.expenses.total} sub={t("data.forMonth", { month })} />
+          <Tile label={t("business.figures.cash")} value={cash} sub={t(cash === null ? "data.unavailable" : "business.figures.perBooks", { date: end })} />
+        </Tiles>
         <Section title={t("business.summary.attention")}>
-          <p className="text-ink-2">{t("data.questionsUnavailable")}</p>
-          {vat && vat.amount > BigInt(0) && (
-            <Note>
-              {t("business.summary.deadline", { date: formatDate(vat.dueDate), month, amount: formatMoney(vat.amount) })}{" "}
-              <Link href="/month" className="font-medium text-link underline">{t("business.summary.monthLink")}</Link>
-            </Note>
-          )}
-          {period.status === "open" && <Note tone="warn">{t("business.monthOpen", { month })}</Note>}
-        </Section>
-        <div className="mt-8">
-          {!chart.hasMovements && <p className="mb-3 text-ink-2">{t("data.noBalances")}{" "}
-            <Link href="/opening-balances" className="font-medium text-link underline">{t("opening.link")}</Link></p>}
-          <Tiles>
-            <Tile label={t("business.figures.revenue")} value={pl.revenue.total} sub={t("data.forMonth", { month })} />
-            <Tile label={t("business.figures.expenses")} value={pl.expenses.total} sub={t("data.forMonth", { month })} />
-            <Tile label={t("business.figures.profit")} value={pl.profit} sub={t("data.forMonth", { month })} />
-            <Tile label={t("business.figures.cash")} value={cash} sub={t(cash === null ? "data.unavailable" : "business.figures.perBooks", { date: end })} />
-          </Tiles>
-        </div>
-        <Section title={t("business.ai.title")} count={actions.length}>
-          <p className="mb-3 text-sm text-ink-2">{t("data.aiActivity")}</p>
-          {actions.length ? (
-            <List>{actions.map((entry) => <Row key={entry.id}>
-              <span className="block font-medium wrap-anywhere">{entry.description}</span>
-              <span className="block text-sm text-ink-2">{entry.entry_no} · {formatDate(entry.entry_date)}</span>
-            </Row>)}</List>
-          ) : <p className="text-ink-2">{t("business.ai.none")}</p>}
+          {(vat && vat.amount > BigInt(0)) || period.status === "open" ? (<>
+            {vat && vat.amount > BigInt(0) && (
+              <Note>
+                {t("business.summary.deadline", { date: formatDate(vat.dueDate), month, amount: formatMoney(vat.amount) })}{" "}
+                <Link href="/month" className="font-medium text-link underline">{t("business.summary.monthLink")}</Link>
+              </Note>
+            )}
+            {period.status === "open" && <Note tone="warn">{t("business.monthOpen", { month })}</Note>}
+          </>) : <p className="text-ink-2">{t("business.summary.allClear")}</p>}
         </Section>
         <div className="grid gap-x-8 lg:grid-cols-2">
           <Section title={t("business.owed.title")}>
@@ -64,6 +54,14 @@ export function SummaryScreen() {
               extra={<VatRow vat={vat} period={period} t={t} />} hasExtra={!!vat && vat.amount > BigInt(0)} />
           </Section>
         </div>
+        <Section title={t("business.ai.title")} count={actions.length}>
+          {actions.length ? (
+            <List>{actions.map((entry) => <Row key={entry.id}>
+              <span className="block font-medium wrap-anywhere">{entry.description}</span>
+              <span className="block text-sm text-ink-2">{entry.entry_no} · {formatDate(entry.entry_date)}</span>
+            </Row>)}</List>
+          ) : <p className="text-ink-2">{t("business.ai.none")}</p>}
+        </Section>
         {balances.unattributed && <Note>{t("data.unattributed")}</Note>}
       </>
     );

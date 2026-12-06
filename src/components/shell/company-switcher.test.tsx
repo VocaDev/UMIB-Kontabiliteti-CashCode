@@ -32,10 +32,10 @@ describe("moveInList", () => {
 const arberia: Client = { id: "c1", name: "Arberia Tech Sh.p.k.", short: "AT", nui: "811234567", color: "#1f3a70" };
 const companies = [{ id: "c1", name: "Arberia Tech Sh.p.k." }, { id: "c2", name: "Dardania Trade" }];
 
-function render(list: { id: string; name: string }[], readOnly = false) {
+function render(list: { id: string; name: string }[], readOnly = false, mode: "business" | "owner" = "business", client = arberia) {
   return renderToStaticMarkup(
     <I18nProvider initialLang="en">
-      <ClientSwitcher mode="business" client={arberia} firmLevel={false} readOnly={readOnly} companies={list} onChange={() => {}} />
+      <ClientSwitcher mode={mode} client={client} firmLevel={false} readOnly={readOnly} companies={list} onChange={() => {}} />
     </I18nProvider>,
   );
 }
@@ -60,5 +60,18 @@ describe("company switcher in the top bar", () => {
     const html = render([companies[0]]);
     expect(html).not.toContain("aria-haspopup");
     expect(html).toContain("Arberia Tech Sh.p.k.");
+  });
+
+  it("shows the real company and a view-only tag in CEO mode regardless of the member's role", () => {
+    const html = render(companies, false, "owner");
+    for (const label of ["Arberia Tech Sh.p.k.", "811234567", "#1f3a70", "View only", 'aria-haspopup="listbox"']) {
+      expect(html).toContain(label);
+    }
+  });
+
+  it("shows company unavailable with no picker when CEO mode has no company", () => {
+    const html = render([], false, "owner", { id: "", name: "", short: "", nui: "", color: "" });
+    expect(html).toContain("Company unavailable");
+    expect(html).not.toMatch(/<button|shell-dot|811234567/);
   });
 });

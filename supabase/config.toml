@@ -234,15 +234,17 @@ otp_length = 6
 # Number of seconds before the email OTP expires (defaults to 1 hour).
 otp_expiry = 3600
 
-# Use a production-ready SMTP server
+# Use a production-ready SMTP server (#250). Local only: the live project's mail settings are in the
+# Supabase dashboard, see supabase/auth-email.md. The sender comes from the same MAIL_* variables
+# listed in .env.example, so the address is never hard-coded.
 # [auth.email.smtp]
 # enabled = true
-# host = "smtp.sendgrid.net"
+# host = "env(SMTP_HOST)"
 # port = 587
-# user = "apikey"
-# pass = "env(SENDGRID_API_KEY)"
-# admin_email = "admin@email.com"
-# sender_name = "Admin"
+# user = "env(SMTP_USER)"
+# pass = "env(SMTP_PASSWORD)"
+# admin_email = "env(MAIL_SENDER_EMAIL)"
+# sender_name = "env(MAIL_SENDER_NAME)"
 
 # Uncomment to customize email template
 # [auth.email.template.invite]

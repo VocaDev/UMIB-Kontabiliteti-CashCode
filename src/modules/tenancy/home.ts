@@ -11,6 +11,16 @@ export function homeForAccountType(accountType: unknown): string {
   return `/${HOME[modeForAccountType(accountType)]}`;
 }
 
+export function landingForMemberships(accountType: unknown, memberships: readonly { role: unknown }[] | null) {
+  const mode = memberships?.length && memberships.every(({ role }) => role === "owner")
+    ? "owner"
+    : modeForAccountType(accountType);
+  return {
+    mode,
+    path: mode === "business" && memberships?.length === 0 ? COMPANY_SETUP_PATH : homePathFor(mode),
+  };
+}
+
 // The home page of a mode, from the raw value of the mode cookie. The cookie is set
 // at sign-in from the account type. An unknown or missing value falls back to firm,
 // the default mode in parseMode (shell/preferences.ts). That file isn't imported here

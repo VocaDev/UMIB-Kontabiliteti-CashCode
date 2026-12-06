@@ -51,9 +51,11 @@ describe("AddBankAccount", () => {
   });
 
   it("has a message in both languages for every error code", () => {
+    const sqMessages = sq as Record<string, string>;
+    const enMessages = en as Record<string, string>;
     for (const key of Object.values(BANK_ACCOUNT_ERRORS)) {
-      expect(sq[key]).toBeTruthy();
-      expect(en[key]).toBeTruthy();
+      expect(sqMessages[key]).toBeTruthy();
+      expect(enMessages[key]).toBeTruthy();
     }
   });
 });

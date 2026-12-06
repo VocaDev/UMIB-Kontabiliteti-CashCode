@@ -27,13 +27,17 @@ import {
   billPreview,
   checkPlainDraft,
   checkUnpaidBill,
+  checkUnpaidSale,
   defaultVat,
   describe,
+  isCustomer,
   saveAndPost,
   toUnpaidBill,
+  toUnpaidSale,
   vatChoices,
   type Flow,
   type FormData,
+  type IssueUnpaidSale,
   type LedgerErrorCode,
   type PaidBy,
   type PlainActions,
@@ -43,6 +47,8 @@ import {
 import { NewSupplier, type AddSupplier } from "./new-supplier";
 
 type T = ReturnType<typeof useI18n>["t"];
+/** issueInvoice's own refusals, with their texts from "Lësho faturë". */
+const SALE_CODES = ["invalid", "customer", "lines", "dueDate", "vat"] as const;
 
 // ---- Shared parts, for both layouts ----
 
@@ -121,6 +127,13 @@ type PlainProps = {
   saveUnpaidBill?: SaveUnpaidBill;
   /** "+ Furnitor i ri" (B15): adds a supplier and returns it. Without it, the list is only the company's partners. */
   addSupplier?: AddSupplier;
+  /**
+   * "Ende s'është paguar" on a manual sale (B95): issueInvoice of "Lësho faturë" (B11), so the sale becomes
+   * an open sales invoice that "Arkëto" collects. Without it, a sale is paid in cash or into the bank only.
+   */
+  issueUnpaidSale?: IssueUnpaidSale;
+  /** "+ Klient i ri" (B11): adds a customer and returns it. */
+  addCustomer?: AddSupplier;
   /** The photographed document this is typed from ("Plotëso me dorë" on Dokumentet). */
   documentId?: string | null;
   /** Where "Kthehu" goes after recording. */
@@ -136,7 +149,7 @@ export function DraftForm(props: DraftFormProps) {
 }
 
 function PlainForm({
-  mode, data: given, savePlainDraft, postDraft, saveUnpaidBill, addSupplier, documentId = null, backHref, onAnother,
+  mode, data: given, savePlainDraft, postDraft, saveUnpaidBill, addSupplier, issueUnpaidSale, addCustomer, documentId = null, backHref, onAnother,
 }: PlainProps & { onAnother: () => void }) {
   // Suppliers added here join the list at once, for the choice and for the checks.
   const [added, setAdded] = useState<FormData["partners"]>([]);
@@ -154,6 +167,10 @@ function PlainForm({
   const [paidBy, setPaidBy] = useState<PaidBy | null>(mode === "cash" ? "cash" : null);
   const [billNumber, setBillNumber] = useState("");
   const [error, setError] = useState<LedgerErrorCode | null>(null);
+  // A refusal of issueInvoice that isn't a ledger code (the customer, the lines, the VAT).
+  const [saleError, setSaleError] = useState<MessageKey | null>(null);
+  // One per form: a retry after a failed post puts the lines on the same draft invoice (B11).
+  const [requestId] = useState(() => crypto.randomUUID());
   const [done, setDone] = useState<string | null>(null);
   // The draft saved by an earlier click whose post failed.
   const [draftId, setDraftId] = useState<string | null>(null);
@@ -189,15 +206,31 @@ function PlainForm({
     partnerId: partner ? partner.id : null,
     documentId,
   };
-  const unpaid = paidBy === "unpaid" && !!saveUnpaidBill;
+  const unpaid = mode === "expense" && paidBy === "unpaid" && !!saveUnpaidBill;
+  const unpaidSale = mode === "income" && paidBy === "unpaid" && !!issueUnpaidSale;
   const check = checkPlainDraft(input, data);
-  const bill = unpaid ? billPreview(input, data.vatCodes) : null;
-  const problem = check.ok ? (unpaid ? checkUnpaidBill(input, billNumber, data.vatCodes) : null) : check.problem;
+  const bill = unpaid || unpaidSale ? billPreview(input, data.vatCodes) : null;
+  const problem = !check.ok ? check.problem
+    : unpaid ? checkUnpaidBill(input, billNumber, data.vatCodes)
+      : unpaidSale ? checkUnpaidSale(input, data.vatCodes) : null;
   const blocked = problem ? t(`ledger.plain.blocked.${problem}` as MessageKey) : undefined;
 
   function record() {
     startTransition(async () => {
       setError(null);
+      setSaleError(null);
+      if (unpaidSale) {
+        // A sales invoice, numbered SH-… by post_invoice and left open on Shitjet for "Arkëto".
+        const sale = toUnpaidSale(input, requestId, data.vatCodes);
+        if (!sale) return setError("invalid");
+        const issued = await issueUnpaidSale(sale).catch(() => ({ ok: false as const, code: "failed" }));
+        if (!issued.ok) {
+          return (SALE_CODES as readonly string[]).includes(issued.code)
+            ? setSaleError(`invoice.issue.error.${issued.code}` as MessageKey)
+            : setError(issued.code as LedgerErrorCode);
+        }
+        return setDone(t("ledger.plain.doneSale", { number: issued.number, amount: formatMoney(issued.gross), partner: partner?.name ?? "" }));
+      }
       if (unpaid) {
         // A purchase invoice, posted by post_invoice. A retry finds it by supplier and number.
         const saved = await saveUnpaidBill(toUnpaidBill(input, billNumber)).catch(() => ({ ok: false as const, code: "failed" as const }));
@@ -220,7 +253,7 @@ function PlainForm({
           <Button variant="primary" onClick={onAnother}>
             {t("ledger.plain.another")}
           </Button>
-          <Link href={backHref} className="inline-flex h-9 items-center rounded-(--r) px-3.5 text-sm font-medium text-ink-2 hover:bg-hover">
+          <Link href={backHref} className="inline-flex h-10 items-center rounded-(--r) px-3.5 sm:h-9 text-sm font-medium text-ink-2 hover:bg-hover">
             {t("ledger.plain.back")}
           </Link>
         </div>
@@ -293,7 +326,7 @@ function PlainForm({
         />
       )}
       {/* An unpaid bill is posted from its net (post_invoice), so the split is shown before posting (B38). */}
-      {unpaid && bill && (
+      {(unpaid || unpaidSale) && bill && (
         <p role="status" className={`text-sm ${bill.exact ? "text-ink-2" : "text-bad"}`}>
           {t("ledger.plain.billSplit", { net: formatMoney(fromCents(bill.net)), vat: formatMoney(fromCents(bill.vat)), total: formatMoney(fromCents(bill.gross)) })}
         </p>
@@ -336,20 +369,41 @@ function PlainForm({
         <Choices
           legend={t("ledger.plain.receivedBy")}
           value={paidBy}
-          onChange={setPaidBy}
+          onChange={(p) => {
+            setPaidBy(p);
+            // The customer is only asked for a sale not paid yet, so it must not stay on a paid one.
+            if (p !== "unpaid") setPartnerId("");
+          }}
           options={[
             { value: "cash", label: t("ledger.plain.paidBy.cash") },
             { value: "bank", label: t("ledger.plain.receivedBy.bank") },
+            ...(issueUnpaidSale ? [{ value: "unpaid" as const, label: t("ledger.plain.receivedBy.unpaid") }] : []),
           ]}
         />
+      )}
+      {unpaidSale &&
+        field(
+          <SelectField
+            label={t("ledger.plain.customer")}
+            placeholder={t("ledger.plain.pick")}
+            value={partnerId}
+            onChange={(e) => setPartnerId(e.target.value)}
+            options={data.partners.filter(isCustomer).map((p) => ({ value: p.id, label: p.name }))}
+          />,
+        )}
+      {unpaidSale && addCustomer && (
+        <div className="-mt-3 max-w-md">
+          <NewSupplier kind="customer" companyId={data.companyId} addSupplier={addCustomer}
+            onAdded={(p) => { setAdded((list) => [...list, { ...p, kind: "customer" }]); setPartnerId(p.id); }} />
+        </div>
       )}
       <div>
         <Button type="submit" variant="primary" disabled={busy} disabledReason={busy ? undefined : blocked}>
           {busy ? t("ledger.plain.busy") : t("ledger.plain.submit")}
         </Button>
-        {error && (
+        {(error || saleError) && (
           <p role="alert" className="mt-2 text-sm text-bad">
-            {t(errorMessageKey(error))}
+            {t(saleError ?? errorMessageKey(error!))}
           </p>
         )}
       </div>
