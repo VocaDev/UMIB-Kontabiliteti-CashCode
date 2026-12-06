@@ -30,6 +30,15 @@ def errors_by_row(result) -> dict[int, str]:
 # --- the sample files -------------------------------------------------------
 
 
+def test_the_sample_the_import_screen_offers_reads_cleanly() -> None:
+    # B87: public/ekstrakt-shembull.csv is the file "Shkarko shembullin" gives a first-time user.
+    sample = Path(__file__).resolve().parents[3] / "public" / "ekstrakt-shembull.csv"
+    result = parse_bank_statement(sample.read_bytes())
+    assert result.errors == []
+    assert amounts(result) == ["118.00", "-300.00", "-1.50"]
+    assert (result.summary["opening_balance"], result.summary["closing_balance"]) == ("1000.00", "816.50")
+
+
 def test_albanian_semicolon_file_with_bom_preamble_and_blank_line() -> None:
     data = fixture("bank_sq_semicolon.csv")
     assert data.startswith(b"\xef\xbb\xbf")  # a UTF-8 BOM

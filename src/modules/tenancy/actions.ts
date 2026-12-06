@@ -2,20 +2,23 @@
 
 import { cookies } from "next/headers";
 import { redirect } from "next/navigation";
-import { LANG_COOKIE, parseLang } from "@/components/shell/preferences";
+import { BUSINESS_COMPANY_COOKIE, LANG_COOKIE, parseLang } from "@/components/shell/preferences";
 import { createClient } from "@/lib/supabase/server";
-import { CONFIRM_PATH, RESET_PATH, SIGN_IN_PATH, safeNext } from "./home";
+import { COMPANY_SETUP_PATH, CONFIRM_PATH, RESET_PATH, SIGN_IN_PATH, safeNext } from "./home";
 import {
+  parseCompany,
   parseForgot,
   parseReset,
   parseSignIn,
   parseSignUp,
+  type CompanyField,
   type FieldErrors,
   type ForgotField,
   type ResetField,
   type SignInField,
   type SignUpField,
 } from "./schema";
+import { clientKey, resetGuard, signInGuard, signUpGuard } from "./rate-limits";
 import { landingFor, siteOrigin } from "./session";
 
 // What a form shows after the server answers: errors on the fields, one error for
@@ -27,7 +30,8 @@ export type FormError =
   | "auth.err.rateLimited"
   | "auth.err.signUpClosed"
   | "auth.err.linkFailed"
-  | "auth.err.failed";
+  | "auth.err.failed"
+  | "company.err.failed";
 
 export type FormState<F extends string> = {
   fields?: FieldErrors<F>;
@@ -55,9 +59,14 @@ export async function signIn(_previous: FormState<SignInField>, form: FormData):
   // A password this long can't be right, and it isn't worth sending.
   if (input.data.password.length > 254) return { error: "auth.err.invalid", values };
 
+  // The sixth failed try in a minute is refused here, before Supabase is asked (#250).
+  const client = await clientKey();
+  if (signInGuard.blocked(client, input.data.email)) return { error: "auth.err.rateLimited", values };
+
   const supabase = await createClient();
   const { error } = await supabase.auth.signInWithPassword(input.data);
   if (error) {
+    signInGuard.failed(client, input.data.email);
     // Supabase says this only when the password was right, so it reveals nothing new.
     if (error.code === "email_not_confirmed") return { error: "auth.err.notConfirmed", values };
     const general = fromAuthError(error.code);
@@ -65,6 +74,7 @@ export async function signIn(_previous: FormState<SignInField>, form: FormData):
     return { error: general === "auth.err.rateLimited" ? general : "auth.err.invalid", values };
   }
 
+  signInGuard.succeeded(input.data.email);
   const home = await landingFor(supabase);
   redirect(safeNext(form.get("next")) ?? home);
 }
@@ -74,6 +84,7 @@ export async function signUp(_previous: FormState<SignUpField>, form: FormData):
   const input = parseSignUp(form);
   if (!input.ok) return { fields: input.fields, values };
   const { fullName, email, password, accountType } = input.data;
+  if (signUpGuard.tooMany(await clientKey())) return { error: "auth.err.rateLimited", values };
 
   const supabase = await createClient();
   const { data, error } = await supabase.auth.signUp({
@@ -102,10 +113,37 @@ export async function signUp(_previous: FormState<SignUpField>, form: FormData):
   return { sentTo: email };
 }
 
+// The new company (#154). create_company runs as the signed-in user, never with a service key:
+// it makes the caller the company's admin, with the chart, the categories and two years of months.
+export async function createCompany(_previous: FormState<CompanyField>, form: FormData): Promise<FormState<CompanyField>> {
+  const values = typed(form, "name", "nui", "businessKind", "vatRegistered");
+  const input = parseCompany(form);
+  if (!input.ok) return { fields: input.fields, values };
+  const { name, nui, businessKind, vatRegistered } = input.data;
+
+  const supabase = await createClient();
+  const { data, error } = await supabase.rpc("create_company", {
+    p_name: name,
+    p_nui: nui,
+    p_business_kind: businessKind,
+    p_vat_registered: vatRegistered,
+  });
+  if (error || typeof data !== "string") {
+    // KX006: the session ended while the form was open.
+    if (error?.message === "KX006") redirect(`${SIGN_IN_PATH}?next=${COMPANY_SETUP_PATH}`);
+    return { error: "company.err.failed", values };
+  }
+
+  // Open the new company, also for a user who already belongs to another one.
+  (await cookies()).set(BUSINESS_COMPANY_COOKIE, data, { path: "/", maxAge: 60 * 60 * 24 * 365, sameSite: "lax" });
+  redirect(await landingFor(supabase));
+}
+
 export async function requestPasswordReset(_previous: FormState<ForgotField>, form: FormData): Promise<FormState<ForgotField>> {
   const values = typed(form, "email");
   const input = parseForgot(form);
   if (!input.ok) return { fields: input.fields, values };
+  if (resetGuard.tooMany(await clientKey(), input.data.email)) return { error: "auth.err.rateLimited", values };
 
   const supabase = await createClient();
   const { error } = await supabase.auth.resetPasswordForEmail(input.data.email, {
@@ -137,6 +175,7 @@ export async function resendEmail(kind: "signup" | "reset", rawEmail: string): P
   const input = parseForgot({ get: () => rawEmail });
   if (!input.ok) return { ok: false, error: "auth.err.failed" };
   const { email } = input.data;
+  if (resetGuard.tooMany(await clientKey(), email)) return { ok: false, error: "auth.err.rateLimited" };
 
   const supabase = await createClient();
   const origin = await siteOrigin();

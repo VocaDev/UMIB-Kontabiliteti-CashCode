@@ -33,7 +33,7 @@ vi.mock("../../lib/supabase/server", () => ({
   }),
 }));
 
-const { postDraft, rejectDraft, saveDraft, savePlainDraft } = await import("./actions");
+const { postDraft, rejectDraft, reverseEntry, saveDraft, savePlainDraft } = await import("./actions");
 const { revalidatePath } = await import("next/cache");
 
 const DRAFT = uid(500);
@@ -213,5 +213,43 @@ describe("rejectDraft", () => {
   it("a draft that is already posted comes back as the database's error", async () => {
     rpcAnswers.reject_draft = [fail("KX010")];
     expect(await rejectDraft({ draftId: DRAFT })).toEqual({ ok: false, code: "KX010" });
+  });
+});
+
+describe("reverseEntry", () => {
+  const input = (over: Record<string, unknown> = {}) => ({ entryId: ENTRY, entryDate: "2026-11-24", reason: "Shuma e gabuar", ...over });
+
+  it("calls reverse_entry as the user with the date and the reason, and returns the new entry", async () => {
+    rpcAnswers.reverse_entry = [ok(uid(601))];
+    expect(await reverseEntry(input())).toEqual({ ok: true, data: { entryId: uid(601) } });
+    expect(rpcCalls).toEqual([{ fn: "reverse_entry", args: { p_entry_id: ENTRY, p_entry_date: "2026-11-24", p_reason: "Shuma e gabuar" } }]);
+    expect(revalidatePath).toHaveBeenCalledWith("/journal");
+  });
+
+  it("needs a reason, a real date and an entry id, and never calls the database without them", async () => {
+    for (const bad of [{ reason: "" }, { reason: "   " }, { reason: undefined }, { entryDate: "2026-02-30" }, { entryDate: "" }, { entryId: "nope" }]) {
+      expect(await reverseEntry(input(bad))).toEqual({ ok: false, code: "invalid" });
+    }
+    expect(await reverseEntry(null)).toEqual({ ok: false, code: "invalid" });
+    expect(rpcCalls).toEqual([]);
+  });
+
+  it("refuses when nobody is signed in", async () => {
+    signedIn = false;
+    expect(await reverseEntry(input())).toEqual({ ok: false, code: "signedOut" });
+    expect(rpcCalls).toEqual([]);
+  });
+
+  it("passes the database's codes on: closed month, no period, role, already reversed", async () => {
+    for (const code of ["KX004", "KX005", "KX006", "KX010"] as const) {
+      rpcAnswers.reverse_entry = [fail(code)];
+      expect(await reverseEntry(input())).toEqual({ ok: false, code });
+    }
+    expect(revalidatePath).not.toHaveBeenCalled();
+  });
+
+  it("hides the text of an error that is not a KX code", async () => {
+    rpcAnswers.reverse_entry = [fail("connection refused")];
+    expect(await reverseEntry(input())).toEqual({ ok: false, code: "failed" });
   });
 });

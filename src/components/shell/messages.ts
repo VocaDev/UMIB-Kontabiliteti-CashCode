@@ -1,17 +1,23 @@
-import en from "@/messages/en.json";
-import sq from "@/messages/sq.json";
+
+import en from "../../messages/en.json";
+import sq from "../../messages/sq.json";
+import siteEn from "../../messages/site.en.json";
+import siteSq from "../../messages/site.sq.json";
 
 export const LANGS = ["sq", "en"] as const;
 export type Lang = (typeof LANGS)[number];
 
-export type Messages = typeof sq;
+const SQ = { ...sq, ...siteSq };
+const EN = { ...en, ...siteEn };
+
+export type Messages = typeof SQ;
 export type MessageKey = keyof Messages;
 export type MessageVars = Record<string, string | number>;
 
 // Each file must contain every key of the other, or the type check fails.
 const MESSAGES: Record<Lang, Messages> = {
-  sq: sq satisfies Record<keyof typeof en, string>,
-  en: en satisfies Record<MessageKey, string>,
+  sq: SQ satisfies Record<keyof typeof EN, string>,
+  en: EN satisfies Record<MessageKey, string>,
 };
 
 // Looks up a UI string and fills in {placeholders}.

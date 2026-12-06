@@ -28,7 +28,14 @@ export type FieldError =
   // Only Supabase can tell these three; the server action puts them on the field.
   | "auth.err.weakPassword"
   | "auth.err.samePassword"
-  | "auth.err.emailTaken";
+  | "auth.err.emailTaken"
+  // The new-company form (#154).
+  | "company.err.nameMissing"
+  | "company.err.nameLong"
+  | "company.err.nuiMissing"
+  | "company.err.badNui"
+  | "company.err.kindMissing"
+  | "company.err.vatMissing";
 
 export type FieldErrors<F extends string> = Partial<Record<F, FieldError>>;
 type Parsed<T, F extends string> = { ok: true; data: T } | { ok: false; fields: FieldErrors<F> };
@@ -105,4 +112,31 @@ export function parseReset(form: Form): Parsed<{ password: string }, ResetField>
   if (passwordError) fields.password = passwordError;
   else if (read(form, "confirm") !== password) fields.confirm = "auth.err.passwordsDiffer";
   return result({ password }, fields);
+}
+
+// The new company (#154): name, NUI, kind of business and "VAT-registered?". The kinds are only
+// stored for now (one chart template for all, notes/database.md section 5).
+export const BUSINESS_KINDS = ["trade", "services", "production", "hospitality", "other"] as const;
+export type BusinessKind = (typeof BUSINESS_KINDS)[number];
+export const COMPANY_NAME_MAX = 160;
+// A Kosovo NUI (fiscal number) has 9 digits. Spaces typed between groups are dropped.
+const NUI = /^\d{9}$/;
+
+export type CompanyField = "name" | "nui" | "businessKind" | "vatRegistered";
+export type CompanyInput = { name: string; nui: string; businessKind: BusinessKind; vatRegistered: boolean };
+export function parseCompany(form: Form): Parsed<CompanyInput, CompanyField> {
+  const name = read(form, "name").trim().replace(/\s+/g, " ");
+  const nui = read(form, "nui").replace(/\s+/g, "");
+  const businessKind = BUSINESS_KINDS.find((kind) => kind === read(form, "businessKind"));
+  const vat = read(form, "vatRegistered");
+
+  const fields: FieldErrors<CompanyField> = {};
+  if (!name) fields.name = "company.err.nameMissing";
+  else if (name.length > COMPANY_NAME_MAX) fields.name = "company.err.nameLong";
+  if (!nui) fields.nui = "company.err.nuiMissing";
+  else if (!NUI.test(nui)) fields.nui = "company.err.badNui";
+  if (!businessKind) fields.businessKind = "company.err.kindMissing";
+  if (vat !== "yes" && vat !== "no") fields.vatRegistered = "company.err.vatMissing";
+
+  return result({ name, nui, businessKind: businessKind!, vatRegistered: vat === "yes" }, fields);
 }

@@ -1,6 +1,6 @@
 // Ndihmë nga një kontabilist (opsionale): the owner does everything alone; an accountant is optional help (plan 2.1).
 import Link from "next/link";
-import { Button } from "@/components/ui";
+import { BackupSection } from "./backup";
 import { serverT } from "./i18n";
 import { List, Note, PageHeader, Row, Section } from "./parts";
 
@@ -15,7 +15,7 @@ const OWN_PAGES = [
   ["/business-reports", "nav.reports"],
 ] as const;
 
-export async function AccountantScreen() {
+export async function AccountantScreen({ backup }: { backup?: string }) {
   const { t } = await serverT();
 
   return (
@@ -43,16 +43,13 @@ export async function AccountantScreen() {
 
         <Section title={t("business.accountant.help")}>
           <p className="text-ink-2">{t("business.accountant.helpText")}</p>
-          <div className="mt-4">
-            <Button variant="primary" disabledReason={t("business.reason.email")}>
-              {t("business.accountant.invite")}
-            </Button>
-          </div>
           {/* DEMO ONLY: no accountant is invited. TODO(#66): with invitations, show what the
               accountant checked and fixed, and their questions. */}
           <p className="mt-4 text-sm text-ink-2">{t("business.accountant.none")}</p>
         </Section>
       </div>
+
+      <BackupSection jobId={backup} t={t} />
     </>
   );
 }

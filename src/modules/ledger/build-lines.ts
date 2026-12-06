@@ -109,9 +109,12 @@ export function buildLines(entry: PlainEntry, accounts: PostingAccounts, vat: Ma
     }
   }
 
-  const line = (accountId: string, cents: bigint, onDebit: boolean, vatRole: "base" | "tax" | null, partner = false): DraftLineInput => ({
+  // The partner goes on every line, as post_invoice does: a purchase paid at once has no payable line,
+  // and the VAT books read the supplier from the entry's lines. Partner balances read only the
+  // receivable and payable accounts, so the other lines don't change them.
+  const line = (accountId: string, cents: bigint, onDebit: boolean, vatRole: "base" | "tax" | null): DraftLineInput => ({
     accountId,
-    partnerId: partner ? entry.partnerId : null,
+    partnerId: entry.partnerId,
     debit: fromCents(onDebit ? cents : ZERO),
     credit: fromCents(onDebit ? ZERO : cents),
     description: entry.description,
@@ -122,7 +125,7 @@ export function buildLines(entry: PlainEntry, accounts: PostingAccounts, vat: Ma
   const lines = [
     line(entry.categoryAccountId, net, purchase, entry.vatCodeId ? "base" : null),
     ...(tax > ZERO ? [line(taxAccount!, tax, purchase, "tax")] : []),
-    line(settle, total, !purchase, null, entry.paidBy === "unpaid"),
+    line(settle, total, !purchase, null),
   ];
   return { ok: true, lines };
 }

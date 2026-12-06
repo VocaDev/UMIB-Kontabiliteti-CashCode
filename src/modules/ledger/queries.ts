@@ -1,127 +1,202 @@
-// Reads of the real books, as the signed-in user: Row Level Security shows only the companies the
-// user belongs to. Amounts are cast to text in the query (`debit::text`), so they never become a
-// float on the way (notes/architecture.md, section 12).
-import type { Account, AccountBalance, ChainLink, JournalEntry } from "@/lib/demo";
-import { sumCents, toCents } from "@/lib/money";
-import { createClient } from "@/lib/supabase/server";
+import { cache } from "react";
+import { fromCents, sumCents, toCents } from "../../lib/money";
+import { readRows } from "../../lib/supabase/read";
+import type { CompanyContext } from "../tenancy/queries";
+import type { PeriodContext } from "../periods/queries";
+import type { AccountBalance, AccountType, AmountLine } from "./figures";
+import { linkReversals, type Reversal } from "./storno";
 
-export type LedgerCompany = { id: string; name: string; nui: string };
-export type LedgerAccount = Account & { id: string; postable: boolean; active: boolean };
-export type LedgerPeriod = { month: string; status: "open" | "sealed" };
-export type JournalRow = JournalEntry & { totalDebit: bigint; totalCredit: bigint };
+const zero = BigInt(0);
+type BalanceRow = { account_id: string; period_id: string; debit: string; credit: string };
 
-/** The seed companies the demo clients show (supabase/seed.sql); the real company is found by its NUI. */
-export const DEMO_NUIS: Record<string, string> = { COMP_01: "300123456", COMP_02: "300654321" };
-
-const ZERO = BigInt(0);
-
-/** The real company behind a demo client, or null: no such company, not signed in, or no access. */
-export async function findBooks(demoCompanyId: string): Promise<LedgerCompany | null> {
-  const nui = DEMO_NUIS[demoCompanyId];
-  if (!nui) return null;
-  try {
-    const supabase = await createClient();
-    const { data, error } = await supabase.from("companies").select("id, name, nui").eq("nui", nui).order("created_at").limit(1).maybeSingle();
-    if (error) throw error;
-    return data ? { id: data.id, name: data.name, nui: data.nui } : null;
-  } catch (error) {
-    // The demo data takes over (and says so) rather than a broken page.
-    console.error("findBooks failed", error);
-    return null;
+export async function getChart({ db, company, period, periods }: PeriodContext) {
+  const [accounts, movements] = await Promise.all([
+    readRows<{ id: string; code: string; name_sq: string; name_en: string | null; type: AccountType }>((from, to) =>
+      db.from("accounts").select("id,code,name_sq,name_en,type").eq("company_id", company.id).order("code").range(from, to)),
+    readRows<BalanceRow>((from, to) => db.from("account_balances")
+      .select("account_id,period_id,debit::text,credit::text,periods!inner(year,month)")
+      .eq("company_id", company.id)
+      .or(`year.lt.${period.year},and(year.eq.${period.year},month.lte.${period.month})`, { referencedTable: "periods" })
+      .order("account_id").order("period_id").range(from, to)),
+  ]);
+  const periodIds = new Set(periods.filter((row) => row.year < period.year || (row.year === period.year && row.month <= period.month)).map((row) => row.id));
+  const totals = new Map<string, Pick<AccountBalance, "opening" | "debit" | "credit">>();
+  for (const line of movements) {
+    if (!periodIds.has(line.period_id)) continue;
+    const total = totals.get(line.account_id) ?? { opening: zero, debit: zero, credit: zero };
+    const debit = toCents(line.debit);
+    const credit = toCents(line.credit);
+    if (line.period_id === period.id) {
+      total.debit += debit;
+      total.credit += credit;
+    } else {
+      total.opening += debit - credit;
+    }
+    totals.set(line.account_id, total);
   }
+  return {
+    hasMovements: totals.size > 0,
+    balances: accounts.map((account) => {
+      const { opening, debit, credit } = totals.get(account.id) ?? { opening: zero, debit: zero, credit: zero };
+      return {
+        id: account.id, code: account.code, type: account.type,
+        nameSq: account.name_sq, nameEn: account.name_en ?? account.name_sq,
+        opening, debit, credit, closing: opening + debit - credit,
+      };
+    }),
+  };
 }
 
-export async function getAccounts(companyId: string): Promise<LedgerAccount[]> {
-  const supabase = await createClient();
-  const { data, error } = await supabase.from("accounts").select("id, code, name_sq, name_en, type, is_postable, is_active").eq("company_id", companyId).order("code");
-  if (error) throw error;
-  return (data ?? []).map((a) => ({
-    id: a.id,
-    code: a.code,
-    nameSq: a.name_sq,
-    nameEn: a.name_en ?? a.name_sq,
-    type: a.type,
-    postable: a.is_postable,
-    active: a.is_active,
-  }));
-}
+export type Chart = Awaited<ReturnType<typeof getChart>>;
+export type PostingPurpose = "receivables" | "payables" | "vat_output" | "vat_input" | "bank" | "cash" | "retained_earnings" | "current_year_result";
 
-type EntryRow = {
-  id: string;
-  entry_no: string;
-  entry_date: string;
-  description: string;
-  journal_lines: { line_no: number; account_id: string; debit: string; credit: string; description: string | null }[];
-};
-
-/** The company's entries, newest first, so what was just posted is on top. */
-export async function getJournal(companyId: string, accounts: LedgerAccount[]): Promise<JournalRow[]> {
-  const supabase = await createClient();
-  const { data, error } = await supabase
-    .from("journal_entries")
-    .select("id, entry_no, entry_date, description, journal_lines(line_no, account_id, debit::text, credit::text, description)")
-    .eq("company_id", companyId)
-    .order("seq", { ascending: false })
-    .order("line_no", { referencedTable: "journal_lines" })
-    .limit(200);
+export const getPostingAccounts = cache(async ({ db, company }: CompanyContext) => {
+  const { data, error } = await db.from("posting_accounts").select("purpose,account_id").eq("company_id", company.id);
   if (error) throw error;
-  const codes = new Map(accounts.map((a) => [a.id, a.code]));
-  return ((data ?? []) as unknown as EntryRow[]).map((e) => {
-    const lines = e.journal_lines.map((l) => ({
-      lineNo: l.line_no,
-      accountCode: codes.get(l.account_id) ?? "",
-      description: l.description ?? "",
-      debit: toCents(l.debit),
-      credit: toCents(l.credit),
-    }));
+  return new Map<PostingPurpose, string>(data.map(({ purpose, account_id }) => [purpose, account_id]));
+});
+
+type EntryRow = { id: string; entry_no: string; entry_date: string; description: string };
+type JournalRow = EntryRow & { source: string; reversal_of: string | null };
+type LineRow = { entry_id: string; line_no: number; debit: string; credit: string; account: { code: string; name_sq: string; name_en: string | null } };
+
+export async function getJournal({ db, company, period }: PeriodContext) {
+  const [entries, lines, reversals] = await Promise.all([
+    readRows<JournalRow>((from, to) => db.from("journal_entries")
+      .select("id,entry_no,entry_date,description,source,reversal_of").eq("company_id", company.id).eq("period_id", period.id)
+      .order("entry_date").order("seq").range(from, to)),
+    readRows<LineRow>((from, to) => db.from("journal_lines")
+      .select("entry_id,line_no,debit::text,credit::text,account:accounts!inner(code,name_sq,name_en),journal_entries!inner(period_id)")
+      .eq("company_id", company.id).eq("journal_entries.period_id", period.id)
+      .order("entry_id").order("line_no").range(from, to).overrideTypes<LineRow[], { merge: false }>()),
+    // Every reversal of the company, in any month: an entry and its Storno can be in different months.
+    readRows<Reversal>((from, to) => db.from("journal_entries")
+      .select("id,entry_no,reversal_of").eq("company_id", company.id).eq("source", "reversal")
+      .order("seq").range(from, to).overrideTypes<Reversal[], { merge: false }>()),
+  ]);
+  const wanted = new Set(entries.flatMap((entry) => (entry.reversal_of ? [entry.reversal_of] : [])));
+  const originals = wanted.size
+    ? await readRows<{ id: string; entry_no: string }>((from, to) => db.from("journal_entries")
+      .select("id,entry_no").eq("company_id", company.id).in("id", [...wanted]).order("seq").range(from, to))
+    : [];
+  const byEntry = new Map<string, { lineNo: number; account: LineRow["account"]; debit: bigint; credit: bigint }[]>();
+  for (const line of lines) {
+    const list = byEntry.get(line.entry_id) ?? [];
+    list.push({ lineNo: line.line_no, account: line.account, debit: toCents(line.debit), credit: toCents(line.credit) });
+    byEntry.set(line.entry_id, list);
+  }
+  return linkReversals(entries, reversals, originals).map((entry) => {
+    const entryLines = byEntry.get(entry.id);
+    if (!entryLines || entryLines.length < 2) throw new Error("Incomplete journal entry");
     return {
-      id: e.id,
-      companyId,
-      entryNo: e.entry_no,
-      entryDate: e.entry_date,
-      description: e.description,
-      lines,
-      totalDebit: sumCents(lines.map((l) => l.debit)),
-      totalCredit: sumCents(lines.map((l) => l.credit)),
+      ...entry, lines: entryLines,
+      totalDebit: sumCents(entryLines.map((line) => line.debit)),
+      totalCredit: sumCents(entryLines.map((line) => line.credit)),
     };
   });
 }
 
-/** The trial balance to date: the precomputed account_balances of every period, added up per account. */
-export async function getAccountBalances(companyId: string, accounts: LedgerAccount[]): Promise<AccountBalance[]> {
-  const supabase = await createClient();
-  const { data, error } = await supabase.from("account_balances").select("account_id, debit::text, credit::text").eq("company_id", companyId);
-  if (error) throw error;
-  const sums = new Map<string, { debit: bigint; credit: bigint }>();
-  for (const row of (data ?? []) as unknown as { account_id: string; debit: string; credit: string }[]) {
-    const s = sums.get(row.account_id) ?? { debit: ZERO, credit: ZERO };
-    s.debit += toCents(row.debit);
-    s.credit += toCents(row.credit);
-    sums.set(row.account_id, s);
+type Category = { account_id: string; label_sq: string; label_en: string | null };
+
+export async function getExpenseCategories({ db, company }: PeriodContext, chart: Chart, lines: AmountLine[]) {
+  const categories = await readRows<Category>((from, to) => db.from("categories")
+    .select("account_id,label_sq,label_en").eq("company_id", company.id).eq("direction", "in").eq("is_active", true)
+    .order("id").range(from, to));
+  const labels = new Map<string, Category | null>();
+  for (const category of categories) {
+    const code = chart.balances.find((account) => account.id === category.account_id)?.code;
+    if (code) labels.set(code, labels.has(code) ? null : category);
   }
-  return accounts.map((a) => {
-    const s = sums.get(a.id) ?? { debit: ZERO, credit: ZERO };
-    return { code: a.code, nameSq: a.nameSq, nameEn: a.nameEn, type: a.type, opening: ZERO, debit: s.debit, credit: s.credit, closing: s.debit - s.credit };
-  });
+  // Multiple categories can point to one account. In that case the ledger's
+  // account balance is the most specific amount available.
+  return lines.map((line) => ({ line, category: labels.get(line.accountCode) }));
 }
 
-/** The months of the company and whether each is open or sealed, for the date guard of the form. */
-export async function getPeriods(companyId: string): Promise<LedgerPeriod[]> {
-  const supabase = await createClient();
-  const { data, error } = await supabase.from("periods").select("year, month, status").eq("company_id", companyId).order("year").order("month");
-  if (error) throw error;
-  return (data ?? []).map((p) => ({ month: `${p.year}-${String(p.month).padStart(2, "0")}`, status: p.status }));
+export function getAiActivity({ db, company, period }: PeriodContext) {
+  return readRows<Pick<EntryRow, "id" | "entry_no" | "entry_date" | "description">>((from, to) => db.from("journal_entries")
+    .select("id,entry_no,entry_date,description").eq("company_id", company.id).eq("period_id", period.id).eq("source", "ai")
+    .order("entry_date", { ascending: false }).order("seq", { ascending: false }).range(from, to));
 }
 
-/** The stored hash chain, oldest first. The hashed text is not stored: "Verify" rebuilds it in the database. */
-export async function getChain(companyId: string): Promise<ChainLink[]> {
-  const supabase = await createClient();
-  const { data, error } = await supabase.from("journal_entries").select("seq, entry_no, entry_date, prev_hash, hash").eq("company_id", companyId).order("seq").limit(1000);
-  if (error) throw error;
-  return (data ?? []).map((e) => ({ seq: Number(e.seq), entryNo: e.entry_no, entryDate: e.entry_date, text: "", prevHash: e.prev_hash, hash: e.hash }));
+type FormCategoryRow = { id: string; direction: "in" | "out"; label_sq: string; label_en: string | null; default_vat_code_id: string | null };
+type FormPeriodRow = { year: number; month: number; status: "open" | "sealed" };
+
+/** Today in Kosovo, "2026-11-26": the date the forms and "Paguaj" use. */
+export const kosovoToday = () => new Intl.DateTimeFormat("sv-SE", { timeZone: "Europe/Belgrade", dateStyle: "short" }).format(new Date());
+
+const monthKey = ({ year, month }: { year: number; month: number }) => `${year}-${String(month).padStart(2, "0")}`;
+
+/**
+ * What the owner's plain form needs (#118): the company's active categories, the VAT codes with
+ * their ids, the partners, and which months are open or sealed. `directions` limits the
+ * categories: Shpenzimet asks "in" only (purchases and expenses), Para në dorë both.
+ */
+export async function getPlainFormData(
+  { db, company }: CompanyContext,
+  directions: ("in" | "out")[],
+  today = kosovoToday(),
+) {
+  const [categories, codes, rates, partners, periods] = await Promise.all([
+    readRows<FormCategoryRow>((from, to) => db.from("categories")
+      .select("id,direction,label_sq,label_en,default_vat_code_id").eq("company_id", company.id).eq("is_active", true)
+      .in("direction", directions).order("label_sq").order("id").range(from, to)),
+    readRows<{ id: string; code: string; vat_rate_code: string | null }>((from, to) => db.from("vat_codes").select("id,code,vat_rate_code").order("code").range(from, to)),
+    // Rates are configuration (AGENTS.md rule 6): the form shows an unpaid bill's net and VAT with the rate valid today.
+    readRows<{ code: string; rate: number | string; valid_from: string; valid_to: string | null }>((from, to) => db.from("vat_rates")
+      .select("code,rate,valid_from,valid_to").order("code").order("valid_from").range(from, to)),
+    // The kind, so a sale not paid yet (B95) lists customers only.
+    readRows<{ id: string; name: string; kind: string }>((from, to) => db.from("partners")
+      .select("id,name,kind").eq("company_id", company.id).order("name").order("id").range(from, to)),
+    readRows<FormPeriodRow>((from, to) => db.from("periods")
+      .select("year,month,status").eq("company_id", company.id).order("year").order("month").range(from, to)),
+  ]);
+  return {
+    companyId: company.id,
+    categories: categories.map((c) => ({
+      id: c.id, direction: c.direction, labelSq: c.label_sq, labelEn: c.label_en, defaultVatCodeId: c.default_vat_code_id,
+    })),
+    vatCodes: codes.map(({ id, code, vat_rate_code }) => {
+      const valid = rates.filter((r) => r.code === vat_rate_code && r.valid_from <= today && (r.valid_to === null || r.valid_to >= today)).at(-1);
+      return { id, code, rate: valid ? String(valid.rate) : null };
+    }),
+    partners,
+    vatRegistered: company.vat_registered,
+    posting: {
+      today,
+      openMonths: periods.filter((p) => p.status === "open").map(monthKey),
+      // The form's message names only the month; who sealed it is not shown.
+      sealedMonths: periods.filter((p) => p.status === "sealed").map((p) => ({ month: monthKey(p), sealedBy: "" })),
+    },
+  };
 }
 
-/** Today in Kosovo, as an ISO date: the day an entry is posted on by default, and "to date" on the reports. */
-export function today(): string {
-  return new Date().toLocaleDateString("sv-SE", { timeZone: "Europe/Belgrade" });
+type OpenBillRow = { invoice_id: string; partner_id: string; number: string; issue_date: string; due_date: string | null; amount_open: string };
+/** amountOpen is a decimal string ("54.00"): the list goes to a client component, and a bigint can't cross. */
+export type OpenBill = { id: string; partnerName: string; number: string; issueDate: string; dueDate: string | null; amountOpen: string };
+
+/**
+ * The company's supplier bills that are not fully paid (#157, part C), oldest first, from invoice_open_amounts (#155).
+ * Returns null while that view is not on the database yet: the form then hides "Ende s'e kam paguar".
+ */
+export async function getOpenBills({ db, company }: CompanyContext): Promise<OpenBill[] | null> {
+  const { data, error } = await db.from("invoice_open_amounts")
+    .select("invoice_id,partner_id,number,issue_date,due_date,amount_open::text")
+    .eq("company_id", company.id).eq("kind", "purchase").gt("amount_open", 0)
+    .order("issue_date").order("invoice_id").limit(200).overrideTypes<OpenBillRow[], { merge: false }>();
+  // PGRST205 / 42P01: the view doesn't exist yet. Any other error is a real failure.
+  if (error) {
+    if (error.code === "PGRST205" || error.code === "42P01") return null;
+    throw error;
+  }
+  const ids = [...new Set(data.map((row) => row.partner_id))];
+  const names = new Map<string, string>();
+  if (ids.length) {
+    const partners = await db.from("partners").select("id,name").eq("company_id", company.id).in("id", ids);
+    if (partners.error) throw partners.error;
+    for (const p of partners.data) names.set(p.id, p.name);
+  }
+  return data.map((row) => ({
+    id: row.invoice_id, partnerName: names.get(row.partner_id) ?? "", number: row.number,
+    issueDate: row.issue_date, dueDate: row.due_date, amountOpen: fromCents(toCents(row.amount_open)),
+  }));
 }
