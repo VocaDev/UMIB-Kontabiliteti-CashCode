@@ -31,6 +31,14 @@ export function payDateProblem(check: PostingDateCheck | null, issueDate: string
   return check.date < issueDate ? "beforeIssue" : null;
 }
 
+/**
+ * Opening or cancelling "Paguaj". Both start again from today's date: a date typed earlier and then
+ * cancelled must not stay behind the field, which shows today again when it opens.
+ */
+export function payChoice(posting: PostingContext, open: boolean): { open: boolean; date: PostingDateCheck | null } {
+  return { open, date: checkPostingDate(formatDate(posting.today), posting) };
+}
+
 export function OpenBills({ companyId, bills, posting, canPay, payBill }: {
   companyId: string; bills: OpenBill[];
   /** Today and the open and sealed months, for the payment date. */
@@ -50,10 +58,10 @@ function BillRow({ bill, companyId, posting, canPay, payBill }: {
 }) {
   const { t } = useI18n();
   const [busy, startTransition] = useTransition();
-  const [choosing, setChoosing] = useState(false);
+  // Whether the payment is being chosen, and its date: today, unless the owner paid on another day (B93).
+  const [choice, setChoice] = useState(() => payChoice(posting, false));
+  const { open: choosing, date } = choice;
   const [error, setError] = useState<PayError | null>(null);
-  // The payment's date: today, unless the owner paid on another day (B93).
-  const [date, setDate] = useState<PostingDateCheck | null>(() => checkPostingDate(formatDate(posting.today), posting));
   const amount = formatMoney(bill.amountOpen);
   const problem = payDateProblem(date, bill.issueDate);
   const blocked = problem === "beforeIssue" ? t("business.bills.error.beforeIssue") : problem ? t("business.bills.blocked.date") : undefined;
@@ -88,18 +96,18 @@ function BillRow({ bill, companyId, posting, canPay, payBill }: {
           <div className="max-w-xs">
             <DateField label={t("business.bills.date")} placeholder={t("ledger.date.placeholder")} defaultValue={posting.today}
               today={posting.today} openMonths={posting.openMonths} sealedMonths={posting.sealedMonths}
-              messages={dateMessages(t)} onCheck={setDate} />
+              messages={dateMessages(t)} onCheck={(check) => setChoice((now) => ({ ...now, date: check }))} />
           </div>
           <div className="flex flex-wrap items-center gap-2">
             <span className="text-sm text-ink-2">{t("business.bills.confirm", { amount })}:</span>
             <Button variant="primary" disabled={busy} disabledReason={busy ? undefined : blocked} onClick={() => pay("cash")}>{t("ledger.plain.paidBy.cash")}</Button>
             <Button variant="primary" disabled={busy} disabledReason={busy ? undefined : blocked} onClick={() => pay("bank")}>{t("ledger.plain.paidBy.bank")}</Button>
-            <Button disabled={busy} onClick={() => setChoosing(false)}>{t("business.bills.cancel")}</Button>
+            <Button disabled={busy} onClick={() => setChoice(payChoice(posting, false))}>{t("business.bills.cancel")}</Button>
             {busy && <span role="status" className="text-sm text-ink-2">{t("business.bills.busy")}</span>}
           </div>
         </div>
       ) : (
-        <div><Button onClick={() => setChoosing(true)}>{t("business.bills.pay")}</Button></div>
+        <div><Button onClick={() => setChoice(payChoice(posting, true))}>{t("business.bills.pay")}</Button></div>
       ))}
       {error && <p role="alert" className="text-sm text-bad">{t(billErrorKey(error))}</p>}
     </li>
