@@ -501,8 +501,19 @@ describe.each(["owner", "admin"] as const)("CEO reports for %s membership", (rol
     vi.mocked(getOwnerAccountCard).mockClear();
     const unknown = await render(() => OwnerReportsScreen({ tab: "card", accountCode: "foreign" }), context(role), lang);
     expect(unknown).toContain(lang === "sq" ? "Llogaria nuk u gjet." : "Account not found.");
+    expect(unknown).not.toContain("text-[26px]");
     expect(getOwnerAccountCard).not.toHaveBeenCalled();
   });
+});
+
+it("shows the books-changed warning without figures when the last running balance differs from closing", async () => {
+  vi.mocked(getOwnerAccountCard).mockResolvedValue([{
+    id: "line", entry_no: "RK-1", entry_date: "2027-01-12", description: "Posting", debit: cents(900), credit: cents(0),
+    running: cents(12200),
+  }]);
+  const card = await render(() => OwnerReportsScreen({ tab: "card", accountCode: account.code }), context("owner"), "en");
+  expect(card).toContain(translate("en", "ceo.reports.updated"));
+  expect(card).not.toContain("text-[26px]");
 });
 
 it("shows four zero figures and a quiet empty state for an unused account", async () => {

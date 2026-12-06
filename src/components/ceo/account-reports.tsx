@@ -102,7 +102,9 @@ export async function AccountCard({ chart, context, lang, t, accountCode, pdf }:
   const dateLabel = t("export.date");
   const lineLabels = [labels.debit, labels.credit, t("ceo.reports.running")];
   return <>
-    <Tiles>{columns.map((key) => <Tile key={key} label={labels[key]} value={account?.[key] ?? zero} />)}</Tiles>
+    {account && consistent && (
+      <Tiles>{columns.map((key) => <Tile key={key} label={labels[key]} value={account[key]} />)}</Tiles>
+    )}
     <Section title={t("ceo.reports.card")}>
       {chart.balances.length > 0 && <form action="/reports" method="get" className="mb-3 flex flex-col gap-2 md:flex-row md:items-end">
         <input type="hidden" name="tab" value="card" />
