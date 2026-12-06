@@ -3,7 +3,7 @@ import { buttonClass } from "@/components/ui";
 import { getBookCash } from "@/modules/bank";
 import { getVatDue } from "@/modules/invoices/queries";
 import { getAiActivity } from "@/modules/ledger/queries";
-import { getPartnerBalances, outstanding } from "@/modules/partners";
+import { getPartnerBalances, outstanding, withUnattributed } from "@/modules/partners";
 import { periodEnd } from "@/modules/periods/calendar";
 import { getReports } from "@/modules/reports";
 import { formatMoney } from "@/lib/money";
@@ -50,7 +50,8 @@ export function SummaryScreen() {
             <LedgerOpenAmounts rows={outstanding(balances.receivables)} empty={t("business.owed.none")} t={t} />
           </Section>
           <Section title={t("business.owe.title")}>
-            <LedgerOpenAmounts rows={outstanding(balances.payables)} empty={t("business.owe.none")} t={t}
+            <LedgerOpenAmounts rows={withUnattributed(outstanding(balances.payables), balances.unattributedPayables, t("business.owe.noSupplier"))}
+              empty={t("business.owe.none")} t={t}
               extra={<VatRow vat={vat} period={period} t={t} />} hasExtra={!!vat && vat.amount > BigInt(0)} />
           </Section>
         </div>

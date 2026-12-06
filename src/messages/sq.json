@@ -395,6 +395,7 @@
   "business.owed.none": "Askush nuk ju detyrohet.",
   "business.owe.title": "Çka keni për të paguar",
   "business.owe.none": "Nuk keni asgjë për të paguar.",
+  "business.owe.noSupplier": "Pa furnitor",
   "business.owe.vat": "TVSH për {month}, ATK",
   "business.explain": "Shpjego",
   "business.total": "Gjithsej",

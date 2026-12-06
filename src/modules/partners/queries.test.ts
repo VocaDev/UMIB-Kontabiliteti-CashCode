@@ -1,7 +1,7 @@
 import { createClient } from "@supabase/supabase-js";
 import { expect, it, vi } from "vitest";
 import type { PeriodContext } from "../periods/queries";
-import { getPartnerBalances, outstanding } from "./queries";
+import { getPartnerBalances, outstanding, withUnattributed } from "./queries";
 
 vi.mock("../ledger/queries", () => ({
   getPostingAccounts: async () => new Map([["receivables", "ar"], ["payables", "ap"]]),
@@ -67,4 +67,39 @@ it("includes opening balances and older invoices through the selected month", as
   ]);
   expect(unattributed).toBe(true);
   expect(fetch).toHaveBeenCalledTimes(1);
+});
+
+it("adds up what is owed without a supplier, and shows it as one row after the suppliers (#214)", async () => {
+  const company = { id: "company", name: "Company", nui: null, color: null, vat_registered: true };
+  const period = { id: "october", year: 2026, month: 10, status: "open" } as const;
+  const line = (account_id: string, partner_id: string | null, debit: string, credit: string) =>
+    ({ account_id, partner_id, debit, credit, partner: partner_id ? { name: partner_id } : null });
+  const db = createClient("https://test.kontix.invalid", "test-key", {
+    global: { fetch: async () => Response.json([
+      line("ap", "Libraria", "0", "118.00"),
+      line("ap", null, "0", "54.00"),
+      line("ap", null, "0", "20.00"),
+      line("ap", null, "4.00", "0"),
+      line("ar", null, "500.00", "0"),
+    ]) },
+  });
+  const context: PeriodContext = { status: "ready", db, company, role: "owner", period, periods: [period], memberships: [] };
+  const { payables, unattributed, unattributedPayables } = await getPartnerBalances(context);
+  // 54.00 + 20.00 - 4.00 on the payables account; the customer line without a partner doesn't count here.
+  expect(unattributedPayables).toBe(BigInt(7000));
+  expect(unattributed).toBe(true);
+  const rows = withUnattributed(outstanding(payables), unattributedPayables, "Pa furnitor");
+  expect(rows).toEqual([
+    { partnerId: "Libraria", partnerName: "Libraria", amountOpen: BigInt(11800) },
+    { partnerId: "unattributed", partnerName: "Pa furnitor", amountOpen: BigInt(7000) },
+  ]);
+  // The list adds up to the 4010 balance: 118.00 + 70.00.
+  expect(rows!.reduce((sum, row) => sum + row.amountOpen, BigInt(0))).toBe(BigInt(18800));
+});
+
+it("adds no row when nothing is owed without a supplier, and keeps an unreadable list unreadable", () => {
+  const rows = [{ partnerId: "s", partnerName: "S", amountOpen: BigInt(100) }];
+  expect(withUnattributed(rows, BigInt(0), "Pa furnitor")).toBe(rows);
+  expect(withUnattributed(rows, BigInt(-500), "Pa furnitor")).toBe(rows);
+  expect(withUnattributed(null, BigInt(500), "Pa furnitor")).toBeNull();
 });

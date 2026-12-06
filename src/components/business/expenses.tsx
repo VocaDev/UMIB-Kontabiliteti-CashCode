@@ -3,12 +3,12 @@ import { getInvoices, getVatDue } from "@/modules/invoices/queries";
 import { OpenBills } from "@/components/ledger/open-bills";
 import { payBill } from "@/modules/ledger";
 import { getExpenseCategories, getOpenBills, kosovoToday } from "@/modules/ledger/queries";
-import { getPartnerBalances, outstanding } from "@/modules/partners";
+import { getPartnerBalances, outstanding, withUnattributed } from "@/modules/partners";
 import { getReports } from "@/modules/reports";
 import { PeriodPage } from "./data-page";
 import { monthName } from "./i18n";
 import { LedgerOpenAmounts, PostedInvoices, VatRow } from "./open-amounts";
-import { AccountLines, Disclosure, Eur, LinkButton, List, Note, PageHeader, Row, Section, Tile, Tiles } from "./parts";
+import { AccountLines, Disclosure, Eur, LinkButton, List, PageHeader, Row, Section, Tile, Tiles } from "./parts";
 
 export function ExpensesScreen() {
   return <PeriodPage titleKey="nav.expenses" render={async (context, { lang, t }) => {
@@ -17,7 +17,7 @@ export function ExpensesScreen() {
       getReports(context), getPartnerBalances(context), getVatDue(context), getInvoices(context, "purchase"), getOpenBills(context),
     ]);
     const categories = await getExpenseCategories(context, chart, pl.expenses.lines);
-    const payables = outstanding(balances.payables);
+    const payables = withUnattributed(outstanding(balances.payables), balances.unattributedPayables, t("business.owe.noSupplier"));
     const toPay = payables === null ? null : sumCents(payables.map((row) => row.amountOpen)) + (vat && vat.amount > BigInt(0) ? vat.amount : BigInt(0));
     return (
       <>
@@ -50,7 +50,6 @@ export function ExpensesScreen() {
           <Section title={t("business.expenses.toPay")}>
             <LedgerOpenAmounts rows={payables} empty={t("business.owe.none")} t={t}
               extra={<VatRow vat={vat} period={period} t={t} />} hasExtra={!!vat && vat.amount > BigInt(0)} />
-            {balances.unattributed && <Note>{t("data.unattributed")}</Note>}
           </Section>
         </div>
         {bills && (
