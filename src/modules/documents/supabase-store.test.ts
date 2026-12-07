@@ -2,10 +2,11 @@ import { describe, expect, it, vi } from "vitest";
 
 // "Po" goes through the ledger's postDraft; here it only records what it was given.
 const postDraft = vi.fn(async (input: { draftId: string }) => ({ ok: true as const, data: { entryId: `entry-of-${input.draftId}` } }));
-vi.mock("../ledger", () => ({ postDraft }));
+const rejectDraft = vi.fn(async () => ({ ok: true as const, data: null }));
+vi.mock("../ledger", () => ({ postDraft, rejectDraft }));
 vi.mock("../../lib/supabase/server", () => ({ createClient: async () => ({}) }));
 
-const { addError, createSupabaseStore, toCard } = await import("./supabase-store");
+const { addError, createSupabaseStore, parseCheck, toCard } = await import("./supabase-store");
 
 const C = "11111111-1111-4111-8111-111111111111";
 
@@ -66,13 +67,64 @@ describe("toCard", () => {
       confidence: 88,
       grp: "decide",
       hasLines: true,
+      lines: [
+        { accountCode: "", accountNameSq: "", accountNameEn: null, debit: "101.69", credit: "0.00", vatCode: null },
+        { accountCode: "", accountNameSq: "", accountNameEn: null, debit: "18.31", credit: "0.00", vatCode: null },
+        { accountCode: "", accountNameSq: "", accountNameEn: null, debit: "0.00", credit: "0.00", vatCode: null },
+      ],
+      warnings: [],
+      lastEntries: [],
     });
+  });
+
+  it("gives \"Ndrysho\" the lines in line order, with their account and VAT code", () => {
+    const lines = [
+      { line_no: 2, debit: "0.00", credit: "118.00", confidence: null, account: { code: "4010", name_sq: "Furnitorët", name_en: "Suppliers" }, vat: null },
+      { line_no: 1, debit: "118.00", credit: "0.00", confidence: null, account: { code: "6600", name_sq: "Materiale zyre", name_en: null }, vat: { code: "in_18" } },
+    ];
+    expect(toCard({ ...draftRow, lines } as never).lines).toEqual([
+      { accountCode: "6600", accountNameSq: "Materiale zyre", accountNameEn: null, debit: "118.00", credit: "0.00", vatCode: "in_18" },
+      { accountCode: "4010", accountNameSq: "Furnitorët", accountNameEn: "Suppliers", debit: "0.00", credit: "118.00", vatCode: null },
+    ]);
   });
 
   it("uses the description without a partner, and no confidence without one", () => {
     const card = toCard({ ...draftRow, partner: null, reason: null, lines: [{ debit: "5.00", confidence: null }] } as never);
     expect(card).toMatchObject({ partnerName: "Qiraja", reason: "", confidence: null, amount: "5.00", hasLines: true });
     expect(toCard({ ...draftRow, lines: [] } as never)).toMatchObject({ amount: "0.00", hasLines: false });
+  });
+});
+
+describe("parseCheck", () => {
+  it("reads draft_check's warnings and the supplier's last entries", () => {
+    const check = parseCheck({
+      warnings: [
+        { code: "duplicate", entry_no: "RK-2026-0012", entry_date: "2026-10-05" },
+        { code: "vat_rate", category: "Rryma", expected: "reduced", found: ["standard"] },
+        { code: "no_nui", supplier: "Rryma KESCO" },
+        { code: "unusual_amount", total: "354.00", usual: "98.33" },
+      ],
+      last_entries: [{ entry_no: "RK-2026-0013", entry_date: "2026-10-08", total: "59.00", account_code: "6600", account_name_sq: "Materiale zyre", account_name_en: null }],
+    });
+    expect(check.warnings).toEqual([
+      { code: "duplicate", entryNo: "RK-2026-0012", entryDate: "2026-10-05" },
+      { code: "vat_rate", category: "Rryma", expected: "reduced", found: ["standard"] },
+      { code: "no_nui", supplier: "Rryma KESCO" },
+      { code: "unusual_amount", total: "354.00", usual: "98.33" },
+    ]);
+    expect(check.lastEntries).toEqual([
+      { entryNo: "RK-2026-0013", entryDate: "2026-10-08", total: "59.00", accountCode: "6600", accountNameSq: "Materiale zyre", accountNameEn: null },
+    ]);
+  });
+
+  it("leaves out what it doesn't know, never half a warning", () => {
+    const check = parseCheck({
+      warnings: [{ code: "something_new" }, { code: "vat_rate", category: "Rryma", expected: null, found: ["19%"] }, { code: "no_nui" }, "x"],
+      last_entries: [{ entry_no: "RK-1" }],
+    });
+    expect(check).toEqual({ warnings: [], lastEntries: [] });
+    expect(parseCheck(null)).toEqual({ warnings: [], lastEntries: [] });
+    expect(parseCheck({ warnings: [{ code: "duplicate" }] }).warnings).toEqual([{ code: "duplicate", entryNo: null, entryDate: null }]);
   });
 });
 
@@ -101,6 +153,18 @@ describe("the Supabase documents store", () => {
     expect(fake.calls).toContainEqual(["in", "grp", ["decide", "ask_owner"]]);
     const select = fake.calls.find((c) => c[0] === "select")?.[1] as string;
     expect(select).toContain("debit::text");
+    expect(select).toContain("credit::text");
+  });
+
+  it("runs draft_check for each draft and puts its warnings on the card", async () => {
+    const check = { warnings: [{ code: "no_nui", supplier: "Pronat Gashi" }], last_entries: [] };
+    const fake = fakeClient({ data: [draftRow], error: null }, { draft_check: { data: check, error: null } });
+    const [card] = await createSupabaseStore({ client: fake.client }).listQuestions(C);
+    expect(fake.calls).toContainEqual(["rpc", "draft_check", { p_draft_id: "d1" }]);
+    expect(card.warnings).toEqual([{ code: "no_nui", supplier: "Pronat Gashi" }]);
+
+    const failing = fakeClient({ data: [draftRow], error: null }, { draft_check: { data: null, error: { code: "P0001", message: "KX006" } } });
+    await expect(createSupabaseStore({ client: failing.client }).listQuestions(C)).rejects.toThrow("draft_check failed (P0001)");
   });
 
   it("lists the company's documents, newest first", async () => {
@@ -141,5 +205,11 @@ describe("the Supabase documents store", () => {
     const fake = fakeClient({ data: null, error: null });
     expect(await createSupabaseStore({ client: fake.client }).postDraft("d1")).toEqual({ ok: true, data: { entryId: "entry-of-d1" } });
     expect(postDraft).toHaveBeenCalledWith({ draftId: "d1" });
+  });
+
+  it("says \"Jo\" through the ledger's rejectDraft with the draft id only", async () => {
+    const fake = fakeClient({ data: null, error: null });
+    expect(await createSupabaseStore({ client: fake.client }).rejectDraft("d1")).toEqual({ ok: true, data: null });
+    expect(rejectDraft).toHaveBeenCalledWith({ draftId: "d1" });
   });
 });

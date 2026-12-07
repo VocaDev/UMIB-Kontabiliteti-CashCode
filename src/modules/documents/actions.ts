@@ -67,3 +67,15 @@ export async function approveDraft(input: unknown): Promise<ActionResult<null, A
     return { ok: true, data: null };
   });
 }
+
+/** "Jo": rejects the draft through the ledger's rejectDraft. Nothing is posted; the owner may say it too. */
+export async function rejectDraftReply(input: unknown): Promise<ActionResult<null, ApproveErrorCode>> {
+  return asUser<null, ApproveErrorCode>(async () => {
+    const parsed = parseTarget(input);
+    if (!parsed.ok) return parsed;
+    const result = await store.rejectDraft(parsed.data.id);
+    if (!result.ok) return { ok: false, code: result.code };
+    revalidatePath(PAGE);
+    return { ok: true, data: null };
+  });
+}
