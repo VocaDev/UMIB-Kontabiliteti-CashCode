@@ -112,7 +112,7 @@
   "company.err.failed": "The company was not created. Try again.",
   "payroll.error.signedOut": "Your session has ended. Sign in again.",
   "payroll.error.invalid": "Check the name, the gross pay and the dates.",
-  "payroll.error.notAllowed": "The admin or the accountant posts the salaries.",
+  "payroll.error.notAllowed": "Only the admin or the accountant records employees and salaries.",
   "payroll.error.notFound": "This employee wasn't found, or your role can't change it.",
   "payroll.error.alreadyPosted": "This month's salaries are posted already.",
   "payroll.error.sealed": "This month is sealed. Salaries can't be posted in it any more.",

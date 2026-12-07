@@ -112,7 +112,7 @@
   "company.err.failed": "Kompania nuk u krijua. Provoni përsëri.",
   "payroll.error.signedOut": "Seanca ka mbaruar. Kyçuni përsëri.",
   "payroll.error.invalid": "Kontrolloni emrin, pagën bruto dhe datat.",
-  "payroll.error.notAllowed": "Pagat i regjistron administratori ose kontabilisti.",
+  "payroll.error.notAllowed": "Punonjësit dhe pagat i regjistron administratori ose kontabilisti.",
   "payroll.error.notFound": "Ky punonjës nuk u gjet, ose roli juaj nuk e ndryshon dot.",
   "payroll.error.alreadyPosted": "Pagat e këtij muaji janë regjistruar tashmë.",
   "payroll.error.sealed": "Ky muaj është mbyllur. Pagat nuk regjistrohen më në të.",
