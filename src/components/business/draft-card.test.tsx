@@ -1,0 +1,69 @@
+// The AI draft card on Dokumentet (#214, part 2): the warnings before "Po", "Pse?" with the
+// supplier's last entries, "Ndrysho" with the lines, and "Jo" for every member.
+import { renderToStaticMarkup } from "react-dom/server";
+import { describe, expect, it, vi } from "vitest";
+import type { DraftCard } from "../../modules/documents/types";
+import { I18nProvider } from "../shell/i18n";
+import type { Lang } from "../shell/messages";
+
+vi.mock("next/navigation", () => ({ useRouter: () => ({ refresh: () => {} }) }));
+vi.mock("../../modules/documents/actions", () => ({ approveDraft: vi.fn(), confirmUpload: vi.fn(), rejectDraftReply: vi.fn(), requestUpload: vi.fn() }));
+// Vitest runs without a config file, so it doesn't know the "@/" alias.
+vi.mock("@/components/shell/i18n", () => import("../shell/i18n"));
+vi.mock("@/components/ui", () => import("../ui"));
+vi.mock("@/lib/money", () => import("../../lib/money"));
+vi.mock("@/lib/supabase/client", () => ({ createClient: () => ({}) }));
+vi.mock("@/modules/documents/actions", () => import("../../modules/documents/actions"));
+vi.mock("@/modules/ledger", () => ({ errorMessageKey: (code: string) => `ledger.error.${code}` }));
+
+const { DraftCardView } = await import("./documents-client");
+
+const draft: DraftCard = {
+  id: "d1", companyId: "c1", documentId: "doc1", partnerName: "Libraria Dukagjini", amount: "118.00", entryDate: "2026-10-05",
+  question: "Fatura e Librarisë, 118,00 €?", changed: false, reason: "Furnitori i njohur.", confidence: null, grp: "decide", hasLines: true,
+  lines: [
+    { accountCode: "6600", accountNameSq: "Materiale zyre", accountNameEn: "Office supplies", debit: "100.00", credit: "0.00", vatCode: "in_18" },
+    { accountCode: "4010", accountNameSq: "Furnitorët", accountNameEn: null, debit: "0.00", credit: "118.00", vatCode: null },
+  ],
+  warnings: [{ code: "duplicate", entryNo: "RK-2026-0012", entryDate: "2026-10-05" }],
+  lastEntries: [{ entryNo: "RK-2026-0012", entryDate: "2026-10-05", total: "118.00", accountCode: "6600", accountNameSq: "Materiale zyre", accountNameEn: "Office supplies" }],
+};
+
+const card = (canPost: boolean, lang: Lang = "sq", over: Partial<DraftCard> = {}) =>
+  renderToStaticMarkup(
+    <I18nProvider initialLang={lang}>
+      <DraftCardView draft={{ ...draft, ...over }} canPost={canPost} />
+    </I18nProvider>,
+  );
+
+describe("the AI draft card", () => {
+  it("shows the warning before the buttons, and both \"Po\" and \"Jo\" to an admin", () => {
+    const html = card(true);
+    expect(html).toContain("Kjo faturë duket e regjistruar më 05.10.2026 (RK-2026-0012).");
+    expect(html.indexOf("RK-2026-0012")).toBeLessThan(html.indexOf(">Po</button>"));
+    expect(html).toContain(">Po</button>");
+    expect(html).toContain(">Jo</button>");
+  });
+
+  it("gives the owner \"Jo\" but not \"Po\"", () => {
+    const html = card(false);
+    expect(html).toContain(">Jo</button>");
+    expect(html).not.toContain(">Po</button>");
+    expect(html).toContain("Kontabilisti juaj e regjistron këtë.");
+  });
+
+  it("puts the supplier's last entries in \"Pse?\" and the lines in \"Ndrysho\", in the user's language", () => {
+    const html = card(true, "en");
+    expect(html).toContain("05.10.2026: 118,00 € (Office supplies)");
+    expect(html).toContain(">Change</summary>");
+    expect(html).toContain("6600 Office supplies");
+    expect(html).toContain("4010 Furnitorët");
+    expect(html).toContain(">No</button>");
+  });
+
+  it("has no warning list and no \"Ndrysho\" lines when there is nothing to show", () => {
+    const html = card(true, "sq", { warnings: [], hasLines: false, lines: [] });
+    expect(html).not.toContain('aria-label="Paralajmërime"');
+    expect(html).not.toContain(">Ndrysho</summary>");
+  });
+});
