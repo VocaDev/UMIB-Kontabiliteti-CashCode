@@ -474,12 +474,16 @@ describe.each(["owner", "admin"] as const)("CEO reports for %s membership", (rol
     const trial = await render(() => OwnerReportsScreen({ tab: "trial", pdf: job }), context(role), lang);
     expect(trial).toContain(lang === "sq" ? "Bilanci vërtetues" : "Trial balance");
     expect(trial).not.toContain("Bilanci provues");
-    for (const label of [lang === "sq" ? "Blerësit" : "Customers", "2410", "4010", "10,00",
+    for (const label of [lang === "sq" ? "Blerësit" : "Customers", "2410", "4010",
       "/api/export/trial-balance?format=xlsx&amp;period=2027-01", "/api/export/trial-balance?format=csv&amp;period=2027-01",
       `/reports?tab=card&amp;account=2410&amp;pdf=${job}`]) expect(trial).toContain(label);
-    expect(trial.match(/10,00/g)).toHaveLength(4);
+    const [trialFigures] = trial.split("<section");
+    const trialTable = trial.match(/<table\b.*?<\/table>/)?.[0];
+    expect(trialTable?.replace(/<[^>]+>/g, "").match(/10,00/g)).toHaveLength(4);
+    const totals = trialFigures.match(/\d+<span class="text-\[0\.8em\]">,00<\/span>/g);
+    expect(totals?.map((amount) => amount.split("<")[0])).toEqual(["78", "10", "10", "78"]);
     expect(trial).not.toContain(">0000 ·");
-    expect(trial).not.toContain("<table");
+    expect(trialTable).toContain("<tfoot");
     vi.mocked(getOwnerAccountCard).mockResolvedValue([{
       id: "line", entry_no: "RK-1", entry_date: "2027-01-12", description: "Posting", debit: cents(1000), credit: cents(0),
       running: cents(12300),
@@ -497,8 +501,27 @@ describe.each(["owner", "admin"] as const)("CEO reports for %s membership", (rol
     vi.mocked(getOwnerAccountCard).mockClear();
     const unknown = await render(() => OwnerReportsScreen({ tab: "card", accountCode: "foreign" }), context(role), lang);
     expect(unknown).toContain(lang === "sq" ? "Llogaria nuk u gjet." : "Account not found.");
+    expect(unknown).not.toContain("text-[26px]");
     expect(getOwnerAccountCard).not.toHaveBeenCalled();
   });
+});
+
+it("shows the books-changed warning without figures when the last running balance differs from closing", async () => {
+  vi.mocked(getOwnerAccountCard).mockResolvedValue([{
+    id: "line", entry_no: "RK-1", entry_date: "2027-01-12", description: "Posting", debit: cents(900), credit: cents(0),
+    running: cents(12200),
+  }]);
+  const card = await render(() => OwnerReportsScreen({ tab: "card", accountCode: account.code }), context("owner"), "en");
+  expect(card).toContain(translate("en", "ceo.reports.updated"));
+  expect(card).not.toContain("text-[26px]");
+});
+
+it("shows four zero figures and a quiet empty state for an unused account", async () => {
+  const card = await render(() => OwnerReportsScreen({ tab: "card", accountCode: "0000" }), context("owner"), "en");
+  const [figures] = card.split("<section");
+  expect(figures.match(/>0<span class="text-\[0\.8em\]">,00<\/span>/g)).toHaveLength(4);
+  expect(card).toContain("This account has no entries in the selected month.");
+  expect(card).not.toContain("<table");
 });
 
 describe.each(["sq", "en"] as const)("CEO report PDF in %s", (lang) => {
