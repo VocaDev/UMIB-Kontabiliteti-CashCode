@@ -36,6 +36,18 @@ export async function getPayrollRates(db: Db): Promise<PayrollRateRow[]> {
   return data as unknown as PayrollRateRow[];
 }
 
+/** The accounts post_payroll uses, with their names in the company's chart, for "Në libra". */
+export const PAYROLL_ACCOUNTS = ["6100", "6110", "4110", "4210", "4310"] as const;
+export type PayrollAccount = { code: string; nameSq: string; nameEn: string };
+
+export async function getPayrollAccounts(db: Db, companyId: string): Promise<PayrollAccount[]> {
+  const { data, error } = await db.from("accounts").select("code, name_sq, name_en")
+    .eq("company_id", companyId).in("code", [...PAYROLL_ACCOUNTS]);
+  if (error) throw new Error(`accounts failed (${error.code ?? "unknown"})`);
+  return (data as { code: string; name_sq: string; name_en: string | null }[])
+    .map((a) => ({ code: a.code, nameSq: a.name_sq, nameEn: a.name_en ?? a.name_sq }));
+}
+
 type RawPerson = {
   employee_id: string; name: string; gross: string; employee_pension: string; wage_tax: string; net: string;
   employer_pension: string; below_minimum: boolean;
