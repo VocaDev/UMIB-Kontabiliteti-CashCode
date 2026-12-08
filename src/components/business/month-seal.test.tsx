@@ -13,6 +13,7 @@ import { MonthScreen } from "./month";
 // The screen hands its render function to PeriodPage, which reads the session. Here we call it with our own data.
 let render: (context: unknown, i18n: unknown) => Promise<ReactNode>;
 let close: MonthClose;
+let ledgerPurchases = 0;
 const zero = vi.hoisted(() => BigInt(0));
 vi.mock("./data-page", () => ({ PeriodPage: (props: { render: typeof render }) => { render = props.render; return null; } }));
 vi.mock("./i18n", () => ({ formatDate: (date: string) => date, monthName: () => "tetor 2026" }));
@@ -22,7 +23,7 @@ vi.mock("@/modules/periods/close", () => ({ getMonthClose: async () => close }))
 vi.mock("@/modules/invoices/queries", () => ({ getVatDue: async () => ({ amount: zero, dueDate: "2026-11-20" }), getInvoices: async () => [] }));
 vi.mock("@/modules/ledger/opening-queries", () => ({ getActiveOpening: async () => ({ id: "opening" }) }));
 // The VAT return of #182 has its own tests (vat-filing.test.tsx); here the steps stay as text.
-vi.mock("@/modules/vat/queries", () => ({ getVatReturn: async () => null }));
+vi.mock("@/modules/vat/queries", () => ({ getVatReturn: async () => null, countLedgerPurchaseRows: async () => ledgerPurchases }));
 // Vitest runs without a config file, so it doesn't know the "@/" alias. Each module is the real one unless said.
 vi.mock("@/components/ui", () => import("../ui"));
 vi.mock("@/lib/money", () => import("../../lib/money"));
@@ -31,7 +32,8 @@ vi.mock("@/messages/sq.json", async () => ({ default: (await import("../../messa
 vi.mock("@/messages/en.json", async () => ({ default: (await import("../../messages/en.json")).default }));
 
 const checklist = (over: Partial<Checklist> = {}): Checklist => ({ earlierOpen: 0, openDrafts: 0, draftInvoices: 0,
-  debit: "1180.00", credit: "1180.00", trialBalanceOk: true, chainOk: true, ready: true, ...over });
+  debit: "1180.00", credit: "1180.00", trialBalanceOk: true, chainOk: true,
+  vatRequired: false, vatFiled: false, bankOk: true, bankIssues: [], ready: true, ...over });
 
 async function screen(role: "admin" | "accountant" | "owner" = "admin", lang: Lang = "sq") {
   const context = { db: {}, company: { id: "company-a", vat_registered: true }, role,
@@ -43,7 +45,7 @@ async function screen(role: "admin" | "accountant" | "owner" = "admin", lang: La
 }
 const button = (html: string, label: string) => html.match(new RegExp(`<button[^>]*>${label}</button>`))?.[0];
 
-beforeEach(() => { close = { status: "open", checklist: checklist() }; });
+beforeEach(() => { close = { status: "open", checklist: checklist() }; ledgerPurchases = 0; });
 
 describe("Muaji, an open month", () => {
   it("shows the checklist with the trial balance and offers the seal with a confirm dialog and a required reason", async () => {
@@ -55,7 +57,26 @@ describe("Muaji, an open month", () => {
       expect(html).toContain("<dialog");
       expect(html).toContain("Vulos tetor 2026");
       expect(html.match(/<input[^>]*name="reason"[^>]*>/)?.[0]).toContain('required=""');
+      // B42: the dialog checks the reason itself, so the message is Albanian, not the browser's.
+      expect(html).toMatch(/<form[^>]*noValidate=""/);
     }
+  });
+
+  it("asks for a reason that isn't blank (B42)", async () => {
+    const { reasonMissing } = await import("./seal-month");
+    expect(reasonMissing(null)).toBe(true);
+    expect(reasonMissing("   ")).toBe(true);
+    expect(reasonMissing("TVSH-ja u dorëzua")).toBe(false);
+    expect(sq["period.seal.reasonRequired"]).toBe("Shkruani arsyen e vulosjes.");
+  });
+
+  it("says when purchase book rows come from entries, not supplier invoices (B32)", async () => {
+    expect(await screen()).not.toContain("Rreshta në librin e blerjeve");
+    ledgerPurchases = 2;
+    const html = await screen();
+    expect(html).toContain(sq["data.noPurchases"]);
+    expect(html).toContain("Rreshta në librin e blerjeve nga regjistrimet, jo nga faturat e furnitorëve: 2.");
+    expect(await screen("admin", "en")).toContain("Purchase book rows from posted entries, not from supplier invoices: 2.");
   });
 
   it("disables the seal and says what is missing", async () => {
@@ -85,6 +106,29 @@ describe("Muaji, an open month", () => {
     const periods = [month(2026, 3), month(2026, 1, "sealed"), month(2025, 12), month(2026, 2), month(2026, 11)];
     expect(firstOpenBefore(periods, month(2026, 10))?.id).toBe("2025-12");
     expect(firstOpenBefore(periods, month(2025, 12))).toBeUndefined();
+  });
+
+  it("asks for the VAT return of a month with VAT lines, and names a bank that doesn't add up", async () => {
+    close = { status: "open", checklist: checklist({ vatRequired: true, vatFiled: false, bankOk: false, ready: false,
+      bankIssues: [{ bankName: "ProCredit", difference: "50.00" }, { bankName: "TEB", difference: "-12.30" }] }) };
+    const html = await screen();
+    expect(button(html, sq["period.seal.button"])).toContain('disabled=""');
+    expect(html).toContain(sq["period.close.vat.open"]);
+    expect(html).toContain("ProCredit: ekstrakti dhe librat ndryshojnë me 50,00 € në fund të muajit");
+    expect(html).toContain("TEB: ekstrakti dhe librat ndryshojnë me −12,30 € në fund të muajit");
+    expect(html.match(/href="\/business-bank"/g)).toHaveLength(2);
+    expect(html).not.toContain(sq["period.close.bank.done"]);
+  });
+
+  it("shows the filed VAT and the banks that add up as done, and no VAT row when none is needed", async () => {
+    close = { status: "open", checklist: checklist({ vatRequired: true, vatFiled: true }) };
+    let html = await screen();
+    expect(html).toContain(sq["period.close.vat.done"]);
+    expect(html).toContain(sq["period.close.bank.done"]);
+    close = { status: "open", checklist: checklist() };
+    html = await screen();
+    expect(html).not.toContain(sq["period.close.vat.done"]);
+    expect(html).not.toContain(sq["period.close.vat.open"]);
   });
 
   it("lets the owner read the checklist but not seal, and says why", async () => {

@@ -319,7 +319,7 @@ describe.each(["owner", "admin"] as const)("CEO documents for %s membership", (r
     vi.mocked(getDocumentsPage).mockResolvedValue({
       documents, canPost: role === "admin", questions: [{ id: "draft", companyId: "c1", documentId: "reading",
         partnerName: "Partner", amount: "10.00", entryDate: "2027-01-21", question: "Hidden draft", changed: false,
-        reason: "", confidence: null, grp: "ask_owner", hasLines: true }],
+        reason: "", confidence: null, grp: "ask_owner", hasLines: true, lines: [], warnings: [], lastEntries: [] }],
     });
     const html = await render(OwnerDocumentsScreen, context(role), lang);
     const [upload, waiting, done, rejected] = lang === "sq"
@@ -344,35 +344,55 @@ describe.each(["owner", "admin"] as const)("CEO invoices for %s membership", (ro
     const sales = await render(OwnerInvoicesScreen, context(role), lang);
     const purchases = await render(() => OwnerInvoicesScreen({ tab: "purchases" }), context(role), lang);
     const labels = lang === "sq"
-      ? ["Faturë shitjeje</p>", "Faturë blerjeje</p>", "E hapur sot", "Pa afat"]
-      : ["Sales invoice</p>", "Purchase invoice</p>", "Open today", "No due date"];
+      ? ["E hapur sot", "Pa afat"]
+      : ["Open today", "No due date"];
     expect(sales).not.toContain("BL-1");
     expect(purchases).not.toContain("SH-1");
     expect(sales).toContain('href="/invoices?tab=sales" aria-current="page"');
     expect(purchases).toContain('href="/invoices?tab=purchases" aria-current="page"');
-    expect(sales).toContain(lang === "sq" ? "Shitjet · 2" : "Sales · 2");
-    expect(purchases).toContain(lang === "sq" ? "Blerjet · 1" : "Purchases · 1");
+    expect(sales).toMatch(/(?:Shitjet|Sales)<span[^>]*>· 2<\/span>/);
+    expect(purchases).toMatch(/(?:Blerjet|Purchases)<span[^>]*>· 1<\/span>/);
+    expect(sales).toContain(lang === "sq" ? "Shitjet · 2 fatura" : "Sales · 2 invoices");
+    expect(purchases).toContain(lang === "sq" ? "Blerjet · 1 fatura" : "Purchases · 1 invoices");
     const html = sales + purchases;
-    for (const label of [...labels, "31.01.2027", "SH-1", "BL-1", "01.10.2026", "160,00", "197,00",
+    for (const label of [...labels, "31.01.2027", "SH-1 · 01.09.2026", "BL-1 · 01.09.2026", "01.10.2026",
       lang === "sq" ? "Vlera pa TVSH" : "Amount excluding VAT"]) expect(html).toContain(label);
+    expect(sales).toMatch(/>160<span[^>]*>,00<\/span>/);
+    expect(sales).toMatch(/>197<span[^>]*>,00<\/span>/);
     for (const [status, tone] of [["open", "bg-link"], ["partlyPaid", "bg-warn"], ["paid", "bg-ok"]] as const) {
       const label = translate(lang, `invoiceList.status.${status}`);
       expect(html).toMatch(new RegExp(`<span[^>]*rounded-full ${tone}"></span>${label}</span>`));
     }
+    expect(sales).toMatch(new RegExp(`<span[^>]*rounded-full bg-warn"></span>${translate(lang, "ceo.invoices.overdue")}</span>`));
     expect(html).not.toMatch(/href="\/sales|method="post"/);
     expect(getOwnerInvoices).toHaveBeenCalledWith(expect.objectContaining({ role, period }), "throughPeriod");
   });
 
-  it.each(["sq", "en"] as const)("explains missing invoice numbers even on an empty list in %s", async (lang) => {
+  it.each(["sq", "en"] as const)("explains missing invoice numbers after the empty state in %s", async (lang) => {
     vi.mocked(getOwnerInvoices).mockResolvedValue([]);
     const html = await render(OwnerInvoicesScreen, context(role), lang);
     expect(html).toContain(translate(lang, "ceo.invoices.none"));
+    expect(html).toContain(lang === "sq" ? "Shitjet · 0 fatura" : "Sales · 0 invoices");
     const note = lang === "sq"
-      ? "Këtu shfaqen faturat e regjistruara që janë lëshuar deri në fund të muajit të zgjedhur. Një numër mund të shfaqet te Regjistrimet e fundit dhe të mungojë këtu nëse është importuar ose futur me dorë pa faturë, nëse fatura është anuluar me një regjistrim tjetër ose nëse është lëshuar pas atij muaji."
-      : "This list shows recorded invoices issued by the end of the selected month. A number can appear in Recent entries and be missing here if it was imported or entered by hand without an invoice, if a later entry cancelled the invoice, or if the invoice was issued after that month.";
+      ? "Lista përfshin faturat e regjistruara që janë lëshuar deri në fund të muajit të zgjedhur."
+      : "This list covers recorded invoices issued through the end of the selected month.";
     expect(html).toContain(note);
     expect(html.indexOf(note)).toBeGreaterThan(html.indexOf("</header>"));
-    expect(html.indexOf(note)).toBeLessThan(html.indexOf("<nav"));
+    expect(html.indexOf(note)).toBeGreaterThan(html.indexOf(translate(lang, "ceo.invoices.none")));
+    const [label, ...reasons] = lang === "sq" ? [
+      "Pse mungon një numër?",
+      "Regjistrimi është importuar ose futur me dorë pa faturë.",
+      "Fatura është anuluar me një regjistrim të mëvonshëm.",
+      "Fatura është lëshuar pas muajit të zgjedhur.",
+    ] : [
+      "Why is a number missing?",
+      "The entry was imported or entered by hand without an invoice.",
+      "A later entry cancelled the invoice.",
+      "The invoice was issued after the selected month.",
+    ];
+    const disclosure = html.slice(html.indexOf(note)).match(/<details[^>]*>[\s\S]*?<\/details>/)?.[0];
+    expect(disclosure).toContain(`>${label}</summary>`);
+    expect(disclosure?.match(/<li>[^<]*<\/li>/g)).toEqual(reasons.map((reason) => `<li>${reason}</li>`));
   });
 
   it.each(["sq", "en"] as const)("filters and searches stored invoices in %s", async (lang) => {
@@ -385,6 +405,7 @@ describe.each(["owner", "admin"] as const)("CEO invoices for %s membership", (ro
     expect(filtered).toContain("OVERDUE-12");
     expect(filtered).not.toMatch(/DRAFT-77|PAID-03/);
     expect(filtered).toContain("status=draft&amp;q=furra");
+    expect(filtered).toContain('status=overdue&amp;q=furra" aria-current="true"');
     const drafts = await render(() => OwnerInvoicesScreen({ filter: "draft", search: "77" }), context(role), lang);
     expect(drafts).toContain("DRAFT-77");
     expect(drafts).not.toMatch(/OVERDUE-12|PAID-03/);
@@ -395,18 +416,26 @@ describe.each(["owner", "admin"] as const)("CEO invoices for %s membership", (ro
   });
 });
 
-it.each(["sq", "en"] as const)("totals only posted invoice cents across all filters in %s", async (lang) => {
+it.each(["sq", "en"] as const)("shows figures for visible posted invoice cents in %s", async (lang) => {
   vi.mocked(getOwnerInvoices).mockResolvedValue([
-    invoice({ netTotal: cents(1001), vatTotal: cents(180), grossTotal: cents(1181), amountOpen: cents(1181) }),
+    invoice({ netTotal: cents(1001), vatTotal: cents(180), grossTotal: cents(1181), amountOpen: cents(1081) }),
+    invoice({ id: "other", number: "SH-20", dueDate: "2027-02-01" }),
     draftInvoice,
   ]);
-  const label = lang === "sq" ? "Gjithsej · fatura: 1" : "Totals · invoices: 1";
   const note = lang === "sq" ? "Draftet nuk përfshihen në total." : "Drafts are excluded from totals.";
-  for (const filter of ["all", "unpaid", "overdue"]) {
+  const caption = (count: number) => lang === "sq" ? `Shitjet · ${count} fatura` : `Sales · ${count} invoices`;
+  const figures = (html: string) => Array.from(
+    html.slice(0, html.indexOf("<nav")).matchAll(/>([\d.]+)<span[^>]*>(,\d{2})<\/span><\/span>\s*€/g),
+    ([, whole, fraction]) => whole + fraction,
+  );
+  for (const [filter, expected] of [
+    ["all", ["107,81", "111,81", "21,80", "90,01"]],
+    ["unpaid", ["107,81", "111,81", "21,80", "90,01"]],
+    ["overdue", ["10,81", "11,81", "1,80", "10,01"]],
+  ] as const) {
     const html = await render(() => OwnerInvoicesScreen({ filter }), context("owner"), lang);
-    expect(html).toContain(label);
-    const totals = html.split(label)[1];
-    expect(totals.match(/>[\d,]+ €/g)).toEqual([">10,01 €", ">1,80 €", ">11,81 €", ">11,81 €"]);
+    expect(figures(html)).toEqual(expected);
+    expect(html.slice(0, html.indexOf("<nav"))).toContain(caption(filter === "overdue" ? 1 : 2));
     expect(html.includes(note)).toBe(filter === "all");
   }
   const drafts = await render(() => OwnerInvoicesScreen({ filter: "draft" }), context("owner"), lang);
@@ -414,8 +443,14 @@ it.each(["sq", "en"] as const)("totals only posted invoice cents across all filt
   expect(drafts).toContain(note);
   expect(drafts).toContain(lang === "sq" ? "Shumat e draftit shfaqen pasi kontabilisti ta regjistrojë faturën."
     : "Draft amounts appear after your accountant posts the invoice.");
-  expect(drafts.match(/>–<\/dd>/g)).toHaveLength(4);
-  expect(drafts).not.toMatch(/Gjithsej ·|Totals ·|0[,.]00/);
+  expect(drafts.match(/>–<\/span>/g)).toHaveLength(4);
+  expect(figures(drafts)).toEqual(["0,00", "0,00", "0,00", "0,00"]);
+  expect(drafts).toContain(caption(0));
+  const matched = await render(() => OwnerInvoicesScreen({ search: "SH-20" }), context("owner"), lang);
+  expect(matched).toContain(caption(1));
+  const noMatches = await render(() => OwnerInvoicesScreen({ search: "UNKNOWN" }), context("owner"), lang);
+  expect(noMatches).toContain(translate(lang, "ceo.invoices.noMatches"));
+  expect(figures(noMatches)).toEqual(["0,00", "0,00", "0,00", "0,00"]);
 });
 
 describe.each(["owner", "admin"] as const)("CEO reports for %s membership", (role) => {
@@ -439,12 +474,16 @@ describe.each(["owner", "admin"] as const)("CEO reports for %s membership", (rol
     const trial = await render(() => OwnerReportsScreen({ tab: "trial", pdf: job }), context(role), lang);
     expect(trial).toContain(lang === "sq" ? "Bilanci vërtetues" : "Trial balance");
     expect(trial).not.toContain("Bilanci provues");
-    for (const label of [lang === "sq" ? "Blerësit" : "Customers", "2410", "4010", "10,00",
+    for (const label of [lang === "sq" ? "Blerësit" : "Customers", "2410", "4010",
       "/api/export/trial-balance?format=xlsx&amp;period=2027-01", "/api/export/trial-balance?format=csv&amp;period=2027-01",
       `/reports?tab=card&amp;account=2410&amp;pdf=${job}`]) expect(trial).toContain(label);
-    expect(trial.match(/10,00/g)).toHaveLength(4);
+    const [trialFigures] = trial.split("<section");
+    const trialTable = trial.match(/<table\b.*?<\/table>/)?.[0];
+    expect(trialTable?.replace(/<[^>]+>/g, "").match(/10,00/g)).toHaveLength(4);
+    const totals = trialFigures.match(/\d+<span class="text-\[0\.8em\]">,00<\/span>/g);
+    expect(totals?.map((amount) => amount.split("<")[0])).toEqual(["78", "10", "10", "78"]);
     expect(trial).not.toContain(">0000 ·");
-    expect(trial).not.toContain("<table");
+    expect(trialTable).toContain("<tfoot");
     vi.mocked(getOwnerAccountCard).mockResolvedValue([{
       id: "line", entry_no: "RK-1", entry_date: "2027-01-12", description: "Posting", debit: cents(1000), credit: cents(0),
       running: cents(12300),
@@ -462,8 +501,27 @@ describe.each(["owner", "admin"] as const)("CEO reports for %s membership", (rol
     vi.mocked(getOwnerAccountCard).mockClear();
     const unknown = await render(() => OwnerReportsScreen({ tab: "card", accountCode: "foreign" }), context(role), lang);
     expect(unknown).toContain(lang === "sq" ? "Llogaria nuk u gjet." : "Account not found.");
+    expect(unknown).not.toContain("text-[26px]");
     expect(getOwnerAccountCard).not.toHaveBeenCalled();
   });
+});
+
+it("shows the books-changed warning without figures when the last running balance differs from closing", async () => {
+  vi.mocked(getOwnerAccountCard).mockResolvedValue([{
+    id: "line", entry_no: "RK-1", entry_date: "2027-01-12", description: "Posting", debit: cents(900), credit: cents(0),
+    running: cents(12200),
+  }]);
+  const card = await render(() => OwnerReportsScreen({ tab: "card", accountCode: account.code }), context("owner"), "en");
+  expect(card).toContain(translate("en", "ceo.reports.updated"));
+  expect(card).not.toContain("text-[26px]");
+});
+
+it("shows four zero figures and a quiet empty state for an unused account", async () => {
+  const card = await render(() => OwnerReportsScreen({ tab: "card", accountCode: "0000" }), context("owner"), "en");
+  const [figures] = card.split("<section");
+  expect(figures.match(/>0<span class="text-\[0\.8em\]">,00<\/span>/g)).toHaveLength(4);
+  expect(card).toContain("This account has no entries in the selected month.");
+  expect(card).not.toContain("<table");
 });
 
 describe.each(["sq", "en"] as const)("CEO report PDF in %s", (lang) => {
