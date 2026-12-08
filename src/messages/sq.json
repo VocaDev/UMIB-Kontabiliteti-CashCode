@@ -1120,6 +1120,18 @@
   "ledger.supplier.error.unauthorized": "Vetëm administratori ose kontabilisti mund të shtojë furnitorë.",
   "ledger.supplier.error.failed": "Furnitori nuk u shtua. Provoni përsëri.",
 
+  "vatCases.error.signedOut": "Hyni përsëri për të vazhduar.",
+  "vatCases.error.invalid": "Kontrolloni fushat: data, numri i dokumentit, emri, shuma dhe llogaritë.",
+  "vatCases.error.notAllowed": "Vetëm administratori ose kontabilisti mund t'i regjistrojë këto raste.",
+  "vatCases.error.askAccountant": "Këtë rast Kontix nuk e vendos dot vetë. Pyetni kontabilistin.",
+  "vatCases.error.wrongAccount": "Një llogari nuk vlen për këtë rast. Zgjidhni një tjetër.",
+  "vatCases.error.badAmount": "Shuma nuk vlen: duhet të jetë mbi zero, me dy shifra pas presjes, dhe TVSH-ja jo zero.",
+  "vatCases.error.noPeriod": "Për këtë datë nuk ka muaj në Kontix.",
+  "vatCases.error.sealed": "Ky muaj është mbyllur. Zgjidhni një datë në një muaj të hapur.",
+  "vatCases.error.vatFiled": "TVSH-ja e këtij muaji është dorëzuar, ndaj nuk shtohen rreshta me TVSH.",
+  "vatCases.error.alreadyPosted": "Ky rast është regjistruar tashmë.",
+  "vatCases.error.failed": "Rasti nuk u regjistrua. Provoni përsëri.",
+
   "invoice.issue.title": "Lësho faturë",
   "invoice.issue.lede": "Fatura e shitjes për një klient. Numri jepet vetë kur lëshohet, dhe fatura mbetet e hapur te Shitjet derisa ta arkëtoni.",
   "invoice.issue.customer": "Klienti",

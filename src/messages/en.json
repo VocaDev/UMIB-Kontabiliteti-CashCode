@@ -1120,6 +1120,18 @@
   "ledger.supplier.error.unauthorized": "Only the admin or the accountant can add suppliers.",
   "ledger.supplier.error.failed": "The supplier wasn't added. Try again.",
 
+  "vatCases.error.signedOut": "Sign in again to continue.",
+  "vatCases.error.invalid": "Check the fields: the date, the document number, the name, the amount and the accounts.",
+  "vatCases.error.notAllowed": "Only the admin or the accountant can book these cases.",
+  "vatCases.error.askAccountant": "Kontix can't decide this case on its own. Ask your accountant.",
+  "vatCases.error.wrongAccount": "An account doesn't fit this case. Pick another one.",
+  "vatCases.error.badAmount": "The amount isn't valid: above zero, two decimals at most, and VAT that isn't zero.",
+  "vatCases.error.noPeriod": "Kontix has no month for this date.",
+  "vatCases.error.sealed": "This month is closed. Pick a date in an open month.",
+  "vatCases.error.vatFiled": "This month's VAT is filed, so no lines with VAT are added.",
+  "vatCases.error.alreadyPosted": "This case is booked already.",
+  "vatCases.error.failed": "The case wasn't booked. Try again.",
+
   "invoice.issue.title": "Issue an invoice",
   "invoice.issue.lede": "A sales invoice to a customer. It is numbered when issued and stays open on Sales until you collect it.",
   "invoice.issue.customer": "Customer",
