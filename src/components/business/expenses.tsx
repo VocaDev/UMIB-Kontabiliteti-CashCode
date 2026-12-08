@@ -2,7 +2,7 @@ import { sumCents } from "@/lib/money";
 import { getInvoices, getVatDue } from "@/modules/invoices/queries";
 import { OpenBills } from "@/components/ledger/open-bills";
 import { payBill } from "@/modules/ledger";
-import { getExpenseCategories, getOpenBills, kosovoToday } from "@/modules/ledger/queries";
+import { getExpenseCategories, getOpenBills, postingContext } from "@/modules/ledger/queries";
 import { getPartnerBalances, outstanding } from "@/modules/partners";
 import { getReports } from "@/modules/reports";
 import { PeriodPage } from "./data-page";
@@ -55,7 +55,7 @@ export function ExpensesScreen() {
         </div>
         {bills && (
           <Section title={t("business.bills.title")} count={bills.length}>
-            <OpenBills companyId={context.company.id} bills={bills} today={kosovoToday()}
+            <OpenBills companyId={context.company.id} bills={bills} posting={postingContext(context.periods)}
               canPay={context.role !== "owner"} payBill={payBill} />
           </Section>
         )}
