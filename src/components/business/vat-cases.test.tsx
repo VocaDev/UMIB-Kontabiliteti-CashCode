@@ -11,6 +11,8 @@ import { VatCasesScreen } from "./vat-cases";
 let render: (context: unknown, i18n: unknown) => Promise<ReactNode>;
 let cases: VatCaseRow[];
 const asked: unknown[][] = [];
+const accountsAsked: unknown[][] = [];
+const flows: Record<string, unknown>[] = [];
 vi.mock("./data-page", () => ({ PeriodPage: (props: { render: typeof render }) => { render = props.render; return null; } }));
 vi.mock("./i18n", () => ({
   formatDate: (date: string) => date.split("-").reverse().join("."),
@@ -20,6 +22,11 @@ vi.mock("./i18n", () => ({
 vi.mock("next/navigation", () => ({ useRouter: () => ({ refresh: () => {} }) }));
 vi.mock("@/modules/vat-cases", () => ({
   listVatCases: async (...args: unknown[]) => (asked.push(args), cases),
+  getCaseAccounts: async (...args: unknown[]) => (accountsAsked.push(args), [{ id: "x6830", code: "6830" }]),
+}));
+// The questions and forms have their own tests; here only who sees them, and with what.
+vi.mock("./vat-cases-flow", () => ({
+  VatCaseFlow: (props: Record<string, unknown>) => (flows.push(props), <p>the questions</p>),
 }));
 // Vitest runs without a config file, so it doesn't know the "@/" alias.
 vi.mock("@/components/ui", () => import("../ui"));
@@ -51,6 +58,8 @@ const fm = (v: string) => formatMoney(v).replace(/\s/g, " ");
 beforeEach(() => {
   cases = OCTOBER;
   asked.length = 0;
+  accountsAsked.length = 0;
+  flows.length = 0;
 });
 
 describe("TVSH: raste të veçanta", () => {
@@ -77,10 +86,21 @@ describe("TVSH: raste të veçanta", () => {
     expect(page).not.toContain("<table");
   });
 
+  it("asks the admin and the accountant the questions, with the company's accounts and the month's first day", async () => {
+    for (const role of ["admin", "accountant"]) {
+      flows.length = 0;
+      expect(text(await screen({ role }))).toContain("the questions");
+      expect(flows).toEqual([{ companyId: "company-a", accounts: [{ id: "x6830", code: "6830" }], firstDay: "2026-10-01" }]);
+    }
+    expect(accountsAsked).toEqual([[{ tag: "db" }, "company-a"], [{ tag: "db" }, "company-a"]]);
+  });
+
   it("tells the owner who books the cases", async () => {
     const page = text(await screen({ role: "owner" }));
     expect(page).toContain("Këto raste i regjistron administratori ose kontabilisti.");
     expect(page).toContain("FB-2026-10");
+    expect(page).not.toContain("the questions");
+    expect(accountsAsked).toEqual([]);
     expect(text(await screen())).not.toContain("Këto raste i regjistron");
   });
 
@@ -88,6 +108,8 @@ describe("TVSH: raste të veçanta", () => {
     const page = text(await screen({ registered: false }));
     expect(page).toContain("Furra Dardania nuk është në TVSH, ndaj këto rregulla nuk vlejnë njësoj. Pyetni kontabilistin.");
     expect(page).not.toContain("Këto raste i regjistron");
+    expect(page).not.toContain("the questions");
+    expect(accountsAsked).toEqual([]);
     expect(text(await screen())).not.toContain("nuk është në TVSH");
   });
 
