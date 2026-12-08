@@ -2,11 +2,14 @@
 import type { ReactNode } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { beforeEach, describe, expect, it, vi } from "vitest";
+import en from "../../messages/en.json";
+import sq from "../../messages/sq.json";
 import { formatMoney } from "../../lib/money";
 import type { AssetAccount, AssetMonth, DepreciationMonth } from "../../modules/assets/queries";
 import { I18nProvider } from "../shell/i18n";
 import { translate, type Lang, type MessageKey, type MessageVars } from "../shell/messages";
 import { EquipmentScreen } from "./equipment";
+import { assetChangeInput, newAssetInput } from "./equipment-forms";
 
 let render: (context: unknown, i18n: unknown) => Promise<ReactNode>;
 let month: DepreciationMonth | null;
@@ -17,6 +20,7 @@ vi.mock("./i18n", () => ({
 }));
 // I18nProvider refreshes the page when the language changes.
 vi.mock("next/navigation", () => ({ useRouter: () => ({ refresh: () => {} }) }));
+vi.mock("../../modules/assets/actions", () => ({ addAsset: vi.fn(), updateAsset: vi.fn(), postDepreciation: vi.fn() }));
 vi.mock("@/modules/assets", async () => ({
   ...(await import("../../modules/assets/calc")),
   getDepreciationMonth: async () => month,
@@ -49,8 +53,8 @@ const decMonth = (over: Partial<DepreciationMonth> = {}): DepreciationMonth => (
   periodId: PERIOD, year: 2026, month: 12, status: "open", runId: null, entryId: null, assets: ASSETS, total: "197.77", ...over,
 });
 
-async function screen(lang: Lang = "sq") {
-  const context = { db: {}, company: { id: "company-a" }, role: "admin", period: { id: PERIOD, year: 2026, month: 12, status: month?.status ?? "open" }, periods: [] };
+async function screen(role: "admin" | "accountant" | "owner" = "admin", lang: Lang = "sq") {
+  const context = { db: {}, company: { id: "company-a" }, role, period: { id: PERIOD, year: 2026, month: 12, status: month?.status ?? "open" }, periods: [] };
   renderToStaticMarkup(EquipmentScreen());
   const body = await render(context, { lang, t: (key: MessageKey, vars?: MessageVars) => translate(lang, key, vars) });
   return renderToStaticMarkup(<I18nProvider initialLang={lang}>{body}</I18nProvider>);
@@ -58,6 +62,8 @@ async function screen(lang: Lang = "sq") {
 const text = (html: string) => html.replace(/<[^>]+>/g, " ").replace(/&#x27;/g, "'").replace(/\s+/g, " ").replace(/ ,(\d\d)/g, ",$1");
 // The thousands space of formatMoney is a no-break space; text() makes it a plain one.
 const fm = (v: string) => formatMoney(v).replace(/\s/g, " ");
+const button = (html: string, label: string) => html.match(new RegExp(`<button[^>]*>${label}</button>`))?.[0];
+const POST = "Regjistro amortizimin e dhjetor 2026";
 
 beforeEach(() => {
   month = decMonth();
@@ -87,37 +93,96 @@ describe("Pajisjet, an open month", () => {
     expect(page).not.toContain("Asnjë pajisje nuk ka amortizim");
   });
 
-  it("has no button that writes: registering and posting come in the next PR", async () => {
-    expect(await screen()).not.toContain("<button");
+  it("lets the admin and the accountant post the month, register and change assets", async () => {
+    for (const role of ["admin", "accountant"] as const) {
+      const html = await screen(role);
+      expect(button(html, POST)).not.toContain("disabled=");
+      expect(text(html)).toContain("Kontix bën një regjistrim në libra për 3 pajisje, amortizim gjithsej 197,77 €.");
+      expect(button(html, sq["assets.add"])).toBeDefined();
+      for (const name of ["Furra me dru", "Laptop", "Mikser industrial", "Printer"]) expect(html).toContain(`aria-label="Ndrysho ${name}"`);
+    }
+  });
+
+  it("the owner reads but writes nothing", async () => {
+    const html = await screen("owner");
+    expect(button(html, POST)).toContain("disabled=");
+    expect(text(html)).toContain(sq["assets.error.notAllowed"]);
+    expect(button(html, sq["assets.add"])).toBeUndefined();
+    expect(html).not.toContain("Ndrysho Laptop");
+  });
+
+  it("the edit dialog starts from the asset and shows its plan, the same as the database", async () => {
+    const html = await screen();
+    expect(html).toMatch(/<input type="hidden" name="cost" value="1000.00"\/>/);
+    expect(html).toMatch(/name="purchaseDate"[^>]*value="2024-01-10"/);
+    expect(html).toMatch(/name="years"[^>]*value="3"/);
+    expect(text(html)).toContain("27,77 € çdo muaj për 36 muaj, nga shkurt 2024 deri në janar 2027. Muaji i fundit rregullon centët: 28,05 €.");
+    expect(text(html)).toContain("20,00 € çdo muaj për 60 muaj, nga nëntor 2026 deri në tetor 2031.");
+    // The laptop's expense account is 6840, not the default 6300.
+    expect(html).toMatch(/<input type="hidden" name="id" value="a2"\/>(?:(?!name="id")[\s\S])*name="expenseAccountId"(?:(?!<\/select>)[\s\S])*<option value="x6840" selected="">/);
+  });
+
+  it("a new asset starts on the first day of the month on screen, with 1200, 1290 and 6300", async () => {
+    const html = await screen();
+    const form = html.slice(html.indexOf('name="companyId"'), html.indexOf('name="id"'));
+    expect(form).toMatch(/name="purchaseDate"[^>]*value="2026-12-01"/);
+    expect(form).toMatch(/name="years"[^>]*value="5"/);
+    expect(form).toMatch(/name="assetAccountId"(?:(?!<\/select>)[\s\S])*<option value="x1200" selected="">/);
+    expect(form).toMatch(/name="accumulatedAccountId"(?:(?!<\/select>)[\s\S])*<option value="x1290" selected="">/);
+    expect(form).toMatch(/name="expenseAccountId"(?:(?!<\/select>)[\s\S])*<option value="x6300" selected="">/);
+    // Expense accounts only for the expense, asset accounts only for the asset.
+    expect(form).not.toMatch(/name="expenseAccountId"(?:(?!<\/select>)[\s\S])*value="x1200"/);
+    expect(form).not.toMatch(/name="assetAccountId"(?:(?!<\/select>)[\s\S])*value="x6300"/);
+  });
+
+  it("the dialogs send the company, or the asset, with what was typed", async () => {
+    const html = await screen();
+    expect(html).toContain('<input type="hidden" name="companyId" value="company-a"/>');
+    for (const id of ["a1", "a2", "a3", "a4"]) expect(html).toContain(`<input type="hidden" name="id" value="${id}"/>`);
+    const typed = { name: "Mikser", purchaseDate: "2026-10-19", cost: "1200.00", years: "5", assetAccountId: "x1200",
+      accumulatedAccountId: "x1290", expenseAccountId: "x6300" };
+    const data = new FormData();
+    for (const [k, v] of Object.entries({ companyId: "company-a", id: "a3", ...typed })) data.set(k, v);
+    expect(newAssetInput(data)).toEqual({ companyId: "company-a", ...typed });
+    expect(assetChangeInput(data)).toEqual({ id: "a3", ...typed });
   });
 });
 
 describe("Pajisjet, other months", () => {
-  it("says a posted month is booked, also once it is sealed", async () => {
+  it("says a posted month is booked, also once it is sealed, with no post button", async () => {
     month = decMonth({ runId: "run-1", entryId: "entry-1", status: "sealed" });
-    const page = text(await screen());
+    const html = await screen();
+    expect(button(html, POST)).toBeUndefined();
+    const page = text(html);
     expect(page).toContain("Amortizimi i dhjetor 2026 u regjistrua në libra.");
     expect(page).not.toContain("është mbyllur");
   });
 
   it("says a sealed month that was never posted is sealed", async () => {
     month = decMonth({ status: "sealed" });
-    expect(text(await screen())).toContain("Muaji dhjetor 2026 është mbyllur.");
+    const html = await screen();
+    expect(text(html)).toContain("Muaji dhjetor 2026 është mbyllur.");
+    expect(button(html, POST)).toContain("disabled=");
+    expect(text(html)).toContain(sq["assets.error.sealed"]);
   });
 
   it("says when no asset has depreciation this month, with no entry", async () => {
     month = decMonth({ assets: [ASSETS[3]], total: "0.00" });
-    const page = text(await screen());
+    const html = await screen();
+    expect(button(html, POST)).toContain("disabled=");
+    const page = text(html);
     expect(page).toContain("Asnjë pajisje nuk ka amortizim në dhjetor 2026.");
     expect(page).not.toContain("Në libra");
   });
 
   it("says when there is no asset yet", async () => {
     month = decMonth({ assets: [], total: "0.00" });
-    const page = text(await screen());
+    const html = await screen();
+    const page = text(html);
     expect(page).toContain("Ende nuk keni regjistruar asnjë pajisje.");
     expect(page).not.toContain("Në libra");
-    expect(page).not.toContain("Asnjë pajisje nuk ka amortizim");
+    expect(page).not.toContain("nuk ka amortizim në dhjetor");
+    expect(button(html, sq["assets.add"])).toBeDefined();
   });
 
   it("shows an error when the month can't be read", async () => {
@@ -126,7 +191,9 @@ describe("Pajisjet, other months", () => {
   });
 
   it("speaks English", async () => {
-    const page = text(await screen("en"));
+    const page = text(await screen("admin", "en"));
+    expect(page).toContain(en["assets.add"]);
+    expect(page).toContain("Book December 2026 depreciation");
     expect(page).toContain("Depreciation, December 2026");
     expect(page).toContain("Mikser industrial from November 2026 to October 2031");
     expect(page).toContain("In the books Account Debit Credit 6300 Depreciation expense 170,00 – 6840 Other expenses 27,77 – 1290 Accumulated depreciation of equipment – 197,77");

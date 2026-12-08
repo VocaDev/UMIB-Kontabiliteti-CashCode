@@ -1,17 +1,22 @@
 import { Money } from "@/components/ui";
-import { sumCents, toCents } from "@/lib/money";
-import { getAssetAccounts, getDepreciationMonth, type AssetAccount, type DepreciationMonth } from "@/modules/assets";
+import { formatMoney, sumCents, toCents } from "@/lib/money";
+import { getAssetAccounts, getDepreciationMonth, type AssetAccount, type AssetErrorCode, type DepreciationMonth } from "@/modules/assets";
 import { PeriodPage } from "./data-page";
+import { AddAsset, EditAsset, PostDepreciation } from "./equipment-forms";
 import { formatDate, monthName, type T } from "./i18n";
 import { Note, PageHeader, Section } from "./parts";
 
 // "Pajisjet" (#216), design/index.html V.bassets: the company's assets with the month's depreciation, what is
 // left of each, and the entry the month makes. The amounts come from depreciation_preview, so the screen shows
-// what post_depreciation would post (or what it posted). Registering assets and posting the month come in the
-// next PR.
+// what post_depreciation would post (or what it posted). The admin and the accountant register and change assets
+// and post the month; the owner sees the page.
 
 /** "2026-11" → "nëntor 2026". */
 const yearMonth = (t: T, value: string) => monthName(t, { year: Number(value.slice(0, 4)), month: Number(value.slice(5, 7)) });
+
+/** Why the month can't be posted, or null. The database checks all of it again. */
+const blockedBy = (month: DepreciationMonth, role: string): AssetErrorCode | null =>
+  role === "owner" ? "notAllowed" : month.status === "sealed" ? "sealed" : toCents(month.total) === BigInt(0) ? "nothingToPost" : null;
 
 /** The month's entry: each expense account in debit, each accumulated-depreciation account in credit. */
 function BookLines({ month, accounts, t, lang }: { month: DepreciationMonth; accounts: AssetAccount[]; t: T; lang: string }) {
@@ -44,7 +49,7 @@ function BookLines({ month, accounts, t, lang }: { month: DepreciationMonth; acc
 
 export function EquipmentScreen() {
   return <PeriodPage titleKey="nav.equipment" render={async (context, { t, lang }) => {
-    const { db, company, period } = context;
+    const { db, company, period, role } = context;
     const [month, accounts] = await Promise.all([getDepreciationMonth(db, period.id), getAssetAccounts(db, company.id)]);
     if (!month) return <><PageHeader title={t("nav.equipment")} /><p role="alert" className="text-bad">{t("data.error")}</p></>;
 
@@ -53,9 +58,14 @@ export function EquipmentScreen() {
     // On a phone: the name, this month and what is left. The rest is under the name.
     const hide = (i: number) => (i < 4 ? "max-sm:hidden" : "");
     const cell = (i: number) => `py-2 pl-3 text-right tabular-nums ${hide(i)}`;
+    const canWrite = role !== "owner";
     return (
       <>
-        <PageHeader title={t("nav.equipment")} lede={t("assets.lede")} />
+        <PageHeader title={t("nav.equipment")} lede={t("assets.lede")}>
+          {canWrite && <AddAsset companyId={company.id} accounts={accounts} firstDay={`${period.year}-${String(period.month).padStart(2, "0")}-01`} />}
+          {month.runId === null && <PostDepreciation periodId={period.id} month={label} total={formatMoney(month.total)}
+            count={month.assets.filter((a) => toCents(a.thisMonth) > BigInt(0)).length} blocked={blockedBy(month, role)} />}
+        </PageHeader>
         {month.runId !== null && <Note>{t("assets.posted", { month: label })}</Note>}
         {month.runId === null && month.status === "sealed" && <Note tone="warn">{t("data.periodSealed", { month: label })}</Note>}
         {month.runId === null && month.assets.length > 0 && total === BigInt(0) && <Note>{t("assets.nothing", { month: label })}</Note>}
@@ -69,6 +79,7 @@ export function EquipmentScreen() {
                   <th scope="col" className="pb-1 text-left font-medium">{t("assets.col.name")}</th>
                   {(["bought", "cost", "years", "monthly", "thisMonth", "left"] as const).map((c, i) =>
                     <th key={c} scope="col" className={`pb-1 pl-3 text-right font-medium ${hide(i)}`}>{t(`assets.col.${c}`)}</th>)}
+                  {canWrite && <th scope="col"><span className="sr-only">{t("assets.col.actions")}</span></th>}
                 </tr></thead>
                 <tbody>{month.assets.map((a) => (
                   <tr key={a.assetId} className="border-t border-rule align-top">
@@ -81,6 +92,7 @@ export function EquipmentScreen() {
                     <td className={cell(3)}><Money value={toCents(a.monthly)} /></td>
                     <td className={cell(4)}><Money value={toCents(a.thisMonth)} /></td>
                     <td className={cell(5)}><Money value={toCents(a.left)} /></td>
+                    {canWrite && <td className="py-1 pl-2 text-right"><EditAsset asset={a} accounts={accounts} /></td>}
                   </tr>
                 ))}</tbody>
                 <tfoot><tr className="border-t border-rule-2 font-medium">
@@ -91,6 +103,7 @@ export function EquipmentScreen() {
                   <td className={cell(3)} />
                   <td className={cell(4)}><Money value={total} /></td>
                   <td className={cell(5)}><Money value={sumCents(month.assets.map((a) => a.left))} /></td>
+                  {canWrite && <td />}
                 </tr></tfoot>
               </table>
             </div>
