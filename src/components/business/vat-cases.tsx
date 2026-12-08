@@ -1,8 +1,9 @@
 import { Money } from "@/components/ui";
-import { listVatCases, type VatCaseRow } from "@/modules/vat-cases";
+import { getCaseAccounts, listVatCases, type VatCaseRow } from "@/modules/vat-cases";
 import { PeriodPage } from "./data-page";
 import { formatDate, monthName, type T } from "./i18n";
 import { Note, PageHeader, Section } from "./parts";
+import { VatCaseFlow } from "./vat-cases-flow";
 
 // "TVSH: raste të veçanta" (#217), design/index.html V.bvatx: plain questions lead to the VAT rule of a purchase
 // from abroad or a sale without VAT, and the month's cases are listed below. The VAT rules, the entry and every
@@ -40,17 +41,21 @@ function CaseTable({ cases, caption, t }: { cases: VatCaseRow[]; caption: string
   );
 }
 
-/** The questions and the case forms come in the next part (#217); here the page says who books the cases. */
+/** The questions and the case forms for the admin and the accountant, then the month's booked cases. */
 export function VatCasesScreen() {
   return <PeriodPage titleKey="nav.vatSpecialCases" render={async (context, { t }) => {
     const { db, company, period, role } = context;
     const cases = await listVatCases(db, company.id, period.id);
     const label = monthName(t, period);
+    const books = company.vat_registered && role !== "owner";
+    const accounts = books ? await getCaseAccounts(db, company.id) : [];
     return (
       <>
         <PageHeader title={t("nav.vatSpecialCases")} lede={t("vatCases.lede")} />
         {!company.vat_registered && <Note tone="warn">{t("vatCases.notRegistered", { company: company.name })}</Note>}
         {company.vat_registered && role === "owner" && <Note>{t("vatCases.ownerNote")}</Note>}
+        {books && <VatCaseFlow companyId={company.id} accounts={accounts}
+          firstDay={`${period.year}-${String(period.month).padStart(2, "0")}-01`} />}
 
         <Section title={t("vatCases.title", { month: label })} count={cases.length}>
           {cases.length === 0 ? <p className="text-ink-2">{t("vatCases.none", { month: label })}</p>
