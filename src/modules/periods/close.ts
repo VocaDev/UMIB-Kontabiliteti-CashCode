@@ -4,9 +4,16 @@
 // Relative imports, so vitest can load this file (it has no "@/" alias).
 import type { PeriodContext } from "./queries";
 
+/** A bank account whose statement, books and unreconciled lines don't add up at the month's end. */
+export type BankIssue = { bankName: string; difference: string };
+
 export type Checklist = {
   earlierOpen: number; openDrafts: number; draftInvoices: number;
-  debit: string; credit: string; trialBalanceOk: boolean; chainOk: boolean; ready: boolean;
+  debit: string; credit: string; trialBalanceOk: boolean; chainOk: boolean;
+  /** The month has VAT lines in a VAT-registered company, so its return must be filed first. */
+  vatRequired: boolean; vatFiled: boolean;
+  bankOk: boolean; bankIssues: BankIssue[];
+  ready: boolean;
 };
 
 export type MonthClose =
@@ -20,11 +27,21 @@ function toChecklist(data: unknown): Checklist {
     if (typeof row[name] !== type) throw new Error(`period_checklist: ${name} is missing`);
     return row[name] as T;
   };
+  if (!Array.isArray(row.bank_issues)) throw new Error("period_checklist: bank_issues is missing");
+  const bankIssues = row.bank_issues.map((issue: Record<string, unknown> | null) => {
+    if (typeof issue?.bank_name !== "string" || typeof issue.difference !== "string") {
+      throw new Error("period_checklist: a bank issue is malformed");
+    }
+    return { bankName: issue.bank_name, difference: issue.difference };
+  });
   return {
     earlierOpen: read<number>("earlier_open", "number"), openDrafts: read<number>("open_drafts", "number"),
     draftInvoices: read<number>("draft_invoices", "number"), debit: read<string>("debit", "string"),
     credit: read<string>("credit", "string"), trialBalanceOk: read<boolean>("trial_balance_ok", "boolean"),
-    chainOk: read<boolean>("chain_ok", "boolean"), ready: read<boolean>("ready", "boolean"),
+    chainOk: read<boolean>("chain_ok", "boolean"),
+    vatRequired: read<boolean>("vat_required", "boolean"), vatFiled: read<boolean>("vat_filed", "boolean"),
+    bankOk: read<boolean>("bank_ok", "boolean"), bankIssues,
+    ready: read<boolean>("ready", "boolean"),
   };
 }
 

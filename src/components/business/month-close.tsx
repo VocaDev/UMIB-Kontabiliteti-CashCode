@@ -9,16 +9,26 @@ import type { Checklist, MonthClose } from "../../modules/periods/close";
 import type { T } from "./i18n";
 import { List, Row } from "./parts";
 
-type Item = { done: boolean; key: "earlier" | "drafts" | "invoices" | "trial" | "chain"; vars?: Record<string, string | number>; fix?: string };
+type Item = {
+  id: string; done: boolean; key: "earlier" | "drafts" | "invoices" | "trial" | "chain" | "vat" | "bank";
+  vars?: Record<string, string | number>; fix?: string;
+};
 
 function items(checklist: Checklist): Item[] {
   return [
-    { key: "earlier", done: checklist.earlierOpen === 0, vars: { count: checklist.earlierOpen } },
-    { key: "drafts", done: checklist.openDrafts === 0, vars: { count: checklist.openDrafts }, fix: "/business-documents" },
-    { key: "invoices", done: checklist.draftInvoices === 0, vars: { count: checklist.draftInvoices }, fix: "/sales" },
-    { key: "trial", done: checklist.trialBalanceOk,
+    { id: "earlier", key: "earlier", done: checklist.earlierOpen === 0, vars: { count: checklist.earlierOpen } },
+    { id: "drafts", key: "drafts", done: checklist.openDrafts === 0, vars: { count: checklist.openDrafts }, fix: "/business-documents" },
+    { id: "invoices", key: "invoices", done: checklist.draftInvoices === 0, vars: { count: checklist.draftInvoices }, fix: "/sales" },
+    { id: "trial", key: "trial", done: checklist.trialBalanceOk,
       vars: { debit: formatMoney(checklist.debit), credit: formatMoney(checklist.credit) } },
-    { key: "chain", done: checklist.chainOk },
+    { id: "chain", key: "chain", done: checklist.chainOk },
+    // Only a month with VAT lines in a VAT-registered company needs its return before the seal.
+    ...(checklist.vatRequired ? [{ id: "vat", key: "vat" as const, done: checklist.vatFiled }] : []),
+    // One row per bank that doesn't add up at the month's end, or one row saying they all do.
+    ...(checklist.bankIssues.length
+      ? checklist.bankIssues.map((issue, i) => ({ id: `bank-${i}`, key: "bank" as const, done: false,
+        vars: { bank: issue.bankName, amount: formatMoney(issue.difference) }, fix: "/business-bank" }))
+      : [{ id: "bank", key: "bank" as const, done: checklist.bankOk }]),
   ];
 }
 
@@ -29,8 +39,8 @@ function items(checklist: Checklist): Item[] {
 export function CloseChecklist({ checklist, t, earlierFix }: { checklist: Checklist; t: T; earlierFix?: ReactNode }) {
   return (
     <List>
-      {items(checklist).map(({ key, done, vars, fix }) => (
-        <Row key={key} aside={<StatusTag tone={done ? "ok" : "warn"}>{t(done ? "business.month.ok" : "business.month.missing")}</StatusTag>}>
+      {items(checklist).map(({ id, key, done, vars, fix }) => (
+        <Row key={id} aside={<StatusTag tone={done ? "ok" : "warn"}>{t(done ? "business.month.ok" : "business.month.missing")}</StatusTag>}>
           <span>{t(`period.close.${key}.${done ? "done" : "open"}` as MessageKey, vars)}</span>
           {!done && fix && <> <Link href={fix} className="font-medium text-link underline">{t("business.month.fix")}</Link></>}
           {!done && key === "earlier" && earlierFix && <> {earlierFix}</>}

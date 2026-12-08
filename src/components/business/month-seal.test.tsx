@@ -32,7 +32,8 @@ vi.mock("@/messages/sq.json", async () => ({ default: (await import("../../messa
 vi.mock("@/messages/en.json", async () => ({ default: (await import("../../messages/en.json")).default }));
 
 const checklist = (over: Partial<Checklist> = {}): Checklist => ({ earlierOpen: 0, openDrafts: 0, draftInvoices: 0,
-  debit: "1180.00", credit: "1180.00", trialBalanceOk: true, chainOk: true, ready: true, ...over });
+  debit: "1180.00", credit: "1180.00", trialBalanceOk: true, chainOk: true,
+  vatRequired: false, vatFiled: false, bankOk: true, bankIssues: [], ready: true, ...over });
 
 async function screen(role: "admin" | "accountant" | "owner" = "admin", lang: Lang = "sq") {
   const context = { db: {}, company: { id: "company-a", vat_registered: true }, role,
@@ -105,6 +106,29 @@ describe("Muaji, an open month", () => {
     const periods = [month(2026, 3), month(2026, 1, "sealed"), month(2025, 12), month(2026, 2), month(2026, 11)];
     expect(firstOpenBefore(periods, month(2026, 10))?.id).toBe("2025-12");
     expect(firstOpenBefore(periods, month(2025, 12))).toBeUndefined();
+  });
+
+  it("asks for the VAT return of a month with VAT lines, and names a bank that doesn't add up", async () => {
+    close = { status: "open", checklist: checklist({ vatRequired: true, vatFiled: false, bankOk: false, ready: false,
+      bankIssues: [{ bankName: "ProCredit", difference: "50.00" }, { bankName: "TEB", difference: "-12.30" }] }) };
+    const html = await screen();
+    expect(button(html, sq["period.seal.button"])).toContain('disabled=""');
+    expect(html).toContain(sq["period.close.vat.open"]);
+    expect(html).toContain("ProCredit: ekstrakti dhe librat ndryshojnë me 50,00 € në fund të muajit");
+    expect(html).toContain("TEB: ekstrakti dhe librat ndryshojnë me −12,30 € në fund të muajit");
+    expect(html.match(/href="\/business-bank"/g)).toHaveLength(2);
+    expect(html).not.toContain(sq["period.close.bank.done"]);
+  });
+
+  it("shows the filed VAT and the banks that add up as done, and no VAT row when none is needed", async () => {
+    close = { status: "open", checklist: checklist({ vatRequired: true, vatFiled: true }) };
+    let html = await screen();
+    expect(html).toContain(sq["period.close.vat.done"]);
+    expect(html).toContain(sq["period.close.bank.done"]);
+    close = { status: "open", checklist: checklist() };
+    html = await screen();
+    expect(html).not.toContain(sq["period.close.vat.done"]);
+    expect(html).not.toContain(sq["period.close.vat.open"]);
   });
 
   it("lets the owner read the checklist but not seal, and says why", async () => {
