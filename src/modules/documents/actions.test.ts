@@ -13,6 +13,7 @@ const store = {
   prepareUpload: vi.fn<DocumentsStore["prepareUpload"]>(async () => ({ id: DOC, target: { bucket: "documents" as const, path: `${C}/${DOC}` } })),
   addDocument: vi.fn<DocumentsStore["addDocument"]>(async () => ({ ok: true })),
   postDraft: vi.fn<DocumentsStore["postDraft"]>(async () => ({ ok: true, data: { entryId: "e1" } })),
+  rejectDraft: vi.fn<DocumentsStore["rejectDraft"]>(async () => ({ ok: true, data: null })),
 };
 vi.mock("next/cache", () => ({ revalidatePath: vi.fn() }));
 vi.mock("next/server", () => ({ after: vi.fn() }));
@@ -21,7 +22,7 @@ vi.mock("../../lib/supabase/server", () => ({
 }));
 vi.mock("./store", () => ({ store }));
 
-const { approveDraft, confirmUpload, requestUpload } = await import("./actions");
+const { approveDraft, confirmUpload, rejectDraftReply, requestUpload } = await import("./actions");
 const { revalidatePath } = await import("next/cache");
 const { after } = await import("next/server");
 const { wakeWorker } = await import("../ai/wake");
@@ -78,6 +79,18 @@ describe("documents actions", () => {
     expect(store.postDraft).toHaveBeenCalledWith(DRAFT);
     store.postDraft.mockResolvedValueOnce({ ok: false, code: "KX010" });
     expect(await approveDraft({ companyId: C, id: DRAFT })).toEqual({ ok: false, code: "KX010" });
+  });
+
+  it("says \"Jo\" through the store, refreshes the page, and passes the ledger's codes on", async () => {
+    expect(await rejectDraftReply({ companyId: C, id: DRAFT })).toEqual({ ok: true, data: null });
+    expect(store.rejectDraft).toHaveBeenCalledWith(DRAFT);
+    expect(revalidatePath).toHaveBeenCalledWith("/business-documents");
+    store.rejectDraft.mockResolvedValueOnce({ ok: false, code: "KX010" });
+    expect(await rejectDraftReply({ companyId: C, id: DRAFT })).toEqual({ ok: false, code: "KX010" });
+    expect(await rejectDraftReply({ companyId: C, id: "draft-3" })).toEqual({ ok: false, code: "invalid" });
+    signedIn = null;
+    expect(await rejectDraftReply({ companyId: C, id: DRAFT })).toEqual({ ok: false, code: "signedOut" });
+    expect(store.rejectDraft).toHaveBeenCalledTimes(2);
   });
 
   it("turns an unexpected store error into \"failed\" instead of throwing", async () => {
