@@ -610,6 +610,16 @@
   "ledger.error.failed": "Diçka shkoi keq. Provoni përsëri.",
 
   "placeholder.lede": "Kjo faqe ende nuk është ndërtuar.",
+  "assets.error.signedOut": "Seanca ka mbaruar. Kyçuni përsëri.",
+  "assets.error.invalid": "Kontrolloni emrin, datën e blerjes, koston, vitet dhe llogaritë.",
+  "assets.error.notAllowed": "Pajisjet dhe amortizimin i regjistron administratori ose kontabilisti.",
+  "assets.error.notFound": "Kjo pajisje nuk u gjet, ose roli juaj nuk e ndryshon dot.",
+  "assets.error.wrongAccount": "Zgjidhni llogari aktive: dy llogari aktivi (si 1200 dhe 1290) dhe një llogari shpenzimi (si 6300).",
+  "assets.error.locked": "Amortizimi i kësaj pajisjeje është regjistruar, prandaj ndryshon vetëm emri. Një gabim korrigjohet me stornim.",
+  "assets.error.alreadyPosted": "Amortizimi i këtij muaji është regjistruar tashmë.",
+  "assets.error.sealed": "Ky muaj është mbyllur. Amortizimi nuk regjistrohet më në të.",
+  "assets.error.nothingToPost": "Asnjë pajisje nuk ka amortizim këtë muaj.",
+  "assets.error.failed": "Diçka nuk shkoi. Provoni përsëri.",
 
   "firm.demoBooks": "Të dhëna demo. Disa klientë i ndajnë të njëjtat libra, ata të kompanisë demo: {company}",
   "firm.clients.lede": "{count} klientë, {due} kërkojnë veprim",
