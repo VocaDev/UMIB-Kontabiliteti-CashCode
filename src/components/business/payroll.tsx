@@ -1,13 +1,14 @@
 import { Money } from "@/components/ui";
 import { formatMoney, sumCents, toCents } from "@/lib/money";
-import { getPayrollAccounts, getPayrollMonth, getPayrollRates, listEmployees, ratesOn, type PayrollMonth } from "@/modules/payroll";
+import { getPayrollAccounts, getPayrollMonth, getPayrollRates, listEmployees, ratesOn, type PayrollErrorCode, type PayrollMonth } from "@/modules/payroll";
 import { PeriodPage } from "./data-page";
 import { formatDate, monthName, type T } from "./i18n";
 import { Eur, List, Note, PageHeader, Row, Section } from "./parts";
+import { AddEmployee, EditEmployee, PostPayroll } from "./payroll-forms";
 
 // "Pagat" (#215), design/index.html V.bpay: the month's employees with their amounts, what is paid and when,
 // the entry it makes, and every employee. The amounts come from payroll_preview, so the screen shows what
-// post_payroll would post (or what it posted). Adding employees and posting the month come in the next PR.
+// post_payroll would post (or what it posted). Writing is for the admin and the accountant.
 
 /** 5000 thousandths → "5", 6500 → "6,5". */
 const percent = (milli: bigint) => {
@@ -16,6 +17,13 @@ const percent = (milli: bigint) => {
 };
 
 const lastDay = (year: number, month: number) => new Date(Date.UTC(year, month, 0)).toISOString().slice(0, 10);
+
+/** Why the month can't be posted now, or null. The database checks all of it again. */
+function blockedBy(month: PayrollMonth, role: string): PayrollErrorCode | null {
+  if (role === "owner") return "notAllowed";
+  if (month.status === "sealed") return "sealed";
+  return month.people.length === 0 ? "nobodyToPay" : null;
+}
 
 function BookLines({ month, names, t, lang }: { month: PayrollMonth; names: Map<string, [string, string]>; t: T; lang: string }) {
   const { gross, employerPension, net, wageTax, employeePension } = month.totals;
@@ -44,13 +52,16 @@ function BookLines({ month, names, t, lang }: { month: PayrollMonth; names: Map<
 
 export function PayrollScreen() {
   return <PeriodPage titleKey="nav.salaries" render={async (context, { t, lang }) => {
-    const { db, company, period } = context;
+    const { db, company, period, role } = context;
     const [month, employees, rateRows, accounts] = await Promise.all([getPayrollMonth(db, period.id),
       listEmployees(db, company.id), getPayrollRates(db), getPayrollAccounts(db, company.id)]);
     if (!month) return <><PageHeader title={t("nav.salaries")} /><p role="alert" className="text-bad">{t("data.error")}</p></>;
 
     const label = monthName(t, period);
-    const rates = ratesOn(rateRows, lastDay(period.year, period.month));
+    const last = lastDay(period.year, period.month);
+    const forms = { label, firstDay: `${last.slice(0, 8)}01`, lastDay: last, rates: rateRows };
+    const rates = ratesOn(rateRows, last);
+    const canWrite = role !== "owner";
     const { totals } = month;
     const names = new Map(accounts.map((a) => [a.code, [a.nameSq, a.nameEn] as [string, string]]));
     const due = (kind: "wm" | "cm") => month.payments.find((p) => p.kind === kind)?.due;
@@ -59,7 +70,10 @@ export function PayrollScreen() {
     const cell = (i: number) => `py-2 text-right tabular-nums ${hide(i)}`;
     return (
       <>
-        <PageHeader title={t("nav.salaries")} lede={t("payroll.lede")} />
+        <PageHeader title={t("nav.salaries")} lede={t("payroll.lede")}>
+          {month.runId === null && <PostPayroll periodId={period.id} month={label} count={month.people.length}
+            gross={formatMoney(totals.gross)} blocked={blockedBy(month, role)} />}
+        </PageHeader>
         {rates && <Note>{t("payroll.rates", { employee: percent(rates.employeePension), employer: percent(rates.employerPension),
           bands: rates.bands.map((b) => t("payroll.band", { rate: percent(b.rate), from: formatMoney(b.from) })).join(", ") })}</Note>}
         {month.runId !== null && <Note>{t("payroll.posted", { month: label })}</Note>}
@@ -109,8 +123,9 @@ export function PayrollScreen() {
         </div>}
 
         <Section title={t("payroll.employees")} count={employees.length}>
+          {canWrite && <div className="mb-3"><AddEmployee companyId={company.id} month={forms} /></div>}
           {employees.length > 0 && <List>{employees.map((e) => (
-            <Row key={e.id}>
+            <Row key={e.id} aside={canWrite && <EditEmployee employee={e} month={forms} />}>
               <span className="font-medium wrap-anywhere">{e.name}</span>
               <span className="block text-sm text-ink-2">
                 <Eur value={toCents(e.gross)} /> · {e.endDate

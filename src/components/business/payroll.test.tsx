@@ -1,4 +1,4 @@
-// "Pagat" (#215): the month's salaries, what is paid, the entry and the employees.
+// "Pagat" (#215): the month's salaries, what is paid, the entry, the employees and who may write.
 import type { ReactNode } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { beforeEach, describe, expect, it, vi } from "vitest";
@@ -10,19 +10,22 @@ import type { Employee, PayrollMonth } from "../../modules/payroll/queries";
 import { I18nProvider } from "../shell/i18n";
 import { translate, type Lang, type MessageKey, type MessageVars } from "../shell/messages";
 import { PayrollScreen } from "./payroll";
+import { employeeChangeInput, newEmployeeInput } from "./payroll-forms";
 
 let render: (context: unknown, i18n: unknown) => Promise<ReactNode>;
 let month: PayrollMonth | null;
 let employees: Employee[];
+let rateRows: PayrollRateRow[];
 vi.mock("./data-page", () => ({ PeriodPage: (props: { render: typeof render }) => { render = props.render; return null; } }));
 vi.mock("./i18n", () => ({ formatDate: (date: string) => date.split("-").reverse().join("."), monthName: () => "tetor 2026" }));
 // I18nProvider refreshes the page when the language changes.
 vi.mock("next/navigation", () => ({ useRouter: () => ({ refresh: () => {} }) }));
+vi.mock("../../modules/payroll/actions", () => ({ addEmployee: vi.fn(), updateEmployee: vi.fn(), postPayroll: vi.fn() }));
 vi.mock("@/modules/payroll", async () => ({
   ...(await import("../../modules/payroll/calc")),
   getPayrollMonth: async () => month,
   listEmployees: async () => employees,
-  getPayrollRates: async () => RATES,
+  getPayrollRates: async () => rateRows,
   getPayrollAccounts: async () => [{ code: "6100", nameSq: "Pagat bruto", nameEn: "Gross salaries" }],
 }));
 // Vitest runs without a config file, so it doesn't know the "@/" alias.
@@ -56,9 +59,12 @@ async function screen(role: "admin" | "accountant" | "owner" = "admin", lang: La
 const text = (html: string) => html.replace(/<[^>]+>/g, " ").replace(/&#x27;/g, "'").replace(/\s+/g, " ").replace(/ ,(\d\d)/g, ",$1");
 // The thousands space of formatMoney is a no-break space; text() makes it a plain one.
 const fm = (v: string) => formatMoney(v).replace(/\s/g, " ");
+const button = (html: string, label: string) => html.match(new RegExp(`<button[^>]*>${label}</button>`))?.[0];
+const POST = "Regjistro pagat e tetor 2026";
 
 beforeEach(() => {
   month = openMonth();
+  rateRows = RATES;
   employees = [{ id: "e1", name: "Arta", gross: "800.00", startDate: "2026-01-05", endDate: null },
     { id: "e3", name: "Dren", gross: "600.00", startDate: "2026-02-01", endDate: "2026-09-30" }];
 });
@@ -89,27 +95,74 @@ describe("Pagat, an open month", () => {
     expect(page).toContain("Dren 600,00 € · nga 01.02.2026 deri më 30.09.2026");
   });
 
-  it("only reads: every role sees the same page, with no button that writes", async () => {
-    for (const role of ["admin", "accountant", "owner"] as const) {
-      expect(await screen(role)).not.toContain("<button");
+  it("lets the admin and the accountant post the month, add and change employees", async () => {
+    for (const role of ["admin", "accountant"] as const) {
+      const html = await screen(role);
+      expect(button(html, POST)).not.toContain("disabled=");
+      expect(text(html)).toContain(`Kontix bën një regjistrim në libra për 2 punonjës, paga bruto gjithsej ${fm("1250.00")} €.`);
+      expect(button(html, sq["payroll.add"])).toBeDefined();
+      expect(html).toContain('aria-label="Ndrysho Arta"');
+      expect(html).toContain('aria-label="Ndrysho Dren"');
     }
+  });
+
+  it("the owner reads but writes nothing", async () => {
+    const html = await screen("owner");
+    expect(button(html, POST)).toContain("disabled=");
+    expect(text(html)).toContain(sq["payroll.error.notAllowed"]);
+    expect(button(html, sq["payroll.add"])).toBeUndefined();
+    expect(html).not.toContain("Ndrysho Arta");
+  });
+
+  it("the edit dialog starts from the employee and shows the month's amounts, the same as the database", async () => {
+    const html = await screen();
+    expect(html).toMatch(/<input type="hidden" name="gross" value="800.00"\/>/);
+    expect(html).toMatch(/name="startDate"[^>]*value="2026-01-05"/);
+    expect(html).toMatch(/name="endDate"[^>]*value="2026-09-30"/);
+    expect(text(html)).toContain("Me normat e tetor 2026: pensioni 40,00 €, tatimi 47,00 €, neto 713,00 €, punëdhënësi 40,00 €.");
+    // A new employee starts on the first day of the month on screen.
+    expect(html).toMatch(/name="startDate"[^>]*value="2026-10-01"/);
+  });
+
+  it("the preview keeps the employer's rate apart from the employee's", async () => {
+    rateRows = RATES.map((r) => (r.kind === "pension_employer" ? { ...r, rate: "6.500" } : r));
+    expect(text(await screen())).toContain("pensioni 40,00 €, tatimi 47,00 €, neto 713,00 €, punëdhënësi 52,00 €.");
+  });
+
+  it("the dialogs send the company, or the employee, with what was typed", async () => {
+    const html = await screen();
+    expect(html).toContain('<input type="hidden" name="companyId" value="company-a"/>');
+    expect(html).toContain('<input type="hidden" name="id" value="e1"/>');
+    expect(html).toContain('<input type="hidden" name="id" value="e3"/>');
+    const data = new FormData();
+    for (const [k, v] of [["companyId", "company-a"], ["id", "e1"], ["name", "Arta"], ["gross", "800.00"], ["startDate", "2026-01-05"], ["endDate", ""]]) data.set(k, v);
+    const typed = { name: "Arta", gross: "800.00", startDate: "2026-01-05", endDate: "" };
+    expect(newEmployeeInput(data)).toEqual({ companyId: "company-a", ...typed });
+    expect(employeeChangeInput(data)).toEqual({ id: "e1", ...typed });
   });
 });
 
 describe("Pagat, other months", () => {
   it("a posted month says so", async () => {
     month = openMonth({ runId: "run-1", entryId: "entry-1" });
-    expect(text(await screen())).toContain("Pagat e tetor 2026 u regjistruan në libra.");
+    const html = await screen();
+    expect(button(html, POST)).toBeUndefined();
+    expect(text(html)).toContain("Pagat e tetor 2026 u regjistruan në libra.");
   });
 
   it("a sealed month that was never posted says it is sealed", async () => {
     month = openMonth({ status: "sealed" });
-    expect(text(await screen())).toContain("Muaji tetor 2026 është mbyllur.");
+    const html = await screen();
+    expect(text(html)).toContain("Muaji tetor 2026 është mbyllur.");
+    expect(button(html, POST)).toContain("disabled=");
+    expect(text(html)).toContain(sq["payroll.error.sealed"]);
   });
 
   it("nobody to pay: a plain sentence, and no payments or entry", async () => {
     month = openMonth({ people: [], totals: { gross: "0.00", employeePension: "0.00", wageTax: "0.00", net: "0.00", employerPension: "0.00" } });
     const html = await screen();
+    expect(button(html, POST)).toContain("disabled=");
+    expect(text(html)).toContain(sq["payroll.error.nobodyToPay"]);
     expect(text(html)).toContain("Askush nuk punon në tetor 2026.");
     expect(html).not.toContain(sq["payroll.pay.title"]);
     expect(html).not.toContain(sq["payroll.books"]);
@@ -125,4 +178,5 @@ it("speaks English when the user chose it", async () => {
   const page = text(await screen("admin", "en"));
   expect(page).toContain(en["payroll.pay.title"]);
   expect(page).toContain("6100 Gross salaries");
+  expect(page).toContain("Book tetor 2026 salaries");
 });
