@@ -926,6 +926,7 @@
   "business.documents.error.fileSize": "The file is larger than 10 MB.",
   "business.documents.error.fileEmpty": "The file is empty.",
   "business.documents.error.duplicate": "This document is already uploaded.",
+  "business.documents.error.tooMany": "You've uploaded too many documents in the last hour. Try again a little later.",
   "business.documents.error.signedOut": "Sign in again to continue.",
   "business.documents.error.invalid": "Check the details and try again.",
   "business.documents.error.notFound": "This document is no longer there. Refresh the page.",
