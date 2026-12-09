@@ -1,7 +1,7 @@
 "use client";
 
 // "Fto kontabilistin" / "Fto klientin" (#234): an email and a role. The link always shows with a Copy button,
-// because the email is only sent when the server has a mail key; the database decides who may invite.
+// and the screen never says whether an email went (#280: that would tell who has an account).
 import { useRef, useState, useTransition, type FormEvent } from "react";
 import { useT } from "@/components/shell/i18n";
 import type { MessageKey } from "@/components/shell/messages";
@@ -12,7 +12,7 @@ import { inviteErrorKey, type InviteErrorCode, type InviteRole } from "@/modules
 export function InviteForm({ companyId, roles }: { companyId: string; roles: readonly InviteRole[] }) {
   const t = useT();
   const [pending, startTransition] = useTransition();
-  const [sent, setSent] = useState<{ link: string; sent: boolean; email: string } | null>(null);
+  const [sent, setSent] = useState<{ link: string; email: string } | null>(null);
   const [error, setError] = useState<InviteErrorCode | null>(null);
   const [copied, setCopied] = useState(false);
   const busy = useRef(false);
@@ -69,7 +69,7 @@ export function InviteForm({ companyId, roles }: { companyId: string; roles: rea
       {error && <p role="alert" className="mt-3 text-sm text-bad">{t(inviteErrorKey(error))}</p>}
       {sent && (
         <div role="status" className="mt-3 rounded-(--r) border border-rule p-3 text-sm">
-          <p>{t(sent.sent ? "people.invite.emailed" : "people.invite.copyIt", { email: sent.email })}</p>
+          <p>{t("people.invite.copyIt", { email: sent.email })}</p>
           <p className="mt-2 break-all font-mono text-[13px] text-ink-2">{sent.link}</p>
           <Button variant="soft" className="mt-2 min-h-11" onClick={() => copy(sent.link)}>
             {t(copied ? "people.invite.copied" : "people.invite.copy")}

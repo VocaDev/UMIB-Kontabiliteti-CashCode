@@ -139,7 +139,6 @@
   "people.invite.role": "Role",
   "people.invite.send": "Send the invitation",
   "people.invite.sending": "Sending…",
-  "people.invite.emailed": "The invitation was sent to {email}. The link is here, in case it doesn't arrive:",
   "people.invite.copyIt": "Copy the link and send it to {email}:",
   "people.invite.copy": "Copy the link",
   "people.invite.copied": "Copied",
