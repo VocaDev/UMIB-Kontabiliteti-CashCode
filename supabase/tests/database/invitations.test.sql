@@ -2,7 +2,7 @@
 -- Run with: npx supabase test db
 begin;
 create extension if not exists pgtap with schema extensions;
-select plan(35);
+select plan(37);
 
 -- Fixture. A is admin of Furra, C its accountant, O its owner; B is admin of Market. Nora, Pat and Uri
 -- have accounts but no company; Uri hasn't confirmed his email.
@@ -80,6 +80,13 @@ select throws_ok($$select public.accept_invitation(current_setting('test.uri'))$
 
 -- ---- Revoking, replacing, expiring ----
 select pg_temp.as_user('0a');
+-- A user of another company knows the id of Uri's open invitation (kept here, since B can't list Furra's).
+select set_config('test.uri_id', (select id::text from public.list_invitations(current_setting('test.furra')::uuid) where email = 'uri@invite.test'), true);
+select pg_temp.as_user('0b');
+select throws_ok($$select public.revoke_invitation(current_setting('test.uri_id')::uuid)$$,
+  'P0001', 'KX006', 'A user of another company can''t revoke Furra''s invitation: KX006');
+select pg_temp.as_user('0a');
+select is(pg_temp.status('uri@invite.test'), 'open', 'and the invitation stays open');
 select throws_ok($$select public.revoke_invitation((select id from public.list_invitations(current_setting('test.furra')::uuid) where email = 'nora@invite.test'))$$,
   'P0001', 'KX010', 'An accepted invitation can''t be revoked: KX010');
 select pg_temp.as_user('0c');
