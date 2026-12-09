@@ -447,6 +447,7 @@
   "business.owed.none": "Nobody owes you anything.",
   "business.owe.title": "What you have to pay",
   "business.owe.none": "You have nothing to pay.",
+  "business.owe.noSupplier": "No supplier",
   "business.owe.vat": "VAT for {month}, ATK",
   "business.explain": "Explain",
   "business.total": "Total",
