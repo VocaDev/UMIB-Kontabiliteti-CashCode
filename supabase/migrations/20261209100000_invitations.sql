@@ -137,7 +137,8 @@ declare
 begin
   select * into v_inv from public.invitations i where i.id = p_invitation_id for update;
   v_role := public.company_role(v_inv.company_id);
-  if v_inv.id is null or v_user is null
+  -- A non-member has a NULL role, and "not (NULL)" is NULL: test it first, as invite_user does.
+  if v_inv.id is null or v_user is null or v_role is null
      or not (v_role = 'admin' or (v_role = 'accountant' and v_inv.invited_by = v_user)) then
     raise exception 'KX006';
   end if;
