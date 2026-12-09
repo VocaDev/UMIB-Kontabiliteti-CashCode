@@ -49,7 +49,7 @@ export function ClientSwitcher({ mode, client, firmLevel, readOnly, companies, c
   const current = (
     <>
       {!firmLevel && <span className="shell-dot" style={{ backgroundColor: client.color }} />}
-      <span className="shell-context-name">{firmLevel ? FIRM.name : client.name}</span>
+      <span className="shell-context-name">{firmLevel ? (clients.length > 0 ? t("firm.real.office") : FIRM.name) : client.name}</span>
       <span className="shell-context-sub">
         {firmLevel ? t("client.count", { count: clients.length || FIRM.clientCount }) : client.nui && t("client.nui", { nui: client.nui })}
       </span>
@@ -82,6 +82,8 @@ export function ClientSwitcher({ mode, client, firmLevel, readOnly, companies, c
     setQuery("");
     if (clientId) onChange(clientId);
     router.push(href);
+    // The layout reads the open client's months (the month picker); push alone doesn't render it again.
+    router.refresh();
   };
 
   return (
