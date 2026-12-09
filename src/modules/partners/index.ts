@@ -1,1 +1,1 @@
-export { getPartner, getPartners, getPartnerBalances, outstanding, type PartnerBalance } from "./queries";
+export { getPartner, getPartners, getPartnerBalances, outstanding, withUnattributed, type PartnerBalance } from "./queries";
