@@ -13,25 +13,23 @@ export function RealClientList({ clients }: { clients: RealClient[] }) {
   const t = useT();
   const openClient = useOpenClient();
   return (
-    <ul className="grid gap-3 sm:grid-cols-2">
+    <ul className="divide-y divide-rule rounded-(--r-lg) border border-rule">
       {clients.map((client) => (
-        <li key={client.id} className="flex min-w-0 flex-col gap-3 rounded-(--r-lg) border border-rule p-4">
-          <div className="flex min-w-0 items-start gap-2">
+        <li key={client.id} className="flex flex-wrap items-center justify-between gap-x-4 gap-y-2 px-4 py-3.5">
+          <div className="flex min-w-0 flex-1 basis-56 items-start gap-2">
             <span className="mt-1.5 size-2.5 shrink-0 rounded-full" style={{ backgroundColor: client.color }} aria-hidden="true" />
             <div className="min-w-0">
               <p className="font-medium wrap-anywhere">{client.name}</p>
-              {client.nui && <p className="text-sm text-ink-2">{t("client.nui", { nui: client.nui })}</p>}
+              <p className="flex flex-wrap items-center gap-2 text-sm text-ink-2">
+                {client.nui && <span>{t("client.nui", { nui: client.nui })}</span>}
+                <StatusTag tone="info">{t(client.role === "admin" ? "firm.real.admin" : "firm.real.accountant")}</StatusTag>
+                {client.open && <StatusTag tone="ok">{t("firm.real.isOpen")}</StatusTag>}
+              </p>
             </div>
           </div>
-          <div className="flex flex-wrap items-center gap-2">
-            <StatusTag tone="info">{t(client.role === "admin" ? "firm.real.admin" : "firm.real.accountant")}</StatusTag>
-            {client.open && <StatusTag tone="ok">{t("firm.real.isOpen")}</StatusTag>}
-          </div>
-          <div>
-            <Button variant={client.open ? "ghost" : "primary"} onClick={() => openClient(client.id, "/journal")}>
-              {t("firm.real.open")}
-            </Button>
-          </div>
+          <Button variant={client.open ? "ghost" : "soft"} onClick={() => openClient(client.id, "/journal")}>
+            {t("firm.real.open")}
+          </Button>
         </li>
       ))}
     </ul>

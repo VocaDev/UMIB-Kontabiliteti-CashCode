@@ -608,6 +608,8 @@
   "placeholder.lede": "Kjo faqe ende nuk është ndërtuar.",
 
   "firm.demoBooks": "Të dhëna demo. Disa klientë i ndajnë të njëjtat libra, ata të kompanisë demo: {company}",
+  "firm.demoBooksReal": "Të dhëna shembull: kjo faqe nuk i tregon ende librat e {company}.",
+  "firm.real.office": "Klientët e mi",
   "firm.realBooks": "Librat e vërteta të {company}, nga baza e të dhënave.",
   "firm.real.lede": "Kompanitë ku jeni kontabilist ose administrator: {count}.",
   "firm.real.admin": "Administrator",

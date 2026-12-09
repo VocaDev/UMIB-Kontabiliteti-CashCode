@@ -12,14 +12,16 @@ vi.mock("@/components/business/i18n", () => ({ serverT: async () => ({ lang: "sq
 vi.mock("@/components/business/parts", () => ({ PageHeader: () => null }));
 vi.mock("@/components/ui", async () => import("../ui"));
 vi.mock("@/components/shell/open-client", async () => import("../shell/open-client"));
-vi.mock("next/navigation", () => ({ useRouter: () => ({ refresh: () => {}, push: () => {} }) }));
+const calls: string[] = [];
+vi.mock("next/navigation", () => ({ useRouter: () => ({ refresh: () => calls.push("refresh"), push: (href: string) => calls.push(`push:${href}`) }) }));
 vi.mock("@/messages/sq.json", async () => ({ default: (await import("../../messages/sq.json")).default }));
 vi.mock("@/messages/en.json", async () => ({ default: (await import("../../messages/en.json")).default }));
 
 const { readRealClients } = await import("./real-clients-screen");
 const { RealClientList } = await import("./real-clients");
 const { I18nProvider } = await import("../shell/i18n");
-const { OpenClientContext } = await import("../shell/open-client");
+const { OpenClientContext, useOpenClient } = await import("../shell/open-client");
+const { buttonClass } = await import("../ui");
 
 const company = (id: string, name: string, nui: string | null, color: string | null) =>
   ({ id, name, nui, color, vat_registered: true });
@@ -76,5 +78,22 @@ describe("RealClientList", () => {
     expect(html).toContain(sq["firm.real.admin"]);
     expect(html.match(new RegExp(sq["firm.real.isOpen"], "g"))).toHaveLength(1);
     expect(html.match(new RegExp(`>${sq["firm.real.open"]}<`, "g"))).toHaveLength(2);
+    // #271 review: hairline rows, not cards; no filled button per client (soft, the open one ghost).
+    expect(html).toContain("divide-y");
+    expect(html).not.toContain("sm:grid-cols-2");
+    expect(html).not.toContain(buttonClass("primary"));
+    expect(html).toContain(buttonClass("soft"));
+  });
+});
+
+describe("useOpenClient", () => {
+  it("opens the client, goes to the page and renders the layout again (the month picker is the client's)", () => {
+    calls.length = 0;
+    function Probe() {
+      useOpenClient()("c-market", "/journal");
+      return null;
+    }
+    renderToStaticMarkup(<OpenClientContext value={(id) => calls.push(`set:${id}`)}><Probe /></OpenClientContext>);
+    expect(calls).toEqual(["set:c-market", "push:/journal", "refresh"]);
   });
 });
