@@ -27,9 +27,9 @@ beforeEach(() => {
 
 describe("inviteMember", () => {
   it("makes the invitation, emails the link and returns it to copy", async () => {
-    expect(await invite(" Nora@Furra.ks ")).toEqual({ ok: true, data: { link: `https://kontix.test/ftesa/${TOKEN}`, sent: true } });
+    expect(await invite(" Nora@Furra.ks ")).toEqual({ ok: true, data: { link: `https://kontix.test/ftesa/${TOKEN}?si=accountant`, sent: true } });
     expect(rpc).toHaveBeenCalledWith("invite_user", { p_company_id: C, p_email: "nora@furra.ks", p_role: "accountant" });
-    expect(sendInviteEmail).toHaveBeenCalledWith("nora@furra.ks", `https://kontix.test/ftesa/${TOKEN}`);
+    expect(sendInviteEmail).toHaveBeenCalledWith("nora@furra.ks", `https://kontix.test/ftesa/${TOKEN}?si=accountant`);
   });
 
   it("still returns the link when the email isn't sent or fails", async () => {

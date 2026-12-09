@@ -120,6 +120,13 @@
   "invite.error.wrongEmail": "This invitation is for another email. Sign in with the invited email, once it is confirmed.",
   "invite.error.notOpen": "This invitation is no longer open.",
   "invite.error.failed": "Something went wrong. Try again.",
+  "invite.accept.pageTitle": "Invitation",
+  "invite.accept.title": "{company} invites you",
+  "invite.accept.asOwner": "You will see the company as its owner: the month's statements and reports.",
+  "invite.accept.asAccountant": "You will work in the company's books as its accountant.",
+  "invite.accept.button": "Accept the invitation",
+  "invite.accept.accepting": "Accepting…",
+  "invite.accept.problem": "This invitation can't be opened",
   "auth.signOut": "Sign out",
 
   "shell.sidebar": "Menu",

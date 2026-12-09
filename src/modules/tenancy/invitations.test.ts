@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 import en from "../../messages/en.json";
 import sq from "../../messages/sq.json";
 import {
-  INVITE_ERROR_CODES, fromInviteError, inviteErrorKey, inviteLink, parseId, parseInvite, parseToken,
+  INVITE_ERROR_CODES, fromInviteError, inviteAccountType, inviteErrorKey, inviteLink, parseId, parseInvite, parseToken,
 } from "./invitations";
 
 const C = "11111111-1111-4111-8111-111111111111";
@@ -39,6 +39,19 @@ describe("tokens, ids and the link", () => {
 
   it("builds the link to the accept page", () => {
     expect(inviteLink("https://kontix.app", TOKEN)).toBe(`https://kontix.app/ftesa/${TOKEN}`);
+    expect(inviteLink("https://kontix.app", TOKEN, "owner")).toBe(`https://kontix.app/ftesa/${TOKEN}?si=owner`);
+  });
+});
+
+describe("inviteAccountType", () => {
+  it("presets the account type from the link's role, and only from a real invitation path", () => {
+    expect(inviteAccountType(`/ftesa/${TOKEN}?si=owner`)).toBe("business");
+    expect(inviteAccountType(`/ftesa/${TOKEN}?si=accountant`)).toBe("accountant");
+    expect(inviteAccountType(`/ftesa/${TOKEN}?si=admin`)).toBeUndefined();
+    expect(inviteAccountType(`/ftesa/${TOKEN}`)).toBeUndefined();
+    expect(inviteAccountType(`/ftesa/short?si=owner`)).toBeUndefined();
+    expect(inviteAccountType(`/other/${TOKEN}?si=owner`)).toBeUndefined();
+    expect(inviteAccountType(undefined)).toBeUndefined();
   });
 });
 

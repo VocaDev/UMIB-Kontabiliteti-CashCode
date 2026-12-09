@@ -48,6 +48,8 @@ describe("isPublicPath", () => {
 describe("safeNext", () => {
   it("allows a page of the app, with its query", () => {
     expect(safeNext("/journal")).toBe("/journal");
+    // An invitation link (#234) is a page of the app, so sign-in and sign-up can send the person back to it.
+    expect(safeNext(`/ftesa/${"ab".repeat(32)}?si=owner`)).toBe(`/ftesa/${"ab".repeat(32)}?si=owner`);
     expect(safeNext("/sales/42?tab=open")).toBe("/sales/42?tab=open");
   });
 

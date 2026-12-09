@@ -40,7 +40,7 @@ export async function inviteMember(input: unknown): Promise<Result<{ link: strin
     if (error || typeof token !== "string") {
       return { ok: false, code: fromInviteError(error, { KX006: "notAllowed", KX010: "alreadyMember", KX019: "tooMany" }) };
     }
-    const link = inviteLink(await siteOrigin(), token);
+    const link = inviteLink(await siteOrigin(), token, role);
     const sent = inviteGuard.allowed(userId, email) && (await sendInviteEmail(email, link).catch(() => false));
     return { ok: true, data: { link, sent } };
   });

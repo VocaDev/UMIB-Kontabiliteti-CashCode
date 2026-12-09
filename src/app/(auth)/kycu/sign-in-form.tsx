@@ -43,7 +43,7 @@ export function SignInForm({ next }: { next?: string }) {
         <FormAlert error={state.error} />
         <SubmitButton pending={pending} label={t("auth.signIn.submit")} pendingLabel={t("auth.signIn.submitting")} />
       </form>
-      <SwitchLine text={t("auth.signIn.noAccount")} href={SIGN_UP_PATH} link={t("auth.signIn.toSignUp")} />
+      <SwitchLine text={t("auth.signIn.noAccount")} href={next ? `${SIGN_UP_PATH}?next=${encodeURIComponent(next)}` : SIGN_UP_PATH} link={t("auth.signIn.toSignUp")} />
     </>
   );
 }
