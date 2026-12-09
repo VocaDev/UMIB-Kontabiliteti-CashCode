@@ -168,6 +168,9 @@ $$;
 -- is due by the 20th of the next month. The next VAT date is the deadline of the earliest ended month with
 -- no filed return, or, when every ended month is filed, the current month's. Days left are negative when
 -- late. A company that isn't VAT-registered has no VAT date.
+-- Both month figures start at the company's first real month: the month of its first posted entry that isn't
+-- an opening balance, or the month it was added if that is earlier or there is no entry. create_company opens
+-- every month of the year, so the months before the company started are neither open work nor late VAT.
 -- ---------------------------------------------------------------------------
 create function public.firm_workload()
 returns table (
@@ -182,7 +185,12 @@ set search_path = ''
 as $$
   with today as (select (now() at time zone 'Europe/Belgrade')::date as d),
   mine as (
-    select m.company_id, m.role, c.name, c.vat_registered
+    select m.company_id, m.role, c.name, c.vat_registered,
+      least(
+        date_trunc('month', c.created_at at time zone 'Europe/Belgrade')::date,
+        (select date_trunc('month', min(e.entry_date))::date from public.journal_entries e
+         where e.company_id = c.id and e.source <> 'opening')
+      ) as start_month
     from public.company_members m
     join public.companies c on c.id = m.company_id
     where m.user_id = auth.uid() and m.role in ('admin', 'accountant')
@@ -193,6 +201,7 @@ as $$
     (select count(*)::int from public.documents o where o.company_id = mine.company_id and o.status in ('reading', 'waiting')),
     (select count(*)::int from public.document_requests r where r.company_id = mine.company_id and r.status = 'open'),
     (select count(*)::int from public.periods p where p.company_id = mine.company_id and p.status = 'open'
+       and make_date(p.year, p.month, 1) >= mine.start_month
        and make_date(p.year, p.month, 1) < date_trunc('month', today.d)::date),
     vat.due,
     vat.due - today.d
@@ -202,6 +211,7 @@ as $$
     select (coalesce(
       (select min(make_date(p.year, p.month, 1)) from public.periods p
        where p.company_id = mine.company_id
+         and make_date(p.year, p.month, 1) >= mine.start_month
          and make_date(p.year, p.month, 1) < date_trunc('month', today.d)::date
          and not exists (select 1 from public.vat_returns r where r.period_id = p.id)),
       date_trunc('month', today.d)::date) + interval '1 month' + interval '19 days')::date as due

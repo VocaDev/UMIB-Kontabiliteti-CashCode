@@ -2,20 +2,22 @@
 -- Run with: npx supabase test db
 begin;
 create extension if not exists pgtap with schema extensions;
-select plan(34);
+select plan(39);
 
 -- Fixture, as the migration owner.
 -- A is the accountant of Furra (VAT-registered) and the admin of Market (not VAT-registered).
--- O is the owner of Furra. B is the admin of Besa, another firm's client.
+-- O is the owner of Furra. B is the admin of Lumi, another firm's client.
 insert into auth.users (id, email) values
   ('11111111-1111-1111-1111-111111111111', 'a@test.kontix'),
   ('22222222-2222-2222-2222-222222222222', 'b@test.kontix'),
   ('33333333-3333-3333-3333-333333333333', 'o@test.kontix');
 
-insert into public.companies (id, name, vat_registered) values
-  ('aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa', 'Furra Dardania', true),
-  ('cccccccc-cccc-cccc-cccc-cccccccccccc', 'Market Fusha', false),
-  ('bbbbbbbb-bbbb-bbbb-bbbb-bbbbbbbbbbbb', 'Besa Trade', true);
+-- Existing clients: each was added two months ago, so its earlier months count (firm_workload starts at the
+-- month a company was added, or at its first posted entry if that is earlier).
+insert into public.companies (id, name, vat_registered, created_at) values
+  ('aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa', 'Furra Dardania', true, now() - interval '2 months'),
+  ('cccccccc-cccc-cccc-cccc-cccccccccccc', 'Market Fusha', false, now() - interval '2 months'),
+  ('bbbbbbbb-bbbb-bbbb-bbbb-bbbbbbbbbbbb', 'Lumi Trade', true, now() - interval '2 months');
 
 insert into public.company_members (company_id, user_id, role) values
   ('aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa', '11111111-1111-1111-1111-111111111111', 'accountant'),
@@ -32,7 +34,7 @@ from (select (now() at time zone 'Europe/Belgrade')::date as d) x;
 grant select on t to authenticated;
 
 -- Furra: the month before last is open and not filed, last month is open and filed, this month is open.
--- Besa: last month is open and filed. Market: last month is sealed.
+-- Lumi: last month is open and filed. Market: last month is sealed.
 insert into public.periods (id, company_id, year, month, status, sealed_at, seal_reason)
 select ('f0000000-0000-0000-0000-00000000000' || n)::uuid, 'aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa',
   extract(year from m)::int, extract(month from m)::int, 'open', null, null
@@ -55,7 +57,7 @@ values ('aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa', 'f0000000-0000-0000-0000-0000000
 insert into public.entry_drafts (company_id, source, status, entry_date, description)
 select 'aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa', 'manual', s, t.today, 'Draft' from t, unnest(array['draft', 'draft', 'rejected']) s;
 insert into public.entry_drafts (company_id, source, entry_date, description)
-select 'bbbbbbbb-bbbb-bbbb-bbbb-bbbbbbbbbbbb', 'manual', t.today, 'Besa' from t;
+select 'bbbbbbbb-bbbb-bbbb-bbbb-bbbbbbbbbbbb', 'manual', t.today, 'Lumi' from t;
 
 insert into public.accounts (id, company_id, code, name_sq, type) values
   ('a0000000-0000-0000-0000-000000002610', 'aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa', '2610', 'Banka', 'asset');
@@ -93,12 +95,12 @@ select throws_ok($$select public.request_document('aaaaaaaa-aaaa-aaaa-aaaa-aaaaa
 select throws_ok($$select public.request_document('aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa', 'other', repeat('x', 501))$$, '22023', null,
   'A note over 500 characters is refused');
 select throws_ok($$select public.request_document('bbbbbbbb-bbbb-bbbb-bbbb-bbbbbbbbbbbb', 'invoice')$$, 'P0001', 'KX006',
-  'Not a member of Besa: KX006');
+  'Not a member of Lumi: KX006');
 select is((select count(*)::int from public.audit_log where action = 'request_document'), 3, 'Each request has its audit row');
 
 -- ---- firm_workload, as the accountant ----
 select is((select array_agg(company_name order by company_name) from public.firm_workload()),
-  array['Furra Dardania', 'Market Fusha'], 'The accountant sees his two clients, not Besa');
+  array['Furra Dardania', 'Market Fusha'], 'The accountant sees his two clients, not Lumi');
 select is((select array[drafts_waiting, bank_lines_open, documents_open, requests_open, months_open_before]
            from public.firm_workload() where company_name = 'Furra Dardania'),
   array[2, 2, 2, 2, 2], 'Furra: 2 drafts, 2 bank lines, 2 documents, 2 requests, 2 earlier months open');
@@ -114,11 +116,11 @@ select is((select array[drafts_waiting, bank_lines_open, documents_open, request
 select ok((select next_vat_date is null and vat_days_left is null from public.firm_workload() where company_name = 'Market Fusha'),
   'Market is not VAT-registered: no VAT date');
 
--- ---- B, the admin of Besa ----
+-- ---- B, the admin of Lumi ----
 select set_config('request.jwt.claims', '{"sub":"22222222-2222-2222-2222-222222222222"}', true);
 select is((select array[drafts_waiting::text, documents_open::text, next_vat_date::text] from public.firm_workload()),
   array['1', '1', (select (m0 + interval '1 month' + interval '19 days')::date::text from t)],
-  'Besa''s admin sees only Besa; every ended month is filed, so this month''s return is next: the 20th of next month');
+  'Lumi''s admin sees only Lumi; every ended month is filed, so this month''s return is next: the 20th of next month');
 select is((select count(*)::int from public.document_requests), 0, 'B reads none of Furra''s or Market''s requests');
 select throws_ok($$select public.fulfil_request((select id from ids where name = 'statement'), 'd0000000-0000-0000-0000-000000000004')$$,
   'P0001', 'KX006', 'B can''t fulfil Furra''s request');
@@ -155,6 +157,45 @@ select lives_ok($$select public.cancel_request((select id from ids where name = 
 select is((select array_agg(action order by action) from public.audit_log
            where entity = 'document_requests' and action <> 'request_document'),
   array['cancel_request', 'fulfil_request', 'remind_request'], 'Fulfil, remind and cancel each have their audit row');
+
+-- ---- A company added today with create_company: every month of the year is open, nothing is posted ----
+select set_config('test.new', public.create_company('Studio e Re', null, null, true, null,
+  extract(year from (select today from t))::int)::text, true);
+select is((select months_open_before from public.firm_workload() where company_id = current_setting('test.new')::uuid), 0,
+  'A company added today has no earlier months open, though create_company opened them');
+select is((select next_vat_date from public.firm_workload() where company_id = current_setting('test.new')::uuid),
+  (select (m0 + interval '1 month' + interval '19 days')::date from t),
+  'and its next VAT date is this month''s: the 20th of next month, in the future');
+reset role;
+update public.companies set created_at = now() - interval '1 month' where id = current_setting('test.new')::uuid;
+set local role authenticated;
+select is((select months_open_before from public.firm_workload() where company_id = current_setting('test.new')::uuid),
+  (select count(*)::int from public.periods p, t where p.company_id = current_setting('test.new')::uuid
+     and make_date(p.year, p.month, 1) >= t.m1 and make_date(p.year, p.month, 1) < t.m0),
+  'Added last month: last month counts (none in January, when last month is in a year create_company didn''t open)');
+
+-- An entry before the company was added moves its start back; an opening balance doesn't.
+-- The date is two months ago, or 1 January when that is in last year (create_company opened only this year).
+create function pg_temp.line(p_code text, p_debit text, p_credit text) returns jsonb language sql as $$
+  select jsonb_strip_nulls(jsonb_build_object('account_id',
+    (select id from public.accounts where company_id = current_setting('test.new')::uuid and code = p_code),
+    'debit', p_debit, 'credit', p_credit));
+$$;
+grant execute on function pg_temp.line(text, text, text) to authenticated;
+create temp table e as select greatest(m2, make_date(extract(year from today)::int, 1, 1)) as d from t;
+grant select on e to authenticated;
+select public.post_entry(current_setting('test.new')::uuid, (select d from e), 'Gjendja fillestare',
+  jsonb_build_array(pg_temp.line('2650', '500.00', null), pg_temp.line('3010', null, '500.00')), 'opening');
+select is((select months_open_before from public.firm_workload() where company_id = current_setting('test.new')::uuid),
+  (select count(*)::int from public.periods p, t where p.company_id = current_setting('test.new')::uuid
+     and make_date(p.year, p.month, 1) >= t.m1 and make_date(p.year, p.month, 1) < t.m0),
+  'An opening balance in an earlier month doesn''t move the start');
+select public.post_entry(current_setting('test.new')::uuid, (select d from e), 'Zyra',
+  jsonb_build_array(pg_temp.line('6600', '20.00', null), pg_temp.line('2650', null, '20.00')));
+select is((select months_open_before from public.firm_workload() where company_id = current_setting('test.new')::uuid),
+  (select count(*)::int from public.periods p, t, e where p.company_id = current_setting('test.new')::uuid
+     and make_date(p.year, p.month, 1) >= date_trunc('month', e.d)::date and make_date(p.year, p.month, 1) < t.m0),
+  'A posted entry before that month starts the count at its month');
 
 reset role;
 select * from finish();
