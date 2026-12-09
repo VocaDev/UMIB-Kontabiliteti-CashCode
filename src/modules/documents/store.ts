@@ -18,6 +18,8 @@ export interface DocumentsStore {
   listDocuments(companyId: string): Promise<DocumentItem[]>;
   /** The open AI drafts the owner must answer: everything except "safe", newest first, each with its draft_check. */
   listQuestions(companyId: string): Promise<DraftCard[]>;
+  /** How many of listQuestions there are, without reading them: for the menu badge. */
+  countQuestions(companyId: string): Promise<number>;
   /** Upload step 1: a new document id and where to upload. No row is written yet. Null if the user isn't in the company. */
   prepareUpload(companyId: string): Promise<{ id: string; target: UploadTarget } | null>;
   /**

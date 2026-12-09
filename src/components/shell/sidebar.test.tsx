@@ -4,7 +4,7 @@ import { describe, expect, it, vi } from "vitest";
 import { I18nProvider } from "./i18n";
 import type { Lang } from "./messages";
 import { CLIENTS } from "./mock-data";
-import type { Mode } from "./nav-config";
+import type { Badges, Mode } from "./nav-config";
 import { Sidebar } from "./sidebar";
 
 // The sidebar reads the page from the URL. Outside Next.js the test sets it here.
@@ -23,11 +23,11 @@ vi.mock("@/messages/en.json", async () => ({ default: (await import("../../messa
 
 // The HTML the server sends: the pinned sidebar, before any click. The rail's flyout, the
 // chevron's clicks and the phone drawer need a browser and are checked there (see the PR).
-function render(mode: Mode, pathname: string, lang: Lang = "sq") {
+function render(mode: Mode, pathname: string, lang: Lang = "sq", counts?: Badges) {
   url.pathname = pathname;
   return renderToStaticMarkup(
     <I18nProvider initialLang={lang}>
-      <Sidebar mode={mode} client={CLIENTS[0]} open={false} onNavigate={() => {}} />
+      <Sidebar mode={mode} client={CLIENTS[0]} open={false} onNavigate={() => {}} counts={counts} />
     </I18nProvider>,
   );
 }
@@ -124,6 +124,14 @@ describe("Sidebar", () => {
         " ",
       ),
     );
+  });
+
+  it("shows the drafts waiting on Dokumentet as a real count, and none without one (#218)", () => {
+    const docs = (html: string) => links(html).find((link) => link.href === "/business-documents")?.text;
+    expect(docs(render("business", "/business-documents", "sq", { "business-documents": 3 }))).toBe("Dokumentet|3");
+    expect(docs(render("business", "/business-documents", "sq", {}))).toBe("Dokumentet");
+    // A real company's menu has no demo numbers: folded, Dokumentet shows only its own drafts.
+    expect(docs(render("business", "/business-summary", "sq", { "business-documents": 1 }))).toBe("Dokumentet|1");
   });
 
   it("leaves the CEO and platform admin menus without submenus", () => {

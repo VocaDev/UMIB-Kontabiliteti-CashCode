@@ -10,6 +10,7 @@ let signedIn: string | null = "user-1";
 const store = {
   listDocuments: vi.fn(),
   listQuestions: vi.fn(),
+  countQuestions: vi.fn(),
   prepareUpload: vi.fn<DocumentsStore["prepareUpload"]>(async () => ({ id: DOC, target: { bucket: "documents" as const, path: `${C}/${DOC}` } })),
   addDocument: vi.fn<DocumentsStore["addDocument"]>(async () => ({ ok: true })),
   postDraft: vi.fn<DocumentsStore["postDraft"]>(async () => ({ ok: true, data: { entryId: "e1" } })),
