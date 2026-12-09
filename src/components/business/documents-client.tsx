@@ -9,7 +9,7 @@ import type { MessageKey } from "@/components/shell/messages";
 import { Button, PhotoUpload, formatDate, SNIFF_BYTES, sha256Hex, sniffUploadType } from "@/components/ui";
 import { formatMoney } from "@/lib/money";
 import { createClient } from "@/lib/supabase/client";
-import { approveDraft, confirmUpload, rejectDraftReply, requestUpload } from "@/modules/documents/actions";
+import { approveDraft, confirmUpload, fulfilDocumentRequest, rejectDraftReply, requestUpload } from "@/modules/documents/actions";
 import type { ApproveErrorCode, DocumentsErrorCode, DraftCard } from "@/modules/documents";
 import { errorMessageKey, type LedgerErrorCode } from "@/modules/ledger";
 import { historyText, warningText } from "./draft-text";
@@ -31,15 +31,30 @@ function ErrorLine({ code }: { code: ApproveErrorCode | null }) {
   );
 }
 
-export function DocumentUpload({ companyId }: { companyId: string }) {
+export function DocumentUpload({ companyId, requestId }: { companyId: string; requestId?: string }) {
   const t = useT();
   const router = useRouter();
   const [round, setRound] = useState(0);
   const [state, setState] = useState<"idle" | "sending" | "sent">("idle");
-  const [error, setError] = useState<DocumentsErrorCode | null>(null);
+  const [error, setError] = useState<DocumentsErrorCode | "alreadyDone" | null>(null);
+  const [uploadedId, setUploadedId] = useState<string | null>(null);
+
+  async function attach(documentId: string) {
+    if (requestId) {
+      const result = await fulfilDocumentRequest({ requestId, documentId });
+      if (!result.ok) {
+        setError(result.code);
+        setState("idle");
+        return;
+      }
+    }
+    setState("sent");
+    setRound((r) => r + 1);
+    router.refresh();
+  }
 
   async function send(file: File | null) {
-    if (!file) return;
+    if (!file && !uploadedId) return;
     setState("sending");
     setError(null);
     const fail = (code: DocumentsErrorCode) => {
@@ -47,6 +62,8 @@ export function DocumentUpload({ companyId }: { companyId: string }) {
       setState("idle");
     };
     try {
+      if (uploadedId) return await attach(uploadedId);
+      if (!file) return;
       // The type comes from the file's first bytes, not from its name.
       const bytes = new Uint8Array(await file.arrayBuffer());
       const mimeType = sniffUploadType(bytes.subarray(0, SNIFF_BYTES));
@@ -63,9 +80,8 @@ export function DocumentUpload({ companyId }: { companyId: string }) {
       const fileSha256 = await sha256Hex(bytes);
       const done = await confirmUpload({ companyId, id: asked.data.documentId, fileName: file.name, fileSha256 });
       if (!done.ok) return fail(done.code);
-      setState("sent");
-      setRound((r) => r + 1);
-      router.refresh();
+      if (requestId) setUploadedId(asked.data.documentId);
+      await attach(asked.data.documentId);
     } catch {
       // A lost connection, for example. The owner can try again right away.
       fail("failed");
@@ -74,7 +90,7 @@ export function DocumentUpload({ companyId }: { companyId: string }) {
 
   return (
     <div>
-      <PhotoUpload
+      {!uploadedId && <PhotoUpload
         key={round}
         disabled={state === "sending"}
         onFile={send}
@@ -91,11 +107,14 @@ export function DocumentUpload({ companyId }: { companyId: string }) {
             empty: t("business.documents.error.fileEmpty"),
           },
         }}
-      />
+      />}
+      {uploadedId && error === "failed" && <Button onClick={() => send(null)}>{t("ceo.requests.retry")}</Button>}
       <p role="status" className="mt-2 text-sm text-ink-2">
-        {state === "sending" ? t("business.documents.upload.sending") : state === "sent" ? t("business.documents.upload.sent") : ""}
+        {state === "sending" ? t("business.documents.upload.sending") : state === "sent"
+          ? t(requestId ? "ceo.requests.done" : "business.documents.upload.sent") : ""}
       </p>
-      <ErrorLine code={error} />
+      {error === "alreadyDone" ? <p role="alert" className="mt-2 text-sm text-ink-2">{t("ceo.requests.alreadyDone")}</p>
+        : <ErrorLine code={error} />}
     </div>
   );
 }
