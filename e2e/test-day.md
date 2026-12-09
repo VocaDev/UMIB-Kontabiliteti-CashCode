@@ -255,6 +255,12 @@ Do not put passwords, tokens or real customer data in a bug report.
 
 With the local Supabase stack running, run `node --env-file=.env.local data/seed/freelance.mjs`. The shared password is `FREELANCE_SEED_PASSWORD` in `.env.local`.
 
+Before the first run:
+- Put the local stack's secret key (from `npx supabase status`) in `.env.local` as `SUPABASE_SECRET_KEY`. Use the local key only, never the live one.
+- Stop the local document worker (`services/ai`) while the seed runs; otherwise it may read the seeded documents first and the seed stops with "Expected queued job".
+
+The seed checks the data it made. After you approve the draft (A8), post an entry (A10) or seal November (A12), a second run stops at its check without changing anything: reset the database (`npx supabase db reset --local`) and run it again for a fresh start.
+
 | Account | Company and role |
 |---|---|
 | `kontabilisti@kontix.test` | Admin of Furra Arbëria and Studio Lumi |

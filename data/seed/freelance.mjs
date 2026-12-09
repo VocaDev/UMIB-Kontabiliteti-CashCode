@@ -277,7 +277,7 @@ async function seedDocuments({ db, user }, books) {
         p_file_name: `${number}.pdf`, p_file_sha256: hash });
     }
     ids.push(id);
-    // A running local AI worker would read the second document.
+    // A running local document worker would read the second document.
     if (index !== 0 || await read('Document draft', scope('entry_drafts', 'id').eq('document_id', id))) continue;
     const expense = category[fixture.purchase[0]];
     const total = { vat_rate: rate?.rate ?? '0', net: decimal(net), vat: decimal(vat), gross: decimal(gross) };
@@ -347,13 +347,13 @@ async function verify(db, { company, fixture, scope }, ids) {
 
 async function main() {
   const env = process.env;
-  const api = URL.parse(env.SUPABASE_URL ?? env.NEXT_PUBLIC_SUPABASE_URL ?? '');
+  const api = URL.parse(env.SUPABASE_URL || env.NEXT_PUBLIC_SUPABASE_URL || '');
   assert(api?.protocol === 'http:' && ['localhost', '127.0.0.1'].includes(api.hostname) &&
     api.href === `${api.origin}/`, 'Supabase URL must be an http://localhost or http://127.0.0.1 origin');
   const password = env.FREELANCE_SEED_PASSWORD ?? '';
   assert(password.length >= 12, 'FREELANCE_SEED_PASSWORD must have at least 12 characters');
   const key = env.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY || env.SUPABASE_PUBLISHABLE_KEY;
-  const secret = env.SUPABASE_SECRET_KEY || env.NEXT_PUBLIC_SUPABASE_SECRET_KEY;
+  const secret = env.SUPABASE_SECRET_KEY;
   assert(key && secret && key !== secret && !key.startsWith('sb_secret_'), 'Set distinct Supabase publishable and secret keys');
   assert.equal(psql('Check local database access', 'postgres', 'select 1;'), '1');
   const options = { auth: { persistSession: false, autoRefreshToken: false },
