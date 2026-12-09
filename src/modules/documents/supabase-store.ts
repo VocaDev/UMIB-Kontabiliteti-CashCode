@@ -4,9 +4,9 @@
 // Relative imports, so the tests can load this file (vitest has no "@/" alias).
 import { createClient } from "../../lib/supabase/server";
 import { fromCents, toCents } from "../../lib/money";
-import { postDraft } from "../ledger";
+import { postDraft, rejectDraft } from "../ledger";
 import type { AddResult, DocumentsStore } from "./store";
-import type { DocumentItem, DraftCard, DraftGroup } from "./types";
+import type { DocumentItem, DraftCard, DraftGroup, DraftWarning, PastEntry, VatRateCode } from "./types";
 
 /** How many documents the page lists, newest first. */
 const LIST_LIMIT = 50;
@@ -23,11 +23,51 @@ type DraftRow = {
   reason: string | null;
   grp: DraftGroup;
   partner: { name: string } | null;
-  lines: { debit: string; confidence: string | null }[];
+  lines: {
+    line_no?: number;
+    debit: string;
+    credit?: string;
+    confidence: string | null;
+    account?: { code: string; name_sq: string; name_en: string | null } | null;
+    vat?: { code: string } | null;
+  }[];
 };
 
+/** What draft_check returns for a draft (20261208100000_draft_replies.sql). */
+export type DraftCheck = { warnings: DraftWarning[]; lastEntries: PastEntry[] };
+
+const RATES: readonly string[] = ["standard", "reduced", "zero", "exempt"] satisfies VatRateCode[];
+const text = (v: unknown) => (typeof v === "string" ? v : null);
+const rate = (v: unknown) => (typeof v === "string" && RATES.includes(v) ? (v as VatRateCode) : null);
+
+/** Reads draft_check's answer. A warning of an unknown code or shape is left out, never shown half. */
+export function parseCheck(data: unknown): DraftCheck {
+  const o = (data ?? {}) as { warnings?: unknown; last_entries?: unknown };
+  const warnings: DraftWarning[] = [];
+  for (const w of Array.isArray(o.warnings) ? (o.warnings as Record<string, unknown>[]) : []) {
+    if (w.code === "duplicate") warnings.push({ code: "duplicate", entryNo: text(w.entry_no), entryDate: text(w.entry_date) });
+    else if (w.code === "vat_rate" && text(w.category) && Array.isArray(w.found)) {
+      const found = w.found.map(rate).filter((r): r is VatRateCode => r !== null);
+      if (found.length) warnings.push({ code: "vat_rate", category: text(w.category)!, expected: rate(w.expected), found });
+    } else if (w.code === "no_nui" && text(w.supplier)) warnings.push({ code: "no_nui", supplier: text(w.supplier)! });
+    else if (w.code === "unusual_amount" && text(w.total) && text(w.usual))
+      warnings.push({ code: "unusual_amount", total: text(w.total)!, usual: text(w.usual)! });
+  }
+  const lastEntries = (Array.isArray(o.last_entries) ? (o.last_entries as Record<string, unknown>[]) : [])
+    .filter((e) => text(e.entry_no) && text(e.entry_date) && text(e.total))
+    .map((e) => ({
+      entryNo: text(e.entry_no)!,
+      entryDate: text(e.entry_date)!,
+      total: text(e.total)!,
+      accountCode: text(e.account_code),
+      accountNameSq: text(e.account_name_sq),
+      accountNameEn: text(e.account_name_en),
+    }));
+  return { warnings, lastEntries };
+}
+
 /** One draft as the card shows it: the total is the sum of the debits; the confidence is the least sure line. */
-export function toCard(d: DraftRow): DraftCard {
+export function toCard(d: DraftRow, check: DraftCheck = { warnings: [], lastEntries: [] }): DraftCard {
   const total = d.lines.reduce((sum, l) => sum + toCents(l.debit), BigInt(0));
   const sure = d.lines.map((l) => l.confidence).filter((c): c is string => c !== null).map(Number);
   return {
@@ -43,6 +83,18 @@ export function toCard(d: DraftRow): DraftCard {
     confidence: sure.length ? Math.round(Math.min(...sure) * 100) : null,
     grp: d.grp,
     hasLines: d.lines.length > 0,
+    lines: [...d.lines]
+      .sort((a, b) => (a.line_no ?? 0) - (b.line_no ?? 0))
+      .map((l) => ({
+        accountCode: l.account?.code ?? "",
+        accountNameSq: l.account?.name_sq ?? "",
+        accountNameEn: l.account?.name_en ?? null,
+        debit: l.debit,
+        credit: l.credit ?? "0.00",
+        vatCode: l.vat?.code ?? null,
+      })),
+    warnings: check.warnings,
+    lastEntries: check.lastEntries,
   };
 }
 
@@ -88,7 +140,8 @@ export function createSupabaseStore({ client = createClient } = {}): DocumentsSt
       const { data, error } = await db
         .from("entry_drafts")
         .select(
-          "id, company_id, document_id, entry_date, description, question, changed, reason, grp, partner:partners(name), lines:entry_draft_lines(debit::text, confidence::text)",
+          "id, company_id, document_id, entry_date, description, question, changed, reason, grp, partner:partners(name), " +
+            "lines:entry_draft_lines(line_no, debit::text, credit::text, confidence::text, account:accounts(code, name_sq, name_en), vat:vat_codes(code))",
         )
         .eq("company_id", companyId)
         .eq("status", "draft")
@@ -96,7 +149,16 @@ export function createSupabaseStore({ client = createClient } = {}): DocumentsSt
         .in("grp", ["decide", "ask_owner"])
         .order("created_at", { ascending: false });
       if (error) throw new Error(`drafts read failed (${error.code})`);
-      return ((data ?? []) as unknown as DraftRow[]).map(toCard);
+      const rows = (data ?? []) as unknown as DraftRow[];
+      // draft_check runs as the user too: the warnings and "Pse?" of each draft.
+      const checks = await Promise.all(
+        rows.map(async (row) => {
+          const check = await db.rpc("draft_check", { p_draft_id: row.id });
+          if (check.error) throw new Error(`draft_check failed (${check.error.code})`);
+          return parseCheck(check.data);
+        }),
+      );
+      return rows.map((row, i) => toCard(row, checks[i]));
     },
 
 
@@ -120,6 +182,11 @@ export function createSupabaseStore({ client = createClient } = {}): DocumentsSt
     async postDraft(draftId) {
       // post_draft checks the role and the draft's company itself.
       return postDraft({ draftId });
+    },
+
+    async rejectDraft(draftId) {
+      // reject_draft checks the role (owner, admin, accountant) and the draft's company itself.
+      return rejectDraft({ draftId });
     },
   };
 }
