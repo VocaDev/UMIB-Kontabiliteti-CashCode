@@ -471,6 +471,24 @@ Two views, both `security_invoker`, so a reader sees only the companies RLS lets
 - **`backup_data(job_id)`** is for `kontix_worker` only, and only for a running `export_backup` job (else `KX006`). It returns jsonb: `tables` (the company's row, and every row of every public table with a `company_id` column, found in the catalog, so a table added later is in the backup without a change) and `chain` (per entry in `seq` order: `seq`, `entry_no`, `prev_hash`, `hash` and the canonical text v2, built as `verify_chain` builds it). sha256 of the text is the hash, so the chain can be checked without Kontix.
 - **Storage:** the private bucket `backups` takes ZIPs only, at most 50 MB. The worker saves `{company_id}/{job_id}` with its Storage key; only the company's admins read it.
 
+## 12. Limits per user per hour (`20261216100000_rate_limits.sql`, #231)
+
+- **What is limited:** the actions that cost money or time. Each of them queues a job with `created_by` set to the user, so one trigger, `jobs_rate_limit`, before insert on `jobs`, covers them all.
+
+  | Action | Job type | Per user per hour |
+  |---|---|---|
+  | Document upload (`add_document`) | `read_document` | 30 |
+  | PDF export (`request_export_pdf`) | `export_pdf` | 30 |
+  | Backup (`request_backup`) | `export_backup` | 5 |
+  | Import start (`queue_import`) | `import_bank`, `import_excel` (counted together) | 20 |
+
+- **The numbers are in one place:** `rate_limit(action)`. The app may call it to show the limit in a message. `rate_limit_action(job_type)` maps a job type to its action; a job type with no action has no limit.
+- **How it counts:** the user's jobs of the same action created in the last hour, in every company, whatever their status. So a finished or failed job still counts. An advisory lock per user and action makes two calls of one user wait for each other. Other users don't wait.
+- **Who is not limited:** a job inserted with no signed-in user (the worker, a seed, a migration). A call that returns a job already waiting (the same export or backup, an import started twice) inserts nothing, so it doesn't count.
+- **Over the limit:** **`KX023`**, "too many of this action in the last hour, try again later". The whole call is rolled back, so no document, job or audit row is left. A refused import stays `uploading`, to start later.
+- **Index:** `jobs (created_by, created_at)`.
+- **Not limited yet:** invitations, which come with #279 / #280.
+
 ## Functions
 
 **Built in #52**
