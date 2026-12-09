@@ -1,5 +1,41 @@
 # Kontix test day script
 
+## Playwright on an isolated database (#244)
+
+The [testing umbrella update](https://github.com/VocaDev/UMIB-Kontabiliteti-CashCode/issues/188#issuecomment-7435563825)
+sets the testing week to 14–20 December 2026, ending at 20:00 Kosovo time. The older live
+checklists below record their original test days.
+
+Use Node 22, Docker's local Linux engine, and Supabase CLI 2.121.0 on PATH
+(or set `SUPABASE_CLI` to the full path to the executable). From the repository root:
+
+```sh
+npm ci
+npx playwright install chromium
+npm run e2e
+```
+
+Playwright creates a temporary Supabase project, starts Docker services, checks the API and
+database are on loopback, runs the migrations and seed with `db reset --local`, and builds
+and starts the app against them. It stops the temporary project after the run. The app uses
+port 3300, the API uses 55321, and the local mailbox uses 55324. Keep these ports free.
+Run from a disposable checkout without hosted environment files. Never pass `--linked`
+or a database URL to the test setup.
+
+Put scenarios S1–S8 from #188 under `e2e/flows/`, importing `test` and `expect`
+from `../fixtures`. Use `kontix.signIn("companyAdmin")`, `"accountant"`, `"owner"`,
+or `"platformAdmin"` for the isolated fixture accounts. The first three belong to the seeded
+Arberia company with their respective roles. Use `kontix.signUp("Test User")` for real
+signup and email confirmation and `kontix.createCompany({ name, nui, vatRegistered })`
+if the scenario needs a new company. Use a different NUI in each scenario, and assert ledger
+effects through the actual screens. Use a separate locally configured document worker for S5.
+
+On failure, find screenshots and `trace.zip` under `.next/e2e-results` or in the CI
+artifact. Open a trace with `npx playwright show-trace <path-to-trace.zip>`. Keep traces
+inside the team because they can contain disposable test-session data.
+
+
+
 Deadline for all results: **Sunday 29 November 2026, 18:00 (Kosovo time)**. Issue: #127.
 
 **Where:** https://kontix.onrender.com/kycu (the live app). **Accounts and password:** see `Creds.md` (never write the password anywhere else). Two demo companies: *Arberia Tech* and *Dardania Logistics*. The demo month is October 2026.
@@ -214,3 +250,36 @@ Console or network error, if any:
 ```
 
 Do not put passwords, tokens or real customer data in a bug report.
+
+## Freelance test data (#299)
+
+With the local Supabase stack running, run `node --env-file=.env.local data/seed/freelance.mjs`. The shared password is `FREELANCE_SEED_PASSWORD` in `.env.local`.
+
+Before the first run:
+- Put the local stack's secret key (from `npx supabase status`) in `.env.local` as `SUPABASE_SECRET_KEY`. Use the local key only, never the live one.
+- Stop the local document worker (`services/ai`) while the seed runs; otherwise it may read the seeded documents first and the seed stops with "Expected queued job".
+
+The seed checks the data it made. After you approve the draft (A8), post an entry (A10) or seal November (A12), a second run stops at its check without changing anything: reset the database (`npx supabase db reset --local`) and run it again for a fresh start.
+
+| Account | Company and role |
+|---|---|
+| `kontabilisti@kontix.test` | Admin of Furra Arbëria and Studio Lumi |
+| `ceo-a@kontix.test` | Owner of Furra Arbëria |
+| `ceo-b@kontix.test` | Owner of Studio Lumi |
+| `pa-kompani@kontix.test` | No companies |
+
+Both clients start with October 2026 sealed and November open. Each has two November documents, one with a waiting draft and one unread.
+
+| Acceptance step (#301) | Who signs in |
+|---|---|
+| A1–A5 · Sign-up, clients, CEO invitations (#234) | Fresh accounts. Use the seed accounts for the steps below. |
+| A6 · Switch clients | Kontabilisti |
+| A7–A9 · Documents, drafts and requests | Kontabilisti. CEO A for the CEO side of A9. |
+| A10 · Entry and invoice | Kontabilisti |
+| A11 · Bank | Kontabilisti |
+| A12–A13 · VAT, seal and month report | Kontabilisti. CEO A reads the report. |
+| A14 · CEO view | CEO A |
+| A15 · Klientët and Puna e sotme | Kontabilisti |
+| A16 · Company isolation | CEO A, CEO B and Pa-kompani |
+| A17 · Historia | Kontabilisti |
+| A18 · Verifiko and accounting checks | Each account on its own companies. Pa-kompani has no companies to check. |

@@ -1,5 +1,6 @@
 import Link from "next/link";
 import type { ReactNode } from "react";
+import { StatusTag } from "@/components/ui";
 import type { PostedInvoice } from "@/modules/invoices/queries";
 import type { PartnerBalance } from "@/modules/partners";
 import type { Period } from "@/modules/periods/calendar";
@@ -38,11 +39,20 @@ export function PostedInvoices({ invoices, empty, t, linked, pdf }: {
             {invoice.dueDate && <span className="block text-xs text-ink-2">{t("business.dueOn", { date: formatDate(invoice.dueDate) })}</span>}
           </>
         }>
-          <span className="block font-medium wrap-anywhere">{invoice.number}</span>
+          <span className="flex flex-wrap items-center gap-2">
+            <span className="font-medium wrap-anywhere">{invoice.number}</span>
+            {invoice.reversal && <StatusTag tone="neutral">{t("business.invoice.reversed")}</StatusTag>}
+          </span>
           <span className="block text-sm wrap-anywhere text-ink-2">
             {linked ? <Link href={`/sales/${invoice.partnerId}`} className="text-link underline">{invoice.partnerName}</Link> : invoice.partnerName}
             {" · "}{formatDate(invoice.issueDate)}
           </span>
+          {/* B86: the Storno that cancelled it, on Regjistrimet (the journal of the month it is in). */}
+          {invoice.reversal && (
+            <Link href={`/journal#entry-${invoice.reversal.id}`} className="block text-sm text-link underline">
+              {t("business.invoice.reversedBy", { entry: invoice.reversal.entryNo, date: formatDate(invoice.reversal.entryDate) })}
+            </Link>
+          )}
           {pdf && <div className="mt-2">{pdf(invoice)}</div>}
         </Row>
       ))}

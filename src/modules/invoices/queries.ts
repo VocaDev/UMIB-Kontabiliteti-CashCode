@@ -7,21 +7,38 @@ import type { CompanyContext } from "../tenancy/queries";
 
 type InvoiceKind = "sales" | "purchase";
 type InvoiceRow = { id: string; number: string; issue_date: string; due_date: string | null; gross_total: string; partner_id: string;
-  partner: { name: string; nui: string | null } };
+  entry_id: string; partner: { name: string; nui: string | null } };
 
 export async function getInvoices({ db, company, period }: PeriodContext, kind: InvoiceKind, partnerId?: string) {
   const query = db.from("invoices")
-    .select("id,number,issue_date,due_date,gross_total::text,partner_id,partner:partners!inner(name,nui)")
+    .select("id,number,issue_date,due_date,gross_total::text,partner_id,entry_id,partner:partners!inner(name,nui)")
     .eq("company_id", company.id).eq("status", "posted").eq("kind", kind)
     .lte("issue_date", periodEnd(period)).order("issue_date", { ascending: false }).order("id");
   if (partnerId) query.eq("partner_id", partnerId);
   else query.gte("issue_date", periodStart(period));
 
   const rows = await readRows<InvoiceRow>((from, to) => query.range(from, to).overrideTypes<InvoiceRow[], { merge: false }>());
+  const reversals = await getReversals(db, company.id, rows.map((row) => row.entry_id));
   return rows.map((row) => ({
     id: row.id, number: row.number, issueDate: row.issue_date, dueDate: row.due_date,
     grossTotal: toCents(row.gross_total), partnerId: row.partner_id, partnerName: row.partner.name, nui: row.partner.nui,
+    // B86: an invoice whose entry was reversed with Storno is cancelled; the list says so and links the Storno.
+    reversal: reversals.get(row.entry_id) ?? null,
   }));
+}
+
+/** The Storno entries of the given entries, by the entry they reverse. An entry is reversed at most once. */
+async function getReversals(db: PeriodContext["db"], companyId: string, entryIds: string[]) {
+  const found = new Map<string, { id: string; entryNo: string; entryDate: string }>();
+  // In chunks, so the list of ids stays short in the URL.
+  for (let i = 0; i < entryIds.length; i += 100) {
+    const { data, error } = await db.from("journal_entries").select("id,entry_no,entry_date,reversal_of")
+      .eq("company_id", companyId).in("reversal_of", entryIds.slice(i, i + 100))
+      .overrideTypes<{ id: string; entry_no: string; entry_date: string; reversal_of: string }[], { merge: false }>();
+    if (error) throw error;
+    for (const r of data ?? []) found.set(r.reversal_of, { id: r.id, entryNo: r.entry_no, entryDate: r.entry_date });
+  }
+  return found;
 }
 
 export type PostedInvoice = Awaited<ReturnType<typeof getInvoices>>[number];
