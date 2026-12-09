@@ -40,6 +40,42 @@ export type DraftCard = {
   grp: DraftGroup;
   /** False when the AI couldn't read the amounts: there is nothing to post, only "Ndrysho". */
   hasLines: boolean;
+  /** "Ndrysho": the draft's lines, pre-filled, in line order. */
+  lines: DraftLineView[];
+  /** draft_check: the warnings before "Po". */
+  warnings: DraftWarning[];
+  /** draft_check: the supplier's last 3 entries, newest first, for "Pse?". */
+  lastEntries: PastEntry[];
+};
+
+/** entry_draft_lines, as "Ndrysho" shows them. Amounts are decimal strings. */
+export type DraftLineView = {
+  accountCode: string;
+  accountNameSq: string;
+  accountNameEn: string | null;
+  debit: string;
+  credit: string;
+  vatCode: string | null;
+};
+
+/** vat_codes.vat_rate_code: the rate's name, never its percentage (that is configuration). */
+export type VatRateCode = "standard" | "reduced" | "zero" | "exempt";
+
+/** One warning of draft_check, never a block. Amounts are decimal strings, dates ISO. */
+export type DraftWarning =
+  | { code: "duplicate"; entryNo: string | null; entryDate: string | null }
+  | { code: "vat_rate"; category: string; expected: VatRateCode | null; found: readonly VatRateCode[] }
+  | { code: "no_nui"; supplier: string }
+  | { code: "unusual_amount"; total: string; usual: string };
+
+/** One of the supplier's posted entries, for "Pse?". */
+export type PastEntry = {
+  entryNo: string;
+  entryDate: string;
+  total: string;
+  accountCode: string | null;
+  accountNameSq: string | null;
+  accountNameEn: string | null;
 };
 
 /** Error codes a documents action can return. The screen turns each into a translated message. */
