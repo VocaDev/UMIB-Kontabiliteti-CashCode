@@ -1,5 +1,6 @@
 import { formatMoney } from "../../lib/money";
 import { periodEnd } from "../../modules/periods/calendar";
+import { getMonthReports } from "../../modules/periods/owner-queries";
 import { getReports } from "../../modules/reports/queries";
 import { PeriodPage } from "../business/data-page";
 import { ExportLink } from "../business/export-link";
@@ -7,10 +8,11 @@ import { formatDate, monthName } from "../business/i18n";
 import { AccountLines, Disclosure, Eur, List, PageHeader, Row, Section, Tile, Tiles } from "../business/parts";
 import { PdfButton } from "../business/pdf-export";
 import { AccountCard, TrialBalance } from "./account-reports";
+import { MonthReports } from "./month-reports";
 import { OwnerPdfStatus } from "./pdf-status";
 import { TabNav } from "./tab-nav";
 
-const tabs = ["income", "balance", "trial", "card"] as const;
+const tabs = ["income", "balance", "trial", "card", "sent"] as const;
 type Tab = (typeof tabs)[number];
 
 export function OwnerReportsScreen({ tab, accountCode, pdf }: { tab?: string; accountCode?: string; pdf?: string } = {}) {
@@ -22,6 +24,16 @@ export function OwnerReportsScreen({ tab, accountCode, pdf }: { tab?: string; ac
     return `/reports?${query}`;
   };
   return <PeriodPage titleKey="nav.reports" render={async (context, { lang, t }) => {
+    const navigation = <div className="mb-3 text-sm font-medium">
+      <TabNav label={t("ceo.reports.tabs")} items={tabs.map((key) => ({
+        href: href(key, accountCode), label: t(`ceo.reports.${key}`), current: selected === key ? "page" : undefined,
+      }))} />
+    </div>;
+    if (selected === "sent") return <>
+      <PageHeader title={t("nav.reports")} />
+      {navigation}
+      <Section title={t("ceo.reports.sentTitle")}><MonthReports reports={await getMonthReports(context)} t={t} /></Section>
+    </>;
     const { chart, pl, balance } = await getReports(context);
     const { period } = context;
     const profitRows = [
@@ -51,11 +63,7 @@ export function OwnerReportsScreen({ tab, accountCode, pdf }: { tab?: string; ac
         </PageHeader>
       </div>
       {status}
-      <div className="mb-3 text-sm font-medium">
-        <TabNav label={t("ceo.reports.tabs")} items={tabs.map((key) => ({
-          href: href(key, accountCode), label: t(`ceo.reports.${key}`), current: selected === key ? "page" : undefined,
-        }))} />
-      </div>
+      {navigation}
       {selected === "trial" && <TrialBalance {...{ context, chart, lang, t }} accountHref={(code) => href("card", code)} />}
       {selected === "card" && await AccountCard({ context, chart, lang, t, accountCode, pdf })}
       {statement && <>

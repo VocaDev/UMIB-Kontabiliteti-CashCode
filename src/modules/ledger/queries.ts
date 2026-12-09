@@ -161,12 +161,17 @@ export async function getPlainFormData(
     }),
     partners,
     vatRegistered: company.vat_registered,
-    posting: {
-      today,
-      openMonths: periods.filter((p) => p.status === "open").map(monthKey),
-      // The form's message names only the month; who sealed it is not shown.
-      sealedMonths: periods.filter((p) => p.status === "sealed").map((p) => ({ month: monthKey(p), sealedBy: "" })),
-    },
+    posting: postingContext(periods, today),
+  };
+}
+
+/** Which months a date may be posted in, for a DateField: today, the open months and the sealed ones. */
+export function postingContext(periods: FormPeriodRow[], today = kosovoToday()) {
+  return {
+    today,
+    openMonths: periods.filter((p) => p.status === "open").map(monthKey),
+    // The form's message names only the month; who sealed it is not shown.
+    sealedMonths: periods.filter((p) => p.status === "sealed").map((p) => ({ month: monthKey(p), sealedBy: "" })),
   };
 }
 
