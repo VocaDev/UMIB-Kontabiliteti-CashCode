@@ -27,21 +27,25 @@ beforeEach(() => {
 
 describe("inviteMember", () => {
   it("makes the invitation, emails the link and returns it to copy", async () => {
-    expect(await invite(" Nora@Furra.ks ")).toEqual({ ok: true, data: { link: `https://kontix.test/ftesa/${TOKEN}`, sent: true } });
+    expect(await invite(" Nora@Furra.ks ")).toEqual({ ok: true, data: { link: `https://kontix.test/ftesa/${TOKEN}` } });
     expect(rpc).toHaveBeenCalledWith("invite_user", { p_company_id: C, p_email: "nora@furra.ks", p_role: "accountant" });
     expect(sendInviteEmail).toHaveBeenCalledWith("nora@furra.ks", `https://kontix.test/ftesa/${TOKEN}`);
   });
 
-  it("still returns the link when the email isn't sent or fails", async () => {
+  it("gives the same answer whether the email went, was refused (an existing account) or failed", async () => {
+    const sent = await invite("a0@furra.ks");
     sendInviteEmail.mockResolvedValueOnce(false);
-    expect(await invite("a1@furra.ks")).toMatchObject({ ok: true, data: { sent: false } });
+    const refusedEmail = await invite("a1@furra.ks");
     sendInviteEmail.mockRejectedValueOnce(new Error("network"));
-    expect(await invite("a2@furra.ks")).toMatchObject({ ok: true, data: { sent: false } });
+    const failed = await invite("a2@furra.ks");
+    const link = { ok: true, data: { link: `https://kontix.test/ftesa/${TOKEN}` } };
+    expect([sent, refusedEmail, failed]).toEqual([link, link, link]);
   });
 
   it("sends at most 3 emails an hour to the same address, but still makes the invitation", async () => {
-    for (let i = 0; i < 3; i += 1) expect(await invite("pat@furra.ks")).toMatchObject({ data: { sent: true } });
-    expect(await invite("pat@furra.ks")).toMatchObject({ ok: true, data: { sent: false } });
+    const answers = [];
+    for (let i = 0; i < 4; i += 1) answers.push(await invite("pat@furra.ks"));
+    expect(new Set(answers.map((answer) => JSON.stringify(answer))).size).toBe(1);
     expect(sendInviteEmail).toHaveBeenCalledTimes(3);
     expect(rpc).toHaveBeenCalledTimes(4);
   });

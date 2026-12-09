@@ -28,10 +28,11 @@ async function asUser<T>(work: (db: Db, userId: string) => Promise<Result<T>>): 
 
 /**
  * Makes the invitation and returns its link, always, for the screen to show and copy. With the secret
- * key set, Supabase also sends its invitation email with the link (sent: true). A failed email is not
- * an error: the link works without it.
+ * key set, Supabase also tries to send its invitation email with the link. The answer never says whether
+ * the email went: Supabase refuses it for an address that already has an account, so "not sent" would
+ * tell anyone who has a Kontix account. A failed email is only logged on the server (by its code).
  */
-export async function inviteMember(input: unknown): Promise<Result<{ link: string; sent: boolean }>> {
+export async function inviteMember(input: unknown): Promise<Result<{ link: string }>> {
   return asUser(async (db, userId) => {
     const parsed = parseInvite(input);
     if (!parsed.ok) return parsed;
@@ -41,8 +42,10 @@ export async function inviteMember(input: unknown): Promise<Result<{ link: strin
       return { ok: false, code: fromInviteError(error, { KX006: "notAllowed", KX010: "alreadyMember", KX019: "tooMany" }) };
     }
     const link = inviteLink(await siteOrigin(), token);
-    const sent = inviteGuard.allowed(userId, email) && (await sendInviteEmail(email, link).catch(() => false));
-    return { ok: true, data: { link, sent } };
+    if (inviteGuard.allowed(userId, email)) {
+      await sendInviteEmail(email, link).catch(() => console.error("invitation email not sent", "network"));
+    }
+    return { ok: true, data: { link } };
   });
 }
 
