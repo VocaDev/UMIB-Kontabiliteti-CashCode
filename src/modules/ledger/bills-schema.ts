@@ -23,6 +23,10 @@ export type UnpaidBillInput = {
 
 export type BillMethod = "cash" | "bank";
 export type BillPaymentInput = { companyId: string; invoiceId: string; method: BillMethod; paidOn: string; requestId: string };
+/** "Paguaj" for what a supplier is owed without an open invoice (#214). partnerId null: the "Pa furnitor" amount. */
+export type BalancePaymentInput = {
+  companyId: string; partnerId: string | null; amount: string; method: BillMethod; paidOn: string; requestId: string;
+};
 
 const bad = { ok: false, code: "invalid" } as const;
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
@@ -61,6 +65,20 @@ export function parseBillPayment(input: unknown): Parsed<BillPaymentInput> {
   const paidOn = date(input.paidOn);
   const method = input.method === "cash" || input.method === "bank" ? input.method : null;
   return companyId && invoiceId && requestId && paidOn && method ? { ok: true, data: { companyId, invoiceId, method, paidOn, requestId } } : bad;
+}
+
+/** partnerId must be given: a supplier's id, or null for the "Pa furnitor" amount. The amount is above 0, at most 2 decimals. */
+export function parseBalancePayment(input: unknown): Parsed<BalancePaymentInput> {
+  if (!isObject(input)) return bad;
+  const companyId = uuid(input.companyId);
+  const partnerId = input.partnerId === null ? null : uuid(input.partnerId) ?? undefined;
+  const requestId = uuid(input.requestId);
+  const paidOn = date(input.paidOn);
+  const method = input.method === "cash" || input.method === "bank" ? input.method : null;
+  if (!companyId || partnerId === undefined || !requestId || !paidOn || !method) return bad;
+  const raw = typeof input.amount === "string" ? input.amount.trim() : "";
+  if (!AMOUNT.test(raw) || toCents(raw) <= BigInt(0)) return { ok: false, code: "KX007" };
+  return { ok: true, data: { companyId, partnerId, amount: fromCents(toCents(raw)), method, paidOn, requestId } };
 }
 
 const FULL = BigInt(10000); // 100 % in hundredths of a percent
