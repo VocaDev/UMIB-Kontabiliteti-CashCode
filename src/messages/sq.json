@@ -989,6 +989,7 @@
   "business.documents.error.fileSize": "Skedari është më i madh se 10 MB.",
   "business.documents.error.fileEmpty": "Skedari është bosh.",
   "business.documents.error.duplicate": "Ky dokument është ngarkuar tashmë.",
+  "business.documents.error.tooMany": "Keni ngarkuar shumë dokumente në orën e fundit. Provoni përsëri pas pak.",
   "business.documents.error.signedOut": "Hyni përsëri në llogari për të vazhduar.",
   "business.documents.error.invalid": "Kontrolloni të dhënat dhe provoni përsëri.",
   "business.documents.error.notFound": "Ky dokument nuk gjendet më. Rifreskoni faqen.",
