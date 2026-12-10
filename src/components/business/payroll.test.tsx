@@ -41,10 +41,10 @@ const RATES: PayrollRateRow[] = [
 ];
 const PERIOD = "11111111-1111-4111-8111-111111111111";
 const arta = { employeeId: "e1", name: "Arta", gross: "800.00", employeePension: "40.00", wageTax: "47.00", net: "713.00", employerPension: "40.00", belowMinimum: false };
-const besa = { employeeId: "e2", name: "Besa", gross: "450.00", employeePension: "22.50", wageTax: "14.20", net: "413.30", employerPension: "22.50", belowMinimum: true };
+const blerta = { employeeId: "e2", name: "Blerta", gross: "450.00", employeePension: "22.50", wageTax: "14.20", net: "413.30", employerPension: "22.50", belowMinimum: true };
 const openMonth = (over: Partial<PayrollMonth> = {}): PayrollMonth => ({
   periodId: PERIOD, year: 2026, month: 10, status: "open", runId: null, entryId: null, minimumWage: "500.00",
-  people: [arta, besa],
+  people: [arta, blerta],
   totals: { gross: "1250.00", employeePension: "62.50", wageTax: "61.20", net: "1126.30", employerPension: "62.50" },
   payments: [{ kind: "wm", amount: "61.20", due: "2026-11-15" }, { kind: "cm", amount: "125.00", due: "2026-11-15" }, { kind: "net", amount: "1126.30", due: null }],
   ...over,
