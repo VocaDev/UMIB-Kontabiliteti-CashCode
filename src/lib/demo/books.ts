@@ -1,4 +1,5 @@
 // Every total the screens show is worked out here, in integer cents, never in a component.
+import { ledgerCanonicalText } from "../ledger-hash";
 import { fromCents, sumCents, toCents } from "../money";
 import type {
   Account,
@@ -207,7 +208,6 @@ export function expensesByCategory(expenses: AmountGroup): ExpenseCategory[] {
 }
 
 const GENESIS = "0".repeat(64);
-const escapeText = (text: string) => text.replace(/\\/g, "\\\\").replace(/\|/g, "\\|").replace(/\n/g, "\\n");
 
 /**
  * The hash chain in format v2 (notes/architecture.md, section 7): each entry's canonical text
@@ -218,9 +218,12 @@ const escapeText = (text: string) => text.replace(/\\/g, "\\\\").replace(/\|/g, 
 export function hashChain(companyId: string, entries: JournalEntry[], sha256: (text: string) => string): ChainLink[] {
   let prevHash = GENESIS;
   return entries.map((entry, i) => {
-    const head = ["v2", companyId, i + 1, entry.entryNo, entry.entryDate, escapeText(entry.description), "-", prevHash].join("|");
-    const lines = entry.lines.map((l) => ["L", l.lineNo, l.accountCode, fromCents(l.debit), fromCents(l.credit), "-", "-", "-"].join("|"));
-    const text = [head, ...lines].join("\n");
+    const text = ledgerCanonicalText(
+      { companyId, seq: i + 1, entryNo: entry.entryNo, entryDate: entry.entryDate, description: entry.description, prevHash },
+      entry.lines.map(({ lineNo, accountCode, debit, credit }) => ({
+        lineNo, accountCode, debit: fromCents(debit), credit: fromCents(credit),
+      })),
+    );
     const link = { seq: i + 1, entryNo: entry.entryNo, entryDate: entry.entryDate, text, prevHash, hash: sha256(text) };
     prevHash = link.hash;
     return link;

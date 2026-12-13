@@ -86,3 +86,45 @@ it("offers \"+ Furnitor i ri\" for money out when the page passes addSupplier (B
   expect(html(vi.fn())).toContain("+ Furnitor i ri");
   expect(html()).not.toContain("+ Furnitor i ri");
 });
+
+it("Paguaj takes today or another date in an open month, never one before the bill (B93)", async () => {
+  const { payDateProblem } = await import("./open-bills");
+  const { checkPostingDate } = await import("../ui");
+  const posting = { today: "2026-12-03", openMonths: ["2026-11", "2026-12"], sealedMonths: [{ month: "2026-10", sealedBy: "" }] };
+  const on = (date: string) => payDateProblem(checkPostingDate(date, posting), "2026-11-20");
+  expect(on("03.12.2026")).toBeNull();
+  expect(on("25.11.2026")).toBeNull();
+  expect(on("19.11.2026")).toBe("beforeIssue");
+  expect(on("15.10.2026")).toBe("date");
+  expect(on("32.11.2026")).toBe("date");
+  expect(payDateProblem(null, "2026-11-20")).toBe("date");
+});
+
+it("Paguaj starts again from today after another date was typed and cancelled (#209 review)", async () => {
+  const { payChoice } = await import("./open-bills");
+  const { checkPostingDate } = await import("../ui");
+  const posting = { today: "2026-12-03", openMonths: ["2026-11", "2026-12"], sealedMonths: [] };
+  const today = checkPostingDate("03.12.2026", posting);
+  // 02.12.2026 was typed: whether "Anulo" closes the choice or "Paguaj" opens it again, the date is today's.
+  const typed = { open: true, date: checkPostingDate("02.12.2026", posting) };
+  expect(typed.date).not.toEqual(today);
+  expect(payChoice(posting, false)).toEqual({ open: false, date: today });
+  expect(payChoice(posting, true)).toEqual({ open: true, date: today });
+  expect(payChoice(posting, true).date).toMatchObject({ date: "2026-12-03" });
+});
+
+it("a sale can be \"not paid yet\" when the page passes issueUnpaidSale (B95), and only then", () => {
+  const income: FormData = {
+    ...data(true),
+    categories: [{ id: "sales", direction: "out", labelSq: "Shitje produktesh", labelEn: "Product sales", defaultVatCodeId: "v-out_18" }],
+    vatCodes: ["out_18", "out_8", "out_exempt"].map((code) => ({ id: `v-${code}`, code })),
+  };
+  const draw = (on: boolean) => renderToStaticMarkup(
+    <I18nProvider initialLang="sq">
+      <DraftForm layout="plain" mode="income" data={income} backHref="/sales" savePlainDraft={vi.fn()} postDraft={vi.fn()}
+        issueUnpaidSale={on ? vi.fn() : undefined} addCustomer={on ? vi.fn() : undefined} />
+    </I18nProvider>,
+  );
+  expect(draw(true)).toContain("Ende s&#x27;është paguar");
+  expect(draw(false)).not.toContain("Ende s&#x27;është paguar");
+});

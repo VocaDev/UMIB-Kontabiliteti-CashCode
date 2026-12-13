@@ -1,5 +1,6 @@
 "use client";
 
+import * as Sentry from "@sentry/nextjs";
 import { useEffect } from "react";
 import { Button } from "@/components/ui";
 import { useT } from "@/components/shell/i18n";
@@ -12,6 +13,8 @@ export default function ErrorPage({ error, retry }: { error: Error & { digest?: 
 
   useEffect(() => {
     console.error(error);
+    // Sent only when error tracking is on (#250); the report is cleaned before it leaves.
+    Sentry.captureException(error);
   }, [error]);
 
   return (

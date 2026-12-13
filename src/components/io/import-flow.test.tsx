@@ -38,6 +38,20 @@ describe("ImportFlow", () => {
     expect(button(html, sq["io.read"])).toMatch(disabled);
     expect(html).toContain(sq["io.blocked.account"]);
   });
+
+  it("shows the columns a statement needs, a sample and the sample file first (B87)", () => {
+    const html = draw(<ImportFlow kind="bank_statement" companyId="c1" bankAccounts={[]} backHref="/business-bank" />, "en");
+    expect(html.indexOf(en["io.guide.title"])).toBeLessThan(html.indexOf(en["io.chooseFile"]));
+    expect(html).toContain(en["io.guide.requiredCols"]);
+    expect(html).toContain("<th scope=\"col\" class=\"px-2 py-1 text-left font-medium\">Gjendja</th>");
+    expect(html).toContain("Qiraja dhjetor");
+    expect(html).toContain('href="/ekstrakt-shembull.csv" download=""');
+  });
+
+  it("shows no statement guide for a chart of accounts", () => {
+    const html = draw(<ImportFlow kind="chart_of_accounts" companyId="c1" backHref="/accounts" />);
+    expect(html).not.toContain(sq["io.guide.title"]);
+  });
 });
 
 describe("ImportPreview", () => {

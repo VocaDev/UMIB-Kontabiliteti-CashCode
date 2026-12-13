@@ -144,8 +144,9 @@ export async function getPlainFormData(
     // Rates are configuration (AGENTS.md rule 6): the form shows an unpaid bill's net and VAT with the rate valid today.
     readRows<{ code: string; rate: number | string; valid_from: string; valid_to: string | null }>((from, to) => db.from("vat_rates")
       .select("code,rate,valid_from,valid_to").order("code").order("valid_from").range(from, to)),
-    readRows<{ id: string; name: string }>((from, to) => db.from("partners")
-      .select("id,name").eq("company_id", company.id).order("name").order("id").range(from, to)),
+    // The kind, so a sale not paid yet (B95) lists customers only.
+    readRows<{ id: string; name: string; kind: string }>((from, to) => db.from("partners")
+      .select("id,name,kind").eq("company_id", company.id).order("name").order("id").range(from, to)),
     readRows<FormPeriodRow>((from, to) => db.from("periods")
       .select("year,month,status").eq("company_id", company.id).order("year").order("month").range(from, to)),
   ]);
@@ -160,12 +161,17 @@ export async function getPlainFormData(
     }),
     partners,
     vatRegistered: company.vat_registered,
-    posting: {
-      today,
-      openMonths: periods.filter((p) => p.status === "open").map(monthKey),
-      // The form's message names only the month; who sealed it is not shown.
-      sealedMonths: periods.filter((p) => p.status === "sealed").map((p) => ({ month: monthKey(p), sealedBy: "" })),
-    },
+    posting: postingContext(periods, today),
+  };
+}
+
+/** Which months a date may be posted in, for a DateField: today, the open months and the sealed ones. */
+export function postingContext(periods: FormPeriodRow[], today = kosovoToday()) {
+  return {
+    today,
+    openMonths: periods.filter((p) => p.status === "open").map(monthKey),
+    // The form's message names only the month; who sealed it is not shown.
+    sealedMonths: periods.filter((p) => p.status === "sealed").map((p) => ({ month: monthKey(p), sealedBy: "" })),
   };
 }
 
@@ -198,4 +204,36 @@ export async function getOpenBills({ db, company }: CompanyContext): Promise<Ope
     id: row.invoice_id, partnerName: names.get(row.partner_id) ?? "", number: row.number,
     issueDate: row.issue_date, dueDate: row.due_date, amountOpen: fromCents(toCents(row.amount_open)),
   }));
+}
+
+type UnbilledRow = { partner_id: string | null; amount: string };
+/** amount is a decimal string, as in OpenBill. partnerId null is what is owed with no supplier on the line ("Pa furnitor"). */
+export type UnbilledPayable = { partnerId: string | null; partnerName: string | null; amount: string };
+
+/**
+ * What each supplier is owed on the payables account that no open purchase invoice covers (#214): bills approved
+ * with "Po", which have no invoice to pay. The same amounts pay_supplier_balance allows, from supplier_unbilled_balances.
+ * Largest first, "Pa furnitor" last. Returns null while the function is not on the database yet.
+ */
+export async function getUnbilledPayables({ db, company }: CompanyContext): Promise<UnbilledPayable[] | null> {
+  const { data, error } = await db.rpc("supplier_unbilled_balances", { p_company_id: company.id })
+    .select("partner_id,amount::text");
+  // PGRST202 / 42883: the function doesn't exist yet. Any other error is a real failure.
+  if (error) {
+    if (error.code === "PGRST202" || error.code === "42883") return null;
+    throw error;
+  }
+  const rows = (data ?? []) as UnbilledRow[];
+  const ids = rows.flatMap((row) => (row.partner_id ? [row.partner_id] : []));
+  const names = new Map<string, string>();
+  if (ids.length) {
+    const partners = await db.from("partners").select("id,name").eq("company_id", company.id).in("id", ids);
+    if (partners.error) throw partners.error;
+    for (const p of partners.data) names.set(p.id, p.name);
+  }
+  return rows
+    .map((row) => ({ partnerId: row.partner_id, partnerName: row.partner_id ? names.get(row.partner_id) ?? "" : null, cents: toCents(row.amount) }))
+    .sort((a, b) => (a.partnerId === null) !== (b.partnerId === null) ? (a.partnerId === null ? 1 : -1)
+      : a.cents === b.cents ? (a.partnerName ?? "").localeCompare(b.partnerName ?? "") : a.cents > b.cents ? -1 : 1)
+    .map(({ partnerId, partnerName, cents }) => ({ partnerId, partnerName, amount: fromCents(cents) }));
 }

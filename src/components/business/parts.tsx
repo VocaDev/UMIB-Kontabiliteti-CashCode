@@ -3,7 +3,7 @@
 import Link from "next/link";
 import { useId, type ReactNode } from "react";
 import type { Lang } from "@/components/shell/messages";
-import { Button, Money } from "@/components/ui";
+import { Button, Money, buttonClass } from "@/components/ui";
 import type { Why as WhyData } from "@/lib/demo";
 import type { AmountLine } from "@/modules/ledger/figures";
 import type { T } from "./i18n";
@@ -24,7 +24,7 @@ export function Eur({ value, className = "" }: { value: bigint | null; className
 
 export function PageHeader({ title, lede, children }: { title: string; lede?: string; children?: ReactNode }) {
   return (
-    <header className="mb-6 flex flex-wrap items-start justify-between gap-4">
+    <header className="mb-8 flex flex-wrap items-start justify-between gap-4">
       <div className="min-w-0">
         <h1 className="shell-title">{title}</h1>
         {lede && <p className="shell-lede">{lede}</p>}
@@ -37,10 +37,10 @@ export function PageHeader({ title, lede, children }: { title: string; lede?: st
 export function Section({ title, count, children }: { title: string; count?: number; children: ReactNode }) {
   const id = useId();
   return (
-    <section aria-labelledby={id} className="mt-8 min-w-0">
-      <h2 id={id} className="mb-3 text-base font-semibold">
+    <section aria-labelledby={id} className="mt-10 min-w-0">
+      <h2 id={id} className="mb-3 text-[15px] font-semibold">
         {title}
-        {count !== undefined && <span className="font-normal text-ink-2"> · {count}</span>}
+        {count !== undefined && <span className="ml-2 font-normal tabular-nums text-ink-3">{count}</span>}
       </h2>
       {children}
     </section>
@@ -54,31 +54,57 @@ export function List({ children }: { children: ReactNode }) {
 
 export function Row({ children, aside }: { children: ReactNode; aside?: ReactNode }) {
   return (
-    <li className="flex flex-wrap items-start justify-between gap-x-4 gap-y-2 p-4">
+    <li className="flex flex-wrap items-start justify-between gap-x-4 gap-y-2 px-4 py-3.5">
       <div className="min-w-0 flex-1 basis-56">{children}</div>
       {aside && <div className="shrink-0 text-right">{aside}</div>}
     </li>
   );
 }
 
+/**
+ * One strip of figures: a single bordered block cut by hairlines, not a row of separate cards.
+ * Two columns on a phone, up to four on a desktop. Put the figure that matters most first.
+ */
 export function Tiles({ children }: { children: ReactNode }) {
-  return <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-4">{children}</div>;
-}
-
-export function Tile({ label, value, sub }: { label: string; value: bigint | null; sub?: string }) {
   return (
-    <div className="rounded-(--r-lg) border border-rule p-4">
-      <div className="text-[13px] text-ink-2">{label}</div>
-      <Eur value={value} className="mt-1 block text-xl font-medium" />
-      {sub && <div className="mt-1 text-xs text-ink-2">{sub}</div>}
+    <div className="grid grid-cols-2 gap-px overflow-hidden rounded-(--r-lg) border border-rule bg-rule max-lg:[&>*:last-child:nth-child(odd)]:col-span-2 lg:grid-flow-col lg:auto-cols-fr">
+      {children}
     </div>
   );
 }
 
-/** A note above the lists. Text on the grey background is ink-2, which keeps 4.5:1 contrast. */
+export function Tile({ label, value, sub }: { label: string; value: bigint | null; sub?: string }) {
+  return (
+    <div className={`min-w-0 bg-bg px-4 py-4 sm:px-5 sm:py-5 ${sub ? "" : "max-sm:grid max-sm:grid-rows-[1fr_auto]"}`}>
+      <div className="text-[13px] text-ink-3">{label}</div>
+      <Eur value={value} className="mt-2 block text-[26px] font-semibold leading-none tracking-tight" />
+      {sub && <div className="mt-2 text-xs text-ink-3">{sub}</div>}
+    </div>
+  );
+}
+
+/** A cell of a figures strip that holds text, not money (a hash, a time, a count). Used inside `Tiles`. */
+export function StatCell({ label, children }: { label: string; children: ReactNode }) {
+  return (
+    <div className="min-w-0 bg-bg px-4 py-4 sm:px-5 sm:py-5">
+      <div className="text-[13px] text-ink-3">{label}</div>
+      <div className="mt-2 break-all text-base font-medium">{children}</div>
+    </div>
+  );
+}
+
+/**
+ * A note above the lists: a quiet outlined line, never a coloured block. A warning only gets a
+ * warm dot in front; the words stay in ink-2, which keeps 4.5:1 contrast.
+ */
 export function Note({ tone = "info", children }: { tone?: "info" | "warn"; children: ReactNode }) {
-  const bg = tone === "warn" ? "bg-warn-bg text-warn" : "bg-info-bg text-ink-2";
-  return <p className={`mt-4 rounded-(--r-lg) px-4 py-3 text-sm ${bg}`}>{children}</p>;
+  const dot = tone === "warn" ? "bg-warn" : "bg-ink-3";
+  return (
+    <p className="mt-3 flex items-start gap-3 [h2+&]:mt-0 [header+&]:mt-0 rounded-(--r-lg) border border-rule px-4 py-3 text-sm text-ink-2">
+      <span aria-hidden className={`mt-[0.45em] h-1.5 w-1.5 shrink-0 rounded-full ${dot}`} />
+      <span className="min-w-0">{children}</span>
+    </p>
+  );
 }
 
 /** "Pse?" and "Shpjego": they only read, so they work now. A native disclosure, no script needed. */
@@ -86,15 +112,15 @@ export function Disclosure({ label, children }: { label: string; children: React
   return (
     <details className="mt-2 text-sm">
       <summary className="w-fit cursor-pointer font-medium text-link">{label}</summary>
-      <div className="mt-2 rounded-(--r) bg-info-bg p-3 text-ink-2">{children}</div>
+      <div className="mt-2 rounded-(--r) bg-soft p-3 text-ink-2">{children}</div>
     </details>
   );
 }
 
-/** A link that looks like a soft button, for moving to another page. */
-export function LinkButton({ href, children }: { href: string; children: ReactNode }) {
+/** A link that looks like a button, for moving to another page. One primary per page; the rest stay outlined or ghost. */
+export function LinkButton({ href, children, variant = "soft" }: { href: string; children: ReactNode; variant?: "primary" | "soft" | "ghost" }) {
   return (
-    <Link href={href} className="inline-flex h-9 items-center rounded-(--r) bg-soft px-3.5 text-sm font-medium text-ink hover:bg-soft-2">
+    <Link href={href} className={buttonClass(variant)}>
       {children}
     </Link>
   );
