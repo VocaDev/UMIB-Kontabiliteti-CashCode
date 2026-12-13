@@ -1187,6 +1187,7 @@
   "payment.error.tooMuch": "Shuma është më e madhe se ajo që ka mbetur pa paguar.",
   "payment.error.beforeIssue": "Data e arkëtimit nuk mund të jetë para datës së faturës.",
   "payment.error.notOpen": "Kjo faturë nuk ka më asgjë për t'u arkëtuar.",
+  "payment.error.alreadyPaid": "Kjo faturë është paguar tashmë.",
   "payment.error.companyChanged": "Keni ndërruar kompaninë. Rifreskoni faqen dhe provoni përsëri.",
   "payment.error.KX003": "Kompanisë i mungon llogaria e bankës, e arkës ose e klientëve. Kontrolloni planin kontabël.",
   "payment.error.KX007": "Shuma ose data nuk pranohet. Kontrolloni sa ka mbetur pa paguar dhe provoni përsëri.",

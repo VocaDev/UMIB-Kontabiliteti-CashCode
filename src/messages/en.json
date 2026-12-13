@@ -1187,6 +1187,7 @@
   "payment.error.tooMuch": "The amount is larger than what is still open.",
   "payment.error.beforeIssue": "The collection date can't be before the invoice date.",
   "payment.error.notOpen": "There is nothing left to collect on this invoice.",
+  "payment.error.alreadyPaid": "This invoice is already paid.",
   "payment.error.companyChanged": "You switched companies. Reload the page and try again.",
   "payment.error.KX003": "The company is missing its bank, cash or customers account. Check the chart of accounts.",
   "payment.error.KX007": "The amount or the date isn't accepted. Check what is still open and try again.",

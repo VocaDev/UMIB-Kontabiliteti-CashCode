@@ -1,15 +1,21 @@
 "use client";
 
 // "Arkëto" on one open sales invoice (#156): the button and its dialog. The server action records the payment
-// through record_payment; the browser writes nothing itself.
+// through record_payment; the browser writes nothing itself. The date goes through the same check as the
+// expense form (#326, F7), and an invoice paid in another tab says so before the row refreshes (F20).
 // Relative imports, so vitest can load this file (it has no "@/" alias).
 import { useRouter } from "next/navigation";
 import { useId, useRef, useState, useTransition, type FormEvent } from "react";
 import { paymentErrorKey, recordPayment, type PaymentErrorCode, type PaymentMethod } from "../../modules/invoices";
+import { dateMessages } from "../ledger/draft-form";
+import { payDateProblem } from "../ledger/open-bills";
+import type { PostingContext } from "../ledger/plain-draft";
 import { useT } from "../shell/i18n";
 import { Button } from "../ui/Button";
-import { SelectField, TextField } from "../ui/Field";
+import { DateField } from "../ui/DateField";
+import { SelectField } from "../ui/Field";
 import { MoneyField } from "../ui/MoneyField";
+import { checkPostingDate, formatDate, type PostingDateCheck } from "../ui/postingDate";
 
 type Props = {
   companyId: string; invoiceId: string; number: string; partnerName: string; issueDate: string;
@@ -17,10 +23,19 @@ type Props = {
   amountOpen: string;
   /** What is still open, as shown on screen. */
   shownOpen: string;
-  today: string;
+  /** Today and the open and sealed months, for the date check. */
+  posting: PostingContext;
 };
 
-export function CollectPayment({ companyId, invoiceId, number, partnerName, issueDate, amountOpen, shownOpen, today }: Props) {
+/** The date the dialog opens with: today, or the invoice's own date if it is later, already checked. */
+export function firstPayDate(posting: PostingContext, issueDate: string): PostingDateCheck {
+  return checkPostingDate(formatDate(posting.today > issueDate ? posting.today : issueDate), posting);
+}
+
+/** Codes after which the row on screen is out of date: the dialog says so, and the list refreshes when it closes. */
+const STALE: readonly PaymentErrorCode[] = ["alreadyPaid", "notOpen"];
+
+export function CollectPayment({ companyId, invoiceId, number, partnerName, issueDate, amountOpen, shownOpen, posting }: Props) {
   const t = useT();
   const router = useRouter();
   const titleId = useId();
@@ -31,20 +46,24 @@ export function CollectPayment({ companyId, invoiceId, number, partnerName, issu
   const [opened, setOpened] = useState(0);
   const [amount, setAmount] = useState<string | null>(amountOpen);
   const [error, setError] = useState<PaymentErrorCode | null>(null);
+  const [date, setDate] = useState<PostingDateCheck | null>(() => firstPayDate(posting, issueDate));
   const [pending, start] = useTransition();
+  const problem = payDateProblem(date, issueDate);
 
   function open() {
     setAmount(amountOpen);
     setError(null);
+    setDate(firstPayDate(posting, issueDate));
     setOpened((count) => count + 1);
     dialog.current?.showModal();
   }
 
   function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
-    const data = new FormData(event.currentTarget);
-    const paidOn = data.get("paidOn");
-    const method = data.get("method") as PaymentMethod;
+    // A blocked date never reaches the server; the field already says why.
+    if (problem || !date || !("date" in date)) return setError(problem === "beforeIssue" ? "beforeIssue" : "date");
+    const paidOn = date.date;
+    const method = new FormData(event.currentTarget).get("method") as PaymentMethod;
     start(async () => {
       requestId.current ??= crypto.randomUUID();
       // A lost connection must not replace the page with the error screen: the id would be lost with it.
@@ -55,6 +74,8 @@ export function CollectPayment({ companyId, invoiceId, number, partnerName, issu
         dialog.current?.close();
       } else {
         setError(result.code);
+        // Paid or cancelled elsewhere: refreshing now would take the row, and this message, off the screen.
+        if (STALE.includes(result.code)) return;
       }
       router.refresh();
     });
@@ -67,6 +88,7 @@ export function CollectPayment({ companyId, invoiceId, number, partnerName, issu
         ref={dialog}
         aria-labelledby={titleId}
         className="m-auto w-[min(28rem,calc(100vw-2rem))] rounded-(--r-lg) border border-rule bg-bg p-5 text-left text-ink backdrop:bg-black/40"
+        onClose={() => { if (error && STALE.includes(error)) router.refresh(); }}
       >
         {/* A new key on every opening, so the fields start from the invoice again. */}
         <form key={opened} onSubmit={submit} className="flex flex-col gap-4" noValidate>
@@ -78,8 +100,10 @@ export function CollectPayment({ companyId, invoiceId, number, partnerName, issu
             yes: t("opening.money.yes"),
             no: t("opening.money.no"),
           }} />
-          <TextField name="paidOn" type="date" required min={issueDate} defaultValue={today > issueDate ? today : issueDate}
-            label={t("payment.date")} />
+          <DateField name="paidOn" label={t("payment.date")} placeholder={t("ledger.date.placeholder")}
+            defaultValue={posting.today > issueDate ? posting.today : issueDate}
+            today={posting.today} openMonths={posting.openMonths} sealedMonths={posting.sealedMonths}
+            messages={dateMessages(t)} onCheck={(check) => { setDate(check); setError(null); }} />
           <SelectField name="method" defaultValue="bank" label={t("payment.method")} options={[
             { value: "bank", label: t("payment.method.bank") },
             { value: "cash", label: t("payment.method.cash") },
@@ -87,7 +111,9 @@ export function CollectPayment({ companyId, invoiceId, number, partnerName, issu
           {error && <p role="alert" className="text-sm text-bad">{t(paymentErrorKey(error))}</p>}
           <div className="flex justify-end gap-2">
             <Button variant="ghost" disabled={pending} onClick={() => dialog.current?.close()}>{t("payment.cancel")}</Button>
-            <Button type="submit" variant="primary" disabled={pending}>{t(pending ? "payment.saving" : "payment.confirm")}</Button>
+            <Button type="submit" variant="primary" disabled={pending || (!!error && STALE.includes(error))}>
+              {t(pending ? "payment.saving" : "payment.confirm")}
+            </Button>
           </div>
         </form>
       </dialog>
