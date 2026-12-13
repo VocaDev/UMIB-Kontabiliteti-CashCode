@@ -1,14 +1,11 @@
-import type { Metadata } from "next";
 import { readLang } from "@/components/shell/server";
 import { SiteFooter, SiteHeader } from "../chrome";
 import { SUPPORT_EMAIL } from "../contact";
 import { siteT } from "../messages";
+import { siteMetadata } from "../site-metadata";
 
-export async function generateMetadata(): Promise<Metadata> {
-  const t = siteT(await readLang());
-  const title = t("site.legal.privacy.title");
-  const description = t("site.legal.privacy.description");
-  return { title, description, openGraph: { title, description, type: "website" } };
+export function generateMetadata() {
+  return siteMetadata("site.legal.privacy.title", "site.legal.privacy.description");
 }
 
 export default async function PrivacyPage() {

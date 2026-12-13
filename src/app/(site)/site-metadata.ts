@@ -17,6 +17,7 @@ export async function siteMetadata(titleKey: SiteKey, descriptionKey: SiteKey): 
       description,
       type: "website",
       locale: lang === "sq" ? "sq_AL" : "en_US",
+      images: [{ url: "/logo-mark.svg", alt: title }],
     },
   };
 }

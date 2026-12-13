@@ -112,8 +112,10 @@ function ProductScreenshots({ t, content }: { t: SiteT; content: ProductContent 
                 </div>
                 <figure className={phone ? "site-phone site-product-phone" : "site-browser"}>
                   {phone
-                    ? <ProductImage name={feature.screenshot} alt={t(feature.alt)} sizes={sizes} />
-                    : <ProductFrame name={feature.screenshot} alt={t(feature.alt)} sizes={sizes} />}
+                    ? <ProductImage name={feature.screenshot} alt={t(feature.alt)} sizes={sizes}
+                      fetchPriority={index === 0 ? "high" : undefined} />
+                    : <ProductFrame name={feature.screenshot} alt={t(feature.alt)} sizes={sizes}
+                      fetchPriority={index === 0 ? "high" : undefined} />}
                 </figure>
               </section>
             );
