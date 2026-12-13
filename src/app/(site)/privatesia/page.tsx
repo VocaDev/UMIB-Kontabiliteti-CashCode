@@ -1,26 +1,24 @@
 import type { Metadata } from "next";
-import Image from "next/image";
-import Link from "next/link";
-import { translate, type MessageKey } from "@/components/shell/messages";
 import { readLang } from "@/components/shell/server";
-import { LegalHeader } from "../legal-header";
+import { SiteFooter, SiteHeader } from "../chrome";
+import { SUPPORT_EMAIL } from "../contact";
+import { siteT } from "../messages";
 
 export async function generateMetadata(): Promise<Metadata> {
-  const lang = await readLang();
-  return {
-    title: translate(lang, "site.legal.privacy.title"),
-    description: translate(lang, "site.legal.privacy.description"),
-  };
+  const t = siteT(await readLang());
+  const title = t("site.legal.privacy.title");
+  const description = t("site.legal.privacy.description");
+  return { title, description, openGraph: { title, description, type: "website" } };
 }
 
 export default async function PrivacyPage() {
-  const lang = await readLang();
-  const t = (key: MessageKey) => translate(lang, key);
+  const t = siteT(await readLang());
+  const support = (text: string) => text.replaceAll("[email]", SUPPORT_EMAIL);
 
   return (
-    <div className="site-legal-page">
-      <LegalHeader />
-      <main className="site-legal-main">
+    <>
+      <SiteHeader t={t} />
+      <main className="site-legal-main" id="site-main">
         <p className="site-legal-draft">{t("site.legal.draft")}</p>
         <h1>{t("site.legal.privacy.title")}</h1>
         <p className="site-legal-intro">{t("site.legal.privacy.intro")}</p>
@@ -57,25 +55,20 @@ export default async function PrivacyPage() {
 
         <section className="site-legal-section" aria-labelledby="privacy-requests">
           <h2 id="privacy-requests">{t("site.legal.privacy.requestsTitle")}</h2>
-          <p>{t("site.legal.privacy.requests")}</p>
+          <p>{support(t("site.legal.privacy.requests"))}</p>
+        </section>
+
+        <section className="site-legal-section" aria-labelledby="privacy-cookies">
+          <h2 id="privacy-cookies">{t("site.legal.privacy.cookiesTitle")}</h2>
+          <p>{t("site.legal.privacy.cookies")}</p>
         </section>
 
         <section className="site-legal-section" aria-labelledby="privacy-contact">
           <h2 id="privacy-contact">{t("site.legal.contactTitle")}</h2>
-          <p>{t("site.legal.contact")}</p>
+          <p>{support(t("site.legal.contact"))}</p>
         </section>
       </main>
-      <footer className="site-footer">
-        <Link href="/" className="site-brand" aria-label={t("site.legal.home")}>
-          <Image src="/logo-mark.svg" alt="" width={24} height={24} unoptimized />
-          <span>Kontix</span>
-        </Link>
-        <p>{t("site.footer")}</p>
-        <nav className="site-footer-links" aria-label={t("site.legal.footerNavigation")}>
-          <Link href="/privatesia">{t("site.legal.privacy")}</Link>
-          <Link href="/kushtet">{t("site.legal.terms")}</Link>
-        </nav>
-      </footer>
-    </div>
+      <SiteFooter t={t} />
+    </>
   );
 }

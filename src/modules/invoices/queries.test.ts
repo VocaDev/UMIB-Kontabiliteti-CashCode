@@ -1,7 +1,7 @@
 import { createClient } from "@supabase/supabase-js";
 import { expect, it, vi } from "vitest";
 import type { PeriodContext } from "../periods/queries";
-import { getSalesInvoices, getVatDue } from "./queries";
+import { getInvoices, getSalesInvoices, getVatDue } from "./queries";
 
 vi.mock("../ledger/queries", () => ({
   getPostingAccounts: async () => new Map([["vat_input", "input"], ["vat_output", "output"]]),
@@ -55,4 +55,23 @@ it("lists this company's sales invoices with their open amounts, read as text", 
     id: "i1", number: "SH-2026-0001", issueDate: "2026-11-10", dueDate: null, partnerId: "p1", partnerName: "Hotel Bjeshka",
     grossTotal: BigInt(118001), amountPaid: BigInt(30000), amountOpen: BigInt(88001),
   }]);
+});
+
+it("gives each purchase invoice the Storno that reversed its entry, or null (B86)", async () => {
+  const fetch = vi.fn(async (url: RequestInfo | URL) => {
+    const { pathname, searchParams: params } = new URL(String(url));
+    expect(params.get("company_id")).toBe("eq.company");
+    if (pathname.endsWith("/journal_entries")) {
+      expect(params.get("reversal_of")).toBe("in.(e1,e2)");
+      return Response.json([{ id: "s2", entry_no: "RK-2026-0015", entry_date: "2026-12-03", reversal_of: "e2" }]);
+    }
+    expect(params.get("select")).toContain("entry_id");
+    const row = (id: string, entry: string) => ({ id, number: `F-${id}`, issue_date: "2026-10-05", due_date: null,
+      gross_total: "118.00", partner_id: "p1", entry_id: entry, partner: { name: "Metro", nui: null } });
+    return Response.json([row("1", "e1"), row("2", "e2")]);
+  });
+  const db = createClient("https://test.kontix.invalid", "test-key", { global: { fetch } });
+  const context: PeriodContext = { status: "ready", db, company, role: "owner", period, periods: [period], memberships: [{ company, role: "owner" }] };
+  const invoices = await getInvoices(context, "purchase");
+  expect(invoices.map((i) => i.reversal)).toEqual([null, { id: "s2", entryNo: "RK-2026-0015", entryDate: "2026-12-03" }]);
 });

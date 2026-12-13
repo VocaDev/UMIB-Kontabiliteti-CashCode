@@ -18,8 +18,17 @@ export default async function ShellLayout({ children }: { children: ReactNode })
     periods: selected?.status === "ready" ? selected.periods : [],
   } : null;
   const unavailable = mode === "owner" && company?.status === "noCompany" ? await serverT() : null;
+  // Freelance (#226): the companies where the user is admin or accountant, and the open one among them.
+  const firm = mode === "firm" ? await resolveCompany().catch(() => null) : null;
+  const firmClients = firm?.status === "ready" ? firm.memberships.map(({ company }) => ({
+    id: company.id, name: company.name, short: company.name, nui: company.nui ?? "", color: company.color ?? "var(--link)",
+  })) : [];
+  // The open client's own months for the period picker, so its books and the picker agree.
+  const firmPeriod = firm?.status === "ready" ? await resolveBusinessPeriod().catch(() => null) : null;
   return (
-    <AppShell initialMode={mode} initialClientId={clientId} business={business}>
+    <AppShell initialMode={mode} initialClientId={firm?.status === "ready" ? firm.company.id : clientId}
+      business={business} firmClients={firmClients}
+      firmPeriods={firmPeriod?.status === "ready" ? { period: firmPeriod.period, periods: firmPeriod.periods } : null}>
       {unavailable
         ? <PageHeader title={unavailable.t("data.companyUnavailable")} lede={unavailable.t("data.noCompany")} />
         : children}

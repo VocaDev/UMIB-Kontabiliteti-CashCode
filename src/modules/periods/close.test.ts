@@ -6,7 +6,10 @@ const company = { id: "company-a", name: "Furra A", nui: null, color: null, vat_
 const open = { id: "october", year: 2026, month: 10, status: "open" } as const;
 const sealed = { ...open, status: "sealed" } as const;
 const checklist = { period_id: "october", year: 2026, month: 10, status: "open", earlier_open: 0, open_drafts: 2,
-  draft_invoices: 0, debit: "1180.00", credit: "1180.00", trial_balance_ok: true, chain_ok: true, ready: false };
+  draft_invoices: 0, debit: "1180.00", credit: "1180.00", trial_balance_ok: true, chain_ok: true,
+  vat_required: true, vat_filed: false, bank_ok: false,
+  bank_issues: [{ bank_account_id: "b1", bank_name: "ProCredit", statement_balance: "1118.00", books_balance: "950.00",
+    unreconciled: "118.00", difference: "50.00" }], ready: false };
 
 const client = (fetch: typeof globalThis.fetch) => createClient("https://test.kontix.invalid", "test-key", { global: { fetch } });
 
@@ -18,11 +21,14 @@ it("reads the checklist of an open month from period_checklist", async () => {
   });
   expect(await getMonthClose({ db: client(fetch), company, period: open })).toEqual({ status: "open",
     checklist: { earlierOpen: 0, openDrafts: 2, draftInvoices: 0, debit: "1180.00", credit: "1180.00",
-      trialBalanceOk: true, chainOk: true, ready: false } });
+      trialBalanceOk: true, chainOk: true, vatRequired: true, vatFiled: false,
+      bankOk: false, bankIssues: [{ bankName: "ProCredit", difference: "50.00" }], ready: false } });
 });
 
 it("refuses an answer that doesn't have the contract's shape, so the screen never says ready by mistake", async () => {
-  for (const bad of [null, [], { ...checklist, ready: "true" }, { ...checklist, open_drafts: undefined }, { ...checklist, debit: 1180 }]) {
+  for (const bad of [null, [], { ...checklist, ready: "true" }, { ...checklist, open_drafts: undefined }, { ...checklist, debit: 1180 },
+    { ...checklist, vat_filed: undefined }, { ...checklist, bank_ok: "false" }, { ...checklist, bank_issues: undefined },
+    { ...checklist, bank_issues: [{ bank_name: "ProCredit" }] }, { ...checklist, bank_issues: [null] }]) {
     await expect(getMonthClose({ db: client(vi.fn(async () => Response.json(bad))), company, period: open })).rejects.toThrow();
   }
 });

@@ -9,11 +9,13 @@ import { getVatDue } from "../../modules/invoices/queries";
 import { getOwnerDrafts, getOwnerRecentEntries, getOwnerTrend } from "../../modules/ledger/owner-queries";
 import { getPostingAccounts } from "../../modules/ledger/queries";
 import { periodEnd } from "../../modules/periods/calendar";
+import { getMonthReports, getMonthStrip } from "../../modules/periods/owner-queries";
 import { getReports } from "../../modules/reports/queries";
 import { PeriodPage } from "../business/data-page";
 import { formatDate, monthName, type T } from "../business/i18n";
 import { Eur, List, Note, PageHeader, Row, Section, Tile, Tiles } from "../business/parts";
 import { DocumentList } from "./document-list";
+import { MonthReports, MonthStrip } from "./month-reports";
 import { checkedThrough, percentChange, TrendChart, UpcomingPayments } from "./summary-figures";
 
 function OpenInvoices({ rows, balance, end, today, t }: {
@@ -46,10 +48,11 @@ export function OwnerSummaryScreen({ chartMetric }: { chartMetric?: string } = {
     const previous = periods.find(({ year, month }) => period.month === 1
       ? year === period.year - 1 && month === 12
       : year === period.year && month === period.month - 1);
-    const [{ chart, pl }, past, posting, bankQuestions, drafts, entries, openInvoices, vatReturn, { documents }, trend] = await Promise.all([
+    const [{ chart, pl }, past, posting, bankQuestions, drafts, entries, openInvoices, vatReturn, { documents }, trend, months, sent] = await Promise.all([
       getReports(context), previous && getReports({ ...context, period: previous }), getPostingAccounts(context),
       getOwnerBankQuestions(context), getOwnerDrafts(context), getOwnerRecentEntries(context),
       getOwnerInvoices(context, "open"), getOwnerVatReturn(context), getDocumentsPage(context), getOwnerTrend(context),
+      getMonthStrip(context), getMonthReports(context, 3),
     ]);
     const [cash, previousCash, vat] = await Promise.all([
       getBookCash(context, chart, true),
@@ -75,6 +78,25 @@ export function OwnerSummaryScreen({ chartMetric }: { chartMetric?: string } = {
     };
     return <>
       <PageHeader title={t("nav.summary")} lede={t("ceo.summary.lede", { company: company.name, month })} />
+      <div>
+        {!chart.hasMovements && <p className="mb-3 text-sm text-ink-2">{t("data.noBalances")}</p>}
+        <Tiles>
+          <Tile label={t("business.figures.profit")} value={pl.profit} sub={comparison(pl.profit, past?.pl.profit, true)} />
+          <Tile label={t("business.figures.revenue")} value={pl.revenue.total} sub={comparison(pl.revenue.total, past?.pl.revenue.total)} />
+          <Tile label={t("business.figures.expenses")} value={pl.expenses.total} sub={comparison(pl.expenses.total, past?.pl.expenses.total)} />
+          <Tile label={t("business.figures.cash")} value={cash} sub={cash === null
+            ? t("data.unavailable") : comparison(cash, previousCash) ?? t("business.figures.perBooks", { date: end })} />
+        </Tiles>
+      </div>
+      <MonthStrip months={months} t={t} />
+      <Section title={t("ceo.reports.sentTitle")}>
+        <MonthReports reports={sent} t={t} />
+        <Link href="/reports?tab=sent" className="mt-3 inline-block text-sm font-medium text-link underline">
+          {t("ceo.invoices.filter.all")}
+        </Link>
+      </Section>
+      <Note tone={period.status === "open" ? "warn" : "info"}>{t(`ceo.period.${period.status}`)}</Note>
+      {checkedLabel && <p className="mt-2 text-sm text-ink-2">{checkedLabel.charAt(0).toLocaleUpperCase(lang) + checkedLabel.slice(1)}</p>}
       {questionCount > 0 && <Section title={t(questionCount === 1 ? "ceo.questions.one" : "ceo.questions.title", { count: questionCount })}>
         <p className="mb-3 text-sm text-ink-2">{t("ceo.questions.readOnly")}</p>
         <List>
@@ -90,18 +112,6 @@ export function OwnerSummaryScreen({ chartMetric }: { chartMetric?: string } = {
           </Row>)}
         </List>
       </Section>}
-      <Note tone={period.status === "open" ? "warn" : "info"}>{t(`ceo.period.${period.status}`)}</Note>
-      {checkedLabel && <p className="mt-2 text-sm text-ink-2">{checkedLabel.charAt(0).toLocaleUpperCase(lang) + checkedLabel.slice(1)}</p>}
-      <div className="mt-4">
-        {!chart.hasMovements && <p className="mb-3 text-sm text-ink-2">{t("data.noBalances")}</p>}
-        <Tiles>
-          <Tile label={t("business.figures.revenue")} value={pl.revenue.total} sub={comparison(pl.revenue.total, past?.pl.revenue.total)} />
-          <Tile label={t("business.figures.expenses")} value={pl.expenses.total} sub={comparison(pl.expenses.total, past?.pl.expenses.total)} />
-          <Tile label={t("business.figures.profit")} value={pl.profit} sub={comparison(pl.profit, past?.pl.profit, true)} />
-          <Tile label={t("business.figures.cash")} value={cash} sub={cash === null
-            ? t("data.unavailable") : comparison(cash, previousCash) ?? t("business.figures.perBooks", { date: end })} />
-        </Tiles>
-      </div>
       <TrendChart points={trend} selected={chartMetric} t={t} />
       {vatReturn && <Note>
         {t(filedCredit ? "ceo.vatFiledCredit" : vatReturn.amount === BigInt(0) ? "ceo.vatFiledZero" : "ceo.vatFiled", {

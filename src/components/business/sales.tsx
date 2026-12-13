@@ -21,12 +21,12 @@ export function SalesScreen() {
     return (
       <>
         <PageHeader title={t("nav.sales")} lede={t("business.sales.lede")}>
-          <LinkButton href="/partners">{t("partners.title")}</LinkButton>
+          <LinkButton href="/partners" variant="ghost">{t("partners.title")}</LinkButton>
+          <LinkButton href="/sales/manual">{t("business.sales.manual")}</LinkButton>
           {/* B11: the minimal invoice form; the owner can't post, so the button says why. */}
           {context.role === "owner"
-            ? <Button variant="primary" disabledReason={t("ledger.plain.noRole")}>{t("business.sales.issue")}</Button>
-            : <LinkButton href="/sales/issue">{t("business.sales.issue")}</LinkButton>}
-          <LinkButton href="/sales/manual">{t("business.sales.manual")}</LinkButton>
+            ? <Button disabledReason={t("ledger.plain.noRole")}>{t("business.sales.issue")}</Button>
+            : <LinkButton href="/sales/issue" variant="primary">{t("business.sales.issue")}</LinkButton>}
         </PageHeader>
         <Tiles>
           <Tile label={t("business.sales.month", { month: monthName(t, context.period) })} value={pl.revenue.total} sub={t("data.bookRevenue")} />

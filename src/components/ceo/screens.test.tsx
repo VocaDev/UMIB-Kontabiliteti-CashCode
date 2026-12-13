@@ -6,6 +6,7 @@ import { getOwnerHashedEntry } from "../../modules/audit/owner-queries";
 import { getOwnerBankQuestions } from "../../modules/bank/owner-queries";
 import { getBookCash } from "../../modules/bank/queries";
 import { getDocumentsPage } from "../../modules/documents/queries";
+import { getDocumentRequests } from "../../modules/documents/requests";
 import { getOwnerInvoices, getOwnerVatReturn, type OwnerInvoice } from "../../modules/invoices/owner-queries";
 import { todayInKosovo } from "../../modules/invoices/payment";
 import { getVatDue } from "../../modules/invoices/queries";
@@ -19,9 +20,10 @@ import { I18nProvider } from "../shell/i18n";
 import { translate, type Lang } from "../shell/messages";
 import { OwnerDocumentsScreen } from "./documents";
 import { OwnerInvoicesScreen } from "./invoices";
+import { pdfPollDecision } from "./pdf-polling-status";
 import { OwnerReportsScreen } from "./reports";
 import { OwnerSummaryScreen } from "./summary";
-import { percentChange } from "./summary-figures";
+import { percentChange, UpcomingPayments } from "./summary-figures";
 import { OwnerVerificationScreen } from "./verification";
 
 vi.mock("@/messages/sq.json", async () => ({ default: (await import("../../messages/sq.json")).default }));
@@ -67,8 +69,14 @@ vi.mock("../../modules/reports/queries", () => ({ getReports: vi.fn() }));
 const cents = BigInt;
 const period = { id: "jan", status: "open", year: 2027, month: 1 } as const;
 const previous = { id: "dec", status: "sealed", year: 2026, month: 12 } as const;
+const from = vi.fn();
+const rpc = vi.fn();
+const eq = vi.fn();
+const order = vi.fn();
+const inJobs = vi.fn();
 function context(role: PeriodContext["role"], status: "open" | "sealed" = "open"): PeriodContext {
   return {
+    db: { from, rpc } as unknown as PeriodContext["db"],
     company: { id: "c1", name: "Furra", vat_registered: true }, role,
     period: { ...period, status }, periods: [period, previous],
   } as PeriodContext;
@@ -96,6 +104,13 @@ const account = { id: "ar", code: "2410", nameSq: "Blerësit", nameEn: "Customer
 
 beforeEach(() => {
   vi.clearAllMocks();
+  const empty = { data: [], error: null };
+  const query = { ...empty, select: () => query, eq, order, limit: () => query, range: () => query, in: inJobs };
+  from.mockReturnValue(query);
+  eq.mockReturnValue(query);
+  order.mockReturnValue(query);
+  inJobs.mockResolvedValue(empty);
+  rpc.mockResolvedValue(empty);
   vi.mocked(todayInKosovo).mockReturnValue("2027-01-21");
   vi.mocked(getOwnerTrend).mockResolvedValue([
     { period: previous, profit: cents(0), income: cents(0), expenses: cents(0) },
@@ -136,6 +151,74 @@ beforeEach(() => {
   }));
 });
 
+it("shows all 12 months of the selected year with Kosovo closure dates", async () => {
+  eq.mockImplementationOnce(() => ({ eq: eq.mockResolvedValueOnce({
+    data: [{ month: 1, status: "sealed", sealed_at: "2027-01-31T23:30:00Z" }], error: null,
+  }) }));
+  const html = await render(OwnerSummaryScreen, context("owner"), "sq");
+  expect(from).toHaveBeenCalledWith("periods");
+  expect(eq.mock.calls.slice(0, 2)).toEqual([["company_id", "c1"], ["year", 2027]]);
+  for (let month = 1; month <= 12; month++) {
+    expect(html).toContain(`${translate("sq", `month.${month}` as Parameters<T>[0])} 2027`);
+  }
+  expect(html.match(/E hapur/g)).toHaveLength(11);
+  expect(html).toContain("Mbyllur nga kontabilisti më 01.02.2027");
+});
+
+it("lists sent reports newest first and links only completed PDFs", async () => {
+  const report = { year: 2027, month: 1, sent_by_name: "Arta", sent_at: "2027-02-01T12:00:00Z" };
+  rpc.mockResolvedValueOnce({ error: null, data: [
+    { ...report, id: "new", note: "Newest report", pdf_job_id: job },
+    { ...report, id: "pending", note: "Older report", pdf_job_id: "pending" },
+    { ...report, id: "missing", note: "Oldest report", pdf_job_id: "missing" },
+  ] });
+  inJobs.mockResolvedValueOnce({ error: null, data: [{ id: job, status: "done" }, { id: "pending", status: "running" }] });
+  const html = await render(() => OwnerReportsScreen({ tab: "sent" }), context("owner"), "en");
+  expect(html).toContain("January 2027");
+  expect(html).toContain("01.02.2027");
+  expect(html).toContain("Arta");
+  expect(html.indexOf("Newest report")).toBeLessThan(html.indexOf("Older report"));
+  expect(html.indexOf("Older report")).toBeLessThan(html.indexOf("Oldest report"));
+  expect(html.match(/href="\/api\/export\/pdf\/[^"]+"/g)).toEqual([`href="/api/export/pdf/${job}"`]);
+  expect(html).toContain("The PDF is being prepared.");
+  expect(html).toContain("The PDF is unavailable.");
+  expect(inJobs).toHaveBeenCalledExactlyOnceWith("id", [job, "pending", "missing"]);
+});
+
+it("shows only the three latest sent reports on the summary", async () => {
+  rpc.mockResolvedValueOnce({ error: null, data: [1, 2, 3, 4].map((id) => ({
+    id, note: `Report note ${id}`, year: 2027, month: id, sent_at: "2027-05-01T12:00:00Z", pdf_job_id: `job-${id}`,
+  })) });
+  const html = await render(OwnerSummaryScreen, context("owner"), "en");
+  expect(html.match(/Report note \d/g)).toEqual(["Report note 1", "Report note 2", "Report note 3"]);
+  expect(html).toContain('href="/reports?tab=sent"');
+});
+
+it.each([undefined, "PGRST202", "PGRST205", "42P01", "42883"])("shows an empty sent reports list (%s)", async (code) => {
+  if (code) rpc.mockResolvedValueOnce({ data: null, error: { code } });
+  expect(await render(() => OwnerReportsScreen({ tab: "sent" }), context("owner"), "en"))
+    .toContain("No reports from the accountant yet.");
+  expect(inJobs).not.toHaveBeenCalled();
+});
+
+it("A16 · reads reports and requests only for the CEO's open company", async () => {
+  const owner = context("owner");
+  await render(() => OwnerReportsScreen({ tab: "sent" }), owner, "en");
+  expect(rpc).toHaveBeenCalledExactlyOnceWith("list_month_reports", { p_company_id: "c1" });
+  await getDocumentRequests(owner);
+  expect(from.mock.calls).toEqual([["document_requests"], ["document_requests"]]);
+  expect(eq.mock.calls.filter(([column]) => column === "company_id")).toEqual([
+    ["company_id", "c1"], ["company_id", "c1"],
+  ]);
+});
+
+it("shows the requests empty state while the table is missing", async () => {
+  const missing = { data: null, error: { code: "PGRST205" } };
+  const query = { select: () => query, eq: () => query, order: () => query, limit: () => missing, range: () => missing };
+  from.mockReturnValue(query);
+  expect(await render(OwnerDocumentsScreen, context("owner"), "en")).toContain("There are no document requests.");
+});
+
 it("rounds comparison tenths exactly and omits undefined profit comparisons", () => {
   expect(percentChange(cents(100), cents(0), "sq")).toBeNull();
   expect(percentChange(cents(100), cents(-100), "sq", true)).toBeNull();
@@ -144,6 +227,65 @@ it("rounds comparison tenths exactly and omits undefined profit comparisons", ()
   expect(percentChange(cents(0), cents(100), "sq", true)).toBe("−100,0%");
   expect(percentChange(cents(2001), cents(2000), "en")).toBe("+0.1%");
   expect(percentChange(cents("90071992547409999123456"), cents("45035996273704999561728"), "sq")).toBe("+100,0%");
+});
+
+describe.each(["sq", "en"] as const)("CEO payment groups in %s", (lang) => {
+  const payments = (invoices: OwnerInvoice[], vat: { amount: bigint; dueDate: string } | null = null) =>
+    renderToStaticMarkup(<UpcomingPayments {...{ invoices, vat }} month="01/2027" today="2027-01-21"
+      t={(key, vars) => translate(lang, key, vars)} />);
+  const heading = translate(lang, "ceo.due.title", { date: "21.01.2027" });
+  const overdue = lang === "sq" ? "Me vonesë" : "Overdue";
+  const empty = lang === "sq" ? "Nuk ka pagesa me afat në 30 ditët e ardhshme."
+    : "There are no payments due in the next 30 days.";
+
+  it("lists overdue purchases and VAT once in date order with an exact total, before upcoming payments", () => {
+    const html = payments([
+      invoice({ id: "recent", kind: "purchase", partnerName: "Recent overdue", dueDate: "2027-01-20", amountOpen: cents(2) }),
+      invoice({ id: "oldest", kind: "purchase", partnerName: "Oldest overdue", dueDate: "2027-01-18", amountOpen: cents("9007199254740993") }),
+      invoice({ id: "today", kind: "purchase", partnerName: "Due today", dueDate: "2027-01-21" }),
+      invoice({ id: "day30", kind: "purchase", partnerName: "Due day 30", dueDate: "2027-02-20" }),
+      invoice({ id: "day31", kind: "purchase", partnerName: "Due day 31", dueDate: "2027-02-21", amountOpen: cents(5) }),
+      invoice({ id: "paid", kind: "purchase", partnerName: "Paid supplier", dueDate: "2027-01-01", amountOpen: cents(0) }),
+    ], { amount: cents(6), dueDate: "2027-01-19" });
+    expect(html).toContain(heading);
+    const [past, upcoming] = html.split(heading);
+    expect(past).toContain(`${overdue} · 90 071 992 547 410,01 €`);
+    expect(past.split(overdue)).toHaveLength(2);
+    const vat = translate(lang, "ceo.due.vat", { month: "01/2027" });
+    expect(past.indexOf("Oldest overdue")).toBeLessThan(past.indexOf(vat));
+    expect(past.indexOf(vat)).toBeLessThan(past.indexOf("Recent overdue"));
+    expect(html.split(vat)).toHaveLength(2);
+    expect(upcoming).toContain("Due today");
+    expect(upcoming).toContain("Due day 30");
+    expect(past).not.toMatch(/Due today|Due day 30/);
+    expect(upcoming).not.toMatch(/overdue|1[89]\.01\.2027|20\.01\.2027/i);
+    expect(html).not.toMatch(/Due day 31|Paid supplier/);
+    expect(upcoming).toContain(translate(lang, "ceo.due.other", { count: 1, amount: "0,05" }));
+  });
+
+  it("omits an empty overdue group and shows VAT beyond day 30 below the upcoming list", () => {
+    const html = payments([
+      invoice({ kind: "purchase", partnerName: "Due day 30", dueDate: "2027-02-20" }),
+    ], { amount: cents(6), dueDate: "2027-02-21" });
+    const [upcomingList, belowList] = html.split("</ul>");
+    const vatLine = lang === "sq" ? "TVSH për 01/2027: 0,06 €, afati 21.02.2027"
+      : "VAT for 01/2027: 0,06 €, due 21.02.2027";
+    expect(html).not.toContain(`${overdue} ·`);
+    expect(upcomingList).toContain("Due day 30");
+    expect(upcomingList).not.toContain("21.02.2027");
+    expect(belowList).toContain(`${vatLine}</p>`);
+    expect(html.split("21.02.2027")).toHaveLength(2);
+  });
+
+  it.each([0, -6])("hides VAT beyond day 30 when its amount is %i cents", (amount) => {
+    expect(payments([], { amount: cents(amount), dueDate: "2027-02-21" })).toBe(payments([]));
+  });
+
+  it("states that only the upcoming window is empty when there are overdue payments", () => {
+    const html = payments([], { amount: cents(6), dueDate: "2027-01-19" });
+    expect(html).toContain(`${overdue} · 0,06 €`);
+    expect(html).toContain(empty);
+  });
 });
 
 describe.each(["owner", "admin"] as const)("CEO summary for %s membership", (role) => {
@@ -259,7 +401,7 @@ describe.each(["owner", "admin"] as const)("CEO documents for %s membership", (r
     vi.mocked(getDocumentsPage).mockResolvedValue({
       documents, canPost: role === "admin", questions: [{ id: "draft", companyId: "c1", documentId: "reading",
         partnerName: "Partner", amount: "10.00", entryDate: "2027-01-21", question: "Hidden draft", changed: false,
-        reason: "", confidence: null, grp: "ask_owner", hasLines: true }],
+        reason: "", confidence: null, grp: "ask_owner", hasLines: true, lines: [], warnings: [], lastEntries: [] }],
     });
     const html = await render(OwnerDocumentsScreen, context(role), lang);
     const [upload, waiting, done, rejected] = lang === "sq"
@@ -267,9 +409,9 @@ describe.each(["owner", "admin"] as const)("CEO documents for %s membership", (r
       : ["Choose a file", "With your accountant", "Recorded", "Rejected"];
     for (const label of [upload, "reading.pdf", "waiting.pdf", "22.01.2027"]) expect(html).toContain(label);
     expect(html.split(waiting)).toHaveLength(3);
-    expect(html).toMatch(new RegExp(`bg-warn-bg text-warn"[^>]*><span[^>]*></span>${waiting}</span>`));
-    expect(html).toMatch(new RegExp(`bg-ok-bg text-ok"[^>]*><span[^>]*></span>${done}</span>`));
-    expect(html).toMatch(new RegExp(`bg-bad-bg text-bad"[^>]*><span[^>]*></span>${rejected}</span>`));
+    expect(html).toMatch(new RegExp(`<span[^>]*rounded-full bg-warn"></span>${waiting}</span>`));
+    expect(html).toMatch(new RegExp(`<span[^>]*rounded-full bg-ok"></span>${done}</span>`));
+    expect(html).toMatch(new RegExp(`<span[^>]*rounded-full bg-bad"></span>${rejected}</span>`));
     expect(html).not.toMatch(/Hidden draft|<form|>(Po|Yes|Post|Approve|Pay|Seal|Mirato|Paguaj|Vulos)<\/button>/);
     expect(getDocumentsPage).toHaveBeenCalledWith(expect.objectContaining({ role, company: expect.objectContaining({ id: "c1" }) }));
   });
@@ -284,28 +426,55 @@ describe.each(["owner", "admin"] as const)("CEO invoices for %s membership", (ro
     const sales = await render(OwnerInvoicesScreen, context(role), lang);
     const purchases = await render(() => OwnerInvoicesScreen({ tab: "purchases" }), context(role), lang);
     const labels = lang === "sq"
-      ? ["Faturë shitjeje</p>", "Faturë blerjeje</p>", "E hapur sot", "Pa afat"]
-      : ["Sales invoice</p>", "Purchase invoice</p>", "Open today", "No due date"];
+      ? ["E hapur sot", "Pa afat"]
+      : ["Open today", "No due date"];
     expect(sales).not.toContain("BL-1");
     expect(purchases).not.toContain("SH-1");
     expect(sales).toContain('href="/invoices?tab=sales" aria-current="page"');
     expect(purchases).toContain('href="/invoices?tab=purchases" aria-current="page"');
-    expect(sales).toContain(lang === "sq" ? "Shitjet · 2" : "Sales · 2");
-    expect(purchases).toContain(lang === "sq" ? "Blerjet · 1" : "Purchases · 1");
+    expect(sales).toMatch(/(?:Shitjet|Sales)<span[^>]*>· 2<\/span>/);
+    expect(purchases).toMatch(/(?:Blerjet|Purchases)<span[^>]*>· 1<\/span>/);
+    expect(sales).toContain(lang === "sq" ? "Shitjet · 2 fatura" : "Sales · 2 invoices");
+    expect(purchases).toContain(lang === "sq" ? "Blerjet · 1 fatura" : "Purchases · 1 invoices");
     const html = sales + purchases;
-    for (const label of [...labels, "31.01.2027", "SH-1", "BL-1", "01.10.2026", "160,00", "197,00",
+    for (const label of [...labels, "31.01.2027", "SH-1 · 01.09.2026", "BL-1 · 01.09.2026", "01.10.2026",
       lang === "sq" ? "Vlera pa TVSH" : "Amount excluding VAT"]) expect(html).toContain(label);
-    for (const [status, tone] of [["open", "bg-info-bg text-link"], ["partlyPaid", "bg-warn-bg text-warn"], ["paid", "bg-ok-bg text-ok"]] as const) {
+    expect(sales).toMatch(/>160<span[^>]*>,00<\/span>/);
+    expect(sales).toMatch(/>197<span[^>]*>,00<\/span>/);
+    for (const [status, tone] of [["open", "bg-link"], ["partlyPaid", "bg-warn"], ["paid", "bg-ok"]] as const) {
       const label = translate(lang, `invoiceList.status.${status}`);
-      expect(html).toMatch(new RegExp(`${tone}"[^>]*><span[^>]*></span>${label}</span>`));
+      expect(html).toMatch(new RegExp(`<span[^>]*rounded-full ${tone}"></span>${label}</span>`));
     }
+    expect(sales).toMatch(new RegExp(`<span[^>]*rounded-full bg-warn"></span>${translate(lang, "ceo.invoices.overdue")}</span>`));
     expect(html).not.toMatch(/href="\/sales|method="post"/);
     expect(getOwnerInvoices).toHaveBeenCalledWith(expect.objectContaining({ role, period }), "throughPeriod");
   });
 
-  it("shows the empty state", async () => {
+  it.each(["sq", "en"] as const)("explains missing invoice numbers after the empty state in %s", async (lang) => {
     vi.mocked(getOwnerInvoices).mockResolvedValue([]);
-    expect(await render(OwnerInvoicesScreen, context(role), "en")).toContain("There are no posted invoices through this month.");
+    const html = await render(OwnerInvoicesScreen, context(role), lang);
+    expect(html).toContain(translate(lang, "ceo.invoices.none"));
+    expect(html).toContain(lang === "sq" ? "Shitjet · 0 fatura" : "Sales · 0 invoices");
+    const note = lang === "sq"
+      ? "Lista përfshin faturat e regjistruara që janë lëshuar deri në fund të muajit të zgjedhur."
+      : "This list covers recorded invoices issued through the end of the selected month.";
+    expect(html).toContain(note);
+    expect(html.indexOf(note)).toBeGreaterThan(html.indexOf("</header>"));
+    expect(html.indexOf(note)).toBeGreaterThan(html.indexOf(translate(lang, "ceo.invoices.none")));
+    const [label, ...reasons] = lang === "sq" ? [
+      "Pse mungon një numër?",
+      "Regjistrimi është importuar ose futur me dorë pa faturë.",
+      "Fatura është anuluar me një regjistrim të mëvonshëm.",
+      "Fatura është lëshuar pas muajit të zgjedhur.",
+    ] : [
+      "Why is a number missing?",
+      "The entry was imported or entered by hand without an invoice.",
+      "A later entry cancelled the invoice.",
+      "The invoice was issued after the selected month.",
+    ];
+    const disclosure = html.slice(html.indexOf(note)).match(/<details[^>]*>[\s\S]*?<\/details>/)?.[0];
+    expect(disclosure).toContain(`>${label}</summary>`);
+    expect(disclosure?.match(/<li>[^<]*<\/li>/g)).toEqual(reasons.map((reason) => `<li>${reason}</li>`));
   });
 
   it.each(["sq", "en"] as const)("filters and searches stored invoices in %s", async (lang) => {
@@ -318,6 +487,7 @@ describe.each(["owner", "admin"] as const)("CEO invoices for %s membership", (ro
     expect(filtered).toContain("OVERDUE-12");
     expect(filtered).not.toMatch(/DRAFT-77|PAID-03/);
     expect(filtered).toContain("status=draft&amp;q=furra");
+    expect(filtered).toContain('status=overdue&amp;q=furra" aria-current="true"');
     const drafts = await render(() => OwnerInvoicesScreen({ filter: "draft", search: "77" }), context(role), lang);
     expect(drafts).toContain("DRAFT-77");
     expect(drafts).not.toMatch(/OVERDUE-12|PAID-03/);
@@ -328,18 +498,26 @@ describe.each(["owner", "admin"] as const)("CEO invoices for %s membership", (ro
   });
 });
 
-it.each(["sq", "en"] as const)("totals only posted invoice cents across all filters in %s", async (lang) => {
+it.each(["sq", "en"] as const)("shows figures for visible posted invoice cents in %s", async (lang) => {
   vi.mocked(getOwnerInvoices).mockResolvedValue([
-    invoice({ netTotal: cents(1001), vatTotal: cents(180), grossTotal: cents(1181), amountOpen: cents(1181) }),
+    invoice({ netTotal: cents(1001), vatTotal: cents(180), grossTotal: cents(1181), amountOpen: cents(1081) }),
+    invoice({ id: "other", number: "SH-20", dueDate: "2027-02-01" }),
     draftInvoice,
   ]);
-  const label = lang === "sq" ? "Gjithsej · fatura: 1" : "Totals · invoices: 1";
   const note = lang === "sq" ? "Draftet nuk përfshihen në total." : "Drafts are excluded from totals.";
-  for (const filter of ["all", "unpaid", "overdue"]) {
+  const caption = (count: number) => lang === "sq" ? `Shitjet · ${count} fatura` : `Sales · ${count} invoices`;
+  const figures = (html: string) => Array.from(
+    html.slice(0, html.indexOf("<nav")).matchAll(/>([\d.]+)<span[^>]*>(,\d{2})<\/span><\/span>\s*€/g),
+    ([, whole, fraction]) => whole + fraction,
+  );
+  for (const [filter, expected] of [
+    ["all", ["107,81", "111,81", "21,80", "90,01"]],
+    ["unpaid", ["107,81", "111,81", "21,80", "90,01"]],
+    ["overdue", ["10,81", "11,81", "1,80", "10,01"]],
+  ] as const) {
     const html = await render(() => OwnerInvoicesScreen({ filter }), context("owner"), lang);
-    expect(html).toContain(label);
-    const totals = html.split(label)[1];
-    expect(totals.match(/>[\d,]+ €/g)).toEqual([">10,01 €", ">1,80 €", ">11,81 €", ">11,81 €"]);
+    expect(figures(html)).toEqual(expected);
+    expect(html.slice(0, html.indexOf("<nav"))).toContain(caption(filter === "overdue" ? 1 : 2));
     expect(html.includes(note)).toBe(filter === "all");
   }
   const drafts = await render(() => OwnerInvoicesScreen({ filter: "draft" }), context("owner"), lang);
@@ -347,8 +525,14 @@ it.each(["sq", "en"] as const)("totals only posted invoice cents across all filt
   expect(drafts).toContain(note);
   expect(drafts).toContain(lang === "sq" ? "Shumat e draftit shfaqen pasi kontabilisti ta regjistrojë faturën."
     : "Draft amounts appear after your accountant posts the invoice.");
-  expect(drafts.match(/>–<\/dd>/g)).toHaveLength(4);
-  expect(drafts).not.toMatch(/Gjithsej ·|Totals ·|0[,.]00/);
+  expect(drafts.match(/>–<\/span>/g)).toHaveLength(4);
+  expect(figures(drafts)).toEqual(["0,00", "0,00", "0,00", "0,00"]);
+  expect(drafts).toContain(caption(0));
+  const matched = await render(() => OwnerInvoicesScreen({ search: "SH-20" }), context("owner"), lang);
+  expect(matched).toContain(caption(1));
+  const noMatches = await render(() => OwnerInvoicesScreen({ search: "UNKNOWN" }), context("owner"), lang);
+  expect(noMatches).toContain(translate(lang, "ceo.invoices.noMatches"));
+  expect(figures(noMatches)).toEqual(["0,00", "0,00", "0,00", "0,00"]);
 });
 
 describe.each(["owner", "admin"] as const)("CEO reports for %s membership", (role) => {
@@ -372,12 +556,16 @@ describe.each(["owner", "admin"] as const)("CEO reports for %s membership", (rol
     const trial = await render(() => OwnerReportsScreen({ tab: "trial", pdf: job }), context(role), lang);
     expect(trial).toContain(lang === "sq" ? "Bilanci vërtetues" : "Trial balance");
     expect(trial).not.toContain("Bilanci provues");
-    for (const label of [lang === "sq" ? "Blerësit" : "Customers", "2410", "4010", "10,00",
+    for (const label of [lang === "sq" ? "Blerësit" : "Customers", "2410", "4010",
       "/api/export/trial-balance?format=xlsx&amp;period=2027-01", "/api/export/trial-balance?format=csv&amp;period=2027-01",
-      `/reports?pdf=${job}`, `/reports?tab=card&amp;account=2410&amp;pdf=${job}`]) expect(trial).toContain(label);
-    expect(trial.match(/10,00/g)).toHaveLength(4);
+      `/reports?tab=card&amp;account=2410&amp;pdf=${job}`]) expect(trial).toContain(label);
+    const [trialFigures] = trial.split("<section");
+    const trialTable = trial.match(/<table\b.*?<\/table>/)?.[0];
+    expect(trialTable?.replace(/<[^>]+>/g, "").match(/10,00/g)).toHaveLength(4);
+    const totals = trialFigures.match(/\d+<span class="text-\[0\.8em\]">,00<\/span>/g);
+    expect(totals?.map((amount) => amount.split("<")[0])).toEqual(["78", "10", "10", "78"]);
     expect(trial).not.toContain(">0000 ·");
-    expect(trial).not.toContain("<table");
+    expect(trialTable).toContain("<tfoot");
     vi.mocked(getOwnerAccountCard).mockResolvedValue([{
       id: "line", entry_no: "RK-1", entry_date: "2027-01-12", description: "Posting", debit: cents(1000), credit: cents(0),
       running: cents(12300),
@@ -395,8 +583,74 @@ describe.each(["owner", "admin"] as const)("CEO reports for %s membership", (rol
     vi.mocked(getOwnerAccountCard).mockClear();
     const unknown = await render(() => OwnerReportsScreen({ tab: "card", accountCode: "foreign" }), context(role), lang);
     expect(unknown).toContain(lang === "sq" ? "Llogaria nuk u gjet." : "Account not found.");
+    expect(unknown).not.toContain("text-[26px]");
     expect(getOwnerAccountCard).not.toHaveBeenCalled();
   });
+});
+
+it("shows the books-changed warning without figures when the last running balance differs from closing", async () => {
+  vi.mocked(getOwnerAccountCard).mockResolvedValue([{
+    id: "line", entry_no: "RK-1", entry_date: "2027-01-12", description: "Posting", debit: cents(900), credit: cents(0),
+    running: cents(12200),
+  }]);
+  const card = await render(() => OwnerReportsScreen({ tab: "card", accountCode: account.code }), context("owner"), "en");
+  expect(card).toContain(translate("en", "ceo.reports.updated"));
+  expect(card).not.toContain("text-[26px]");
+});
+
+it("shows four zero figures and a quiet empty state for an unused account", async () => {
+  const card = await render(() => OwnerReportsScreen({ tab: "card", accountCode: "0000" }), context("owner"), "en");
+  const [figures] = card.split("<section");
+  expect(figures.match(/>0<span class="text-\[0\.8em\]">,00<\/span>/g)).toHaveLength(4);
+  expect(card).toContain("This account has no entries in the selected month.");
+  expect(card).not.toContain("<table");
+});
+
+describe.each(["sq", "en"] as const)("CEO report PDF in %s", (lang) => {
+  const report = (pdf: string) =>
+    render(() => OwnerReportsScreen({ tab: "card", accountCode: "2410", pdf }), context("owner"), lang);
+
+  it.each(["queued", "running"] as const)("polls while %s without a refresh link", async (status) => {
+    vi.mocked(getPdfJob).mockResolvedValue({ id: job, status, export_kind: "reports", target_id: period.id });
+    const html = await report(job);
+    expect(html).toContain(lang === "sq" ? "PDF-ja po përgatitet. Faqja përditësohet vetë."
+      : "The PDF is being prepared. This page updates automatically.");
+    expect(html).toContain('aria-busy="true"');
+    expect(html).toContain(`href="/reports?tab=card&amp;account=2410&amp;pdf=${job}" aria-current="page"`);
+    expect(html).not.toMatch(/>Rifresko<|>Refresh<|href="\/reports\?pdf=|href="\/api\/export\/pdf\//);
+  });
+
+  it("offers the download when ready without polling", async () => {
+    vi.mocked(getPdfJob).mockResolvedValue({ id: job, status: "done", export_kind: "reports", target_id: period.id });
+    const html = await report(job);
+    expect(html).toContain(lang === "sq" ? "PDF-ja është gati." : "The PDF is ready.");
+    expect(html).toContain(`href="/api/export/pdf/${job}"`);
+    expect(html).toContain(lang === "sq" ? ">Shkarko PDF-në</a>" : ">Download PDF</a>");
+    expect(html).not.toContain("aria-busy");
+  });
+
+  it("shows failed jobs and the failure shortcut without polling", async () => {
+    vi.mocked(getPdfJob).mockResolvedValue({ id: job, status: "failed", export_kind: "reports", target_id: period.id });
+    for (const id of [job, "failed"]) {
+      const html = await report(id);
+      expect(html).toContain(lang === "sq" ? "PDF-ja nuk u përgatit. Provoni përsëri."
+        : "The PDF could not be prepared. Try again.");
+      expect(html).not.toMatch(/aria-busy|href="\/api\/export\/pdf\//);
+    }
+    expect(getPdfJob).toHaveBeenCalledExactlyOnceWith(expect.objectContaining({ role: "owner" }), job);
+  });
+
+  it("omits status for an unknown job", async () => {
+    vi.mocked(getPdfJob).mockResolvedValue(null);
+    expect(await report(job)).not.toContain('role="status"');
+  });
+});
+
+it("stops PDF polling at the three-minute limit", () => {
+  expect(pdfPollDecision(1)).toBe("poll");
+  expect(pdfPollDecision(59)).toBe("poll");
+  expect(pdfPollDecision(60)).toBe("give up");
+  expect(pdfPollDecision(61)).toBe("give up");
 });
 
 describe.each(["owner", "admin"] as const)("CEO verification for %s membership", (role) => {
@@ -409,7 +663,7 @@ describe.each(["owner", "admin"] as const)("CEO verification for %s membership",
     const html = await render(OwnerVerificationScreen, context(role), lang);
     expect(html).toContain(hash);
     expect(html).toContain("RK-1");
-    expect(html).toContain('action="/verification"');
+    expect(html).not.toContain('method="post"');
     expect(html.match(/<button/g)).toHaveLength(1);
     expect(html).toContain(`>${translate(lang, "books.verify.now")}</button>`);
     expect(html).toContain(lang === "sq" ? "Si funksionon verifikimi" : "How verification works");
