@@ -36,7 +36,7 @@ test("the accountant and business sign-up links keep their selected mode", async
 
 test("the pricing page language switch changes its content", async ({ page }) => {
   await page.goto("/cmimet");
-  await page.getByRole("button", { name: "EN" }).click();
+await page.getByRole("banner").getByRole("button", { name: "EN" }).click();
   await expect(page.locator("main h1")).toHaveText("One plan. Closed beta.");
 });
 
