@@ -94,4 +94,3 @@ export function SiteFooter({ t, isHome = false }: { t: SiteT; isHome?: boolean }
     </footer>
   );
 }
-
