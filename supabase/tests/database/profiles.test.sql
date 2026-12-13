@@ -21,13 +21,13 @@ select is((select is_platform_admin from public.profiles where id = '11111111-11
 
 -- The real sign-up (#66) passes the user's choices in the metadata.
 insert into auth.users (id, email, raw_user_meta_data) values
-  ('22222222-2222-2222-2222-222222222222', 'besa@test.kontix',
-   '{"full_name": "Besa Krasniqi", "account_type": "accountant", "locale": "en"}');
+  ('22222222-2222-2222-2222-222222222222', 'blerta@test.kontix',
+   '{"full_name": "Blerta Krasniqi", "account_type": "accountant", "locale": "en"}');
 
 select is(
   (select full_name || ' ' || account_type || ' ' || locale from public.profiles
    where id = '22222222-2222-2222-2222-222222222222'),
-  'Besa Krasniqi accountant en', 'The name, account type and language come from the metadata');
+  'Blerta Krasniqi accountant en', 'The name, account type and language come from the metadata');
 
 -- The user writes his own metadata, so nothing outside the allowed values is taken from it.
 insert into auth.users (id, email, raw_user_meta_data) values

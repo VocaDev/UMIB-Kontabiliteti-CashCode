@@ -25,7 +25,7 @@ const PROBLEM_KEY: Record<UploadProblem, MessageKey> = {
   size: "business.documents.error.fileSize",
   empty: "business.documents.error.fileEmpty",
 };
-const OWN_CODES: readonly string[] = ["signedOut", "invalid", "notFound", "fileType", "fileSize", "fileEmpty", "duplicate", "failed"] satisfies DocumentsErrorCode[];
+const OWN_CODES: readonly string[] = ["signedOut", "invalid", "notFound", "fileType", "fileSize", "fileEmpty", "duplicate", "tooMany", "failed"] satisfies DocumentsErrorCode[];
 /** The module's own codes have their texts here; the ledger's (KX…, from "Po") have theirs under ledger.error. */
 const errorText = (t: T, code: ApproveErrorCode) =>
   OWN_CODES.includes(code) ? t(`business.documents.error.${code}` as MessageKey) : t(errorMessageKey(code as LedgerErrorCode));

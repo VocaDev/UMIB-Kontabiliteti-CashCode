@@ -134,6 +134,7 @@ describe("addError", () => {
     expect(addError({ code: "23514" })).toEqual({ ok: false, code: "fileType" });
     expect(addError({ code: "P0002" })).toEqual({ ok: false, code: "notFound" });
     expect(addError({ code: "P0001", message: "KX006" })).toEqual({ ok: false, code: "notFound" });
+    expect(addError({ code: "P0001", message: "KX023" })).toEqual({ ok: false, code: "tooMany" });
   });
 
   it("throws on anything else, so the action answers \"failed\"", () => {

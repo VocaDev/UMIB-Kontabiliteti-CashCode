@@ -6,7 +6,7 @@ create extension if not exists pgtap with schema extensions;
 select plan(30);
 
 -- Fixture. A is admin of Furra (VAT-registered) and of Market (not VAT-registered), O the owner of
--- Furra, B admin of Besa. create_company makes the chart, the posting accounts and the 2026 months.
+-- Furra, B admin of Drini. create_company makes the chart, the posting accounts and the 2026 months.
 -- September is sealed, November's VAT return is filed.
 insert into auth.users (id, email) values
   ('9c000000-0000-0000-0000-00000000000a', 'a@test.kontix'),
@@ -17,7 +17,7 @@ select set_config('request.jwt.claims', '{"sub":"9c000000-0000-0000-0000-0000000
 select set_config('test.furra', public.create_company('Furra Dardania', null, null, true, null, 2026)::text, true);
 select set_config('test.market', public.create_company('Market Fusha', null, null, false, null, 2026)::text, true);
 select set_config('request.jwt.claims', '{"sub":"9c000000-0000-0000-0000-00000000000b"}', true);
-select set_config('test.besa', public.create_company('Besa Trade', null, null, true, null, 2026)::text, true);
+select set_config('test.drini', public.create_company('Drini Trade', null, null, true, null, 2026)::text, true);
 select set_config('request.jwt.claims', '', true);
 
 insert into public.company_members (company_id, user_id, role)
@@ -48,8 +48,8 @@ $$;
 grant execute on function pg_temp.acct(text, text), pg_temp.lines(jsonb) to authenticated;
 grant execute on function pg_temp.preview(text, text, date, text, text, text, text, text, text, text, text) to authenticated;
 
--- Besa's account, read before RLS hides it from A.
-select set_config('test.besa6830', pg_temp.acct('test.besa', '6830')::text, true);
+-- Drini's account, read before RLS hides it from A.
+select set_config('test.drini6830', pg_temp.acct('test.drini', '6830')::text, true);
 
 set local role authenticated;
 select set_config('request.jwt.claims', '{"sub":"9c000000-0000-0000-0000-00000000000a"}', true);
@@ -113,7 +113,7 @@ select throws_ok($$select pg_temp.preview('test.furra', 'in_import_18', '2026-10
 select throws_ok($$select pg_temp.preview('test.furra', 'rc_services_abroad', '2026-10-15', '1000.00', '6830', '4020', '2610')$$,
   'P0001', 'KX003', 'a service with one');
 select throws_ok($$select public.vat_case_preview(current_setting('test.furra')::uuid, 'rc_services_abroad', '2026-10-15',
-  'D', 'P', null, null, '1000.00', current_setting('test.besa6830')::uuid, pg_temp.acct('test.furra', '4020'))$$,
+  'D', 'P', null, null, '1000.00', current_setting('test.drini6830')::uuid, pg_temp.acct('test.furra', '4020'))$$,
   'P0001', 'KX003', 'and another company''s account');
 
 -- ---- Months ----
@@ -130,10 +130,10 @@ select throws_ok($$select pg_temp.preview('test.furra', 'rc_services_abroad', '2
   'P0001', 'KX006', 'The owner can''t preview a case: KX006');
 select set_config('request.jwt.claims', '{"sub":"9c000000-0000-0000-0000-00000000000b"}', true);
 select throws_ok($$select public.vat_case_preview(current_setting('test.furra')::uuid, 'rc_services_abroad', '2026-10-15',
-  'D', 'P', null, null, '1000.00', current_setting('test.besa6830')::uuid, current_setting('test.besa6830')::uuid)$$,
+  'D', 'P', null, null, '1000.00', current_setting('test.drini6830')::uuid, current_setting('test.drini6830')::uuid)$$,
   'P0001', 'KX006', 'nor can B, for Furra');
-select throws_ok($$select public.vat_case_build(current_setting('test.besa')::uuid, 'rc_services_abroad', '2026-10-15',
-  'D', 'P', null, null, '1000.00', pg_temp.acct('test.besa', '6830'), pg_temp.acct('test.besa', '4020'), null)$$,
+select throws_ok($$select public.vat_case_build(current_setting('test.drini')::uuid, 'rc_services_abroad', '2026-10-15',
+  'D', 'P', null, null, '1000.00', pg_temp.acct('test.drini', '6830'), pg_temp.acct('test.drini', '4020'), null)$$,
   '42501', null, 'Nobody calls vat_case_build directly');
 
 select * from finish();

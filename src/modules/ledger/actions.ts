@@ -9,7 +9,7 @@
 import { revalidatePath } from "next/cache";
 import { fromCents, toCents } from "../../lib/money";
 import { createClient } from "../../lib/supabase/server";
-import { parseBillPayment, parseUnpaidBill, splitGross } from "./bills-schema";
+import { parseBalancePayment, parseBillPayment, parseUnpaidBill, splitGross } from "./bills-schema";
 import { buildLines, checkVat, resolveVat, type PostingAccounts, type VatCodeRow, type VatRateRow } from "./build-lines";
 import { fromDbError, type ActionResult, type LedgerErrorCode } from "./errors";
 import { parseDraft, parseDraftId, parsePlainDraft, parseReversal, toDbDraft, type DraftInput } from "./schema";
@@ -175,6 +175,7 @@ const BILL_VAT_CODES = ["in_18", "in_8", "in_vat_free", "in_invest_18", "in_inve
 /** Why "Paguaj" was refused, besides the ledger's codes: nothing is left to pay, or the date is before the bill. */
 export type BillPayError = "notOpen" | "beforeIssue";
 export type BillPayResult = ActionResult<{ entryId: string }, BillPayError | LedgerErrorCode>;
+export type BalancePayResult = ActionResult<{ entryId: string }, "notOpen" | LedgerErrorCode>;
 
 /** The vat_rates row that a plain VAT choice stands for on the date: { id, rate in hundredths of a percent }. */
 async function billRate(supabase: Supabase, vatCodeId: string | null, date: string) {
@@ -272,6 +273,31 @@ export async function payBill(input: unknown): Promise<BillPayResult> {
       if (code !== "KX007") return { ok: false, code };
       // record_payment refuses an amount above what is open (paid meanwhile) and a date before the bill.
       return { ok: false, code: pay.paidOn < open.data.issue_date ? "beforeIssue" : "notOpen" };
+    }
+    if (typeof data !== "string") return { ok: false, code: "failed" };
+    refresh();
+    return { ok: true, data: { entryId: data } };
+  });
+}
+
+/**
+ * "Paguaj" for what a supplier is owed that no open invoice covers (#214): a bill approved with "Po", or with
+ * partnerId null the "Pa furnitor" amount. Pays the amount the owner saw and confirmed, never more, through
+ * pay_supplier_balance, which refuses more than is owed now (KX007, read as notOpen: paid or lowered meanwhile).
+ */
+export async function paySupplierBalance(input: unknown): Promise<BalancePayResult> {
+  const parsed = parseBalancePayment(input);
+  if (!parsed.ok) return { ok: false, code: parsed.code };
+  const pay = parsed.data;
+
+  return asUser<{ entryId: string }, "notOpen">(async (supabase) => {
+    const { data, error } = await supabase.rpc("pay_supplier_balance", {
+      p_company_id: pay.companyId, p_partner_id: pay.partnerId, p_amount: pay.amount, p_paid_on: pay.paidOn,
+      p_method: pay.method, p_request_id: pay.requestId,
+    });
+    if (error) {
+      const code = fromDbError(error);
+      return { ok: false, code: code === "KX007" ? "notOpen" : code };
     }
     if (typeof data !== "string") return { ok: false, code: "failed" };
     refresh();
