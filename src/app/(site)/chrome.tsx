@@ -5,16 +5,12 @@ import { HeaderScrollState, SiteControls } from "./controls";
 import type { SiteT } from "./messages";
 
 const navigation = [
-  ["#si-funksionon", "site.nav.story"],
-  ["#siguria", "site.nav.security"],
-  ["#pyetje", "site.nav.faq"],
+  ["/per-kontabiliste", "site.nav.accountants"],
+  ["/per-biznese", "site.nav.businesses"],
+  ["/cmimet", "site.nav.pricing"],
 ] as const;
 
-function sectionHref(href: string, isHome: boolean): string {
-  return isHome ? href : "/" + href;
-}
-
-export function SiteHeader({ t, isHome = false }: { t: SiteT; isHome?: boolean }) {
+export function SiteHeader({ t }: { t: SiteT }) {
   return (
     <>
       <a className="site-skip" href="#site-main">{t("site.skip")}</a>
@@ -23,9 +19,7 @@ export function SiteHeader({ t, isHome = false }: { t: SiteT; isHome?: boolean }
         <div className="site-wrap site-header-inner">
           <SiteBrand label={t("site.brand")} place="header" />
           <nav className="site-header-nav" aria-label={t("site.nav.label")}>
-            {navigation.map(([href, key]) => (
-              <a key={href} href={sectionHref(href, isHome)}>{t(key)}</a>
-            ))}
+            {navigation.map(([href, key]) => <Link key={href} href={href}>{t(key)}</Link>)}
           </nav>
           <div className="site-header-actions">
             <SiteControls header />
@@ -50,7 +44,7 @@ const credits = [
   },
 ] as const;
 
-export function SiteFooter({ t, isHome = false }: { t: SiteT; isHome?: boolean }) {
+export function SiteFooter({ t }: { t: SiteT }) {
   return (
     <footer className="site-footer">
       <div className="site-wrap">
@@ -62,9 +56,7 @@ export function SiteFooter({ t, isHome = false }: { t: SiteT; isHome?: boolean }
           </div>
           <nav className="site-footer-links" aria-labelledby="site-footer-page">
             <p id="site-footer-page">{t("site.footer.page")}</p>
-            {navigation.map(([href, key]) => (
-              <a key={href} href={sectionHref(href, isHome)}>{t(key)}</a>
-            ))}
+            {navigation.map(([href, key]) => <Link key={href} href={href}>{t(key)}</Link>)}
           </nav>
           <nav className="site-footer-links" aria-labelledby="site-footer-legal">
             <p id="site-footer-legal">{t("site.legal.footerNavigation")}</p>

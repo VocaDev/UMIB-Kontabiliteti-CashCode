@@ -134,7 +134,7 @@ function Closing({ t }: { t: SiteT }) {
 export function SiteHome({ t }: { t: SiteT }) {
   return (
     <>
-      <SiteHeader t={t} isHome />
+      <SiteHeader t={t} />
       <main id="site-main" tabIndex={-1}>
         <Hero t={t} />
         <InvoiceStory t={t} />
@@ -148,7 +148,7 @@ export function SiteHome({ t }: { t: SiteT }) {
         <Questions t={t} />
         <Closing t={t} />
       </main>
-      <SiteFooter t={t} isHome />
+      <SiteFooter t={t} />
       <RevealSections />
     </>
   );
