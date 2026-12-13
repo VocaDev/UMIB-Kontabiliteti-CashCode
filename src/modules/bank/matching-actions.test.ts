@@ -1,0 +1,116 @@
+import { createClient } from "@supabase/supabase-js";
+import { beforeEach, describe, expect, it, vi } from "vitest";
+
+// A real Supabase client over a scripted fetch, standing in for the database: the bank lines, what
+// suggest_bank_matches returns, and reconcile_bank_line, which refuses a line matched before (KX010).
+const id = (n: number) => `00000000-0000-4000-8000-${String(n).padStart(12, "0")}`;
+const COMPANY = id(1);
+const ACCOUNT = id(2);
+const [SAFE, DECIDE, TWO, NONE] = [id(11), id(12), id(13), id(14)];
+const [INV_A, INV_B, INV_C, ENTRY] = [id(21), id(22), id(23), id(24)];
+
+type Call = { path: string; params: URLSearchParams; body: Record<string, unknown> | null };
+let calls: Call[] = [];
+let reconciled: Set<string>;
+let role: "admin" | "accountant" | "owner" = "admin";
+let companyId = COMPANY;
+
+const line = (lineId: string, amount: string, extra: Record<string, unknown> = {}) => ({
+  id: lineId, bank_account_id: ACCOUNT, booking_date: "2026-11-20", amount, reference: null, counterparty: null,
+  status: reconciled.has(lineId) ? "reconciled" : "imported", statement_id: null, row_no: null, ...extra,
+});
+const suggestion = (lineId: string, grp: "safe" | "decide", target: { invoice_id?: string; entry_id?: string }, documentNo: string) => ({
+  bank_line_id: lineId, grp, kind: target.invoice_id ? "invoice" : "entry", invoice_id: target.invoice_id ?? null,
+  entry_id: target.entry_id ?? null, document_no: documentNo, partner_name: "Liria Retailers",
+});
+
+function respond(path: string, body: Record<string, unknown> | null) {
+  if (path.endsWith("/bank_reconciliation")) {
+    return Response.json([{ bank_account_id: ACCOUNT, bank_name: "ProCredit", books_balance: "100.00", unreconciled: "0.00", statement_balance: "100.00" }]);
+  }
+  if (path.endsWith("/bank_lines")) return Response.json([line(SAFE, "118.00"), line(DECIDE, "50.00"), line(TWO, "-20.00"), line(NONE, "-2.00")]);
+  if (path.endsWith("/rpc/suggest_bank_matches")) {
+    return Response.json([
+      suggestion(SAFE, "safe", { invoice_id: INV_A }, "SH-2026-0001"),
+      suggestion(DECIDE, "decide", { invoice_id: INV_B }, "SH-2026-0002"),
+      suggestion(TWO, "decide", { invoice_id: INV_C }, "BL-7"),
+      suggestion(TWO, "decide", { entry_id: ENTRY }, "RK-2026-0009"),
+    ].filter((row) => !reconciled.has(row.bank_line_id)));
+  }
+  if (path.endsWith("/rpc/reconcile_bank_line")) {
+    const lineId = String(body?.p_bank_line_id);
+    if (reconciled.has(lineId)) return Response.json({ message: "KX010", code: "P0001" }, { status: 400 });
+    reconciled.add(lineId);
+    return Response.json({ bank_line_id: lineId });
+  }
+  return Response.json([]);
+}
+
+const db = createClient("https://test.kontix.invalid", "test-key", {
+  global: {
+    fetch: async (url, init) => {
+      const { pathname, searchParams } = new URL(String(url));
+      const body = init?.body ? JSON.parse(String(init.body)) : null;
+      calls.push({ path: pathname, params: searchParams, body });
+      return respond(pathname, body);
+    },
+  },
+});
+
+vi.mock("next/cache", () => ({ revalidatePath: vi.fn() }));
+vi.mock("../tenancy/queries", () => ({
+  resolveCompany: async () => ({ status: "ready", db, role, company: { id: companyId } }),
+}));
+
+const { acceptSafeMatches, confirmMatch } = await import("./matching-actions");
+const reconcileCalls = () => calls.filter((call) => call.path.endsWith("/rpc/reconcile_bank_line")).map((call) => call.body);
+
+beforeEach(() => {
+  calls = [];
+  reconciled = new Set();
+  role = "admin";
+  companyId = COMPANY;
+  vi.spyOn(console, "error").mockImplementation(() => {});
+});
+
+describe("confirmMatch", () => {
+  it("links a line to the picked invoice through reconcile_bank_line", async () => {
+    expect(await confirmMatch({ companyId: COMPANY, lineId: DECIDE, invoiceId: INV_B, entryId: null })).toEqual({ ok: true });
+    expect(reconcileCalls()).toEqual([{ p_bank_line_id: DECIDE, p_invoice_id: INV_B, p_entry_id: null, p_account_id: null }]);
+  });
+
+  it("can't confirm a line twice: the second time says it is linked already", async () => {
+    await confirmMatch({ companyId: COMPANY, lineId: SAFE, invoiceId: INV_A, entryId: null });
+    expect(await confirmMatch({ companyId: COMPANY, lineId: SAFE, invoiceId: INV_A, entryId: null }))
+      .toEqual({ ok: false, code: "alreadyMatched" });
+  });
+
+  it("refuses the owner, another company and a link to both an invoice and an entry, without calling the database", async () => {
+    expect(await confirmMatch({ companyId: COMPANY, lineId: SAFE, invoiceId: INV_A, entryId: ENTRY })).toEqual({ ok: false, code: "invalid" });
+    companyId = id(99);
+    expect(await confirmMatch({ companyId: COMPANY, lineId: SAFE, invoiceId: INV_A, entryId: null })).toEqual({ ok: false, code: "companyChanged" });
+    companyId = COMPANY;
+    role = "owner";
+    expect(await confirmMatch({ companyId: COMPANY, lineId: SAFE, invoiceId: INV_A, entryId: null })).toEqual({ ok: false, code: "unauthorized" });
+    expect(reconcileCalls()).toEqual([]);
+  });
+});
+
+describe("acceptSafeMatches", () => {
+  it("accepts only the lines whose one suggestion is safe", async () => {
+    expect(await acceptSafeMatches({ companyId: COMPANY })).toEqual({ ok: true, accepted: 1, skipped: 0 });
+    expect(reconcileCalls()).toEqual([{ p_bank_line_id: SAFE, p_invoice_id: INV_A, p_entry_id: null, p_account_id: null }]);
+  });
+
+  it("finds nothing left to accept the second time", async () => {
+    await acceptSafeMatches({ companyId: COMPANY });
+    expect(await acceptSafeMatches({ companyId: COMPANY })).toEqual({ ok: true, accepted: 0, skipped: 0 });
+    expect(reconcileCalls()).toHaveLength(1);
+  });
+
+  it("is refused for the owner", async () => {
+    role = "owner";
+    expect(await acceptSafeMatches({ companyId: COMPANY })).toEqual({ ok: false, code: "unauthorized" });
+    expect(calls).toEqual([]);
+  });
+});
