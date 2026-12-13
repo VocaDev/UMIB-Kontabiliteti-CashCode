@@ -41,11 +41,11 @@ test("A15 · workload counts update after A8 and A9, and client books open", asy
   let requestId: string | null = null;
 
   try {
+    await kontix.signIn("companyAdmin");
     await context.addCookies([
       { name: "kontix-lang", value: "sq", url: APP_URL },
       { name: "kontix-mode", value: "firm", url: APP_URL },
     ]);
-    await kontix.signIn("companyAdmin");
     await page.goto("/clients");
     const row = page.getByRole("listitem").filter({ hasText: "300123456" });
     await expect(row).toHaveCount(1);
@@ -74,11 +74,11 @@ test("A15 · workload counts update after A8 and A9, and client books open", asy
     await expect(request.getByText("E plotësuar", { exact: true })).toBeVisible();
 
     await context.clearCookies();
+    await kontix.signIn("companyAdmin");
     await context.addCookies([
       { name: "kontix-lang", value: "sq", url: APP_URL },
       { name: "kontix-mode", value: "firm", url: APP_URL },
     ]);
-    await kontix.signIn("companyAdmin");
     await page.goto("/clients");
     const updatedRow = page.getByRole("listitem").filter({ hasText: "300123456" });
     await expect(updatedRow).toHaveCount(1);
