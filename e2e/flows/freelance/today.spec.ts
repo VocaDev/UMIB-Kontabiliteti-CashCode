@@ -3,11 +3,11 @@ import { expect, test } from "../../fixtures";
 
 test("Today shows the selected real client's books on mobile", async ({ page, context, kontix }) => {
   await page.setViewportSize({ width: 390, height: 844 });
+  await kontix.signIn("companyAdmin");
   await context.addCookies([
     { name: "kontix-lang", value: "sq", url: APP_URL },
     { name: "kontix-mode", value: "firm", url: APP_URL },
   ]);
-  await kontix.signIn("companyAdmin");
   await page.goto("/clients");
 
   const client = page.getByRole("listitem").filter({ hasText: "300123456" });
