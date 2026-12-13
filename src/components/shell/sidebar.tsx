@@ -16,7 +16,6 @@ import {
   sectionFromPath,
   submenuOf,
   type Badge,
-  type Badges,
   type MenuGroup,
   type MenuNode,
   type Mode,
@@ -29,16 +28,11 @@ type Props = {
   client: Client;
   open: boolean;
   onNavigate: () => void;
-  /**
-   * Real counts from the database (#218: the drafts waiting on Dokumentet). When given, they replace
-   * the demo badges, so a real company's menu never adds a demo number to a real one.
-   */
-  counts?: Badges;
 };
 
 const subId = (href: Section) => `shell-sub-${href}`;
 
-export function Sidebar({ mode, client, open, onNavigate, counts }: Props) {
+export function Sidebar({ mode, client, open, onNavigate }: Props) {
   const t = useT();
   const pathname = usePathname();
   const section = sectionFromPath(pathname);
@@ -47,7 +41,7 @@ export function Sidebar({ mode, client, open, onNavigate, counts }: Props) {
   // In the collapsed rail only icons show, so links carry their label as aria-label
   // and a group title becomes a divider with the title as tooltip and aria-label.
   const collapsed = rail && wide;
-  const badges: Badges = counts ?? BADGES[mode];
+  const badges = BADGES[mode];
 
   // The open submenu is the one the current page is in, until a chevron says otherwise.
   // Going to a page, or switching between the menu and the rail, forgets the chevron.

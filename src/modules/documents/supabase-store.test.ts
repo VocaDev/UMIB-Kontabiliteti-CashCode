@@ -168,20 +168,6 @@ describe("the Supabase documents store", () => {
     await expect(createSupabaseStore({ client: failing.client }).listQuestions(C)).rejects.toThrow("draft_check failed (P0001)");
   });
 
-  it("counts the same drafts as listQuestions without reading them (#218)", async () => {
-    const fake = fakeClient({ data: null, count: 3, error: null } as never);
-    expect(await createSupabaseStore({ client: fake.client }).countQuestions(C)).toBe(3);
-    expect(fake.calls).toContainEqual(["select", "id", { count: "exact", head: true }]);
-    expect(fake.calls).toContainEqual(["eq", "company_id", C]);
-    expect(fake.calls).toContainEqual(["eq", "status", "draft"]);
-    expect(fake.calls).toContainEqual(["eq", "source", "ai"]);
-    expect(fake.calls).toContainEqual(["in", "grp", ["decide", "ask_owner"]]);
-    expect(fake.calls.some((c) => c[0] === "rpc")).toBe(false);
-
-    const failing = fakeClient({ data: null, error: { code: "42501", message: "denied" } });
-    await expect(createSupabaseStore({ client: failing.client }).countQuestions(C)).rejects.toThrow("drafts count failed (42501)");
-  });
-
   it("lists the company's documents, newest first", async () => {
     const row = { id: "doc1", company_id: C, file_name: "a.pdf", mime_type: "application/pdf", size_bytes: "2048", status: "reading", created_at: "2026-11-03T09:00:00Z" };
     const fake = fakeClient({ data: [row], error: null });

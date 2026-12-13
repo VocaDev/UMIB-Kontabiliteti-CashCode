@@ -21,8 +21,6 @@ type BusinessContext = {
   companies: { id: string; name: string }[];
   period: AccountingPeriod | null;
   periods: AccountingPeriod[];
-  /** The AI drafts waiting for an answer: the Dokumentet badge, nothing when 0. */
-  waitingDrafts: number;
 };
 
 export function AppShell({ initialMode, initialClientId, business, firmClients = [], firmPeriods = null, children }: {
@@ -114,8 +112,7 @@ export function AppShell({ initialMode, initialClientId, business, firmClients =
   return (
     <OpenClientContext value={openClient}>
     <div className="shell">
-      <Sidebar mode={mode} client={client} open={drawerOpen} onNavigate={() => setDrawerOpen(false)}
-        counts={usesCompany && business ? { "business-documents": business.waitingDrafts || undefined } : undefined} />
+      <Sidebar mode={mode} client={client} open={drawerOpen} onNavigate={() => setDrawerOpen(false)} />
       {drawerOpen && <div className="shell-scrim" onClick={closeDrawer} aria-hidden="true" />}
       <div className="shell-main" inert={drawerOpen}>
         <TopBar

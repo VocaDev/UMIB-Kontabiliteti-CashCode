@@ -7,7 +7,7 @@ import { useEffect, useRef, useState, useTransition } from "react";
 import { useI18n, useT } from "@/components/shell/i18n";
 import type { MessageKey } from "@/components/shell/messages";
 import {
-  Button, PhotoUpload, formatDate, SNIFF_BYTES, UPLOAD_TYPES, checkUploadFile, sha256Hex, sniffUploadType, type UploadProblem,
+  Button, PhotoUpload, formatDate, SNIFF_BYTES, checkUploadFile, sha256Hex, sniffUploadType, type UploadProblem,
 } from "@/components/ui";
 import { formatMoney } from "@/lib/money";
 import { createClient } from "@/lib/supabase/client";
@@ -139,8 +139,8 @@ export function DocumentUpload({ companyId, requestId }: { companyId: string; re
 }
 
 /**
- * "Fotografo faturën" on Përmbledhja (#218): one button that opens the camera or the file picker
- * and sends the file the same way as Dokumentet. The card shows up in the list once the AI has read it.
+ * "Fotografo faturën" on Përmbledhja (#218, F5): one button that opens the camera on a phone
+ * and sends the photo the same way as Dokumentet. The card shows up in the list once the AI has read it.
  */
 export function PhotoButton({ companyId, primary }: { companyId: string; primary: boolean }) {
   const t = useT();
@@ -161,8 +161,8 @@ export function PhotoButton({ companyId, primary }: { companyId: string; primary
       <Button variant={primary ? "primary" : "soft"} disabled={state === "sending"} onClick={() => picker.current?.click()}>
         {state === "sending" ? t("business.documents.upload.sending") : t("business.photo")}
       </Button>
-      {/* Without capture, a phone offers both the camera and its files. */}
-      <input key={round} ref={picker} type="file" accept={UPLOAD_TYPES.join(",")} hidden onChange={(e) => take(e.target.files?.[0])} />
+      {/* On a phone this opens the back camera; a computer opens its file picker. PDFs go through Dokumentet. */}
+      <input key={round} ref={picker} type="file" accept="image/*" capture="environment" hidden onChange={(e) => take(e.target.files?.[0])} />
       <p role="status" className="mt-1 text-sm text-ink-2">{state === "sent" ? t("business.documents.upload.sent") : ""}</p>
       {problem ? <p role="alert" className="mt-1 text-sm text-bad">{t(PROBLEM_KEY[problem])}</p> : <ErrorLine code={error === "alreadyDone" ? null : error} />}
     </div>

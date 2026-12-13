@@ -163,19 +163,6 @@ export function createSupabaseStore({ client = createClient } = {}): DocumentsSt
       return rows.map((row, i) => toCard(row, checks[i]));
     },
 
-    async countQuestions(companyId) {
-      const db = await client();
-      const { count, error } = await db
-        .from("entry_drafts")
-        .select("id", { count: "exact", head: true })
-        .eq("company_id", companyId)
-        .eq("status", "draft")
-        .eq("source", "ai")
-        .in("grp", ["decide", "ask_owner"]);
-      if (error) throw new Error(`drafts count failed (${error.code})`);
-      return count ?? 0;
-    },
-
 
     async prepareUpload(companyId) {
       if (!(await role(companyId))) return null;

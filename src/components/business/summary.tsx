@@ -37,7 +37,7 @@ export function SummaryScreen() {
           <Tile label={t("business.figures.cash")} value={cash} sub={t(cash === null ? "data.unavailable" : "business.figures.perBooks", { date: end })} />
         </Tiles>
         <RefreshWhileReading reading={documents.some((doc) => doc.status === "reading")} />
-        <Section title={t("business.summary.attention")} count={questions.length}>
+        <Section title={t("business.summary.attention")} count={questions.length || undefined}>
           {questions.length > 0 && (
             <ul className="mb-3 divide-y divide-rule rounded-(--r-lg) border border-rule">
               {questions.map((draft, i) => <DraftCardView key={draft.id} draft={draft} canPost={canPost} primary={i === 0} />)}

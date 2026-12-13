@@ -71,7 +71,7 @@ describe("Përmbledhja, Kërkon vëmendjen tuaj (#218)", () => {
     const html = await screen();
     expect(html).toContain("Fatura e Prona SH.P.K., 120.00 €?");
     expect(html).toContain("Fatura e KEDS, 48.30 €?");
-    expect(html).toMatch(new RegExp(`${sq["business.summary.attention"]}[\\s\\S]{0,200}>2<`));
+    expect(html).toMatch(new RegExp(`${sq["business.summary.attention"]}<span[^>]*>2</span>`));
     expect(buttons(html).filter((b) => b.text === sq["business.yes"])).toHaveLength(2);
     expect(buttons(html).filter((b) => b.text === sq["business.no"])).toHaveLength(2);
     expect(html).toContain(sq["business.why"]);
@@ -114,10 +114,24 @@ describe("Përmbledhja, Kërkon vëmendjen tuaj (#218)", () => {
     }
   });
 
-  it("uploads from the summary: Fotografo faturën is a button with a file picker, not a link away", async () => {
+  it("uploads from the summary: Fotografo faturën opens the back camera, not a link away", async () => {
     const html = await screen();
     expect(buttons(html).map((b) => b.text)).toContain(sq["business.photo"]);
     expect(html).not.toContain('href="/business-documents"');
-    expect(html).toMatch(/<input[^>]*type="file"[^>]*accept="[^"]*application\/pdf/);
+    const input = html.match(/<input[^>]*type="file"[^>]*>/)?.[0] ?? "";
+    expect(input).toContain('accept="image/*"');
+    expect(input).toContain('capture="environment"');
+  });
+
+  it("counts only the drafts that wait: the title number follows the list and is gone at 0", async () => {
+    const title = (html: string) => html.match(/<h2[^>]*>Kërkon vëmendjen tuaj(?:<span[^>]*>(\d+)<\/span>)?<\/h2>/)?.[1];
+    page.questions = [draft("d1", "Prona SH.P.K.", "120.00"), draft("d2", "KEDS", "48.30"), draft("d3", "IPKO", "25.00")];
+    expect(title(await screen())).toBe("3");
+    page.questions = page.questions.slice(1);
+    expect(title(await screen())).toBe("2");
+    page.questions = [];
+    const html = await screen();
+    expect(html).toContain(">Kërkon vëmendjen tuaj</h2>");
+    expect(title(html)).toBeUndefined();
   });
 });
