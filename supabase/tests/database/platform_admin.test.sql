@@ -10,7 +10,7 @@ select plan(28);
 insert into auth.users (id, email, raw_user_meta_data, last_sign_in_at) values
   ('7b000000-0000-0000-0000-000000000001', 'p@admin.test', '{"full_name":"Platform Admin"}', '2026-12-01 08:00+00'),
   ('7b000000-0000-0000-0000-000000000002', 'a@admin.test', '{"full_name":"Arta Krasniqi"}', null),
-  ('7b000000-0000-0000-0000-000000000003', 'k@admin.test', '{"full_name":"Besa Gashi","account_type":"accountant"}', null),
+  ('7b000000-0000-0000-0000-000000000003', 'k@admin.test', '{"full_name":"Blerta Gashi","account_type":"accountant"}', null),
   ('7b000000-0000-0000-0000-000000000004', 'o@admin.test', '{"full_name":"Driton Berisha"}', null),
   ('7b000000-0000-0000-0000-000000000005', 'b@admin.test', '{"full_name":"Blerim Hoxha"}', null);
 update public.profiles set is_platform_admin = true where id = '7b000000-0000-0000-0000-000000000001';
@@ -112,11 +112,11 @@ select is((select string_agg(full_name || ':' || email || ':' || account_type ||
                              || ':' || coalesce(to_char(last_sign_in_at at time zone 'UTC', 'YYYY-MM-DD'), '-'), ',' order by email)
            from public.admin_users() where email like '%@admin.test'),
   'Arta Krasniqi:a@admin.test:business:1:-,Blerim Hoxha:b@admin.test:business:1:-,'
-  || 'Besa Gashi:k@admin.test:accountant:1:-,Driton Berisha:o@admin.test:business:1:-,'
+  || 'Blerta Gashi:k@admin.test:accountant:1:-,Driton Berisha:o@admin.test:business:1:-,'
   || 'Platform Admin:p@admin.test:business:0:2026-12-01',
   'Users: name, email, account type, companies and last sign-in'
   || ' (only P has signed in)');
-select is((select string_agg(email, ',') from public.admin_users('  BESA ')), 'k@admin.test',
+select is((select string_agg(email, ',') from public.admin_users('  BLERTA ')), 'k@admin.test',
   'The search finds a user by name, ignoring case and spaces');
 select is((select string_agg(email, ',') from public.admin_users('  o@admin  ')), 'o@admin.test', 'or by email, ignoring spaces');
 select is((select count(*) from public.admin_users(null, 2, 0)), 2::bigint, 'A page of 2');
