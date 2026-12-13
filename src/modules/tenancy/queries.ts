@@ -15,6 +15,51 @@ export type CompanyContext = {
 
 type Membership = Pick<CompanyContext, "company" | "role">;
 
+function isCount(value: unknown): value is number {
+  return typeof value === "number" && Number.isInteger(value) && value >= 0;
+}
+
+export type FirmWorkload = {
+  company_id: string;
+  company_name: string;
+  role: "admin" | "accountant";
+  drafts_waiting: number;
+  bank_lines_open: number;
+  documents_open: number;
+  requests_open: number;
+  months_open_before: number;
+  next_vat_date: string | null;
+  vat_days_left: number | null;
+};
+
+function isFirmWorkload(value: unknown): value is FirmWorkload {
+  if (typeof value !== "object" || value === null
+      || !("company_id" in value) || typeof value.company_id !== "string"
+      || !("company_name" in value) || typeof value.company_name !== "string"
+      || !("role" in value) || (value.role !== "admin" && value.role !== "accountant")
+      || !("next_vat_date" in value) || (value.next_vat_date !== null && typeof value.next_vat_date !== "string")
+      || !("vat_days_left" in value) || (value.vat_days_left !== null && !Number.isInteger(value.vat_days_left))
+      || !("drafts_waiting" in value) || !isCount(value.drafts_waiting)
+      || !("bank_lines_open" in value) || !isCount(value.bank_lines_open)
+      || !("documents_open" in value) || !isCount(value.documents_open)
+      || !("requests_open" in value) || !isCount(value.requests_open)
+      || !("months_open_before" in value) || !isCount(value.months_open_before)) return false;
+  return (typeof value.vat_days_left === "number" || value.vat_days_left === null)
+    && ((value.next_vat_date === null) === (value.vat_days_left === null));
+}
+
+export async function getFirmWorkload(context: CompanyContext): Promise<FirmWorkload[]> {
+  if (context.role === "owner") throw new Error("Firm workload is only available to an accountant or admin");
+  const { data, error } = await context.db.rpc("firm_workload");
+  if (error) throw error;
+  if (!Array.isArray(data)) throw new Error("firm_workload returned an invalid result");
+  const rows: unknown[] = data;
+  return rows.map((row) => {
+    if (!isFirmWorkload(row)) throw new Error("firm_workload returned an invalid row");
+    return row;
+  });
+}
+
 export const getBusinessSession = cache(async () => {
   if (!process.env.NEXT_PUBLIC_SUPABASE_URL || !process.env.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY) {
     throw new Error("Supabase server configuration is missing");

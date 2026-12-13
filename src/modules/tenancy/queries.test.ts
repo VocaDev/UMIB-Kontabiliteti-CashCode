@@ -2,7 +2,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { AuthSessionMissingError, createClient as clientForApi } from "@supabase/supabase-js";
 import { createClient } from "../../lib/supabase/server";
 import { cookies } from "next/headers";
-import { resolveCompany } from "./queries";
+import { getFirmWorkload, resolveCompany, type CompanyContext } from "./queries";
 
 vi.mock("next/headers", () => ({ cookies: vi.fn() }));
 // These tests are about own business; freelance selection is in pick.test.ts.
@@ -72,5 +72,53 @@ describe("resolveCompany", () => {
     expect(await resolveCompany()).toEqual({ status: "noCompany" });
     stubApi("new-user", 403, { code: "42501", message: "permission denied" });
     await expect(resolveCompany()).rejects.toMatchObject({ code: "42501" });
+  });
+});
+
+describe("getFirmWorkload", () => {
+  const workload = {
+    company_id: "company-id",
+    company_name: "Company",
+    role: "admin",
+    drafts_waiting: 1,
+    bank_lines_open: 2,
+    documents_open: 3,
+    requests_open: 4,
+    months_open_before: 5,
+    next_vat_date: "2026-11-20",
+    vat_days_left: -10,
+  };
+
+  function workloadContext(data: unknown, status = 200) {
+    const fetch = vi.fn(async () => Response.json(data, { status }));
+    const db = clientForApi(url, "test-key", { global: { fetch } });
+    const context: CompanyContext = { db, company: member.company, role: "admin" };
+    return { context, fetch };
+  }
+
+  it("returns validated workload rows from the RPC", async () => {
+    const { context } = workloadContext([workload]);
+    await expect(getFirmWorkload(context)).resolves.toEqual([workload]);
+  });
+
+  it("rejects malformed rows and incomplete VAT dates", async () => {
+    const malformedRows = [
+      [{ ...workload, drafts_waiting: -1 }],
+      [{ ...workload, next_vat_date: null }],
+    ];
+    for (const rows of malformedRows) {
+      const { context } = workloadContext(rows);
+      await expect(getFirmWorkload(context)).rejects.toThrow("firm_workload returned an invalid row");
+    }
+  });
+
+  it("propagates RPC errors and rejects owner contexts", async () => {
+    const { context } = workloadContext({ code: "42501", message: "permission denied" }, 403);
+    await expect(getFirmWorkload(context)).rejects.toMatchObject({ code: "42501" });
+
+    const ownerContext: CompanyContext = { ...context, role: "owner" };
+    await expect(getFirmWorkload(ownerContext)).rejects.toThrow(
+      "Firm workload is only available to an accountant or admin",
+    );
   });
 });

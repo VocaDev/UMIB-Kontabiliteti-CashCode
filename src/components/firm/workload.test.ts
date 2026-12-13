@@ -1,0 +1,64 @@
+import { describe, expect, it } from "vitest";
+import { translate } from "../shell/messages";
+import { deadlinePresentation, filterAndSortClients, type RealClient } from "./workload";
+import type { T } from "../business/i18n";
+
+const t: T = (key, vars) => translate("sq", key, vars);
+
+function client(overrides: Partial<RealClient> & Pick<RealClient, "id" | "name">): RealClient {
+  return {
+    nui: "",
+    color: "#123456",
+    role: "accountant",
+    open: false,
+    vatRegistered: true,
+    draftsWaiting: 0,
+    bankLinesOpen: 0,
+    documentsOpen: 0,
+    requestsOpen: 0,
+    monthsOpenBefore: 0,
+    deadline: null,
+    ...overrides,
+  };
+}
+
+describe("workload deadlines", () => {
+  it("uses the requested Albanian overdue wording", () => {
+    expect(deadlinePresentation({ date: "2026-11-20", daysLeft: -10 }, t))
+      .toEqual({ date: "20.11.2026", status: "me vonesë 10 ditë", weekendReason: null });
+  });
+
+  it("moves Saturday deadlines to Monday and explains the change", () => {
+    expect(deadlinePresentation({ date: "2026-11-21", daysLeft: 1 }, t))
+      .toEqual({
+        date: "23.11.2026",
+        status: "pas 3 ditësh",
+        weekendReason: "Afati ra në fundjavë: nga 21.11.2026 u shty në 23.11.2026.",
+      });
+  });
+
+  it("moves Sunday deadlines to Monday without changing VAT-free clients", () => {
+    expect(deadlinePresentation({ date: "2026-11-22", daysLeft: 2 }, t).date).toBe("23.11.2026");
+    expect(deadlinePresentation(null, t).date).toBeNull();
+    expect(deadlinePresentation(null, t).status).toBe("Pa afat të TVSH-së");
+  });
+});
+
+describe("client workload filtering and ordering", () => {
+  const clients = [
+    client({ id: "c2", name: "Market Fusha", nui: "810000002", deadline: { date: "2026-11-21", daysLeft: 1 }, requestsOpen: 1 }),
+    client({ id: "c1", name: "Furra Dardania", nui: "810000001", deadline: { date: "2026-11-20", daysLeft: 0 }, draftsWaiting: 2 }),
+    client({ id: "c3", name: "Studio Lumi", nui: "810000003", vatRegistered: false }),
+  ];
+
+  it("sorts by adjusted deadline and puts clients without VAT deadlines last", () => {
+    expect(filterAndSortClients(clients, "", "all").map(({ id }) => id)).toEqual(["c1", "c2", "c3"]);
+  });
+
+  it("searches by name or NUI and filters counts without changing the source", () => {
+    expect(filterAndSortClients(clients, "dardania", "all").map(({ id }) => id)).toEqual(["c1"]);
+    expect(filterAndSortClients(clients, "810000002", "requests").map(({ id }) => id)).toEqual(["c2"]);
+    expect(filterAndSortClients(clients, "", "action").map(({ id }) => id)).toEqual(["c1", "c2"]);
+    expect(clients.map(({ id }) => id)).toEqual(["c2", "c1", "c3"]);
+  });
+});
