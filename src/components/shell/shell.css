@@ -369,6 +369,11 @@ a.shell-me:hover {
   white-space: nowrap;
 }
 
+.shell-context-row {
+  display: flex;
+  min-width: 0;
+}
+
 button.shell-context:hover {
   background: var(--soft-2);
 }
@@ -895,7 +900,6 @@ html[data-theme="dark"] .shell-moon {
   }
 
   .shell-pin,
-  .shell-context-sub,
   .shell-kbd,
   .shell-search {
     display: none;
@@ -922,9 +926,41 @@ html[data-theme="dark"] .shell-moon {
   }
 
   .shell-top {
-    gap: 6px;
+    flex-wrap: wrap;
+    gap: 4px 6px;
     min-height: 56px;
-    padding: 0 12px;
+    padding: 8px 12px;
+  }
+
+  /* The company gets a full-width row under the buttons, so its name has room. */
+  .shell-context-row {
+    order: 1;
+    flex: 1 0 100%;
+  }
+
+  .shell-context-row > .shell-pop-wrap {
+    flex: 1;
+  }
+
+  .shell-context-row .shell-context {
+    flex: 1;
+    max-width: none;
+    height: 40px;
+  }
+
+  .shell-context-row .shell-chevron {
+    margin-left: auto;
+  }
+
+  /* 40 px tap targets on a phone. */
+  .shell-menu-button,
+  .shell-tool {
+    min-width: 40px;
+    height: 40px;
+  }
+
+  .shell-menu-button {
+    width: 40px;
   }
 
   .shell-top-owner .shell-pop-wrap {
@@ -974,17 +1010,22 @@ html[data-theme="dark"] .shell-moon {
   }
 
   .shell-page {
-    padding: 16px 16px 96px;
+    padding: 16px 16px 32px;
+  }
+
+  /* The temporary mode switch sits at the end of the page instead of floating over rows and statuses. */
+  .shell-mode-switch {
+    position: static;
+    align-self: flex-start;
+    margin: 0 16px 24px;
+  }
+
+  .shell-mode-button {
+    height: 40px;
   }
 
   .shell-title {
     font-size: 21px;
-  }
-}
-
-@media (max-width: 480px) {
-  .shell-top-owner .shell-read-only {
-    display: none;
   }
 }
 
