@@ -35,7 +35,7 @@ describe("isPublicPath", () => {
   it("opens the website, the auth pages and the email links", () => {
     for (const path of [
       "/", "/kycu", "/regjistrohu", "/harruat-fjalekalimin", "/fjalekalim-i-ri", "/auth/confirm",
-      "/privatesia", "/kushtet", "/per-kontabiliste", "/per-biznese", "/cmimet", "/maintenance",
+      "/privatesia", "/kushtet", "/per-kontabiliste", "/per-biznese", "/cmimet", "/kontakt", "/maintenance",
     ]) {
       expect(isPublicPath(path)).toBe(true);
     }
@@ -46,7 +46,7 @@ describe("isPublicPath", () => {
       "/clients", "/business-summary", "/journal", "/settings", "/kycu-x", "/auth", "/components",
       "/privatesia-extra", "/privatesia/child", "/kushtet-extra", "/kushtet/child",
       "/per-kontabiliste-extra", "/per-kontabiliste/child", "/per-biznese-extra", "/per-biznese/child",
-      "/cmimet-extra", "/cmimet/child", "/maintenance-status", "/maintenance/child",
+      "/cmimet-extra", "/cmimet/child", "/kontakt-extra", "/kontakt/child", "/maintenance-status", "/maintenance/child",
     ]) {
       expect(isPublicPath(path)).toBe(false);
     }
@@ -56,6 +56,7 @@ describe("isPublicPath", () => {
     expect(safeNext("/privatesia")).toBeUndefined();
     expect(safeNext("/kushtet")).toBeUndefined();
     expect(safeNext("/per-kontabiliste")).toBeUndefined();
+    expect(safeNext("/kontakt")).toBeUndefined();
     expect(safeNext("/maintenance")).toBeUndefined();
   });
 });

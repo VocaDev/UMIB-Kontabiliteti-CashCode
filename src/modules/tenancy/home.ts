@@ -45,6 +45,7 @@ const PUBLIC_SITE_PATHS = new Set([
   "/per-kontabiliste",
   "/per-biznese",
   "/cmimet",
+  "/kontakt",
   "/maintenance",
 ]);
 
