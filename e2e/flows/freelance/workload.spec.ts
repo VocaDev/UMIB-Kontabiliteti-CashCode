@@ -69,7 +69,7 @@ test("A15 · workload counts update after A8 and A9, and client books open", asy
     await (await chooser).setFiles({
       name: "ekstrakti.png",
       mimeType: "image/png",
-      buffer: Buffer.from("iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+a9ZkAAAAASUVORK5CYII=", "base64"),
+      buffer: Buffer.from("iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR4nGP4z8DwHwAFAAH/iZk9HQAAAABJRU5ErkJggg==", "base64"),
     });
     await expect(request.getByText("E plotësuar", { exact: true })).toBeVisible();
 
