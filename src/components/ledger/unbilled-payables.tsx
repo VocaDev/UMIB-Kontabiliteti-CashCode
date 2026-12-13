@@ -1,0 +1,42 @@
+"use client";
+
+// What a supplier is owed without an open invoice (#214), on Shpenzimet: "X € nuk ka faturë të hapur" and
+// "Paguaj" for that part, through paySupplierBalance (pay_supplier_balance). A bill approved with "Po" has no
+// invoice, so record_payment can't pay it. The "Pa furnitor" amount (no supplier on the line) is paid the same way.
+import { useI18n } from "../shell/i18n";
+import { formatMoney } from "../ui";
+import { billErrorKey, PayChooser, type PayError } from "./open-bills";
+import type { PostingContext } from "./plain-draft";
+import type { BalancePayResult, BillMethod } from "../../modules/ledger";
+import type { UnbilledPayable } from "../../modules/ledger/queries";
+
+export type PaySupplierBalance = (input: {
+  companyId: string; partnerId: string | null; amount: string; method: BillMethod; paidOn: string; requestId: string;
+}) => Promise<BalancePayResult>;
+
+/** notOpen here: less is owed now than the screen showed (paid or lowered meanwhile). The other codes read as for a bill. */
+export const unbilledErrorKey = (code: PayError) =>
+  code === "notOpen" ? ("business.unbilled.error.notOpen" as const) : billErrorKey(code);
+
+export function UnbilledPayables({ companyId, rows, posting, canPay, pay }: {
+  companyId: string; rows: UnbilledPayable[];
+  /** Today and the open and sealed months, for the payment date. */
+  posting: PostingContext; canPay: boolean; pay: PaySupplierBalance;
+}) {
+  const { t } = useI18n();
+  return (
+    <ul className="divide-y divide-rule rounded-(--r-lg) border border-rule">
+      {rows.map((row) => (
+        <li key={row.partnerId ?? "none"} className="flex flex-col gap-2 p-4">
+          <div className="min-w-0">
+            <span className="block font-medium wrap-anywhere">{row.partnerName ?? t("business.owe.noSupplier")}</span>
+            <span className="block text-sm text-ink-2">{t("business.unbilled.line", { amount: formatMoney(row.amount) })}</span>
+          </div>
+          {/* The amount shown is the amount paid: the server refuses more than is owed now, never pays more than this. */}
+          {canPay && <PayChooser amount={row.amount} notBefore={null} posting={posting} errorKey={unbilledErrorKey}
+            pay={(method, paidOn, requestId) => pay({ companyId, partnerId: row.partnerId, amount: row.amount, method, paidOn, requestId })} />}
+        </li>
+      ))}
+    </ul>
+  );
+}

@@ -472,6 +472,13 @@ Two views, both `security_invoker`, so a reader sees only the companies RLS lets
 - **`backup_data(job_id)`** is for `kontix_worker` only, and only for a running `export_backup` job (else `KX006`). It returns jsonb: `tables` (the company's row, and every row of every public table with a `company_id` column, found in the catalog, so a table added later is in the backup without a change) and `chain` (per entry in `seq` order: `seq`, `entry_no`, `prev_hash`, `hash` and the canonical text v2, built as `verify_chain` builds it). sha256 of the text is the hash, so the chain can be checked without Kontix.
 - **Storage:** the private bucket `backups` takes ZIPs only, at most 50 MB. The worker saves `{company_id}/{job_id}` with its Storage key; only the company's admins read it.
 
+## Firm workload and document requests (`20261209110000_firm_workload_requests.sql`, #228)
+
+- **`document_requests`**: what the accountant asks a client for ("the November bank statement"). `kind` is `invoice`, `receipt`, `bank_statement` or `other`; an optional `note` (at most 500 characters), `month` (its 1st day) and `due_date`; `status` is `open`, `fulfilled` or `cancelled`. A fulfilled request has its `document_id` and `fulfilled_at`; the composite key keeps the document in the same company. RLS is on: members read their company's requests, and only the functions below write them, each with an audit row.
+- **`request_document(company_id, kind, note, month, due_date)`**: the accountant or the admin asks. Returns the id. `KX006` for anyone else; `22023` for an unknown kind or a bad note.
+- **`fulfil_request(request_id, document_id)`**: the owner or the admin attaches a document uploaded to the same company. **`cancel_request(request_id)`** and **`remind_request(request_id)`**: the accountant or the admin (the reminder stores the time; no mail is sent yet). `KX006` for another role or company, `KX010` for a request that isn't open.
+- **`firm_workload()`**: one row per company where the user is accountant or admin (a company the user only owns is not a client): drafts waiting, bank lines not reconciled, documents not posted, open requests, earlier months still open, and the next VAT date with the days left (negative when late; none for a company that isn't VAT-registered). The VAT date is the 20th after the earliest ended month with no filed return, or after the current month when all are filed. **Both month figures start at the company's first real month**: the month of its first posted entry that isn't an opening balance, or the month it was added if that is earlier or there is no entry, because `create_company` opens every month of the year.
+
 ## Functions
 
 **Built in #52**

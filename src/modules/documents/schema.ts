@@ -47,6 +47,14 @@ export function parseNewDocument(input: unknown): Parsed<NewDocument> {
 
 export type Target = { companyId: string; id: string };
 
+export function parseRequestUpload(input: unknown): Parsed<{ requestId: string; documentId: string }> {
+  const { requestId, documentId } = (input ?? {}) as Record<string, unknown>;
+  if (typeof requestId !== "string" || typeof documentId !== "string" || !ID.test(requestId) || !ID.test(documentId)) {
+    return { ok: false, code: "invalid" };
+  }
+  return { ok: true, data: { requestId, documentId } };
+}
+
 export function parseTarget(input: unknown): Parsed<Target> {
   const v = (input ?? {}) as Record<string, unknown>;
   const companyId = String(v.companyId ?? "");
