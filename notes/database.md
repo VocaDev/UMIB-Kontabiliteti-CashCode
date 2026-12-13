@@ -479,6 +479,24 @@ Two views, both `security_invoker`, so a reader sees only the companies RLS lets
 - **`fulfil_request(request_id, document_id)`**: the owner or the admin attaches a document uploaded to the same company. **`cancel_request(request_id)`** and **`remind_request(request_id)`**: the accountant or the admin (the reminder stores the time; no mail is sent yet). `KX006` for another role or company, `KX010` for a request that isn't open.
 - **`firm_workload()`**: one row per company where the user is accountant or admin (a company the user only owns is not a client): drafts waiting, bank lines not reconciled, documents not posted, open requests, earlier months still open, and the next VAT date with the days left (negative when late; none for a company that isn't VAT-registered). The VAT date is the 20th after the earliest ended month with no filed return, or after the current month when all are filed. **Both month figures start at the company's first real month**: the month of its first posted entry that isn't an opening balance, or the month it was added if that is earlier or there is no entry, because `create_company` opens every month of the year.
 
+## 12. Limits per user per hour (`20261216100000_rate_limits.sql`, #231)
+
+- **What is limited:** the actions that cost money or time. Each of them queues a job with `created_by` set to the user, so one trigger, `jobs_rate_limit`, before insert on `jobs`, covers them all.
+
+  | Action | Job type | Per user per hour |
+  |---|---|---|
+  | Document upload (`add_document`) | `read_document` | 100 |
+  | PDF export (`request_export_pdf`) | `export_pdf` | 60 |
+  | Backup (`request_backup`) | `export_backup` | 5 |
+  | Import start (`queue_import`) | `import_bank`, `import_excel` (counted together) | 20 |
+
+- **The numbers are in one place:** `rate_limit(action)`. The app may call it to show the limit in a message. `rate_limit_action(job_type)` maps a job type to its action; a job type with no action has no limit.
+- **How it counts:** the user's jobs of the same action created in the last hour, in every company, whatever their status. So a finished or failed job still counts. An advisory lock per user and action makes two calls of one user wait for each other. Other users don't wait.
+- **Who is not limited:** a job inserted with no signed-in user (the worker, a seed, a migration). A call that returns a job already waiting (the same export or backup, an import started twice) inserts nothing, so it doesn't count.
+- **Over the limit:** **`KX023`**, "too many of this action in the last hour, try again later". The whole call is rolled back, so no document, job or audit row is left. A refused import stays `uploading`, to start later.
+- **Index:** `jobs (created_by, created_at)`.
+- **Not limited yet:** invitations, which come with #279 / #280.
+
 ## Functions
 
 **Built in #52**
