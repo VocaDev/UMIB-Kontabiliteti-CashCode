@@ -477,8 +477,8 @@ Two views, both `security_invoker`, so a reader sees only the companies RLS lets
 
   | Action | Job type | Per user per hour |
   |---|---|---|
-  | Document upload (`add_document`) | `read_document` | 30 |
-  | PDF export (`request_export_pdf`) | `export_pdf` | 30 |
+  | Document upload (`add_document`) | `read_document` | 100 |
+  | PDF export (`request_export_pdf`) | `export_pdf` | 60 |
   | Backup (`request_backup`) | `export_backup` | 5 |
   | Import start (`queue_import`) | `import_bank`, `import_excel` (counted together) | 20 |
 

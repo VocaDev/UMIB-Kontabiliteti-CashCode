@@ -15,8 +15,8 @@ immutable
 set search_path = ''
 as $$
   select case p_action
-    when 'upload'        then 30
-    when 'export_pdf'    then 30
+    when 'upload'        then 100
+    when 'export_pdf'    then 60
     when 'export_backup' then 5
     when 'import'        then 20
   end;
