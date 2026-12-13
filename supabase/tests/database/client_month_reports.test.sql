@@ -6,11 +6,11 @@ begin;
 create extension if not exists pgtap with schema extensions;
 select plan(28);
 
--- Fixture, as the migration owner. Furra: A admin, K accountant (Besa Gashi), O owner (the CEO).
+-- Fixture, as the migration owner. Furra: A admin, K accountant (Blerta Gashi), O owner (the CEO).
 -- Market: B admin. Furra's January and February are sealed, March is sealed too, April is open.
 insert into auth.users (id, email, raw_user_meta_data) values
   ('7a000000-0000-0000-0000-000000000001', 'a@reports.test', '{"full_name":"Arta Krasniqi"}'),
-  ('7a000000-0000-0000-0000-000000000002', 'k@reports.test', '{"full_name":"Besa Gashi","account_type":"accountant"}'),
+  ('7a000000-0000-0000-0000-000000000002', 'k@reports.test', '{"full_name":"Blerta Gashi","account_type":"accountant"}'),
   ('7a000000-0000-0000-0000-000000000003', 'o@reports.test', '{"full_name":"Driton Berisha"}'),
   ('7a000000-0000-0000-0000-000000000004', 'b@reports.test', '{"full_name":"Blerim Hoxha"}');
 select set_config('request.jwt.claims', '{"sub":"7a000000-0000-0000-0000-000000000004"}', true);
@@ -107,7 +107,7 @@ select pg_temp.as_user('7a000000-0000-0000-0000-000000000003');
 select is((select string_agg(year || '-' || month || ':' || coalesce(note, '-') || ':' || coalesce(sent_by_name, '?'), ',' order by n)
            from public.list_month_reports(current_setting('test.furra')::uuid)
                 with ordinality t (id, period_id, year, month, note, sent_by_name, sent_at, pdf_job_id, n)),
-  '2026-2:-:Arta Krasniqi,2026-1:Janari u kontrollua.:Besa Gashi',
+  '2026-2:-:Arta Krasniqi,2026-1:Janari u kontrollua.:Blerta Gashi',
   'The CEO reads A''s reports, newest first, with who sent them');
 select is((select count(*) from public.list_month_reports(current_setting('test.furra')::uuid) r
            join public.client_month_reports c on c.id = r.id and c.pdf_job_id = r.pdf_job_id and c.period_id = r.period_id),
