@@ -10,7 +10,9 @@ test("S3 · a reversed sales invoice stays in Shitjet as Stornuar", async ({ pag
   await page.getByLabel("Klienti").selectOption({ label: "Liria Retailers" });
   await page.getByLabel("Çka shite?").selectOption({ index: 1 });
   await page.getByLabel("Përshkrimi").fill("E2E #326 Storno");
+  // The money field takes the amount when it loses focus, as for a person pressing Tab.
   await page.getByLabel("Vlera pa TVSH").fill("1");
+  await page.getByLabel("Vlera pa TVSH").press("Tab");
   await page.getByRole("button", { name: "Lësho", exact: true }).click();
   const issued = page.getByText(/U lëshua fatura SH-\d{4}-\d{4}/);
   await expect(issued).toBeVisible();
