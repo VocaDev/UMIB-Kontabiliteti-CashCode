@@ -1,0 +1,161 @@
+// What the Python jobs would do, for the E2E database. CI starts no AI service, so a document or a
+// statement uploaded through the screens waits with its job queued. These helpers finish that job
+// as the worker would, as `kontix_worker` (the way completeJob in data/seed/freelance.mjs does), so
+// the draft or the rows go through the same rights and checks as real ones. Everything else in a
+// flow goes through the screens. Only for the isolated E2E stack of e2e/global-setup.ts.
+import { spawnSync } from "node:child_process";
+import { createHash } from "node:crypto";
+
+const ARBERIA_NUI = "300123456";
+
+function psql(label: string, user: "supabase_admin", sql: string): string {
+  const container = process.env.KONTIX_E2E_DB_CONTAINER;
+  if (!container || !/^[a-zA-Z0-9][a-zA-Z0-9_.-]*$/.test(container)) throw new Error("The E2E database container is not known.");
+  const result = spawnSync("docker", ["exec", "-i", container, "psql", "-XqAt", "-U", user, "-d", "postgres", "-v", "ON_ERROR_STOP=1"],
+    { input: sql, encoding: "utf8", timeout: 30_000, windowsHide: true });
+  if (result.error || result.status !== 0) {
+    const code = /ERROR:\s+([A-Z0-9]{5}|.{0,120})/.exec(result.stderr ?? "")?.[1] ?? result.status;
+    throw new Error(`${label} failed (${code}).`);
+  }
+  return result.stdout.trim();
+}
+
+/** A SQL string literal. The values come from the specs, but they are quoted all the same. */
+const text = (value: string) => `'${value.replaceAll("'", "''")}'`;
+const UUID = /^[\da-f]{8}-(?:[\da-f]{4}-){3}[\da-f]{12}$/;
+
+/** Reads the ids a job needs, as the database owner (a read only); the writes then run as kontix_worker. */
+function ids<K extends string>(label: string, names: readonly K[], sql: string): Record<K, string> {
+  const values = psql(label, "supabase_admin", sql).split("|");
+  if (values.length !== names.length || !values.every((value) => UUID.test(value))) throw new Error(`${label}: not found.`);
+  return Object.fromEntries(names.map((name, i) => [name, values[i]])) as Record<K, string>;
+}
+const money = (cents: number) => (cents / 100).toFixed(2);
+
+/**
+ * The document job (read_document) for the file just uploaded to Arberia Tech: a waiting AI draft from
+ * Metro Office Solutions, grp "decide", with balanced lines (the category's account against 4010), and
+ * the document set to "waiting". `documentNo` is what the card is found by.
+ */
+export function finishDocument({ fileName, documentNo, date, grossCents }: {
+  fileName: string; documentNo: string; date: string; grossCents: number;
+}) {
+  const gross = money(grossCents);
+  const fields = {
+    document_kind: "invoice", supplier_name: "Metro Office Solutions", supplier_nui: null, document_number: documentNo,
+    date, currency: "EUR", payment_method: null, total_net: gross, total_vat: "0.00", total_gross: gross,
+    line_items: [{ description: "Materiale zyre", quantity: "1", unit_price: gross, net: gross, vat_rate: null, vat_amount: null, gross }],
+    totals_by_rate: [{ vat_rate: "0", net: gross, vat: "0.00", gross }],
+  };
+  const confidence = Object.fromEntries(Object.keys(fields).map((key) => [key, 1]));
+  const description = `Metro Office Solutions ${documentNo}`;
+  const reason = "Kontrollo kategorinë e propozuar për këtë furnitor.";
+  const id = ids("Finding the uploaded document", ["company", "document", "job", "partner", "category", "expense", "payable"] as const, `
+    with c as (select id from public.companies where nui = '${ARBERIA_NUI}'),
+    d as (select d.id from public.documents d, c where d.company_id = c.id and d.file_name = ${text(fileName)}
+          order by d.created_at desc limit 1)
+    select concat_ws('|', c.id, d.id,
+      (select j.id from public.jobs j where j.company_id = c.id and j.target_id = d.id and j.type = 'read_document' and j.status = 'queued'),
+      (select p.id from public.partners p where p.company_id = c.id and p.name = 'Metro Office Solutions'),
+      (select g.id from public.categories g where g.company_id = c.id and g.direction = 'out' and g.label_sq = 'Materiale zyre'),
+      (select g.account_id from public.categories g where g.company_id = c.id and g.direction = 'out' and g.label_sq = 'Materiale zyre'),
+      (select a.id from public.accounts a where a.company_id = c.id and a.code = '4010'))
+    from c, d;
+  `);
+  psql("Finishing the document job", "supabase_admin", `
+    begin;
+    set local role kontix_worker;
+    do $draft$
+    declare v_draft uuid;
+    begin
+      insert into public.entry_drafts (company_id, source, status, entry_date, description, document_id, partner_id,
+        category_id, grp, reason, ai_fields)
+      values ('${id.company}', 'ai', 'draft', ${text(date)}, ${text(description)}, '${id.document}', '${id.partner}',
+        '${id.category}', 'decide', ${text(reason)}, ${text(JSON.stringify({ fields, confidence }))}::jsonb)
+      returning id into v_draft;
+      insert into public.entry_draft_lines (draft_id, company_id, line_no, account_id, partner_id, debit, credit, description, confidence)
+      values (v_draft, '${id.company}', 1, '${id.expense}', null, ${gross}, 0, ${text(description)}, 1),
+             (v_draft, '${id.company}', 2, '${id.payable}', '${id.partner}', 0, ${gross}, ${text(description)}, 1);
+      insert into public.ai_decisions (company_id, draft_id, model_version, fields, confidence, grp, reason)
+      values ('${id.company}', v_draft, 'e2e-worker', ${text(JSON.stringify(fields))}::jsonb,
+        ${text(JSON.stringify(confidence))}::jsonb, 'decide', ${text(reason)});
+      update public.jobs set status = 'done', error_code = null, updated_at = now() where id = '${id.job}';
+      update public.documents set status = 'waiting' where id = '${id.document}' and company_id = '${id.company}';
+    end;
+    $draft$;
+    commit;
+  `);
+}
+
+export type StatementLine = { date: string; amountCents: number; counterparty: string; reference: string; description: string };
+
+/** The statement CSV in the sample's columns (src/modules/io/fixtures/bank-statement.csv), oldest first. */
+export function statementCsv(lines: StatementLine[], openingCents: number) {
+  let balance = openingCents;
+  const rows = lines.map((line) => {
+    balance += line.amountCents;
+    const day = line.date.split("-").reverse().join(".");
+    const amount = (cents: number) => money(cents).replace(".", ",");
+    return [day, day, line.description, line.counterparty, line.reference, amount(line.amountCents), amount(balance)].join(";");
+  });
+  return ["Data;Data e valutës;Përshkrimi;Emri i partnerit;Referenca;Shuma;Gjendja", ...rows].join("\r\n") + "\r\n";
+}
+
+/** What the books hold on Arberia's first bank account now, in cents, so the statement can open from it. */
+export function bankBookCents(): number {
+  const value = psql("Reading the bank's book balance", "supabase_admin", `
+    select coalesce(min(r.books_balance), 0)::text from public.bank_reconciliation r
+    join public.companies c on c.id = r.company_id where c.nui = '${ARBERIA_NUI}';
+  `);
+  return Math.round(Number(value) * 100);
+}
+
+/**
+ * The import job (import_bank) for the statement just uploaded: the rows in the parser's field shape
+ * (src/modules/io/fixtures/bank-statement.parsed.json), the batch "ready" with its summary and the file's
+ * hash, and the job "done". The screen then shows the preview, and "Konfirmo" runs confirm_import.
+ */
+export function finishImport({ fileName, csv, lines, openingCents }: {
+  fileName: string; csv: string; lines: StatementLine[]; openingCents: number;
+}) {
+  const sha = createHash("sha256").update(csv, "utf8").digest("hex");
+  let balance = openingCents;
+  const rows = lines.map((line, index) => {
+    balance += line.amountCents;
+    return {
+      row_no: index + 2,
+      fields: {
+        booking_date: line.date, value_date: line.date, amount: money(line.amountCents), currency: "EUR",
+        counterparty: line.counterparty, reference: line.reference, description: line.description, balance: money(balance),
+        line_hash: createHash("sha256").update(`${sha}:${index + 2}:${line.reference}`).digest("hex"),
+      },
+      error_code: null,
+    };
+  });
+  const dates = lines.map((line) => line.date).sort();
+  const summary = {
+    opening_balance: money(openingCents), closing_balance: money(balance), currency: "EUR", iban: null,
+    from_date: dates[0], to_date: dates.at(-1), line_count: lines.length, order: "oldest_first",
+  };
+  const id = ids("Finding the uploaded statement", ["company", "batch", "job"] as const, `
+    with c as (select id from public.companies where nui = '${ARBERIA_NUI}'),
+    b as (select b.id from public.import_batches b, c where b.company_id = c.id and b.file_name = ${text(fileName)}
+          and b.status in ('uploading', 'reading') order by b.created_at desc limit 1)
+    select concat_ws('|', c.id, b.id,
+      (select j.id from public.jobs j where j.company_id = c.id and j.target_id = b.id and j.type = 'import_bank' and j.status = 'queued'))
+    from c, b;
+  `);
+  psql("Finishing the import job", "supabase_admin", `
+    begin;
+    set local role kontix_worker;
+    update public.import_batches set status = 'reading' where id = '${id.batch}' and company_id = '${id.company}';
+    insert into public.import_rows (batch_id, company_id, row_no, fields, error_code)
+    select '${id.batch}', '${id.company}', r.row_no, r.fields, r.error_code
+    from jsonb_to_recordset(${text(JSON.stringify(rows))}::jsonb) as r(row_no int, fields jsonb, error_code text);
+    update public.import_batches set status = 'ready', failure_code = null,
+      summary = ${text(JSON.stringify(summary))}::jsonb, file_sha256 = '${sha}'
+    where id = '${id.batch}' and company_id = '${id.company}';
+    update public.jobs set status = 'done', error_code = null, updated_at = now() where id = '${id.job}';
+    commit;
+  `);
+}
