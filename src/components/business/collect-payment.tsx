@@ -46,13 +46,18 @@ export function CollectPayment({ companyId, invoiceId, number, partnerName, issu
   const [opened, setOpened] = useState(0);
   const [amount, setAmount] = useState<string | null>(amountOpen);
   const [error, setError] = useState<PaymentErrorCode | null>(null);
+  // Paid or cancelled elsewhere (F20). Its own state, so a blur of the date field, which clears `error`,
+  // doesn't hide it or enable the button again; only opening the dialog again starts over.
+  const [stale, setStale] = useState<PaymentErrorCode | null>(null);
   const [date, setDate] = useState<PostingDateCheck | null>(() => firstPayDate(posting, issueDate));
   const [pending, start] = useTransition();
   const problem = payDateProblem(date, issueDate);
+  const shown = stale ?? error;
 
   function open() {
     setAmount(amountOpen);
     setError(null);
+    setStale(null);
     setDate(firstPayDate(posting, issueDate));
     setOpened((count) => count + 1);
     dialog.current?.showModal();
@@ -60,6 +65,7 @@ export function CollectPayment({ companyId, invoiceId, number, partnerName, issu
 
   function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
+    if (stale) return;
     // A blocked date never reaches the server; the field already says why.
     if (problem || !date || !("date" in date)) return setError(problem === "beforeIssue" ? "beforeIssue" : "date");
     const paidOn = date.date;
@@ -73,9 +79,9 @@ export function CollectPayment({ companyId, invoiceId, number, partnerName, issu
       if (result.ok) {
         dialog.current?.close();
       } else {
-        setError(result.code);
         // Paid or cancelled elsewhere: refreshing now would take the row, and this message, off the screen.
-        if (STALE.includes(result.code)) return;
+        if (STALE.includes(result.code)) return setStale(result.code);
+        setError(result.code);
       }
       router.refresh();
     });
@@ -88,7 +94,7 @@ export function CollectPayment({ companyId, invoiceId, number, partnerName, issu
         ref={dialog}
         aria-labelledby={titleId}
         className="m-auto w-[min(28rem,calc(100vw-2rem))] rounded-(--r-lg) border border-rule bg-bg p-5 text-left text-ink backdrop:bg-black/40"
-        onClose={() => { if (error && STALE.includes(error)) router.refresh(); }}
+        onClose={() => { if (stale) router.refresh(); }}
       >
         {/* A new key on every opening, so the fields start from the invoice again. */}
         <form key={opened} onSubmit={submit} className="flex flex-col gap-4" noValidate>
@@ -108,10 +114,10 @@ export function CollectPayment({ companyId, invoiceId, number, partnerName, issu
             { value: "bank", label: t("payment.method.bank") },
             { value: "cash", label: t("payment.method.cash") },
           ]} />
-          {error && <p role="alert" className="text-sm text-bad">{t(paymentErrorKey(error))}</p>}
+          {shown && <p role="alert" className="text-sm text-bad">{t(paymentErrorKey(shown))}</p>}
           <div className="flex justify-end gap-2">
             <Button variant="ghost" disabled={pending} onClick={() => dialog.current?.close()}>{t("payment.cancel")}</Button>
-            <Button type="submit" variant="primary" disabled={pending || (!!error && STALE.includes(error))}>
+            <Button type="submit" variant="primary" disabled={pending || !!stale}>
               {t(pending ? "payment.saving" : "payment.confirm")}
             </Button>
           </div>

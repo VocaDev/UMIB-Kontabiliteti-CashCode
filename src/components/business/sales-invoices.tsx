@@ -49,10 +49,11 @@ export function SalesInvoiceList({ invoices, companyId, role, posting, t }: {
                 {" · "}{formatDate(invoice.issueDate)}
                 {!reversal && invoice.dueDate && <>{" · "}{t("business.dueOn", { date: formatDate(invoice.dueDate) })}</>}
               </span>
+              {/* The Storno that cancelled it, on Regjistrimet, as on the other lists. */}
               {reversal && (
-                <span className="mt-1 block text-sm text-ink-2">
+                <Link href={`/journal#entry-${reversal.id}`} className="mt-1 block text-sm text-link underline">
                   {t("business.invoice.reversedBy", { entry: reversal.entryNo, date: formatDate(reversal.entryDate) })}
-                </span>
+                </Link>
               )}
             </Row>
           );

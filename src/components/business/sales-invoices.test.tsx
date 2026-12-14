@@ -85,6 +85,7 @@ describe("SalesInvoiceList", () => {
     const shown = text(html);
     expect(shown).toContain("SH-2026-0004 Stornuar");
     expect(shown).toContain("Stornuar me RK-2026-0009 më 20.11.2026");
+    expect(html).toMatch(/href="\/journal#entry-[^"]+"[^>]*>Stornuar me RK-2026-0009/);
     expect(html).not.toContain('aria-label="Arkëto faturën SH-2026-0004"');
     expect(html.match(/>Arkëto<\/button>/g)).toHaveLength(1);
     expect(text(render([reversed], "admin", "en"))).toContain("Reversed");
