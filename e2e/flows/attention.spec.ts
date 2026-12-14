@@ -35,7 +35,10 @@ test("S5 · a waiting draft shows on Përmbledhja with Po / Ndrysho / Pse?, and 
   const today = new Date().toISOString().slice(0, 10);
 
   await page.goto("/business-summary");
-  await page.locator('input[type="file"][capture]').setInputFiles({ name: fileName, mimeType: "application/pdf", buffer: smallPdf(documentNo) });
+  // Through the button, as a person would: the picker opens only once the page is ready for the file.
+  const chooser = page.waitForEvent("filechooser");
+  await page.getByRole("button", { name: "Fotografo faturën" }).click();
+  await (await chooser).setFiles({ name: fileName, mimeType: "application/pdf", buffer: smallPdf(documentNo) });
   await expect(page.getByText("U dërgua.")).toBeVisible();
 
   // A total no other flow uses, so the card is found by it: the card shows the supplier, the total and the date.
