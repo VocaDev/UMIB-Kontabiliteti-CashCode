@@ -57,8 +57,8 @@ export function finishDocument({ fileName, documentNo, date, grossCents }: {
     select concat_ws('|', c.id, d.id,
       (select j.id from public.jobs j where j.company_id = c.id and j.target_id = d.id and j.type = 'read_document' and j.status = 'queued'),
       (select p.id from public.partners p where p.company_id = c.id and p.name = 'Metro Office Solutions'),
-      (select g.id from public.categories g where g.company_id = c.id and g.direction = 'out' and g.label_sq = 'Materiale zyre'),
-      (select g.account_id from public.categories g where g.company_id = c.id and g.direction = 'out' and g.label_sq = 'Materiale zyre'),
+      (select g.id from public.categories g where g.company_id = c.id and g.direction = 'in' and g.label_sq = 'Materiale zyre'),
+      (select g.account_id from public.categories g where g.company_id = c.id and g.direction = 'in' and g.label_sq = 'Materiale zyre'),
       (select a.id from public.accounts a where a.company_id = c.id and a.code = '4010'))
     from c, d;
   `);
