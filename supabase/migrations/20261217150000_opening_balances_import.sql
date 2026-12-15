@@ -3,11 +3,14 @@
 -- partner_nui); the import job now reads that kind too. confirm_import posts ONE opening entry for a read
 -- batch through the same functions as the opening-balances form (#121): save_draft with source 'opening',
 -- then post_draft, so it reaches ledger_post_entry and keeps its draft like the form does.
---   * a row with an account code the company doesn't have, or a partner NUI it doesn't know: KX015;
+--   * a row with an account code the company doesn't have, an income or expense account (an opening entry has
+--     only balance sheet accounts), or a partner NUI the company doesn't know: KX015;
 --   * a bad row (shown with its line number by the import): KX015, as before, and nothing is saved;
 --   * debit not equal to credit: KX001 from the ledger, and nothing is saved;
 --   * the date is the first day of the first open month, as with the form (KX005 if there is none);
---   * a second opening entry in the same year (one not reversed): KX010. The same batch again is KX010 too.
+--   * a second opening entry while one that isn't reversed exists, in any year: KX010. Balances are cumulative,
+--     so two would count twice. The same batch again is KX010 too;
+--   * two imports at once: the second waits for the company's lock, then finds the first one's entry (KX010).
 
 alter table public.import_batches drop constraint import_batches_kind_check;
 alter table public.import_batches add constraint import_batches_kind_check
@@ -88,11 +91,12 @@ begin
     on conflict (bank_account_id, line_hash) do nothing;
     get diagnostics v_added = row_count;
   elsif v_batch.kind = 'opening_balances' then
-    -- Every row names an account of the company, and its partner (when there is one) by a NUI the company
-    -- knows. The amounts are checked by save_draft (KX007) and the balance by the ledger (KX001).
+    -- Every row names a balance sheet account of the company, and its partner (when there is one) by a NUI the
+    -- company knows. The amounts are checked by save_draft (KX007) and the balance by the ledger (KX001).
     if exists (select 1 from public.import_rows r where r.batch_id = v_batch.id and (
          not exists (select 1 from public.accounts a
-                     where a.company_id = v_batch.company_id and a.code = btrim(coalesce(r.fields ->> 'code', '')))
+                     where a.company_id = v_batch.company_id and a.code = btrim(coalesce(r.fields ->> 'code', ''))
+                       and a.type not in ('revenue', 'expense'))
          or (nullif(btrim(r.fields ->> 'partner_nui'), '') is not null
              and not exists (select 1 from public.partners p
                              where p.company_id = v_batch.company_id and p.nui = btrim(r.fields ->> 'partner_nui')))))
@@ -106,10 +110,11 @@ begin
     if v_date is null then
       raise exception 'KX005';
     end if;
-    -- One opening entry per year: one that was reversed doesn't count.
+    -- One opening entry per company, whatever its year: one that was reversed doesn't count. The lock is the one
+    -- every posting takes (ledger_post_entry), so an opening entry from the form (#121) waits too.
+    perform 1 from public.chain_heads h where h.company_id = v_batch.company_id for update;
     if exists (select 1 from public.journal_entries e
                where e.company_id = v_batch.company_id and e.source = 'opening'
-                 and extract(year from e.entry_date) = extract(year from v_date)
                  and not exists (select 1 from public.journal_entries x
                                  where x.company_id = e.company_id and x.reversal_of = e.id)) then
       raise exception 'KX010';

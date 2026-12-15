@@ -1,9 +1,9 @@
 -- Kontix #232: the opening balances from a file. confirm_import posts one balanced opening entry through
--- save_draft and post_draft, refuses a second one for the same year, and saves nothing for a bad file.
+-- save_draft and post_draft, refuses a second one in any year, and saves nothing for a bad file.
 -- Run with: npx supabase test db
 begin;
 create extension if not exists pgtap with schema extensions;
-select plan(24);
+select plan(28);
 
 -- Fixture, as the migration owner. Furra: A admin, O owner (CEO). Market: B admin. Both books from 2026.
 insert into auth.users (id, email) values
@@ -63,6 +63,10 @@ select set_config('test.stranger', pg_temp.batch('test.furra', jsonb_build_array
   pg_temp.row(3, '3010', '0.00', '10.00')))::text, true);
 select set_config('test.unbalanced', pg_temp.batch('test.furra', jsonb_build_array(pg_temp.row(2, '2610', '10.00', '0.00'),
   pg_temp.row(3, '3010', '0.00', '9.99')))::text, true);
+select set_config('test.income', pg_temp.batch('test.furra', jsonb_build_array(pg_temp.row(2, '2610', '10.00', '0.00'),
+  pg_temp.row(3, '7010', '0.00', '10.00')))::text, true);
+select set_config('test.cost', pg_temp.batch('test.furra', jsonb_build_array(pg_temp.row(2, '6600', '10.00', '0.00'),
+  pg_temp.row(3, '3010', '0.00', '10.00')))::text, true);
 select set_config('test.empty', pg_temp.batch('test.furra', '[]'::jsonb)::text, true);
 select set_config('test.market_batch', pg_temp.batch('test.market', jsonb_build_array(pg_temp.row(2, '2610', '50.00', '0.00'),
   pg_temp.row(3, '3010', '0.00', '50.00')))::text, true);
@@ -98,6 +102,10 @@ select throws_ok($$select public.confirm_import(current_setting('test.bad')::uui
   'A file with a bad row: KX015');
 select throws_ok($$select public.confirm_import(current_setting('test.unknown')::uuid)$$, 'P0001', 'KX015',
   'An account code the company doesn''t have: KX015');
+select throws_ok($$select public.confirm_import(current_setting('test.income')::uuid)$$, 'P0001', 'KX015',
+  'An income account in an opening balance: KX015');
+select throws_ok($$select public.confirm_import(current_setting('test.cost')::uuid)$$, 'P0001', 'KX015',
+  'and an expense account: KX015');
 select throws_ok($$select public.confirm_import(current_setting('test.stranger')::uuid)$$, 'P0001', 'KX015',
   'A partner NUI the company doesn''t know: KX015');
 select throws_ok($$select public.confirm_import(current_setting('test.empty')::uuid)$$, 'P0001', 'KX015',
@@ -142,6 +150,19 @@ select throws_ok($$select public.confirm_import(current_setting('test.good')::uu
 select throws_ok($$select public.confirm_import(current_setting('test.again')::uuid)$$, 'P0001', 'KX010',
   'The same file in a new batch, a second opening entry for 2026: KX010');
 select is(pg_temp.openings(), 1::bigint, 'still one opening entry');
+
+-- With 2026 sealed the first open month is January 2027: the opening entry of 2026 still counts.
+savepoint next_year;
+reset role;
+update public.periods set status = 'sealed', sealed_at = now(), seal_reason = 'Mbyllur'
+where company_id = current_setting('test.furra')::uuid and year = 2026 and status = 'open';
+select is((select min(year * 100 + month) from public.periods where company_id = current_setting('test.furra')::uuid and status = 'open'),
+  202701, 'The next open month is in 2027');
+set local role authenticated;
+select set_config('request.jwt.claims', '{"sub":"7c000000-0000-0000-0000-000000000001"}', true);
+select throws_ok($$select public.confirm_import(current_setting('test.again')::uuid)$$, 'P0001', 'KX010',
+  'A second opening entry in another year, with the first not reversed: KX010');
+rollback to savepoint next_year;
 
 -- Once the opening entry is reversed (Storno), the file can be imported again.
 select ok(public.reverse_entry((select id from public.journal_entries where company_id = current_setting('test.furra')::uuid

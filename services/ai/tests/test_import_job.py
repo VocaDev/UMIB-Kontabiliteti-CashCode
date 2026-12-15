@@ -99,7 +99,7 @@ def test_opening_balances_go_to_the_opening_parser() -> None:
     process_import(CHART_JOB, repo, store)
     (_, result), = repo.done
     assert result.kind == "opening_balances" and result.summary["balanced"] is True
-    assert [r.fields["code"] for r in result.rows] == ["2610", "2410", "4010", "3100"]
+    assert [r.fields["code"] for r in result.rows] == ["2610", "2410", "4010", "3010"]
     assert store.downloaded == ["imports/c1/b1"] and repo.failed == []
 
 
