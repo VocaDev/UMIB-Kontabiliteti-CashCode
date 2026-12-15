@@ -33,7 +33,8 @@ export function contentSecurityPolicy(env: Env = process.env): string {
     "form-action 'self'",
     // The twin of X-Frame-Options: nobody may put the app in a frame.
     "frame-ancestors 'none'",
-    "upgrade-insecure-requests",
+    // A browser ignores this one in a report-only policy and logs a warning about it on every page.
+    ...(env.CSP_MODE === "enforce" ? ["upgrade-insecure-requests"] : []),
   ].join("; ");
 }
 

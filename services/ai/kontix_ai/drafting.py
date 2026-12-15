@@ -29,11 +29,13 @@ class DraftError(Exception):
 
 
 def _pick_category(ctx: CompanyContext, supplier: SupplierInfo | None, settings: Settings) -> tuple[Category, bool]:
-    """The supplier's confirmed category if there is one, else the company's catch-all expense."""
+    """(category, confirmed): what was confirmed for the supplier if anything, else the catch-all expense."""
     if supplier and supplier.confirmed_account_id:
-        for category in ctx.categories:
-            if category.account_id == supplier.confirmed_account_id:
-                return category, True
+        same = [c for c in ctx.categories if c.account_id == supplier.confirmed_account_id]
+        if same:
+            return next((c for c in same if c.id == supplier.confirmed_category_id), same[0]), True
+        # An accountant may confirm an account that no category uses: it goes by the account's name.
+        return Category(None, supplier.confirmed_account_name, supplier.confirmed_account_id, "", None), True
     for category in ctx.categories:
         if category.account_code == settings.fallback_account_code:
             return category, False
@@ -140,8 +142,11 @@ def build_draft(
         if credit_account is None or (ctx.vat_registered and vat_account is None):
             raise DraftError("no_posting_account")
         preferred = category.vat_code
-        if confirmed and supplier and supplier.confirmed_vat_code_id:
-            preferred = next((c for c in ctx.input_vat_codes if c.id == supplier.confirmed_vat_code_id), preferred)
+        if confirmed and supplier and ctx.vat_registered:
+            remembered = next((c for c in ctx.input_vat_codes if c.id == supplier.confirmed_vat_code_id), None)
+            preferred = remembered or preferred
+            if remembered is None:  # none last time, or one that isn't for a plain purchase (import, no credit)
+                why.append("kodi i TVSH-së i herës së fundit nga ky furnitor nuk vlen këtu")
         label = " ".join(p for p in (ex.supplier_name, ex.document_number) if p) or "Dokument"
         conf = float(min(getattr(ex.confidence, f) for f in KEY_CONFIDENCE_FIELDS))
         for rate, net, vat in parts:
@@ -171,9 +176,11 @@ def build_draft(
     safe = not why and bool(lines)
     grp = "safe" if safe else ("ask_owner" if ctx.own_business else "decide")
     if safe:
-        reason = "Furnitori ka kategori të konfirmuar; shuma, TVSH dhe data përputhen me dokumentin."
+        reason = "Shuma, TVSH dhe data përputhen me dokumentin."
     else:
         reason = "Kërkon kontroll: " + "; ".join(why) + "."
+    if confirmed:
+        reason = "E njëjta kategori si herën e fundit nga ky furnitor. " + reason
     question = None
     if grp == "ask_owner":
         question = f"{ex.supplier_name or 'Furnitori'}, {_format_amount(total, ex.currency)}: e regjistrojmë te \"{category.label_sq}\"?"
