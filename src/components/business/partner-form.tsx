@@ -4,19 +4,8 @@ import { useRef, useState, useTransition, type FormEvent } from "react";
 import { useT } from "@/components/shell/i18n";
 import { Button, SelectField, TextField } from "@/components/ui";
 import { savePartner, type SavePartnerResult } from "@/modules/partners/actions";
+import { PARTNER_ERRORS as ERROR } from "@/modules/partners/errors";
 import { PARTNER_KINDS, PARTNER_NAME_LIMIT, partnerKindKey, type PartnerFields } from "@/modules/partners/schema";
-
-const ERROR = {
-  name: "partners.error.name",
-  nameTooLong: "partners.error.nameTooLong",
-  nui: "company.err.badNui",
-  kind: "partners.error.kind",
-  signedOut: "data.signedOut",
-  unauthorized: "ledger.error.KX006",
-  duplicateNui: "partners.error.duplicateNui",
-  notFound: "partners.error.notFound",
-  failed: "partners.error.failed",
-} as const;
 
 export function PartnerForm({ companyId, partner }: { companyId: string; partner?: PartnerFields & { id: string } }) {
   const t = useT();
