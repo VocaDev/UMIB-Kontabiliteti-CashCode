@@ -14,5 +14,7 @@ export function useOpenClient() {
   return (clientId: string, href = "/today") => {
     setClient(clientId);
     router.push(href);
+    // As in the client switcher: the layout's months are the open client's, so render it again.
+    router.refresh();
   };
 }

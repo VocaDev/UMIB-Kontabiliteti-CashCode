@@ -75,3 +75,16 @@ describe("company switcher in the top bar", () => {
     expect(html).not.toMatch(/<button|shell-dot|811234567/);
   });
 });
+
+describe("ClientSwitcher on the firm's own pages", () => {
+  const firm = (clients: Client[]) => renderToStaticMarkup(
+    <I18nProvider initialLang="en">
+      <ClientSwitcher mode="firm" client={arberia} firmLevel readOnly={false} clients={clients} onChange={() => {}} />
+    </I18nProvider>,
+  );
+
+  it("names the user's own clients, not the sample office, once there are real clients (#271 review)", () => {
+    expect(firm([arberia])).toContain("My clients");
+    expect(firm([])).not.toContain("My clients");
+  });
+});
