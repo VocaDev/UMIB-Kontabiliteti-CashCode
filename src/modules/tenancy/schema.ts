@@ -28,7 +28,6 @@ export type FieldError =
   // Only Supabase can tell these three; the server action puts them on the field.
   | "auth.err.weakPassword"
   | "auth.err.samePassword"
-  | "auth.err.emailTaken"
   // The new-company form (#154).
   | "company.err.nameMissing"
   | "company.err.nameLong"

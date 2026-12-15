@@ -9,8 +9,7 @@ import { useOpenClient } from "@/components/shell/open-client";
 import { Button, SelectField, TextField } from "@/components/ui";
 import { addClient, type AddClientResult } from "@/modules/tenancy/client-actions";
 import { BUSINESS_KINDS } from "@/modules/tenancy";
-
-export const CLIENT_SETUP_PATH = "/clients/setup";
+import { CLIENT_SETUP_PATH } from "./client-setup-path";
 
 /**
  * Adds the client and opens it through the shell, so the top bar and the menu change with it. The cookie

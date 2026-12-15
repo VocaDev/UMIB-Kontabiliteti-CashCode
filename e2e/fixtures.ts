@@ -5,7 +5,7 @@ import { API_URL, APP_URL, MAIL_URL, ROLE_EMAILS } from "./environment";
 type Role = keyof typeof ROLE_EMAILS;
 type MailSummary = { ID: string; To: { Address: string }[] };
 
-async function confirmationLink(email: string) {
+export async function confirmationLink(email: string) {
   let messageId: string | undefined;
   await expect.poll(async () => {
     const response = await fetch(`${MAIL_URL}/api/v1/messages`);
