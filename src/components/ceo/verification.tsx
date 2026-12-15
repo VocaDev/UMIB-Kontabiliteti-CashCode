@@ -1,8 +1,10 @@
 import { getOwnerHashedEntry } from "../../modules/audit/owner-queries";
 import { getVerification } from "../../modules/audit/queries";
+import { checkedCount, runTime } from "../books/chain-check";
+import { LastCheck } from "../books/last-check";
 import { CompanyPage } from "../business/data-page";
 import { formatDate } from "../business/i18n";
-import { Note, PageHeader, Section, StatCell, Tiles } from "../business/parts";
+import { PageHeader, Section, StatCell, Tiles } from "../business/parts";
 import { VerifyNowButton } from "./verify-now";
 import { StatusTag } from "../ui/StatusTag";
 
@@ -12,23 +14,16 @@ export function OwnerVerificationScreen({ entry }: { entry?: string } = {}) {
     const selected = chain.find(({ seq }) => seq === entry);
     const payload = selected ? await getOwnerHashedEntry(context, selected.seq) : null;
     const badSequence = result.status === "broken" ? BigInt(result.seq) : null;
-    const checked = result.status === "valid" ? chain.length : badSequence === null ? 0
-      : chain.filter(({ seq }) => BigInt(seq) <= badSequence).length;
-    const time = new Intl.DateTimeFormat(lang, {
-      timeZone: "Europe/Belgrade", dateStyle: "medium", timeStyle: "short",
-    });
+    const checked = checkedCount(chain, result);
     return <>
       <PageHeader title={t("nav.verification")} lede={t("books.verify.lede")}>
         <VerifyNowButton />
       </PageHeader>
       <Tiles>
         <StatCell label={t("books.verify.entries")}>{chain.length}</StatCell>
-        {result.status !== "error" && <StatCell label={t("ceo.verify.checkedAt")}>{time.format(new Date())}</StatCell>}
         <StatCell label={t("books.verify.head")}><span className="font-mono text-sm">{chain.at(-1)?.hash ?? "–"}</span></StatCell>
       </Tiles>
-      {result.status === "error" ? <p role="alert" className="mt-4 text-bad">{t("data.verifyError")}</p>
-        : result.status === "broken" ? <Note tone="warn">{t("data.verifyBroken", { seq: result.seq })}</Note>
-          : <Note>{t(result.status === "valid" ? "data.verifyValid" : "data.verifyEmpty")}</Note>}
+      <LastCheck run={runTime(lang)} checked={checked} result={result} />
       <Section title={t("books.verify.chain")} count={chain.length}>
         {chain.length > 0 && <>
           <label className="mb-4 block text-sm text-ink-2">

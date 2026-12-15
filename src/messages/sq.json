@@ -656,6 +656,8 @@
   "books.class.other": "Klasa {class}",
   "books.verify.lede": "Verifikoni vetë që regjistrimet nuk janë ndryshuar pas postimit.",
   "books.verify.now": "Verifiko tani",
+  "books.verify.checkedNow": "Kontrolluar tani",
+  "books.verify.checked": "Regjistrime të kontrolluara: {count}",
   "books.verify.reason": "Verifikimi krahason me hash-et e ruajtura në bazën e të dhënave; hapet kur librat të jenë atje.",
   "books.verify.entries": "Regjistrime në zinxhir",
   "books.verify.head": "Hash-i i fundit",
