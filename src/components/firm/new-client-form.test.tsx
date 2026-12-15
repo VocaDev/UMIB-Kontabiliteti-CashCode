@@ -12,7 +12,7 @@ vi.mock("@/components/shell/i18n", () => ({ useT: () => (key: string) => key }))
 vi.mock("@/components/shell/open-client", () => ({ useOpenClient: () => () => {} }));
 vi.mock("@/components/ui", () => ({}));
 
-const { addAndOpen, CLIENT_SETUP_PATH } = await import("./new-client-form");
+const { addAndOpen } = await import("./new-client-form");
 const openClient = vi.fn();
 
 beforeEach(() => vi.clearAllMocks());
@@ -23,7 +23,7 @@ describe("addAndOpen", () => {
     const input = new FormData();
     expect(await addAndOpen(input, openClient)).toEqual(answer);
     expect(addClient).toHaveBeenCalledWith(input);
-    expect(openClient).toHaveBeenCalledExactlyOnceWith("c-new", CLIENT_SETUP_PATH);
+    expect(openClient).toHaveBeenCalledExactlyOnceWith("c-new", "/clients/setup");
   });
 
   it("leaves the open client alone when nothing was added", async () => {
