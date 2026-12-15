@@ -112,8 +112,8 @@ export async function signUp(_previous: FormState<SignUpField>, form: FormData):
   }
 
   // An email that has an account gets the same answer as a new one, so the form never shows who uses
-  // Kontix (#327; until then it said "already has an account", as #66 asked). Supabase returns a stand-in
-  // user without identities for it and sends no mail. The "check your email" screen offers sign-in to everybody.
+  // Kontix (#327; until then it said "already has an account", as #66 asked). Supabase refuses it (above) or
+  // returns a stand-in user without identities, and sends no mail. The "check your email" screen offers sign-in to everybody.
   // With email confirmation off, the user is signed in at once.
   if (data.session) redirect(await landingFor(supabase));
   return { sentTo: email };
