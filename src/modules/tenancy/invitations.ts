@@ -38,7 +38,16 @@ export function parseInvite(input: unknown): { ok: true; data: NewInvitation } |
 export const parseToken = (input: unknown) => (typeof input === "string" && TOKEN.test(input) ? input : null);
 export const parseId = (input: unknown) => (typeof input === "string" && UUID.test(input) ? input : null);
 
-export const inviteLink = (origin: string, token: string) => `${origin}${INVITE_PATH}/${token}`;
+/** The link carries the role as ?si=, only so the sign-up page can preset the account type; the database decides the real role. */
+export const inviteLink = (origin: string, token: string, role?: InviteRole) =>
+  `${origin}${INVITE_PATH}/${token}${role ? `?si=${role}` : ""}`;
+
+/** The account type a sign-up from an invitation link starts with: an owner is a business, an accountant an accountant. */
+export function inviteAccountType(next: unknown): "business" | "accountant" | undefined {
+  if (typeof next !== "string") return undefined;
+  const match = /^\/ftesa\/[\da-f]{64}\?si=(owner|accountant)$/.exec(next);
+  return match ? (match[1] === "owner" ? "business" : "accountant") : undefined;
+}
 
 /** Maps the database's KX codes to the action's codes; 22023 is a bad email; anything else is "failed". */
 export function fromInviteError(
