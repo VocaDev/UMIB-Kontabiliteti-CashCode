@@ -49,6 +49,7 @@ vi.mock("next/link", () => ({
   default: (props: React.ComponentProps<"a">) => <a {...props} />,
 }));
 vi.mock("../business/data-page", () => ({ PeriodPage: () => null, CompanyPage: () => null }));
+vi.mock("../../modules/bank/matching-actions", () => ({ answerClientQuestion: vi.fn() }));
 vi.mock("../../modules/bank/owner-queries", () => ({ getOwnerBankQuestions: vi.fn() }));
 vi.mock("../../modules/bank/queries", () => ({ getBookCash: vi.fn() }));
 vi.mock("../../modules/documents/queries", () => ({ getDocumentsPage: vi.fn() }));
@@ -132,7 +133,8 @@ beforeEach(() => {
   vi.mocked(getVatDue).mockResolvedValue({ amount: cents(1200), dueDate: "2027-02-20" });
   vi.mocked(getOwnerVatReturn).mockResolvedValue(null);
   vi.mocked(getOwnerBankQuestions).mockResolvedValue([
-    { id: "b", booking_date: "2027-01-20", counterparty: "Bank", reference: "BANK-1", amount: cents(-10000) },
+    { id: "b", booking_date: "2027-01-20", counterparty: "Bank", reference: "BANK-1", amount: cents(-10000),
+      question: "Për çfarë ishte kjo pagesë?", askedBy: "accountant" },
   ]);
   vi.mocked(getOwnerDrafts).mockResolvedValue([
     { id: "d1", entry_date: "2027-01-20", description: "Draft 1", question: "Draft question?", grp: "ask_owner", total: cents(1000) },
@@ -305,7 +307,12 @@ describe.each(["owner", "admin"] as const)("CEO summary for %s membership", (rol
       "I gjithë muaji i kaluar (dhjetor 2026) · 71,00 €", "Faturat e hapura sot", "Fatura të tjera të hapura · 1 · 97,00 €",
       "Gjendja në libra në fund të muajit, më 31.01.2027", "SALE-0", "Me vonesë",
       "20.02.2027", "RK-1", "Draft 2", "Te kontabilisti", 'href="/send-documents"']) expect(html).toContain(label);
-    for (const label of ["Hidden question?", "SALE-4", "PURCHASE-1", "<button", "<form"]) expect(html).not.toContain(label);
+    for (const label of ["Hidden question?", "SALE-4", "PURCHASE-1"]) expect(html).not.toContain(label);
+    // The question is at the top, with a field for the answer (#355). Everything else on the page is read only.
+    expect(html.indexOf("Për çfarë ishte kjo pagesë?")).toBeLessThan(html.indexOf("Fitimi"));
+    expect(html).toContain("Përgjigjja juaj");
+    expect(html.match(/<form/g)).toHaveLength(1);
+    expect(html.match(/<button/g)).toHaveLength(1);
     expect(getBookCash).toHaveBeenCalledWith(expect.objectContaining({ role }), expect.anything(), true);
   });
 
@@ -318,7 +325,7 @@ describe.each(["owner", "admin"] as const)("CEO summary for %s membership", (rol
     ]);
     const html = await render(OwnerSummaryScreen, context(role), lang);
     for (const label of ["−13,20", "0,00", "Overdue supplier", "Day 30", "0,55", 'href="/summary?chart=income"']) expect(html).toContain(label);
-    for (const label of ["Day 31", "Undated", "<button", "<form"]) expect(html).not.toContain(label);
+    for (const label of ["Day 31", "Undated"]) expect(html).not.toContain(label);
     expect(html.match(/>12<span[^>]*>,00<\/span>/g)).toHaveLength(1);
     expect(html.indexOf("Overdue supplier")).toBeLessThan(html.indexOf("Day 30"));
     expect(html).toContain(lang === "sq" ? "+40,8%" : "+40.8%");
