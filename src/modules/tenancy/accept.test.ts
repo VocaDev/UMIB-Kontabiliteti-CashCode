@@ -9,11 +9,13 @@ const set = vi.fn();
 let role: string | null = "owner";
 const acceptInvitation = vi.fn();
 const landingFor = vi.fn(async () => "/summary");
+const signOut = vi.fn(async () => ({ error: null }));
+vi.mock("next/navigation", () => ({ redirect: (path: string) => { throw new Error(`to ${path}`); } }));
 vi.mock("next/headers", () => ({ cookies: async () => ({ set }) }));
 vi.mock("../../components/shell/preferences", () => ({ BUSINESS_COMPANY_COOKIE: "kontix-business-company", CLIENT_COOKIE: "kontix-client" }));
 vi.mock("../../lib/supabase/server", () => ({
   createClient: async () => ({
-    auth: { getUser: async () => ({ data: { user: { id: "u1" } } }) },
+    auth: { getUser: async () => ({ data: { user: { id: "u1" } } }), signOut },
     from: () => ({ select: () => ({ eq: () => ({ eq: () => ({ maybeSingle: async () => ({ data: role ? { role } : null }) }) }) }) }),
   }),
 }));
@@ -21,7 +23,7 @@ vi.mock("./invite-actions", () => ({ acceptInvitation }));
 vi.mock("./session", () => ({ landingFor }));
 
 const { previewInvitation } = await import("./accept");
-const { acceptAndOpen } = await import("./accept-actions");
+const { acceptAndOpen, signOutToInvitation } = await import("./accept-actions");
 
 beforeEach(() => {
   vi.clearAllMocks();
@@ -85,5 +87,17 @@ describe("acceptAndOpen", () => {
     acceptInvitation.mockResolvedValue({ ok: true, data: { companyId: COMPANY } });
     landingFor.mockRejectedValueOnce(new Error("boom"));
     expect(await acceptAndOpen(TOKEN)).toEqual({ ok: true, path: "/" });
+  });
+});
+
+describe("signOutToInvitation", () => {
+  it("signs out and opens sign-in with the invitation as the next page", async () => {
+    await expect(signOutToInvitation(TOKEN, "owner")).rejects.toThrow(`to /kycu?next=${encodeURIComponent(`/ftesa/${TOKEN}?si=owner`)}`);
+    await expect(signOutToInvitation(TOKEN, ["owner", "x"])).rejects.toThrow(new Error(`to /kycu?next=${encodeURIComponent(`/ftesa/${TOKEN}`)}`));
+    expect(signOut).toHaveBeenCalledTimes(2);
+  });
+
+  it("doesn't carry a token that isn't one", async () => {
+    await expect(signOutToInvitation("//evil.example", "owner")).rejects.toThrow(new Error("to /kycu"));
   });
 });

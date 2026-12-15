@@ -4,6 +4,7 @@
 // the database function as that user, which decides who may do what. An unexpected error becomes
 // "failed", so the screen shows a message instead of the error page.
 // Relative imports, so the tests can load this file (vitest has no "@/" alias).
+import { after } from "next/server";
 import { sendInviteEmail } from "../../lib/supabase/admin";
 import { createClient } from "../../lib/supabase/server";
 import type { ActionResult } from "../ledger";
@@ -30,7 +31,8 @@ async function asUser<T>(work: (db: Db, userId: string) => Promise<Result<T>>): 
  * Makes the invitation and returns its link, always, for the screen to show and copy. With the secret
  * key set, Supabase also tries to send its invitation email with the link. The answer never says whether
  * the email went: Supabase refuses it for an address that already has an account, so "not sent" would
- * tell anyone who has a Kontix account. A failed email is only logged on the server (by its code).
+ * tell anyone who has a Kontix account. For the same reason it is sent after the response: Supabase
+ * answers faster for an account that exists. A failed email is only logged on the server (by its code).
  */
 export async function inviteMember(input: unknown): Promise<Result<{ link: string }>> {
   return asUser(async (db, userId) => {
@@ -43,7 +45,7 @@ export async function inviteMember(input: unknown): Promise<Result<{ link: strin
     }
     const link = inviteLink(await siteOrigin(), token, role);
     if (inviteGuard.allowed(userId, email)) {
-      await sendInviteEmail(email, link).catch(() => console.error("invitation email not sent", "network"));
+      after(() => sendInviteEmail(email, link).catch(() => console.error("invitation email not sent", "network")));
     }
     return { ok: true, data: { link } };
   });

@@ -1,21 +1,31 @@
 "use client";
 
-// The interactive parts of Dokumentet: the upload, the AI draft cards, and the refresh while
-// the AI reads. Texts come from the translation files; the data from the documents module.
+// The interactive parts of Dokumentet and Përmbledhja: the upload, the AI draft cards, and the
+// refresh while the AI reads. Texts come from the translation files; the data from the documents module.
 import { useRouter } from "next/navigation";
-import { useState, useTransition } from "react";
-import { useT } from "@/components/shell/i18n";
+import { useEffect, useRef, useState, useTransition } from "react";
+import { useI18n, useT } from "@/components/shell/i18n";
 import type { MessageKey } from "@/components/shell/messages";
-import { Button, PhotoUpload, formatDate, SNIFF_BYTES, sha256Hex, sniffUploadType } from "@/components/ui";
+import {
+  Button, PhotoUpload, formatDate, SNIFF_BYTES, checkUploadFile, sha256Hex, sniffUploadType, type UploadProblem,
+} from "@/components/ui";
 import { formatMoney } from "@/lib/money";
 import { createClient } from "@/lib/supabase/client";
-import { approveDraft, confirmUpload, requestUpload } from "@/modules/documents/actions";
+import { approveDraft, confirmUpload, fulfilDocumentRequest, rejectDraftReply, requestUpload } from "@/modules/documents/actions";
 import type { ApproveErrorCode, DocumentsErrorCode, DraftCard } from "@/modules/documents";
 import { errorMessageKey, type LedgerErrorCode } from "@/modules/ledger";
+import { historyText, warningText } from "./draft-text";
 import { Disclosure } from "./parts";
 
 type T = ReturnType<typeof useT>;
-const OWN_CODES: readonly string[] = ["signedOut", "invalid", "notFound", "fileType", "fileSize", "fileEmpty", "duplicate", "failed"] satisfies DocumentsErrorCode[];
+export const REFRESH_EVERY_MS = 3000;
+export const REFRESH_FOR_MS = 120_000;
+const PROBLEM_KEY: Record<UploadProblem, MessageKey> = {
+  type: "business.documents.error.fileType",
+  size: "business.documents.error.fileSize",
+  empty: "business.documents.error.fileEmpty",
+};
+const OWN_CODES: readonly string[] = ["signedOut", "invalid", "notFound", "fileType", "fileSize", "fileEmpty", "duplicate", "tooMany", "failed"] satisfies DocumentsErrorCode[];
 /** The module's own codes have their texts here; the ledger's (KX…, from "Po") have theirs under ledger.error. */
 const errorText = (t: T, code: ApproveErrorCode) =>
   OWN_CODES.includes(code) ? t(`business.documents.error.${code}` as MessageKey) : t(errorMessageKey(code as LedgerErrorCode));
@@ -30,15 +40,33 @@ function ErrorLine({ code }: { code: ApproveErrorCode | null }) {
   );
 }
 
-export function DocumentUpload({ companyId }: { companyId: string }) {
-  const t = useT();
+/**
+ * The upload of one file, shared by Dokumentet and "Fotografo faturën" on Përmbledhja: the file
+ * goes straight to Storage, then add_document writes the row and the read_document job.
+ */
+function useDocumentUpload(companyId: string, requestId?: string) {
   const router = useRouter();
   const [round, setRound] = useState(0);
   const [state, setState] = useState<"idle" | "sending" | "sent">("idle");
-  const [error, setError] = useState<DocumentsErrorCode | null>(null);
+  const [error, setError] = useState<DocumentsErrorCode | "alreadyDone" | null>(null);
+  const [uploadedId, setUploadedId] = useState<string | null>(null);
+
+  async function attach(documentId: string) {
+    if (requestId) {
+      const result = await fulfilDocumentRequest({ requestId, documentId });
+      if (!result.ok) {
+        setError(result.code);
+        setState("idle");
+        return;
+      }
+    }
+    setState("sent");
+    setRound((r) => r + 1);
+    router.refresh();
+  }
 
   async function send(file: File | null) {
-    if (!file) return;
+    if (!file && !uploadedId) return;
     setState("sending");
     setError(null);
     const fail = (code: DocumentsErrorCode) => {
@@ -46,6 +74,8 @@ export function DocumentUpload({ companyId }: { companyId: string }) {
       setState("idle");
     };
     try {
+      if (uploadedId) return await attach(uploadedId);
+      if (!file) return;
       // The type comes from the file's first bytes, not from its name.
       const bytes = new Uint8Array(await file.arrayBuffer());
       const mimeType = sniffUploadType(bytes.subarray(0, SNIFF_BYTES));
@@ -62,18 +92,24 @@ export function DocumentUpload({ companyId }: { companyId: string }) {
       const fileSha256 = await sha256Hex(bytes);
       const done = await confirmUpload({ companyId, id: asked.data.documentId, fileName: file.name, fileSha256 });
       if (!done.ok) return fail(done.code);
-      setState("sent");
-      setRound((r) => r + 1);
-      router.refresh();
+      if (requestId) setUploadedId(asked.data.documentId);
+      await attach(asked.data.documentId);
     } catch {
       // A lost connection, for example. The owner can try again right away.
       fail("failed");
     }
   }
 
+  return { round, state, error, uploadedId, send };
+}
+
+export function DocumentUpload({ companyId, requestId }: { companyId: string; requestId?: string }) {
+  const t = useT();
+  const { round, state, error, uploadedId, send } = useDocumentUpload(companyId, requestId);
+
   return (
     <div>
-      <PhotoUpload
+      {!uploadedId && <PhotoUpload
         key={round}
         disabled={state === "sending"}
         onFile={send}
@@ -90,30 +126,84 @@ export function DocumentUpload({ companyId }: { companyId: string }) {
             empty: t("business.documents.error.fileEmpty"),
           },
         }}
-      />
+      />}
+      {uploadedId && error === "failed" && <Button onClick={() => send(null)}>{t("ceo.requests.retry")}</Button>}
       <p role="status" className="mt-2 text-sm text-ink-2">
-        {state === "sending" ? t("business.documents.upload.sending") : state === "sent" ? t("business.documents.upload.sent") : ""}
+        {state === "sending" ? t("business.documents.upload.sending") : state === "sent"
+          ? t(requestId ? "ceo.requests.done" : "business.documents.upload.sent") : ""}
       </p>
-      <ErrorLine code={error} />
+      {error === "alreadyDone" ? <p role="alert" className="mt-2 text-sm text-ink-2">{t("ceo.requests.alreadyDone")}</p>
+        : <ErrorLine code={error} />}
     </div>
   );
 }
 
 /**
+ * "Fotografo faturën" on Përmbledhja (#218, F5): one button that opens the camera on a phone
+ * and sends the photo the same way as Dokumentet. The card shows up in the list once the AI has read it.
+ */
+export function PhotoButton({ companyId, primary }: { companyId: string; primary: boolean }) {
+  const t = useT();
+  const picker = useRef<HTMLInputElement>(null);
+  const { round, state, error, send } = useDocumentUpload(companyId);
+  const [problem, setProblem] = useState<UploadProblem | null>(null);
+
+  function take(file: File | undefined) {
+    if (!file) return;
+    // The same checks as the drop zone on Dokumentet, before anything is sent.
+    const found = checkUploadFile(file);
+    setProblem(found);
+    if (!found) void send(file);
+  }
+
+  return (
+    <div className="flex flex-col items-end">
+      <Button variant={primary ? "primary" : "soft"} disabled={state === "sending"} onClick={() => picker.current?.click()}>
+        {state === "sending" ? t("business.documents.upload.sending") : t("business.photo")}
+      </Button>
+      {/* On a phone this opens the back camera; a computer opens its file picker. PDFs go through Dokumentet. */}
+      <input key={round} ref={picker} type="file" accept="image/*" capture="environment" hidden onChange={(e) => take(e.target.files?.[0])} />
+      <p role="status" className="mt-1 text-sm text-ink-2">{state === "sent" ? t("business.documents.upload.sent") : ""}</p>
+      {problem ? <p role="alert" className="mt-1 text-sm text-bad">{t(PROBLEM_KEY[problem])}</p> : <ErrorLine code={error === "alreadyDone" ? null : error} />}
+    </div>
+  );
+}
+
+/**
+ * While a document is being read, the page asks the server again every few seconds, so the
+ * AI's card shows up by itself. It stops when nothing is reading, or after two minutes.
+ */
+export function RefreshWhileReading({ reading }: { reading: boolean }) {
+  const router = useRouter();
+  useEffect(() => {
+    if (!reading) return;
+    const started = Date.now();
+    const timer = setInterval(() => {
+      if (Date.now() - started > REFRESH_FOR_MS) return clearInterval(timer);
+      router.refresh();
+    }, REFRESH_EVERY_MS);
+    return () => clearInterval(timer);
+  }, [reading, router]);
+  return null;
+}
+
+/**
  * One AI draft that waits for an answer. "Po" posts it (admins and accountants only, as
  * post_draft). A draft without lines has nothing to post, so "Po" is disabled with the reason.
+ * "Jo" rejects it, for every member. The warnings come first, never as a block; "Ndrysho" shows
+ * the lines that would be recorded. `primary` fills "Po": only one filled button per page (#218).
  */
-export function DraftCardView({ draft, canPost }: { draft: DraftCard; canPost: boolean }) {
-  const t = useT();
+export function DraftCardView({ draft, canPost, primary = false }: { draft: DraftCard; canPost: boolean; primary?: boolean }) {
+  const { t, lang } = useI18n();
   const router = useRouter();
   const [busy, startTransition] = useTransition();
   const [error, setError] = useState<ApproveErrorCode | null>(null);
 
-  const approve = () =>
+  const answer = (action: typeof approveDraft) =>
     startTransition(async () => {
       setError(null);
       try {
-        const result = await approveDraft({ companyId: draft.companyId, id: draft.id });
+        const result = await action({ companyId: draft.companyId, id: draft.id });
         if (!result.ok) return setError(result.code);
       } catch {
         // A lost connection, for example: a message next to the button, not the error page.
@@ -134,21 +224,59 @@ export function DraftCardView({ draft, canPost }: { draft: DraftCard; canPost: b
           date: formatDate(draft.entryDate),
         })}
       </p>
+      {draft.warnings.length > 0 && (
+        <ul aria-label={t("business.documents.warnings")} className="mt-2 space-y-1 text-sm text-warn">
+          {draft.warnings.map((w) => (
+            <li key={w.code}>{warningText(t, w)}</li>
+          ))}
+        </ul>
+      )}
       <Disclosure label={t("business.why")}>
         <span className="block">{draft.reason}</span>
         {draft.confidence !== null && <span className="mt-1 block">{t("business.why.score", { value: draft.confidence })}</span>}
+        <span className="mt-1 block">
+          {t("business.why.history")}: {historyText(t, lang, draft.lastEntries)}
+        </span>
         <small className="mt-1 block">{t("business.why.log")}</small>
       </Disclosure>
+      {draft.hasLines && (
+        <Disclosure label={t("business.change")}>
+          <table className="w-full text-left">
+            <caption className="mb-1 text-left font-medium">{t("business.documents.lines.title")}</caption>
+            <thead>
+              <tr>
+                <th scope="col">{t("business.documents.lines.account")}</th>
+                <th scope="col" className="text-right">{t("business.documents.lines.debit")}</th>
+                <th scope="col" className="text-right">{t("business.documents.lines.credit")}</th>
+                <th scope="col">{t("business.documents.lines.vat")}</th>
+              </tr>
+            </thead>
+            <tbody>
+              {draft.lines.map((l, i) => (
+                <tr key={i}>
+                  <td>{`${l.accountCode} ${lang === "en" ? (l.accountNameEn ?? l.accountNameSq) : l.accountNameSq}`}</td>
+                  <td className="text-right tabular-nums">{formatMoney(l.debit)}</td>
+                  <td className="text-right tabular-nums">{formatMoney(l.credit)}</td>
+                  <td>{l.vatCode ?? ""}</td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+          <small className="mt-2 block">{t("business.documents.lines.note")}</small>
+        </Disclosure>
+      )}
 
-      {canPost ? (
-        <div className="mt-3 flex flex-wrap items-center gap-2">
-          <Button variant="primary" disabled={busy} disabledReason={draft.hasLines ? undefined : t("business.documents.draft.noLines")} onClick={approve}>
+      <div className="mt-3 flex flex-wrap items-center gap-2">
+        {canPost && (
+          <Button variant={primary ? "primary" : "soft"} disabled={busy} disabledReason={draft.hasLines ? undefined : t("business.documents.draft.noLines")} onClick={() => answer(approveDraft)}>
             {busy ? t("business.documents.draft.busy") : t("business.yes")}
           </Button>
-        </div>
-      ) : (
-        <p className="mt-3 text-sm text-ink-2">{t("business.documents.draft.accountantPosts")}</p>
-      )}
+        )}
+        <Button disabled={busy} onClick={() => answer(rejectDraftReply)}>
+          {t("business.no")}
+        </Button>
+      </div>
+      {!canPost && <p className="mt-2 text-sm text-ink-2">{t("business.documents.draft.accountantPosts")}</p>}
       <ErrorLine code={error} />
     </li>
   );

@@ -4,10 +4,12 @@
 // returns the page to go to: the CEO's dashboard for an owner, the firm menu for an accountant.
 // Relative imports, so the tests can load this file (vitest has no "@/" alias).
 import { cookies } from "next/headers";
+import { redirect } from "next/navigation";
 import { BUSINESS_COMPANY_COOKIE, CLIENT_COOKIE } from "../../components/shell/preferences";
 import { createClient } from "../../lib/supabase/server";
 import { acceptInvitation } from "./invite-actions";
-import type { InviteErrorCode } from "./invitations";
+import { SIGN_IN_PATH } from "./home";
+import { inviteLink, parseToken, type InviteErrorCode } from "./invitations";
 import { landingFor } from "./session";
 
 export async function acceptAndOpen(token: unknown): Promise<{ ok: true; path: string } | { ok: false; code: InviteErrorCode }> {
@@ -27,4 +29,16 @@ export async function acceptAndOpen(token: unknown): Promise<{ ok: true; path: s
     // The membership exists; only the shortcut failed.
     return { ok: true, path: "/" };
   }
+}
+
+/**
+ * "Sign out" on the wrong-email screen: signs out and opens sign-in with the invitation as the next page,
+ * so the person comes back to it with the invited email. The role is kept for the sign-up page.
+ */
+export async function signOutToInvitation(token: string, role: unknown): Promise<void> {
+  const db = await createClient();
+  await db.auth.signOut();
+  const valid = parseToken(token);
+  const back = valid && inviteLink("", valid, role === "owner" || role === "accountant" ? role : undefined);
+  redirect(back ? `${SIGN_IN_PATH}?next=${encodeURIComponent(back)}` : SIGN_IN_PATH);
 }

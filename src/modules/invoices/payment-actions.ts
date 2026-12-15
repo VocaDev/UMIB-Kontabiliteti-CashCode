@@ -32,7 +32,10 @@ export async function recordPayment(input: unknown): Promise<PaymentResult> {
       p_invoice_id: payment.invoiceId, p_amount: payment.amount, p_paid_on: payment.paidOn,
       p_method: payment.method, p_request_id: payment.requestId,
     });
-    const code = error && explainRefusal(fromDbError(error), payment, invoice);
+    const dbCode = error && fromDbError(error);
+    // KX007: read the invoice again, as another tab may have paid or cancelled it since the read above.
+    const now = dbCode === "KX007" ? await getSalesInvoice(context, payment.invoiceId) : invoice;
+    const code = dbCode && (now ? explainRefusal(dbCode, payment, now) : "notOpen");
     // KX010: this request is in the books already, so the screen is out of date.
     if (!code || code === "KX010") for (const path of [...PAGES, `/sales/${invoice.partnerId}`]) revalidatePath(path);
     return code ? { ok: false, code } : { ok: true };

@@ -20,7 +20,7 @@ export type PaymentInput = {
 };
 
 /** Reasons this module finds. The rest are the codes of the ledger. */
-const OWN_CODES = ["amount", "date", "tooMuch", "beforeIssue", "notOpen", "companyChanged"] as const;
+const OWN_CODES = ["amount", "date", "tooMuch", "beforeIssue", "notOpen", "alreadyPaid", "companyChanged"] as const;
 export type PaymentErrorCode = LedgerErrorCode | (typeof OWN_CODES)[number];
 export type PaymentResult = { ok: true } | { ok: false; code: PaymentErrorCode };
 
@@ -46,7 +46,8 @@ export function explainRefusal(
   code: LedgerErrorCode, payment: { amount: string; paidOn: string }, invoice: { issueDate: string; amountOpen: bigint },
 ): PaymentErrorCode {
   if (code !== "KX007") return code;
-  if (invoice.amountOpen <= ZERO) return "notOpen";
+  // Paid in full meanwhile, for example from another tab (#326, F20).
+  if (invoice.amountOpen <= ZERO) return "alreadyPaid";
   if (payment.paidOn < invoice.issueDate) return "beforeIssue";
   return toCents(payment.amount) > invoice.amountOpen ? "tooMuch" : code;
 }
