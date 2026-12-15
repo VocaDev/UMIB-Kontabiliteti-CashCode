@@ -62,7 +62,7 @@ describe("explainRefusal", () => {
   it("says why the database refused the amount or the date (KX007)", () => {
     expect(explainRefusal("KX007", { amount: "50.01", paidOn: "2026-11-11" }, invoice)).toBe("tooMuch");
     expect(explainRefusal("KX007", { amount: "1.00", paidOn: "2026-11-09" }, invoice)).toBe("beforeIssue");
-    expect(explainRefusal("KX007", { amount: "1.00", paidOn: "2026-11-10" }, { ...invoice, amountOpen: cents(0) })).toBe("notOpen");
+    expect(explainRefusal("KX007", { amount: "1.00", paidOn: "2026-11-10" }, { ...invoice, amountOpen: cents(0) })).toBe("alreadyPaid");
     expect(explainRefusal("KX007", { amount: "1.00", paidOn: "2026-11-11" }, invoice)).toBe("KX007");
   });
 
@@ -73,7 +73,7 @@ describe("explainRefusal", () => {
 
 describe("the texts", () => {
   const codes: PaymentErrorCode[] = [
-    "amount", "date", "tooMuch", "beforeIssue", "notOpen", "companyChanged",
+    "amount", "date", "tooMuch", "beforeIssue", "notOpen", "alreadyPaid", "companyChanged",
     "KX003", "KX004", "KX005", "KX006", "KX007", "KX010", "KX013", "signedOut", "invalid", "failed",
   ];
 

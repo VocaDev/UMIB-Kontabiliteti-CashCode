@@ -37,7 +37,8 @@ revoke all on public.invitations from anon, authenticated, service_role;
 -- ---------------------------------------------------------------------------
 -- invite_user(company, email, role): returns the link's token, once. The admin invites an owner or an
 -- accountant; an accountant invites an owner; nobody invites an admin. An open invitation for the same
--- email is revoked and replaced. At most 20 open invitations per company.
+-- email is revoked and replaced, but an accountant replaces only his own: the admin's one, or another
+-- accountant's, stays as it was sent (KX006). At most 20 open invitations per company.
 -- ---------------------------------------------------------------------------
 create function public.invite_user(p_company_id uuid, p_email text, p_role text)
 returns text
@@ -66,6 +67,12 @@ begin
 
   -- One at a time per company, so the count below can't be passed by two invitations at once.
   perform 1 from public.companies c where c.id = p_company_id for update;
+  if v_role <> 'admin' and exists (
+       select 1 from public.invitations i
+       where i.company_id = p_company_id and i.email = v_email and i.accepted_at is null and i.revoked_at is null
+         and i.expires_at > now() and i.invited_by is distinct from v_user) then
+    raise exception 'KX006';
+  end if;
   update public.invitations set revoked_at = now(), revoked_by = v_user
   where company_id = p_company_id and email = v_email and accepted_at is null and revoked_at is null;
   if (select count(*) from public.invitations i

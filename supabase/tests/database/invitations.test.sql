@@ -2,7 +2,7 @@
 -- Run with: npx supabase test db
 begin;
 create extension if not exists pgtap with schema extensions;
-select plan(37);
+select plan(44);
 
 -- Fixture. A is admin of Furra, C its accountant, O its owner; B is admin of Market. Nora, Pat and Uri
 -- have accounts but no company; Uri hasn't confirmed his email.
@@ -92,6 +92,9 @@ select throws_ok($$select public.revoke_invitation((select id from public.list_i
 select pg_temp.as_user('0c');
 select throws_ok($$select public.revoke_invitation((select id from public.list_invitations(current_setting('test.furra')::uuid) where email = 'uri@invite.test'))$$,
   'P0001', 'KX006', 'The accountant can''t revoke the admin''s invitation: KX006');
+select throws_ok($$select public.invite_user(current_setting('test.furra')::uuid, 'URI@invite.test', 'owner')$$,
+  'P0001', 'KX006', 'nor replace it by inviting the same email: KX006');
+select is(pg_temp.status('uri@invite.test'), 'open', 'and the admin''s invitation stays open');
 select lives_ok($$select public.revoke_invitation((select id from public.list_invitations(current_setting('test.furra')::uuid) where email = 'pat@invite.test'))$$,
   'but revokes his own');
 select is(pg_temp.status('pat@invite.test'), 'revoked', 'It shows as revoked');
@@ -101,6 +104,12 @@ select throws_ok($$select public.accept_invitation(current_setting('test.pat'))$
 select pg_temp.as_user('0a');
 select set_config('test.pat2', public.invite_user(current_setting('test.furra')::uuid, 'pat@invite.test', 'owner'), true);
 select set_config('test.pat3', public.invite_user(current_setting('test.furra')::uuid, 'pat@invite.test', 'accountant'), true);
+select pg_temp.as_user('0c');
+select throws_ok($$select public.invite_user(current_setting('test.furra')::uuid, 'pat@invite.test', 'owner')$$,
+  'P0001', 'KX006', 'An accountant can''t turn the admin''s accountant invitation into an owner one: KX006');
+select pg_temp.as_user('0a');
+select is((select string_agg(role, ',') from public.list_invitations(current_setting('test.furra')::uuid)
+           where email = 'pat@invite.test' and status = 'open'), 'accountant', 'and Pat''s open invitation is still for an accountant');
 select pg_temp.as_user('0f');
 select throws_ok($$select public.accept_invitation(current_setting('test.pat2'))$$, 'P0001', 'KX018', 'A new invitation replaces the open one: the old link is KX018');
 reset role;
@@ -110,6 +119,16 @@ select throws_ok($$select public.accept_invitation(current_setting('test.pat3'))
 select pg_temp.as_user('0a');
 select is((select string_agg(status, ',' order by status) from public.list_invitations(current_setting('test.furra')::uuid) where email = 'pat@invite.test'),
   'expired,revoked,revoked', 'Pat''s three invitations: the expired one and the two revoked (by the accountant, and replaced)');
+
+select pg_temp.as_user('0c');
+select set_config('test.pat4', public.invite_user(current_setting('test.furra')::uuid, 'pat@invite.test', 'owner'), true);
+select ok(public.invite_user(current_setting('test.furra')::uuid, 'pat@invite.test', 'owner') <> current_setting('test.pat4'),
+  'An expired one is no obstacle, and the accountant replaces his own open invitation');
+select pg_temp.as_user('0a');
+select lives_ok($$select public.invite_user(current_setting('test.furra')::uuid, 'pat@invite.test', 'accountant')$$,
+  'The admin replaces the accountant''s invitation');
+select lives_ok($$select public.revoke_invitation((select id from public.list_invitations(current_setting('test.furra')::uuid)
+  where email = 'pat@invite.test' and status = 'open'))$$, 'and revokes the new one');
 
 -- ---- At most 20 open ----
 select lives_ok($$select public.invite_user(current_setting('test.furra')::uuid, 'many' || n || '@invite.test', 'owner') from generate_series(1, 19) n$$,

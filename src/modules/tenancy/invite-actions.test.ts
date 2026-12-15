@@ -9,6 +9,12 @@ let signedIn: string | null = "user-1";
 type Rpc = (name: string, args: unknown) => Promise<{ data: unknown; error: { code?: string; message?: string } | null }>;
 const rpc = vi.fn<Rpc>(async () => ({ data: TOKEN, error: null }));
 const sendInviteEmail = vi.fn<(email: string, link: string) => Promise<boolean>>(async () => true);
+// What after() gets runs once the response is out: here, when a test calls flush().
+let later: (() => Promise<unknown>)[] = [];
+const flush = async () => {
+  for (const task of later.splice(0)) await task();
+};
+vi.mock("next/server", () => ({ after: (task: () => Promise<unknown>) => later.push(task) }));
 vi.mock("../../lib/supabase/server", () => ({
   createClient: async () => ({ rpc, auth: { getUser: async () => ({ data: { user: signedIn ? { id: signedIn } : null } }) } }),
 }));
@@ -22,6 +28,7 @@ const refused = (message: string, code?: string) => rpc.mockResolvedValueOnce({ 
 
 beforeEach(() => {
   signedIn = "user-1";
+  later = [];
   vi.clearAllMocks();
 });
 
@@ -29,15 +36,29 @@ describe("inviteMember", () => {
   it("makes the invitation, emails the link and returns it to copy", async () => {
     expect(await invite(" Nora@Furra.ks ")).toEqual({ ok: true, data: { link: `https://kontix.test/ftesa/${TOKEN}` } });
     expect(rpc).toHaveBeenCalledWith("invite_user", { p_company_id: C, p_email: "nora@furra.ks", p_role: "accountant" });
+    await flush();
     expect(sendInviteEmail).toHaveBeenCalledWith("nora@furra.ks", `https://kontix.test/ftesa/${TOKEN}`);
   });
 
+  it("answers before the email goes, so the response time doesn't show who has an account", async () => {
+    expect(await invite("b0@furra.ks")).toMatchObject({ ok: true });
+    expect(sendInviteEmail).not.toHaveBeenCalled();
+    await flush();
+    expect(sendInviteEmail).toHaveBeenCalledTimes(1);
+  });
+
   it("gives the same answer whether the email went, was refused (an existing account) or failed", async () => {
+    const logged = vi.spyOn(console, "error").mockImplementation(() => {});
     const sent = await invite("a0@furra.ks");
+    await flush();
     sendInviteEmail.mockResolvedValueOnce(false);
     const refusedEmail = await invite("a1@furra.ks");
+    await flush();
     sendInviteEmail.mockRejectedValueOnce(new Error("network"));
     const failed = await invite("a2@furra.ks");
+    await flush();
+    expect(logged).toHaveBeenCalledExactlyOnceWith("invitation email not sent", "network");
+    logged.mockRestore();
     const link = { ok: true, data: { link: `https://kontix.test/ftesa/${TOKEN}` } };
     expect([sent, refusedEmail, failed]).toEqual([link, link, link]);
   });
@@ -46,6 +67,7 @@ describe("inviteMember", () => {
     const answers = [];
     for (let i = 0; i < 4; i += 1) answers.push(await invite("pat@furra.ks"));
     expect(new Set(answers.map((answer) => JSON.stringify(answer))).size).toBe(1);
+    await flush();
     expect(sendInviteEmail).toHaveBeenCalledTimes(3);
     expect(rpc).toHaveBeenCalledTimes(4);
   });
@@ -67,6 +89,7 @@ describe("inviteMember", () => {
   ])("maps %s to %s", async (message, code, expected) => {
     refused(message, code);
     expect(await invite()).toEqual({ ok: false, code: expected });
+    await flush();
     expect(sendInviteEmail).not.toHaveBeenCalled();
   });
 });

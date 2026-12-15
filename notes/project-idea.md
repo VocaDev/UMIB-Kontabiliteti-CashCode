@@ -122,7 +122,7 @@ Accountants mostly read; they don't write thousands of rows per second. As an es
 - **-ix** is the ending of modern software brands. It turns a plain word into a product name.
 - Together: *the modern system for your accounts*. A trusted accounting word with a modern tech finish.
 
-Why it works: two syllables, easy to say in Albanian, English and German, sounds like a real ERP, and doesn't clash with the systems accountants in Kosovo already use. The earlier candidates (Vula, Pasqyra, Libri) are dropped.
+Why it works: two syllables, easy to say in Albanian, English and German, sounds like a real ERP, and doesn't clash with the systems accountants in Kosovo already use. The earlier candidates (Pasqyra, Libri) are dropped.
 
 > **Pitch line:** *Kontix: from "konto", the heart of every set of books. The AI does the routine work, so one person is enough.*
 

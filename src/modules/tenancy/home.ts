@@ -39,13 +39,15 @@ export const RESET_PATH = "/fjalekalim-i-ri";
 export const CONFIRM_PATH = "/auth/confirm";
 // Where a signed-in user with no company makes one (#154).
 export const COMPANY_SETUP_PATH = "/kompania-e-re";
+const PUBLIC_LEGAL_PATHS = new Set(["/privatesia", "/kushtet"]);
 
 // The forms a signed-in user has no reason to see: they go to their home instead.
 export const SIGNED_OUT_ONLY = [SIGN_IN_PATH, SIGN_UP_PATH, FORGOT_PATH];
 
 export function isPublicPath(pathname: string): boolean {
   if (pathname === "/") return true;
-  return [...SIGNED_OUT_ONLY, RESET_PATH, CONFIRM_PATH].some((path) => pathname === path || pathname.startsWith(`${path}/`));
+  return PUBLIC_LEGAL_PATHS.has(pathname)
+    || [...SIGNED_OUT_ONLY, RESET_PATH, CONFIRM_PATH].some((path) => pathname === path || pathname.startsWith(`${path}/`));
 }
 
 export const BUSINESS_RETURN_TO_HEADER = "x-kontix-business-return-to";
