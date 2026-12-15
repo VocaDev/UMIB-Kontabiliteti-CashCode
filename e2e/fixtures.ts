@@ -28,7 +28,7 @@ export async function confirmationLink(email: string) {
 }
 
 /**
- * Sends the sign-up form from an address of its own. The app allows 5 sign-ups per address in 10 minutes
+ * Sends the sign-up form from an address of its own. The app limits the sign-ups per address
  * (src/modules/tenancy/rate-limits.ts), and without this every sign-up of the suite counts as one address.
  * Only around the form: the browser's own uploads to Supabase must not carry an extra header.
  */
