@@ -2,19 +2,33 @@
 
 // "Klient i ri", step 1 (#234): the company data, with "VAT-registered?". On success the new company is the
 // open client and the page of the steps opens.
-import { useRouter } from "next/navigation";
 import { useRef, useState, useTransition, type FormEvent } from "react";
 import { useT } from "@/components/shell/i18n";
 import type { MessageKey } from "@/components/shell/messages";
+import { useOpenClient } from "@/components/shell/open-client";
 import { Button, SelectField, TextField } from "@/components/ui";
 import { addClient, type AddClientResult } from "@/modules/tenancy/client-actions";
 import { BUSINESS_KINDS } from "@/modules/tenancy";
 
 export const CLIENT_SETUP_PATH = "/clients/setup";
 
+/**
+ * Adds the client and opens it through the shell, so the top bar and the menu change with it. The cookie
+ * the action sets isn't enough: the frame keeps the client it started with until it is told.
+ */
+export async function addAndOpen(input: FormData, openClient: (id: string, href: string) => void): Promise<AddClientResult> {
+  try {
+    const added = await addClient(input);
+    if (added.ok) openClient(added.companyId, CLIENT_SETUP_PATH);
+    return added;
+  } catch {
+    return { ok: false, code: "failed" };
+  }
+}
+
 export function NewClientForm() {
   const t = useT();
-  const router = useRouter();
+  const openClient = useOpenClient();
   const [pending, startTransition] = useTransition();
   const [result, setResult] = useState<AddClientResult>();
   const submitting = useRef(false);
@@ -28,15 +42,8 @@ export function NewClientForm() {
     submitting.current = true;
     setResult(undefined);
     startTransition(async () => {
-      try {
-        const added = await addClient(input);
-        setResult(added);
-        if (added.ok) router.push(CLIENT_SETUP_PATH);
-      } catch {
-        setResult({ ok: false, code: "failed" });
-      } finally {
-        submitting.current = false;
-      }
+      setResult(await addAndOpen(input, openClient));
+      submitting.current = false;
     });
   }
 

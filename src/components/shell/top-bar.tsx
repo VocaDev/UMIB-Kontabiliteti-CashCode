@@ -43,7 +43,10 @@ export function TopBar({ mode, business, client, clients, firmPeriods, onClientC
       >
         <Icon name="menu" />
       </button>
-      <ClientSwitcher mode={mode} client={client} firmLevel={firmLevel} readOnly={business?.role === "owner"} companies={business?.companies} clients={clients} onChange={onClientChange} />
+      {/* On a phone the company gets a row of its own under the buttons, so its name is never cut. */}
+      <div className="shell-context-row">
+        <ClientSwitcher mode={mode} client={client} firmLevel={firmLevel} readOnly={business?.role === "owner"} companies={business?.companies} clients={clients} onChange={onClientChange} />
+      </div>
       <SearchBox />
       <div className="shell-tools">
         {/* The platform admin can't see anyone's books, so there is no period to pick. */}
