@@ -1,0 +1,90 @@
+// Bank matching (#179), for one company: statement, books and the difference, each open line with its
+// text (F11) and what the rules suggest, "Lidhe" on a suggestion and "Prano të sigurtat". Built once for a
+// company id: Banka uses it for the own business, and the accountant's open client (#237) can too.
+// Relative imports, so vitest can load this file (it has no "@/" alias).
+import { formatMoney } from "../../lib/money";
+import { safeSuggestion, type BankMatching, type MatchLine } from "../../modules/bank/matching";
+import { acceptSafeMatches, confirmMatch } from "../../modules/bank/matching-actions";
+import { formatDate } from "../ui/postingDate";
+import { StatusTag } from "../ui/StatusTag";
+import { AcceptSafeButton, LinkButton } from "./bank-matching-client";
+import type { T } from "./i18n";
+import { Eur, List, Note, Row, Section, Tile, Tiles } from "./parts";
+
+function LineText({ line }: { line: MatchLine }) {
+  const extra = [line.counterparty, line.reference].filter(Boolean).join(" · ");
+  return (
+    <>
+      <span className="block font-medium">{formatDate(line.bookingDate)}</span>
+      {line.description && <span className="block text-sm wrap-anywhere">{line.description}</span>}
+      {extra && <span className="block text-sm wrap-anywhere text-ink-2">{extra}</span>}
+    </>
+  );
+}
+
+function OpenLine({ line, companyId, canMatch, t }: { line: MatchLine; companyId: string; canMatch: boolean; t: T }) {
+  const safe = safeSuggestion(line);
+  return (
+    <Row aside={<Eur value={line.amount} />}>
+      <LineText line={line} />
+      <span className="mt-1 block">
+        {safe ? <StatusTag tone="ok">{t("bank.match.safe")}</StatusTag>
+          : line.suggestions.length ? <StatusTag tone="warn">{t("bank.match.decide")}</StatusTag>
+            : <StatusTag tone="neutral">{t("bank.match.noTrace")}</StatusTag>}
+      </span>
+      {line.suggestions.length > 0 && (
+        <ul className="mt-2 flex flex-col gap-2">
+          {line.suggestions.map((suggestion) => {
+            const target = [suggestion.documentNo, suggestion.partnerName].filter(Boolean).join(" · ");
+            return (
+              <li key={suggestion.invoiceId ?? suggestion.entryId} className="flex flex-wrap items-center justify-between gap-2">
+                <span className="text-sm wrap-anywhere">
+                  {t(suggestion.kind === "invoice" ? "bank.match.invoice" : "bank.match.entry", { target })}
+                </span>
+                {canMatch && <LinkButton companyId={companyId} lineId={line.id} invoiceId={suggestion.invoiceId}
+                  entryId={suggestion.entryId} label={t("bank.match.linkTo", { target: suggestion.documentNo })}
+                  primary={safe !== null} confirm={confirmMatch} />}
+              </li>
+            );
+          })}
+        </ul>
+      )}
+    </Row>
+  );
+}
+
+export function BankMatchingView({ matching, companyId, canMatch, t }: {
+  matching: BankMatching; companyId: string;
+  /** Admin and accountant; the owner sees the same lines without the buttons. */
+  canMatch: boolean; t: T;
+}) {
+  const { open, matched, statementBalance, booksBalance, unreconciled } = matching;
+  const difference = statementBalance === null ? null : statementBalance - booksBalance;
+  const safeCount = open.filter((line) => safeSuggestion(line)).length;
+  return (
+    <>
+      <Tiles>
+        <Tile label={t("business.bank.atBank")} value={statementBalance} />
+        <Tile label={t("business.bank.inBooks")} value={booksBalance} />
+        <Tile label={t("bank.match.difference")} value={difference} sub={t("business.bank.lines", { count: open.length })} />
+      </Tiles>
+      {statementBalance === null ? <Note>{t("bank.match.noStatement")}</Note> : (
+        <Note tone={difference ? "warn" : "info"}>
+          {t("business.bank.equation", { books: formatMoney(booksBalance), open: formatMoney(unreconciled), bank: formatMoney(statementBalance) })}
+          {difference !== null && difference !== unreconciled && <> {t("bank.match.unexplained", { amount: formatMoney(difference - unreconciled) })}</>}
+        </Note>
+      )}
+      <Section title={t("data.bankUnmatched")} count={open.length}>
+        {canMatch && safeCount > 0 && <div className="mb-3"><AcceptSafeButton companyId={companyId} count={safeCount} accept={acceptSafeMatches} /></div>}
+        {open.length ? (
+          <List>{open.map((line) => <OpenLine key={line.id} line={line} companyId={companyId} canMatch={canMatch} t={t} />)}</List>
+        ) : <p className="text-ink-2">{t("business.bank.none")}</p>}
+      </Section>
+      <Section title={t("business.bank.matched")} count={matched.length}>
+        {matched.length ? (
+          <List>{matched.map((line) => <Row key={line.id} aside={<Eur value={line.amount} />}><LineText line={line} /></Row>)}</List>
+        ) : <p className="text-ink-2">{t("business.bank.none")}</p>}
+      </Section>
+    </>
+  );
+}
