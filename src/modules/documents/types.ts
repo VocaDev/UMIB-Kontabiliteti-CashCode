@@ -87,6 +87,7 @@ export type DocumentsErrorCode =
   | "fileSize"
   | "fileEmpty"
   | "duplicate"
+  | "tooMany"
   | "failed";
 
 /** "Po" posts through the ledger's postDraft, so it returns the ledger's codes (KX010 posted, KX004/KX005 a closed month...). */

@@ -1,8 +1,9 @@
 import { sumCents } from "@/lib/money";
 import { getInvoices, getVatDue } from "@/modules/invoices/queries";
 import { OpenBills } from "@/components/ledger/open-bills";
-import { payBill } from "@/modules/ledger";
-import { getExpenseCategories, getOpenBills, postingContext } from "@/modules/ledger/queries";
+import { UnbilledPayables } from "@/components/ledger/unbilled-payables";
+import { payBill, paySupplierBalance } from "@/modules/ledger";
+import { getExpenseCategories, getOpenBills, getUnbilledPayables, postingContext } from "@/modules/ledger/queries";
 import { getPartnerBalances, outstanding, withUnattributed } from "@/modules/partners";
 import { getReports } from "@/modules/reports";
 import { PeriodPage } from "./data-page";
@@ -13,8 +14,9 @@ import { AccountLines, Disclosure, Eur, LinkButton, List, PageHeader, Row, Secti
 export function ExpensesScreen() {
   return <PeriodPage titleKey="nav.expenses" render={async (context, { lang, t }) => {
     const { period } = context;
-    const [{ chart, pl }, balances, vat, invoices, bills] = await Promise.all([
+    const [{ chart, pl }, balances, vat, invoices, bills, unbilled] = await Promise.all([
       getReports(context), getPartnerBalances(context), getVatDue(context), getInvoices(context, "purchase"), getOpenBills(context),
+      getUnbilledPayables(context),
     ]);
     const categories = await getExpenseCategories(context, chart, pl.expenses.lines);
     const payables = withUnattributed(outstanding(balances.payables), balances.unattributedPayables, t("business.owe.noSupplier"));
@@ -56,6 +58,13 @@ export function ExpensesScreen() {
           <Section title={t("business.bills.title")} count={bills.length}>
             <OpenBills companyId={context.company.id} bills={bills} posting={postingContext(context.periods)}
               canPay={context.role !== "owner"} payBill={payBill} />
+          </Section>
+        )}
+        {/* #214: what is owed with no open invoice (bills approved with "Po", "Pa furnitor"), paid with its own "Paguaj". */}
+        {!!unbilled?.length && (
+          <Section title={t("business.unbilled.title")} count={unbilled.length}>
+            <UnbilledPayables companyId={context.company.id} rows={unbilled} posting={postingContext(context.periods)}
+              canPay={context.role !== "owner"} pay={paySupplierBalance} />
           </Section>
         )}
         <Section title={t("data.purchaseInvoices")} count={invoices.length}>
