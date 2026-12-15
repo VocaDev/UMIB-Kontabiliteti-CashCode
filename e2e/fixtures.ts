@@ -5,7 +5,7 @@ import { API_URL, APP_URL, MAIL_URL, ROLE_EMAILS } from "./environment";
 type Role = keyof typeof ROLE_EMAILS;
 type MailSummary = { ID: string; To: { Address: string }[] };
 
-async function confirmationLink(email: string) {
+export async function confirmationLink(email: string) {
   let messageId: string | undefined;
   await expect.poll(async () => {
     const response = await fetch(`${MAIL_URL}/api/v1/messages`);
@@ -27,6 +27,17 @@ async function confirmationLink(email: string) {
   throw new Error("The local signup email has no supported confirmation link.");
 }
 
+/**
+ * Sends the sign-up form from an address of its own. The app limits the sign-ups per address
+ * (src/modules/tenancy/rate-limits.ts), and without this every sign-up of the suite counts as one address.
+ * Only around the form: the browser's own uploads to Supabase must not carry an extra header.
+ */
+export async function fromNewAddress(page: Page, submit: () => Promise<void>) {
+  await page.setExtraHTTPHeaders({ "x-real-ip": `198.51.100.${randomBytes(1)[0]}-${randomBytes(4).toString("hex")}` });
+  await submit();
+  await page.setExtraHTTPHeaders({});
+}
+
 async function signUp(page: Page, fullName: string, mode: "business" | "accountant" = "business") {
   const email = `signup-${randomBytes(8).toString("hex")}@kontix.test`;
   const password = randomBytes(24).toString("base64url");
@@ -34,8 +45,10 @@ async function signUp(page: Page, fullName: string, mode: "business" | "accounta
   await page.getByLabel("Emri dhe mbiemri").fill(fullName);
   await page.getByLabel("Email-i").fill(email);
   await page.getByLabel("Fjalëkalimi", { exact: true }).fill(password);
-  await page.getByRole("button", { name: "Krijo llogarinë" }).click();
-  await expect(page.getByRole("heading", { name: "Kontrolloni email-in" })).toBeVisible();
+  await fromNewAddress(page, async () => {
+    await page.getByRole("button", { name: "Krijo llogarinë" }).click();
+    await expect(page.getByRole("heading", { name: "Kontrolloni email-in" })).toBeVisible();
+  });
   await page.goto(await confirmationLink(email)).catch(() => { throw new Error("Local signup confirmation could not be opened."); });
 }
 

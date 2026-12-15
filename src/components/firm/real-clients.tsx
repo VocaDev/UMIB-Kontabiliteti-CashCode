@@ -6,6 +6,7 @@
 import { useT } from "@/components/shell/i18n";
 import { useOpenClient } from "@/components/shell/open-client";
 import { Button, StatusTag } from "@/components/ui";
+import { CLIENT_SETUP_PATH } from "./client-setup-path";
 
 export type RealClient = { id: string; name: string; nui: string; color: string; role: "admin" | "accountant"; open: boolean };
 
@@ -27,9 +28,13 @@ export function RealClientList({ clients }: { clients: RealClient[] }) {
               </p>
             </div>
           </div>
-          <Button variant={client.open ? "ghost" : "soft"} onClick={() => openClient(client.id, "/journal")}>
-            {t("firm.real.open")}
-          </Button>
+          <div className="flex flex-wrap gap-2">
+            {/* The steps of "Klient i ri": continue them later, or invite the client's CEO (#234). */}
+            <Button variant="ghost" onClick={() => openClient(client.id, CLIENT_SETUP_PATH)}>{t("firm.real.setup")}</Button>
+            <Button variant={client.open ? "ghost" : "soft"} onClick={() => openClient(client.id, "/journal")}>
+              {t("firm.real.open")}
+            </Button>
+          </div>
         </li>
       ))}
     </ul>

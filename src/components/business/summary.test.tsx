@@ -5,6 +5,7 @@ import { renderToStaticMarkup } from "react-dom/server";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import en from "../../messages/en.json";
 import sq from "../../messages/sq.json";
+import type { OwnerBankQuestion } from "../../modules/bank/owner-queries";
 import type { DocumentsPage, DraftCard } from "../../modules/documents/types";
 import { I18nProvider } from "../shell/i18n";
 import { translate, type Lang, type MessageKey, type MessageVars } from "../shell/messages";
@@ -14,6 +15,8 @@ import { SummaryScreen } from "./summary";
 let render: (context: unknown, i18n: unknown) => Promise<ReactNode>;
 let page: DocumentsPage;
 let vatAmount = BigInt(0);
+let openLines = 0;
+let asked: OwnerBankQuestion[] = [];
 const zero = vi.hoisted(() => BigInt(0));
 vi.mock("./data-page", () => ({ PeriodPage: (props: { render: typeof render }) => { render = props.render; return null; } }));
 vi.mock("./i18n", () => ({ formatDate: (date: string) => date, monthName: () => "tetor 2026" }));
@@ -21,6 +24,9 @@ vi.mock("./open-amounts", () => ({ LedgerOpenAmounts: () => null, VatRow: () => 
 vi.mock("next/navigation", () => ({ useRouter: () => ({ refresh: () => {} }) }));
 vi.mock("@/modules/documents", () => ({ getDocumentsPage: async () => page }));
 vi.mock("@/modules/bank", () => ({ getBookCash: async () => zero }));
+vi.mock("@/modules/bank/owner-queries", () => ({ countOpenBankLines: async () => openLines, getOwnerBankQuestions: async () => asked }));
+vi.mock("../../modules/bank/matching-actions", () => ({ answerClientQuestion: vi.fn() }));
+vi.mock("@/modules/tenancy/queries", () => ({ getBusinessSession: async () => ({ user: { id: "me" } }) }));
 vi.mock("@/modules/invoices/queries", () => ({ getVatDue: async () => ({ amount: vatAmount, dueDate: "2026-11-20" }) }));
 vi.mock("@/modules/ledger/queries", () => ({ getAiActivity: async () => [] }));
 vi.mock("@/modules/partners", () => ({
@@ -63,6 +69,8 @@ const filled = (html: string) => buttons(html).filter((b) => b.attrs.includes("b
 beforeEach(() => {
   page = { documents: [], questions: [], canPost: true };
   vatAmount = BigInt(0);
+  openLines = 0;
+  asked = [];
 });
 
 describe("Përmbledhja, Kërkon vëmendjen tuaj (#218)", () => {
@@ -133,5 +141,26 @@ describe("Përmbledhja, Kërkon vëmendjen tuaj (#218)", () => {
     const html = await screen();
     expect(html).toContain(">Kërkon vëmendjen tuaj</h2>");
     expect(title(html)).toBeUndefined();
+  });
+
+  it("notes the open bank lines with a link to Banka, and then doesn't say all is clear (#355)", async () => {
+    expect(await screen()).not.toContain("Lëvizje bankare që presin");
+    openLines = 3;
+    const html = await screen();
+    expect(html).toContain("Lëvizje bankare që presin të lidhen me librat: 3.");
+    expect(html).toContain('href="/business-bank"');
+    expect(html).not.toContain(sq["business.summary.allClear"]);
+  });
+
+  it("gives the admin an invited accountant's question with a field, but not his own question (#355)", async () => {
+    asked = [{ id: "l1", booking_date: "2026-10-12", counterparty: null, reference: null, amount: BigInt(-45000),
+      question: "Për çfarë ishte?", askedBy: "accountant" }];
+    const html = await screen();
+    expect(html).toContain("Kontabilisti ka një pyetje për ju");
+    expect(html).toContain("Për çfarë ishte?");
+    expect(html).toContain(sq["bank.question.answer.send"]);
+    expect(await screen({ role: "accountant" })).not.toContain("Për çfarë ishte?");
+    asked = [{ ...asked[0], askedBy: "me" }];
+    expect(await screen()).not.toContain("Për çfarë ishte?");
   });
 });
