@@ -8,9 +8,13 @@ import { fromDbError } from "../ledger/errors";
 import { resolveCompany, type CompanyContext } from "../tenancy/queries";
 import { getBankMatching, safeSuggestion } from "./matching";
 
-export type MatchError = "signedOut" | "unauthorized" | "companyChanged" | "alreadyMatched" | "changed" | "invalid" | "failed";
+export type MatchError = "signedOut" | "unauthorized" | "companyChanged" | "alreadyMatched" | "changed" | "monthSealed" | "noPeriod"
+  | "invalid" | "failed";
 export type MatchResult = { ok: true } | { ok: false; code: MatchError };
 export type AcceptSafeResult = { ok: true; accepted: number; skipped: number } | { ok: false; code: MatchError };
+
+/** A line that "Prano të sigurtat" passes over and goes on: it can't be linked now, but the others can. */
+const SKIP: readonly MatchError[] = ["alreadyMatched", "changed", "monthSealed", "noPeriod"];
 
 const UUID = /^[\da-f]{8}-(?:[\da-f]{4}-){3}[\da-f]{12}$/i;
 const PAGES = ["/business-bank", "/bank", "/reconciliation", "/sales", "/expenses", "/journal", "/business-summary", "/month"];
@@ -30,9 +34,13 @@ async function reconcile(context: CompanyContext, lineId: string, target: Target
     p_bank_line_id: lineId, p_invoice_id: target.invoiceId, p_entry_id: target.entryId, p_account_id: null,
   });
   if (!error) return null;
-  const code = fromDbError(error);
   // KX010: the line (or the entry) is matched already; KX007: the invoice or the entry no longer fits it.
-  return code === "KX010" ? "alreadyMatched" : code === "KX007" ? "changed" : code === "KX006" ? "unauthorized" : "failed";
+  // KX004 / KX005: the payment would post on the line's date, in a sealed month or one with no period.
+  // Trying again can't help there, so each says why instead of "failed".
+  const codes: Partial<Record<string, MatchError>> = {
+    KX010: "alreadyMatched", KX007: "changed", KX006: "unauthorized", KX004: "monthSealed", KX005: "noPeriod",
+  };
+  return codes[fromDbError(error) ?? ""] ?? "failed";
 }
 
 function refresh() {
@@ -59,7 +67,8 @@ export async function confirmMatch(input: { companyId: string; lineId: string; i
 
 /**
  * "Prano të sigurtat": reads the suggestions again here, never from the browser, and confirms only the lines
- * whose one suggestion is safe. A line matched meanwhile (another tab) is skipped, not an error.
+ * whose one suggestion is safe. A line matched meanwhile (another tab), or one in a sealed month or with no
+ * period, is skipped and counted, not an error, so the lines after it are still tried.
  */
 export async function acceptSafeMatches(input: { companyId: string }): Promise<AcceptSafeResult> {
   if (!UUID.test(input?.companyId ?? "")) return { ok: false, code: "invalid" };
@@ -73,7 +82,7 @@ export async function acceptSafeMatches(input: { companyId: string }): Promise<A
       const safe = safeSuggestion(line);
       if (!safe) continue;
       const code = await reconcile(context, line.id, { invoiceId: safe.invoiceId, entryId: safe.entryId });
-      if (code === "alreadyMatched" || code === "changed") skipped += 1;
+      if (code && SKIP.includes(code)) skipped += 1;
       else if (code) {
         if (accepted) refresh();
         return { ok: false, code };

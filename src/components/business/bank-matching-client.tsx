@@ -46,7 +46,8 @@ export function AcceptSafeButton({ companyId, count, accept }: { companyId: stri
   const click = () => start(async () => {
     const result = await accept({ companyId });
     setMessage(result.ok
-      ? { text: t("bank.match.accepted", { count: result.accepted }), bad: false }
+      ? { text: [t("bank.match.accepted", { count: result.accepted }),
+          ...(result.skipped ? [t("bank.match.skipped", { count: result.skipped })] : [])].join(" "), bad: false }
       : { text: t(matchErrorKey(result.code)), bad: true });
     router.refresh();
   });
