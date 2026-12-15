@@ -161,24 +161,28 @@ $$;
 
 -- ---------------------------------------------------------------------------
 -- list_invitations(company): for the admin and the accountant, newest first, never the token.
--- status: open, expired, accepted or revoked.
+-- status: open, expired, accepted or revoked. can_revoke: what revoke_invitation would answer, so the
+-- screen shows "Revoke" only where it works.
 -- ---------------------------------------------------------------------------
 create function public.list_invitations(p_company_id uuid)
-returns table (id uuid, email text, role text, status text, invited_by_name text, created_at timestamptz, expires_at timestamptz)
+returns table (id uuid, email text, role text, status text, invited_by_name text, created_at timestamptz, expires_at timestamptz, can_revoke boolean)
 language plpgsql
 stable
 security definer
 set search_path = ''
 as $$
+declare
+  v_role text := coalesce(public.company_role(p_company_id), '');
 begin
-  if coalesce(public.company_role(p_company_id), '') not in ('admin', 'accountant') then
+  if v_role not in ('admin', 'accountant') then
     raise exception 'KX006';
   end if;
   return query
   select i.id, i.email, i.role,
          case when i.accepted_at is not null then 'accepted' when i.revoked_at is not null then 'revoked'
               when i.expires_at <= now() then 'expired' else 'open' end,
-         p.full_name, i.created_at, i.expires_at
+         p.full_name, i.created_at, i.expires_at,
+         i.accepted_at is null and i.revoked_at is null and (v_role = 'admin' or i.invited_by = auth.uid())
   from public.invitations i left join public.profiles p on p.id = i.invited_by
   where i.company_id = p_company_id
   order by i.created_at desc, i.id
