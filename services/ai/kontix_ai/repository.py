@@ -62,6 +62,7 @@ class CompanyContext:
     categories: list[Category]  # active ones with direction 'in'
     posting_accounts: dict[str, str]  # purpose -> account id: payables, cash, bank, vat_input
     input_vat_codes: list[VatCode]  # kind 'input' with a rate valid on the document's date
+    nui: str | None = None  # the company's own NUI: a bill issued under it is a sale, never a purchase (#214)
 
 
 @dataclass(frozen=True)
