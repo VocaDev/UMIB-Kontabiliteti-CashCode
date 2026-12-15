@@ -740,6 +740,16 @@
   "ledger.error.failed": "Something went wrong. Try again.",
 
   "placeholder.lede": "This page isn't built yet.",
+  "assets.error.signedOut": "Your session has ended. Sign in again.",
+  "assets.error.invalid": "Check the name, the purchase date, the cost, the years and the accounts.",
+  "assets.error.notAllowed": "Equipment and depreciation are booked by the admin or the accountant.",
+  "assets.error.notFound": "This asset wasn't found, or your role can't change it.",
+  "assets.error.wrongAccount": "Choose active accounts: two asset accounts (like 1200 and 1290) and an expense account (like 6300).",
+  "assets.error.locked": "This asset's depreciation is posted, so only its name can change. A mistake is corrected with a reversal.",
+  "assets.error.alreadyPosted": "This month's depreciation is posted already.",
+  "assets.error.sealed": "This month is sealed. No depreciation can be posted in it.",
+  "assets.error.nothingToPost": "No asset has depreciation this month.",
+  "assets.error.failed": "Something went wrong. Try again.",
 
   "firm.demoBooks": "Demo data. Several clients share the same books, those of the demo company: {company}",
   "firm.demoBooksReal": "Sample data: this page doesn't show {company}'s books yet.",
