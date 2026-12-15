@@ -11,7 +11,7 @@ import type { T } from "./i18n";
 import { List, Row } from "./parts";
 
 type Item = {
-  id: string; done: boolean; key: "earlier" | "drafts" | "invoices" | "trial" | "chain" | "vat" | "bank";
+  id: string; done: boolean; key: "earlier" | "drafts" | "invoices" | "trial" | "chain" | "vat" | "payroll" | "depreciation" | "bank";
   vars?: Record<string, string | number>; fix?: string;
 };
 
@@ -25,6 +25,9 @@ function items(checklist: Checklist): Item[] {
     { id: "chain", key: "chain", done: checklist.chainOk },
     // Only a month with VAT lines in a VAT-registered company needs its return before the seal.
     ...(checklist.vatRequired ? [{ id: "vat", key: "vat" as const, done: checklist.vatFiled }] : []),
+    // Only a month with an employee, or with an asset that wears out, needs these entries.
+    ...(checklist.payrollRequired ? [{ id: "payroll", key: "payroll" as const, done: checklist.payrollPosted, fix: "/salaries" }] : []),
+    ...(checklist.depreciationRequired ? [{ id: "depreciation", key: "depreciation" as const, done: checklist.depreciationPosted, fix: "/equipment" }] : []),
     // One row per bank that doesn't add up at the month's end, or one row saying they all do.
     ...(checklist.bankIssues.length
       ? checklist.bankIssues.map((issue, i) => ({ id: `bank-${i}`, key: "bank" as const, done: false,
