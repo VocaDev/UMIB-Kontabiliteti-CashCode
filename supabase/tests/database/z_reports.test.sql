@@ -5,7 +5,7 @@ create extension if not exists pgtap with schema extensions;
 select plan(31);
 
 -- Fixture. A is admin of Furra (VAT-registered) and of Market (not VAT-registered), O the owner of
--- Furra, B admin of Besa. create_company makes the chart, the posting accounts and the 2026 months.
+-- Furra, B admin of Drini. create_company makes the chart, the posting accounts and the 2026 months.
 insert into auth.users (id, email) values
   ('11111111-1111-1111-1111-111111111111', 'a@test.kontix'),
   ('22222222-2222-2222-2222-222222222222', 'b@test.kontix'),
@@ -15,7 +15,7 @@ select set_config('request.jwt.claims', '{"sub":"11111111-1111-1111-1111-1111111
 select set_config('test.furra', public.create_company('Furra Dardania', null, null, true, null, 2026)::text, true);
 select set_config('test.market', public.create_company('Market Fusha', null, null, false, null, 2026)::text, true);
 select set_config('request.jwt.claims', '{"sub":"22222222-2222-2222-2222-222222222222"}', true);
-select set_config('test.besa', public.create_company('Besa Trade', null, null, true, null, 2026)::text, true);
+select set_config('test.drini', public.create_company('Drini Trade', null, null, true, null, 2026)::text, true);
 select set_config('request.jwt.claims', '', true);
 
 insert into public.company_members (company_id, user_id, role)
@@ -89,7 +89,7 @@ select throws_ok($$select public.book_z_report(current_setting('test.furra')::uu
 select throws_ok($$select public.book_z_report(current_setting('test.furra')::uuid, '2026-10-16', '100.00', '36.00',
   pg_temp.sales(), pg_temp.acct('test.furra', '2650'))$$, 'P0001', 'KX003', 'The cash account as revenue account: KX003');
 select throws_ok($$select public.book_z_report(current_setting('test.furra')::uuid, '2026-10-16', '100.00', '36.00',
-  pg_temp.sales(), pg_temp.acct('test.besa', '7010'))$$, 'P0001', 'KX003', 'Another company''s revenue account: KX003');
+  pg_temp.sales(), pg_temp.acct('test.drini', '7010'))$$, 'P0001', 'KX003', 'Another company''s revenue account: KX003');
 
 -- ---- A company that isn't VAT-registered ----
 select lives_ok($$select public.book_z_report(current_setting('test.market')::uuid, '2026-10-15', '50.00', '0.00',
@@ -112,13 +112,13 @@ select set_config('request.jwt.claims', '{"sub":"22222222-2222-2222-2222-2222222
 select throws_ok($$select public.book_z_report(current_setting('test.furra')::uuid, '2026-10-16', '100.00', '36.00',
   pg_temp.sales(), pg_temp.acct('test.furra', '7010'))$$, 'P0001', 'KX006', 'B can''t book for Furra: KX006');
 select is((select count(*)::int from public.z_reports), 0, 'B reads none of Furra''s or Market''s Z reports');
-select lives_ok($$select public.book_z_report(current_setting('test.besa')::uuid, '2026-10-15', '118.00', '0.00',
-  jsonb_build_array(jsonb_build_object('rate_code', 'standard', 'gross', '118.00')), pg_temp.acct('test.besa', '7010'))$$,
-  'B books Besa''s 15 Oct: the same day in another company is its own');
+select lives_ok($$select public.book_z_report(current_setting('test.drini')::uuid, '2026-10-15', '118.00', '0.00',
+  jsonb_build_array(jsonb_build_object('rate_code', 'standard', 'gross', '118.00')), pg_temp.acct('test.drini', '7010'))$$,
+  'B books Drini''s 15 Oct: the same day in another company is its own');
 select throws_ok($$insert into public.z_reports (company_id, report_date, cash, card, net_total, vat_total, lines, entry_id)
-  values (current_setting('test.besa')::uuid, '2026-10-20', 1, 0, 1, 0, '[]', gen_random_uuid())$$,
+  values (current_setting('test.drini')::uuid, '2026-10-20', 1, 0, 1, 0, '[]', gen_random_uuid())$$,
   '42501', null, 'Nobody writes z_reports directly');
-select throws_ok($$select public.ledger_post_entry(current_setting('test.besa')::uuid, '2026-10-20', 'x', '[]'::jsonb, 'z_report')$$,
+select throws_ok($$select public.ledger_post_entry(current_setting('test.drini')::uuid, '2026-10-20', 'x', '[]'::jsonb, 'z_report')$$,
   '42501', null, 'nor calls the posting function directly');
 
 -- ---- Append-only ----

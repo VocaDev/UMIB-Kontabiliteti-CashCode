@@ -37,7 +37,7 @@ vi.mock("../../lib/supabase/server", () => ({
   }),
 }));
 
-const { payBill, saveUnpaidBill } = await import("./actions");
+const { payBill, paySupplierBalance, saveUnpaidBill } = await import("./actions");
 
 const INVOICE = uid(70);
 const ENTRY = uid(71);
@@ -163,5 +163,49 @@ describe("payBill", () => {
     answers["invoice_open_amounts.select"] = [{ data: { amount_open: "58.32", issue_date: "2026-11-20" } }];
     answers["rpc.record_payment"] = [{ error: { message: "KX004" } }];
     expect(await payBill(pay)).toEqual({ ok: false, code: "KX004" });
+  });
+});
+
+describe("paySupplierBalance", () => {
+  const pay = {
+    companyId: COMPANY, partnerId: PARTNER, amount: "118.00", method: "bank", paidOn: "2026-12-08", requestId: uid(75),
+  };
+
+  it("pays the amount the owner confirmed through pay_supplier_balance, for a supplier or for \"Pa furnitor\"", async () => {
+    answers["rpc.pay_supplier_balance"] = [{ data: ENTRY }, { data: ENTRY }];
+    expect(await paySupplierBalance(pay)).toEqual({ ok: true, data: { entryId: ENTRY } });
+    expect(await paySupplierBalance({ ...pay, partnerId: null, amount: " 70.5 ", method: "cash" })).toEqual({ ok: true, data: { entryId: ENTRY } });
+    expect(rpcCalls).toEqual([
+      { fn: "pay_supplier_balance", args: {
+        p_company_id: COMPANY, p_partner_id: PARTNER, p_amount: "118.00", p_paid_on: "2026-12-08", p_method: "bank", p_request_id: pay.requestId,
+      } },
+      { fn: "pay_supplier_balance", args: {
+        p_company_id: COMPANY, p_partner_id: null, p_amount: "70.50", p_paid_on: "2026-12-08", p_method: "cash", p_request_id: pay.requestId,
+      } },
+    ]);
+    // Nothing is read from a table: the database checks the amount against what is owed now.
+    expect(calls).toEqual([]);
+  });
+
+  it("refuses a bad payment before the database: no supplier given, a bad id, method, date or amount", async () => {
+    expect(await paySupplierBalance({ ...pay, partnerId: undefined })).toEqual({ ok: false, code: "invalid" });
+    expect(await paySupplierBalance({ ...pay, partnerId: "Mulliri" })).toEqual({ ok: false, code: "invalid" });
+    expect(await paySupplierBalance({ ...pay, requestId: "" })).toEqual({ ok: false, code: "invalid" });
+    expect(await paySupplierBalance({ ...pay, method: "card" })).toEqual({ ok: false, code: "invalid" });
+    expect(await paySupplierBalance({ ...pay, paidOn: "2026-13-01" })).toEqual({ ok: false, code: "invalid" });
+    expect(await paySupplierBalance(null)).toEqual({ ok: false, code: "invalid" });
+    for (const amount of ["0", "0.00", "-5", "1.234", "1e3", "abc", "", 118]) {
+      expect(await paySupplierBalance({ ...pay, amount })).toEqual({ ok: false, code: "KX007" });
+    }
+    expect(rpcCalls).toEqual([]);
+  });
+
+  it("reads KX007 as notOpen (paid or lowered meanwhile) and passes on the other codes", async () => {
+    for (const code of ["KX007", "KX010", "KX004", "KX006"]) {
+      answers["rpc.pay_supplier_balance"] = [{ error: { message: code } }];
+      expect(await paySupplierBalance(pay)).toEqual({ ok: false, code: code === "KX007" ? "notOpen" : code });
+    }
+    answers["rpc.pay_supplier_balance"] = [{ data: null }];
+    expect(await paySupplierBalance(pay)).toEqual({ ok: false, code: "failed" });
   });
 });

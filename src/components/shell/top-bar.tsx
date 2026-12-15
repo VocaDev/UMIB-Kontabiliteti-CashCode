@@ -17,13 +17,15 @@ type Props = {
   mode: Mode;
   business: { role: string; companies: { id: string; name: string }[]; period: AccountingPeriod | null; periods: AccountingPeriod[] } | null;
   client: Client;
+  clients?: Client[];
+  firmPeriods?: { period: AccountingPeriod; periods: AccountingPeriod[] } | null;
   onClientChange: (clientId: string) => void;
   drawerOpen: boolean;
   onOpenMenu: () => void;
   menuButtonRef: RefObject<HTMLButtonElement | null>;
 };
 
-export function TopBar({ mode, business, client, onClientChange, drawerOpen, onOpenMenu, menuButtonRef }: Props) {
+export function TopBar({ mode, business, client, clients, firmPeriods, onClientChange, drawerOpen, onOpenMenu, menuButtonRef }: Props) {
   const t = useT();
   const section = sectionFromPath(usePathname());
   const firmLevel = mode === "firm" && section !== null && FIRM_LEVEL.includes(section);
@@ -41,13 +43,18 @@ export function TopBar({ mode, business, client, onClientChange, drawerOpen, onO
       >
         <Icon name="menu" />
       </button>
-      <ClientSwitcher mode={mode} client={client} firmLevel={firmLevel} readOnly={business?.role === "owner"} companies={business?.companies} onChange={onClientChange} />
+      {/* On a phone the company gets a row of its own under the buttons, so its name is never cut. */}
+      <div className="shell-context-row">
+        <ClientSwitcher mode={mode} client={client} firmLevel={firmLevel} readOnly={business?.role === "owner"} companies={business?.companies} clients={clients} onChange={onClientChange} />
+      </div>
       <SearchBox />
       <div className="shell-tools">
         {/* The platform admin can't see anyone's books, so there is no period to pick. */}
         {mode === "business" || mode === "owner"
           ? business?.period && <PeriodPicker showWarning={mode === "business" && business.role !== "owner"} selected={business.period} periods={business.periods} />
-          : !firmLevel && mode !== "admin" && <PeriodPicker showWarning />}
+          : !firmLevel && mode !== "admin" && (firmPeriods
+            ? <PeriodPicker showWarning selected={firmPeriods.period} periods={firmPeriods.periods} />
+            : <PeriodPicker showWarning />)}
         <ThemeButton />
         <LanguageButton />
         <SignOutButton />

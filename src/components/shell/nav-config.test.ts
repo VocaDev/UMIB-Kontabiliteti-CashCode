@@ -25,7 +25,7 @@ describe("the menus (#87)", () => {
   it("puts the own-business pages under their main items", () => {
     expect(outline("business", sq)).toEqual([
       "client: Përmbledhja; Dokumentet > Arka ditore (raporti Z); Shitjet; Shpenzimet > Pagat, Pajisjet; Banka; " +
-        "Muaji > TVSH: raste të veçanta, Kam gabuar, Afatet, Viti; Raportet; Ndihmë nga kontabilisti",
+        "Muaji > TVSH: raste të veçanta, Afatet, Viti; Raportet; Ndihmë nga kontabilisti",
       "Pamja e kontabilistit: Regjistrimet > Plani kontabël, Verifikimi i librave",
     ]);
   });
@@ -41,7 +41,7 @@ describe("the menus (#87)", () => {
   it("has the same menus in English", () => {
     expect(outline("business", en)[0]).toBe(
       "client: Summary; Documents > Daily till (Z report); Sales; Expenses > Salaries, Equipment; Bank; " +
-        "The month > VAT: special cases, I made a mistake, Deadlines, Year end; Reports; Help from an accountant",
+        "The month > VAT: special cases, Deadlines, Year end; Reports; Help from an accountant",
     );
     expect(outline("firm", en)[1]).toBe(
       "client: Today's work; Journal entries > Chart of accounts, Audit trail, Books verification; Invoices > Partners; " +
@@ -104,7 +104,7 @@ describe("menuPages", () => {
 
   it("adds the owner's jobs from the prototype to own business", () => {
     expect(menuPages("business")).toEqual(
-      expect.arrayContaining(["daily-till", "salaries", "equipment", "vat-special-cases", "mistakes", "deadlines", "year-end"]),
+      expect.arrayContaining(["daily-till", "salaries", "equipment", "vat-special-cases", "deadlines", "year-end"]),
     );
   });
 });

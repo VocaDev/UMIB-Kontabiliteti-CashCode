@@ -50,7 +50,7 @@ set local role authenticated;
 select pg_temp.as_user('0a');
 insert into public.employees (company_id, name, gross, start_date) values
   (current_setting('test.furra')::uuid, 'Arta', 800, '2026-01-01'),
-  (current_setting('test.furra')::uuid, 'Besa', 450, '2026-12-10');
+  (current_setting('test.furra')::uuid, 'Blerta', 450, '2026-12-10');
 insert into public.employees (company_id, name, gross, start_date, end_date) values
   (current_setting('test.furra')::uuid, 'Dren', 600, '2026-03-01', '2026-11-30');
 insert into public.employees (company_id, name, gross, start_date) values
@@ -67,13 +67,13 @@ select throws_ok($$select public.payroll_preview(current_setting('test.dec')::uu
 -- ---- The month before posting ----
 select pg_temp.as_user('0d');
 select set_config('test.preview', public.payroll_preview(current_setting('test.dec')::uuid)::text, true);
-select is((select string_agg(p ->> 'name', ',') from jsonb_array_elements(current_setting('test.preview')::jsonb -> 'employees') p), 'Arta,Besa',
-  'December pays Arta and Besa (started on the 10th), not Dren (left in November) nor Gent (starts in January)');
+select is((select string_agg(p ->> 'name', ',') from jsonb_array_elements(current_setting('test.preview')::jsonb -> 'employees') p), 'Arta,Blerta',
+  'December pays Arta and Blerta (started on the 10th), not Dren (left in November) nor Gent (starts in January)');
 select is(current_setting('test.preview')::jsonb -> 'totals',
   '{"gross": "1250.00", "employee_pension": "62.50", "wage_tax": "61.20", "net": "1126.30", "employer_pension": "62.50"}'::jsonb,
-  'The totals: Besa''s 450.00 gives 22.50, 14.20 and 413.30');
+  'The totals: Blerta''s 450.00 gives 22.50, 14.20 and 413.30');
 select is((select string_agg(p ->> 'name', ',') from jsonb_array_elements(current_setting('test.preview')::jsonb -> 'employees') p where (p ->> 'below_minimum')::boolean),
-  'Besa', 'Besa is below the minimum wage of 500.00');
+  'Blerta', 'Blerta is below the minimum wage of 500.00');
 select is(current_setting('test.preview')::jsonb -> 'payments',
   '[{"kind": "wm", "amount": "61.20", "due": "2027-01-15"}, {"kind": "cm", "amount": "125.00", "due": "2027-01-15"}, {"kind": "net", "amount": "1126.30", "due": null}]'::jsonb,
   'The payments: WM 61.20 and CM 125.00 in EDI by 15 January, and the net pay');
@@ -99,7 +99,7 @@ select throws_ok($$select public.post_payroll(current_setting('test.dec')::uuid)
 select pg_temp.as_user('0a');
 update public.employees set gross = 900 where name = 'Arta';
 select is((select string_agg(p ->> 'name' || ':' || (p ->> 'gross'), ',') from jsonb_array_elements(public.payroll_preview(current_setting('test.dec')::uuid) -> 'employees') p),
-  'Arta:800.00,Besa:450.00', 'After posting, the month shows what was posted, even when a gross changes later');
+  'Arta:800.00,Blerta:450.00', 'After posting, the month shows what was posted, even when a gross changes later');
 select is(public.payroll_preview(current_setting('test.dec')::uuid) ->> 'run_id', current_setting('test.run'), 'with the run''s id');
 select throws_ok($$update public.payroll_lines set net = 1 where run_id = current_setting('test.run')::uuid$$, '42501', null,
   'Nobody changes a posted line');
