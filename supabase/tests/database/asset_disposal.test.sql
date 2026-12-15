@@ -2,7 +2,7 @@
 -- to the next months and to the close checklist. Run with: npx supabase test db
 begin;
 create extension if not exists pgtap with schema extensions;
-select plan(48);
+select plan(53);
 
 -- Fixture. A is admin of Furra, C its accountant, O its owner; B is admin of Market.
 insert into auth.users (id, email) values
@@ -68,11 +68,16 @@ select pg_temp.as_user('0a');
 select pg_temp.add('Mikser', '2025-12-10', 1200, 5);
 select pg_temp.add('Vetura', '2025-12-10', 6000, 5, '1210', '1291');
 
+create function pg_temp.book_value(p_month int) returns text language sql as $$
+  select a ->> 'book_value' from jsonb_array_elements(public.depreciation_preview(pg_temp.period(2026, p_month)) -> 'assets') a where a ->> 'name' = 'Mikser';
+$$;
+
 -- ---- Refused ----
 select throws_ok($$select pg_temp.sell('Mikser', '2026-03-15', 500)$$, 'P0001', 'KX027',
   'January and February aren''t posted: KX027');
 select lives_ok($$select public.post_depreciation(pg_temp.period(2026, m)) from generate_series(1, 12) m$$, 'The twelve months of 2026 are posted');
 select is(pg_temp.balance('1291') || '/' || pg_temp.balance('1290'), '-1200.00/-240.00', 'The vehicle''s on 1291, the mixer''s on 1290');
+select is(pg_temp.book_value(10) || '/' || pg_temp.book_value(12), '1000.00/960.00', 'October''s book value leaves out the later months');
 select throws_ok($$select pg_temp.sell('Mikser', '2026-10-15', 500)$$, 'P0001', 'KX028', 'November and December are posted: KX028');
 select throws_ok($$select pg_temp.sell('Mikser', '2025-12-09', 500)$$, 'P0001', 'KX007', 'Before the purchase: KX007');
 select throws_ok($$select pg_temp.sell('Mikser', '2025-12-20', 500)$$, 'P0001', 'KX007', 'Before the books of Kontix: KX007');
@@ -156,6 +161,22 @@ update public.periods set status = 'sealed', sealed_at = now(), seal_reason = 't
 set local role authenticated;
 select pg_temp.add('Vitrina', '2027-05-02', 500, 5);
 select throws_ok($$select pg_temp.sell('Vitrina', '2027-05-20', 400)$$, 'P0001', 'KX004', 'A sealed month: KX004');
+
+-- Registered after a month was sealed: that month isn't in the books, so the sale and the screen don't count it.
+select public.post_depreciation(pg_temp.period(2027, 6));
+select is((select string_agg(a ->> 'name' || ':' || (a ->> 'left') || ':' || (a ->> 'book_value'), ',')
+           from jsonb_array_elements(public.depreciation_preview(pg_temp.period(2027, 6)) -> 'assets') a), 'Vitrina:491.67:491.67',
+  'A month that is posted: the plan and the books agree');
+select pg_temp.add('Banaku', '2027-04-02', 600, 5);
+select is((select a ->> 'left' || ':' || (a ->> 'book_value') from jsonb_array_elements(public.depreciation_preview(pg_temp.period(2027, 6)) -> 'assets') a
+           where a ->> 'name' = 'Banaku'), '580.00:600.00', 'May and June went without the counter: the books still hold its whole cost');
+select pg_temp.sell('Vitrina', '2027-06-30', 491.67);
+select is(pg_temp.entry('Vitrina'), '1290:8.33:0.00,2430:491.67:0.00,1200:0.00:500.00', 'A sale for the book value has no gain and no loss');
+
+-- The Storno of June takes the 8.33 off the books again.
+select public.reverse_entry((select entry_id from public.depreciation_runs where period_id = pg_temp.period(2027, 6)), '2027-06-30', 'gabim');
+select is((select b.accumulated from public.fixed_assets f cross join lateral public.asset_booked(f, '2027-06-01') b where f.name = 'Vitrina'),
+  0.00::numeric, 'A month whose depreciation was reversed is not in the books');
 
 -- ---- Rights ----
 reset role;

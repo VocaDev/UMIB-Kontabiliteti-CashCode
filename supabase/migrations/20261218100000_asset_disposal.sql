@@ -113,8 +113,41 @@ as $$
   left join lateral public.asset_disposal(p_asset.id) d on d.id is not null;
 $$;
 
+-- ---------------------------------------------------------------------------
+-- asset_booked(asset, month): what the books hold for the asset at the end of that month. start is the first
+-- month Kontix holds (an opening entry of 31 December or of 1 January holds the depreciation through December),
+-- accumulated is the schedule before it plus the posted months, and last is the last month posted, also a later
+-- one. A month that was sealed without this asset isn't in it, so it can be less than the schedule.
+-- ---------------------------------------------------------------------------
+create function public.asset_booked(p_asset public.fixed_assets, p_month date)
+returns table (start date, accumulated numeric, last date)
+language sql
+stable
+set search_path = ''
+as $$
+  with s as (
+    select coalesce(
+      (select date_trunc('month', min(e.entry_date) + 1)::date from public.journal_entries e
+       where e.company_id = p_asset.company_id and e.source = 'opening'
+         and not exists (select 1 from public.journal_entries r where r.reversal_of = e.id)),
+      (select min(make_date(p.year, p.month, 1)) from public.periods p where p.company_id = p_asset.company_id)) as start
+  ), posted as (
+    select make_date(p.year, p.month, 1) as month, l.amount
+    from public.depreciation_lines l
+    join public.depreciation_runs d on d.id = l.run_id
+    join public.periods p on p.id = d.period_id
+    where l.asset_id = p_asset.id and not exists (select 1 from public.journal_entries r where r.reversal_of = d.entry_id)
+  )
+  select s.start,
+         least(p_asset.cost, b.accumulated + coalesce((select sum(x.amount) from posted x where x.month between s.start and p_month), 0)),
+         (select max(x.month) from posted x)
+  from s cross join lateral public.depreciation_schedule(p_asset.cost, p_asset.useful_life_years, p_asset.purchase_date,
+    extract(year from s.start - interval '1 month')::int, extract(month from s.start - interval '1 month')::int) b;
+$$;
+
 -- depreciation_preview: as in 20261217120000, without the assets disposed of before the month, and with
--- disposed_on, proceeds and result (null while the company has the asset).
+-- disposed_on, proceeds and result (null while the company has the asset). book_value is what a sale in this month
+-- takes off the books (asset_booked); left is the plan.
 create or replace function public.depreciation_preview(p_period_id uuid)
 returns jsonb
 language plpgsql
@@ -140,6 +173,7 @@ begin
            'last_month', to_char(f.purchase_date + make_interval(months => f.useful_life_years * 12), 'YYYY-MM'),
            'this_month', (case when v_run.id is null then s.this_month else coalesce(l.amount, 0) end)::numeric(18,2)::text,
            'accumulated', s.accumulated::text, 'left', (f.cost - s.accumulated)::numeric(18,2)::text,
+           'book_value', (f.cost - b.accumulated)::numeric(18,2)::text,
            'asset_account_id', f.asset_account_id, 'accumulated_account_id', f.accumulated_account_id,
            'expense_account_id', f.expense_account_id,
            'disposed_on', s.disposed_on, 'proceeds', s.proceeds::text, 'result', s.result::text)
@@ -147,6 +181,7 @@ begin
     into v_assets
   from public.fixed_assets f
   cross join lateral public.asset_month(f, v_period.year, v_period.month) s
+  cross join lateral public.asset_booked(f, make_date(v_period.year, v_period.month, 1)) b
   left join public.depreciation_lines l on l.run_id = v_run.id and l.asset_id = f.id
   where f.company_id = v_period.company_id and s.listed;
 
@@ -211,13 +246,7 @@ begin
     raise exception 'KX007';
   end if;
 
-  -- An opening entry of 31 December or of 1 January holds the depreciation through December.
-  select coalesce(
-      (select date_trunc('month', min(e.entry_date) + 1)::date from public.journal_entries e
-       where e.company_id = v_asset.company_id and e.source = 'opening'
-         and not exists (select 1 from public.journal_entries r where r.reversal_of = e.id)),
-      (select min(make_date(p.year, p.month, 1)) from public.periods p where p.company_id = v_asset.company_id))
-    into v_start;
+  select b.start, b.accumulated, b.last into v_start, v_accum, v_last from public.asset_booked(v_asset, v_month) b;
   if v_month < v_start then  -- before Kontix: that sale is already in the opening balances
     raise exception 'KX007';
   end if;
@@ -232,13 +261,6 @@ begin
                                  and not exists (select 1 from public.journal_entries r where r.reversal_of = d.entry_id))) then
     raise exception 'KX027';
   end if;
-  select coalesce(sum(l.amount) filter (where make_date(p.year, p.month, 1) >= v_start), 0),
-         max(make_date(p.year, p.month, 1))
-    into v_accum, v_last
-  from public.depreciation_lines l
-  join public.depreciation_runs d on d.id = l.run_id
-  join public.periods p on p.id = d.period_id
-  where l.asset_id = v_asset.id and not exists (select 1 from public.journal_entries r where r.reversal_of = d.entry_id);
   if v_last > v_month then
     raise exception 'KX028';
   end if;
@@ -246,10 +268,6 @@ begin
   if v_last is distinct from v_month then
     v_last := (v_month - interval '1 month')::date;
   end if;
-  select least(v_asset.cost, v_accum + s.accumulated) into v_accum
-  from (select (v_start - interval '1 month')::date as before) b
-  cross join lateral public.depreciation_schedule(v_asset.cost, v_asset.useful_life_years, v_asset.purchase_date,
-    extract(year from b.before)::int, extract(month from b.before)::int) s;
   v_result := p_proceeds - (v_asset.cost - v_accum);
 
   if p_proceeds > 0 then
@@ -290,7 +308,7 @@ $$;
 alter function public.dispose_asset(uuid, date, numeric, uuid) owner to ledger_owner;
 revoke all on function public.fixed_assets_disposed_check() from public, anon, authenticated, service_role;
 revoke all on function public.asset_disposal(uuid), public.asset_month(public.fixed_assets, int, int),
-  public.dispose_asset(uuid, date, numeric, uuid) from public, anon, service_role;
-grant execute on function public.asset_disposal(uuid), public.asset_month(public.fixed_assets, int, int)
-  to authenticated, ledger_owner;
+  public.asset_booked(public.fixed_assets, date), public.dispose_asset(uuid, date, numeric, uuid) from public, anon, service_role;
+grant execute on function public.asset_disposal(uuid), public.asset_month(public.fixed_assets, int, int),
+  public.asset_booked(public.fixed_assets, date) to authenticated, ledger_owner;
 grant execute on function public.dispose_asset(uuid, date, numeric, uuid) to authenticated;
