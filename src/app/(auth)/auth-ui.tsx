@@ -44,7 +44,7 @@ export function useAuthForm<F extends string>(
   const [local, setLocal] = useState<{ after: FormState<F>; fields: FieldErrors<F> } | null>(null);
   const fields: FieldErrors<F> = local && local.after === state ? local.fields : (state.fields ?? {});
 
-  // The server's answer: field errors from Supabase (a weak password, a used email).
+  // The server's answer: field errors from Supabase (a weak password).
   useEffect(() => {
     if (state.fields) focusFirst(ref.current, state.fields);
   }, [state]);
@@ -106,11 +106,9 @@ type FieldProps = {
   hint?: string;
   aside?: ReactNode;
   onEdit?: () => void;
-  // Shown under the field, with a link: "This email already has an account. Sign in".
-  errorAction?: ReactNode;
 } & Omit<InputHTMLAttributes<HTMLInputElement>, "name">;
 
-export function AuthField({ label, name, error, hint, aside, onEdit, errorAction, type = "text", ...rest }: FieldProps) {
+export function AuthField({ label, name, error, hint, aside, onEdit, type = "text", ...rest }: FieldProps) {
   const t = useT();
   const id = useId();
   const [shown, setShown] = useState(false);
@@ -157,7 +155,7 @@ export function AuthField({ label, name, error, hint, aside, onEdit, errorAction
       </div>
       {error && (
         <p id={`${id}-err`} className="text-[13px] text-bad">
-          {t(error, LIMITS)} {errorAction}
+          {t(error, LIMITS)}
         </p>
       )}
       {hint && !error && (
@@ -265,11 +263,13 @@ export function SentState({ text, email, kind }: { text: MessageKey; email: stri
           {pending && <Spinner />}
           {pending ? t("auth.sent.resending") : wait > 0 ? t("auth.sent.resendIn", { s: wait }) : t("auth.sent.resend")}
         </button>
-        <TextLink href={SIGN_IN_PATH}>{t("auth.sent.back")}</TextLink>
+        {kind === "reset" && <TextLink href={SIGN_IN_PATH}>{t("auth.sent.back")}</TextLink>}
       </div>
       <p role="status" className={`mt-2 text-sm ${result && !result.ok ? "text-bad" : "text-ok"}`}>
         {result && (result.ok ? t("auth.sent.resent") : t(result.error))}
       </p>
+      {/* For everybody: an email that already has an account gets no link, and the screen must not say so (#327). */}
+      {kind === "signup" && <SwitchLine text={t("auth.signUp.haveAccount")} href={SIGN_IN_PATH} link={t("auth.signUp.toSignIn")} />}
     </div>
   );
 }

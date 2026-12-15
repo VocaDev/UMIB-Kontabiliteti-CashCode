@@ -52,6 +52,13 @@ function fromAuthError(code: string | undefined): FormError {
   return "auth.err.failed";
 }
 
+// Supabase mails one address at most once a minute, and only when a link is waiting for that address. Passing
+// this refusal on would show which emails have an account, and the link is already on its way, so the forms
+// answer as if it was just sent. The limit for the whole project has the same code, but then nothing was
+// sent, so that one is still shown.
+const justMailed = (error: { code?: string; message: string } | null) =>
+  error?.code === "over_email_send_rate_limit" && /after \d+ seconds?/.test(error.message);
+
 export async function signIn(_previous: FormState<SignInField>, form: FormData): Promise<FormState<SignInField>> {
   const values = typed(form, "email");
   const input = parseSignIn(form);
@@ -99,15 +106,14 @@ export async function signUp(_previous: FormState<SignUpField>, form: FormData):
 
   if (error) {
     if (error.code === "weak_password") return { fields: { password: "auth.err.weakPassword" }, values };
-    // With email confirmation off, Supabase says so directly.
-    if (error.code === "user_already_exists" || error.code === "email_exists") return { fields: { email: "auth.err.emailTaken" }, values };
+    // Codes for an email that has an account: the same answer as a new one (see below).
+    if (error.code === "user_already_exists" || error.code === "email_exists" || justMailed(error)) return { sentTo: email };
     return { error: fromAuthError(error.code), values };
   }
 
-  // With email confirmation on, a confirmed email gets a stand-in user with no
-  // identities and no email. Saying so is the plain answer the user needs; the
-  // cost is that the form shows which emails have an account. Asked for in #66.
-  if (data.user && data.user.identities?.length === 0) return { fields: { email: "auth.err.emailTaken" }, values };
+  // An email that has an account gets the same answer as a new one, so the form never shows who uses
+  // Kontix (#327; until then it said "already has an account", as #66 asked). Supabase returns a stand-in
+  // user without identities for it and sends no mail. The "check your email" screen offers sign-in to everybody.
   // With email confirmation off, the user is signed in at once.
   if (data.session) redirect(await landingFor(supabase));
   return { sentTo: email };
@@ -149,7 +155,7 @@ export async function requestPasswordReset(_previous: FormState<ForgotField>, fo
   const { error } = await supabase.auth.resetPasswordForEmail(input.data.email, {
     redirectTo: `${await siteOrigin()}${CONFIRM_PATH}?next=${RESET_PATH}`,
   });
-  if (error) return { error: fromAuthError(error.code), values };
+  if (error && !justMailed(error)) return { error: fromAuthError(error.code), values };
   // Supabase answers the same for an unknown email, and so does this page.
   return { sentTo: input.data.email };
 }
@@ -183,7 +189,7 @@ export async function resendEmail(kind: "signup" | "reset", rawEmail: string): P
     kind === "signup"
       ? await supabase.auth.resend({ type: "signup", email, options: { emailRedirectTo: `${origin}${CONFIRM_PATH}` } })
       : await supabase.auth.resetPasswordForEmail(email, { redirectTo: `${origin}${CONFIRM_PATH}?next=${RESET_PATH}` });
-  return error ? { ok: false, error: fromAuthError(error.code) } : { ok: true };
+  return error && !justMailed(error) ? { ok: false, error: fromAuthError(error.code) } : { ok: true };
 }
 
 export async function signOut() {
