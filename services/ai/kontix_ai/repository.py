@@ -45,7 +45,7 @@ class VatCode:
 
 @dataclass(frozen=True)
 class Category:
-    id: str
+    id: str | None  # None for a confirmed account that no category uses
     label_sq: str
     account_id: str
     account_code: str
@@ -67,8 +67,10 @@ class CompanyContext:
 @dataclass(frozen=True)
 class SupplierInfo:
     partner_id: str
-    # What the owner confirmed for this supplier (supplier_rules, step 4), if anything.
+    # What a person confirmed for this supplier the last time (supplier_rules, #356), if anything.
     confirmed_account_id: str | None = None
+    confirmed_account_name: str = ""
+    confirmed_category_id: str | None = None
     confirmed_vat_code_id: str | None = None
 
 

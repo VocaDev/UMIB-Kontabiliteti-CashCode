@@ -20,6 +20,27 @@ export const SEAL_ERROR_KEYS: Record<SealErrorCode, MessageKey> = {
   failed: "ledger.error.failed",
 };
 
+// The error codes of reopen_period and approve_period_reopen (#352). KX025: the month is in a closed year.
+const REOPEN_DB_CODES = ["KX006", "KX008", "KX010", "KX016", "KX022", "KX025"] as const;
+export type ReopenErrorCode = (typeof REOPEN_DB_CODES)[number] | "signedOut" | "invalid" | "failed";
+
+/** Like sealErrorCode: only the exact code is passed on, anything else is "failed". */
+export function reopenErrorCode(error: { message?: string }): ReopenErrorCode {
+  return REOPEN_DB_CODES.find((code) => code === error.message) ?? "failed";
+}
+
+export const REOPEN_ERROR_KEYS: Record<ReopenErrorCode, MessageKey> = {
+  KX006: "ledger.error.KX006",
+  KX008: "period.reopen.error.KX008", // here it means "a later month is sealed"
+  KX010: "period.reopen.error.KX010", // here it means "a request already waits, or was answered"
+  KX016: "errors.KX016",
+  KX022: "period.reopen.error.KX022", // here it means "already open"
+  KX025: "period.reopen.error.KX025",
+  signedOut: "ledger.error.signedOut",
+  invalid: "ledger.error.invalid",
+  failed: "ledger.error.failed",
+};
+
 // The error codes of send_month_report (#298) and their messages. KX022: the month isn't sealed yet.
 const REPORT_DB_CODES = ["KX006", "KX007", "KX010", "KX022"] as const;
 export type ReportErrorCode = (typeof REPORT_DB_CODES)[number] | "signedOut" | "invalid" | "failed";

@@ -2,6 +2,7 @@
 
 // "Fto kontabilistin" / "Fto klientin" (#234): an email and a role. The link always shows with a Copy button,
 // and the screen never says whether an email went (#280: that would tell who has an account).
+import { useRouter } from "next/navigation";
 import { useRef, useState, useTransition, type FormEvent } from "react";
 import { useT } from "@/components/shell/i18n";
 import type { MessageKey } from "@/components/shell/messages";
@@ -11,6 +12,7 @@ import { inviteErrorKey, type InviteErrorCode, type InviteRole } from "@/modules
 
 export function InviteForm({ companyId, roles }: { companyId: string; roles: readonly InviteRole[] }) {
   const t = useT();
+  const router = useRouter();
   const [pending, startTransition] = useTransition();
   const [sent, setSent] = useState<{ link: string; email: string } | null>(null);
   const [error, setError] = useState<InviteErrorCode | null>(null);
@@ -34,6 +36,8 @@ export function InviteForm({ companyId, roles }: { companyId: string; roles: rea
         if (result.ok) {
           setSent({ ...result.data, email });
           element.reset();
+          // The new invitation shows in the list of open ones under the form.
+          router.refresh();
         } else setError(result.code);
       } catch {
         setError("failed");
