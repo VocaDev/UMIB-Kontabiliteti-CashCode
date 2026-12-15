@@ -24,9 +24,14 @@ test("A8 · Për miratim: approve a safe draft with undo, open the other side by
   await kontix.signIn("companyAdmin");
   await page.goto("/partners");
   await page.getByRole("link", { name: "Ndrysho: Metro Office Solutions" }).click();
+  // The "Shto partner" form has the same fields: wait for Metro's own before filling it.
+  await expect(page.getByRole("heading", { name: "Ndrysho partnerin" })).toBeVisible();
+  await expect(page.getByLabel("Emri")).toHaveValue("Metro Office Solutions");
   await page.getByLabel("NUI (opsional)").fill("811811811");
   await page.getByRole("button", { name: "Ruaj partnerin" }).click();
   await expect(page.getByText("Partneri u ruajt.")).toBeVisible();
+  await page.goto("/partners");
+  await expect(page.getByRole("listitem").filter({ hasText: "Metro Office Solutions" }).getByText(/811811811/)).toBeVisible();
 
   for (const doc of [...history, safeDoc, decideDoc]) {
     // A fresh page for each, so "U dërgua." is this upload's.
