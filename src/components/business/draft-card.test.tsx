@@ -29,10 +29,10 @@ const draft: DraftCard = {
   lastEntries: [{ entryNo: "RK-2026-0012", entryDate: "2026-10-05", total: "118.00", accountCode: "6600", accountNameSq: "Materiale zyre", accountNameEn: "Office supplies" }],
 };
 
-const card = (canPost: boolean, lang: Lang = "sq", over: Partial<DraftCard> = {}) =>
+const card = (canPost: boolean, lang: Lang = "sq", over: Partial<DraftCard> = {}, primary?: boolean) =>
   renderToStaticMarkup(
     <I18nProvider initialLang={lang}>
-      <DraftCardView draft={{ ...draft, ...over }} canPost={canPost} />
+      <DraftCardView draft={{ ...draft, ...over }} canPost={canPost} primary={primary} />
     </I18nProvider>,
   );
 
@@ -59,6 +59,12 @@ describe("the AI draft card", () => {
     expect(html).toContain("6600 Office supplies");
     expect(html).toContain("4010 Furnitorët");
     expect(html).toContain(">No</button>");
+  });
+
+  it("fills \"Po\" only on the card asked to, so a page has one filled button (#218)", () => {
+    const po = (html: string) => html.match(/<button[^>]*>Po<\/button>/)?.[0] ?? "";
+    expect(po(card(true))).not.toContain("bg-action");
+    expect(po(card(true, "sq", {}, true))).toContain("bg-action");
   });
 
   it("has no warning list and no \"Ndrysho\" lines when there is nothing to show", () => {

@@ -5,7 +5,10 @@ import { cookies } from "next/headers";
 import { resolveCompany } from "./queries";
 
 vi.mock("next/headers", () => ({ cookies: vi.fn() }));
-vi.mock("../../components/shell/preferences", () => ({ BUSINESS_COMPANY_COOKIE: "kontix-business-company" }));
+// These tests are about own business; freelance selection is in pick.test.ts.
+vi.mock("../../components/shell/preferences", () => ({
+  BUSINESS_COMPANY_COOKIE: "kontix-business-company", CLIENT_COOKIE: "kontix-client", MODE_COOKIE: "kontix-mode", parseMode: () => "business",
+}));
 vi.mock("../../lib/supabase/server", () => ({ createClient: vi.fn() }));
 
 const url = "https://test.kontix.invalid";

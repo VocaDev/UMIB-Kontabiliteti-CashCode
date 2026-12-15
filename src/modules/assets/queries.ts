@@ -10,11 +10,12 @@ export type AssetMonth = {
   firstMonth: string; lastMonth: string; thisMonth: string; accumulated: string; left: string;
   assetAccountId: string; accumulatedAccountId: string; expenseAccountId: string;
 };
+/** The month's depreciation. A month whose entry was reversed counts as not posted: runId and entryId are null again. */
 export type DepreciationMonth = {
   periodId: string; year: number; month: number; status: "open" | "sealed";
   runId: string | null; entryId: string | null; assets: AssetMonth[]; total: string;
 };
-/** An account an asset may use: asset accounts for the asset and its accumulated depreciation, expense accounts for the cost. */
+/** An account an asset may use: fixed-asset accounts (class 1) for the asset and its accumulated depreciation, expense accounts for the cost. */
 export type AssetAccount = { id: string; code: string; nameSq: string; nameEn: string; type: "asset" | "expense" };
 
 type RawAsset = {
@@ -52,5 +53,7 @@ export async function getAssetAccounts(db: Db, companyId: string): Promise<Asset
     .order("code");
   if (error) throw new Error(`accounts failed (${error.code ?? "unknown"})`);
   return (data as { id: string; code: string; name_sq: string; name_en: string | null; type: "asset" | "expense" }[])
+    // The same rule as fixed_assets_check: not the bank, the cash or the receivables.
+    .filter((a) => a.type === "expense" || a.code.startsWith("1"))
     .map((a) => ({ id: a.id, code: a.code, nameSq: a.name_sq, nameEn: a.name_en ?? a.name_sq, type: a.type }));
 }
