@@ -11,6 +11,9 @@ import { SEAL_REASON_MAX } from "../../modules/periods/schema";
 import { useT } from "../shell/i18n";
 import { Button, TextField } from "../ui";
 
+/** B42: the reason is required. The dialog says so in the app's language, not in the browser's. */
+export const reasonMissing = (reason: FormDataEntryValue | null) => typeof reason !== "string" || !reason.trim();
+
 export function SealMonth({ periodId, month, ready, canSeal }: {
   periodId: string; month: string; ready: boolean; canSeal: boolean;
 }) {
@@ -19,6 +22,7 @@ export function SealMonth({ periodId, month, ready, canSeal }: {
   const title = useId();
   const dialog = useRef<HTMLDialogElement>(null);
   const [error, setError] = useState<string | null>(null);
+  const [reasonError, setReasonError] = useState(false);
   const [pending, start] = useTransition();
 
   if (!canSeal || !ready) {
@@ -28,6 +32,11 @@ export function SealMonth({ periodId, month, ready, canSeal }: {
   function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     const reason = new FormData(event.currentTarget).get("reason");
+    if (reasonMissing(reason)) {
+      setReasonError(true);
+      event.currentTarget.querySelector<HTMLInputElement>('input[name="reason"]')?.focus();
+      return;
+    }
     start(async () => {
       const result = await sealMonth({ periodId, reason });
       if (result.ok) {
@@ -43,16 +52,17 @@ export function SealMonth({ periodId, month, ready, canSeal }: {
 
   return (
     <>
-      <Button variant="primary" onClick={() => { setError(null); dialog.current?.showModal(); }}>{t("period.seal.button")}</Button>
+      <Button variant="primary" onClick={() => { setError(null); setReasonError(false); dialog.current?.showModal(); }}>{t("period.seal.button")}</Button>
       <dialog
         ref={dialog}
         aria-labelledby={title}
         className="m-auto w-[min(28rem,calc(100vw-2rem))] rounded-(--r-lg) border border-rule bg-bg p-5 text-ink backdrop:bg-black/40"
       >
-        <form onSubmit={submit} className="flex flex-col gap-4">
+        <form onSubmit={submit} noValidate className="flex flex-col gap-4">
           <h2 id={title} className="text-base font-semibold">{t("period.seal.title", { month })}</h2>
           <p className="text-sm text-ink-2">{t("period.seal.explain")}</p>
-          <TextField name="reason" required maxLength={SEAL_REASON_MAX} autoComplete="off" label={t("period.seal.reason")} hint={t("period.seal.reasonHint")} />
+          <TextField name="reason" required maxLength={SEAL_REASON_MAX} autoComplete="off" label={t("period.seal.reason")} hint={t("period.seal.reasonHint")}
+            error={reasonError ? t("period.seal.reasonRequired") : undefined} onInput={() => setReasonError(false)} />
           {error && <p role="alert" className="text-sm text-bad">{error}</p>}
           <div className="flex justify-end gap-2">
             <Button variant="ghost" disabled={pending} onClick={() => dialog.current?.close()}>{t("period.seal.cancel")}</Button>

@@ -1,8 +1,10 @@
+import { ScrollableTabNav } from "./scrollable-tab-nav";
+
 type TabItem = { href: string; label: string; count?: number; current?: "page" | "true" };
 
 export function TabNav({ label, items }: { label: string; items: TabItem[] }) {
   return (
-    <nav aria-label={label} className="min-w-0 overflow-x-auto">
+    <ScrollableTabNav label={label}>
       <div className="relative flex w-max min-w-full flex-nowrap gap-x-4 before:pointer-events-none before:absolute before:inset-x-0 before:bottom-0 before:border-b before:border-rule">
         {items.map(({ href, label, count, current }) => (
           <a key={href} href={href} aria-current={current}
@@ -12,6 +14,6 @@ export function TabNav({ label, items }: { label: string; items: TabItem[] }) {
           </a>
         ))}
       </div>
-    </nav>
+    </ScrollableTabNav>
   );
 }

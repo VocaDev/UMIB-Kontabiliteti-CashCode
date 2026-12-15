@@ -4,7 +4,7 @@ import { useRouter } from "next/navigation";
 import { useCallback, useEffect, useRef, useState, type ReactNode } from "react";
 import { flushSync } from "react-dom";
 import type { AccountingPeriod } from "@/modules/periods/calendar";
-import { CLIENTS, COMPANY } from "./mock-data";
+import { CLIENTS, COMPANY, type Client } from "./mock-data";
 import { OpenClientContext } from "./open-client";
 import { ModeSwitcher } from "./mode-switcher";
 import { HOME, type Mode } from "./nav-config";
@@ -23,7 +23,14 @@ type BusinessContext = {
   periods: AccountingPeriod[];
 };
 
-export function AppShell({ initialMode, initialClientId, business, children }: { initialMode: Mode; initialClientId: string; business: BusinessContext | null; children: ReactNode }) {
+export function AppShell({ initialMode, initialClientId, business, firmClients = [], firmPeriods = null, children }: {
+  initialMode: Mode; initialClientId: string; business: BusinessContext | null;
+  /** The freelance accountant's real clients (#226); empty: the sample clients. */
+  firmClients?: Client[];
+  /** The open real client's months, for the period picker (#226). */
+  firmPeriods?: { period: AccountingPeriod; periods: AccountingPeriod[] } | null;
+  children: ReactNode;
+}) {
   const router = useRouter();
   const [mode, setMode] = useState(initialMode);
   const [clientId, setClientId] = useState(initialClientId);
@@ -39,8 +46,9 @@ export function AppShell({ initialMode, initialClientId, business, children }: {
     nui: business?.company.nui ?? "",
     color: business?.company.color ?? "var(--link)",
   };
+  const firmList = firmClients.length ? firmClients : CLIENTS;
   const client =
-    mode === "firm" ? (CLIENTS.find((c) => c.id === clientId) ?? COMPANY) : usesCompany ? ownBusiness : COMPANY;
+    mode === "firm" ? (firmList.find((c) => c.id === clientId) ?? firmList[0] ?? COMPANY) : usesCompany ? ownBusiness : COMPANY;
 
   useEffect(() => {
     // Until the user picks a theme, follow the OS setting, also when it changes.
@@ -110,6 +118,8 @@ export function AppShell({ initialMode, initialClientId, business, children }: {
         <TopBar
           mode={mode}
           client={client}
+          clients={mode === "firm" ? firmClients : undefined}
+          firmPeriods={mode === "firm" ? firmPeriods : null}
           business={usesCompany ? business : null}
           onClientChange={openClient}
           drawerOpen={drawerOpen}
