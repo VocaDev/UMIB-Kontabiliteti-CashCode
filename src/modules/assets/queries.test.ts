@@ -27,15 +27,20 @@ describe("getDepreciationMonth", () => {
       period_id: P, year: 2026, month: 12, status: "open", run_id: null, entry_id: null, total: "20.00",
       assets: [{ asset_id: "a1", name: "Mikser", purchase_date: "2026-10-19", cost: "1200.00", years: 5, monthly: "20.00",
         first_month: "2026-11", last_month: "2031-10", this_month: "20.00", accumulated: "40.00", left: "1160.00",
-        asset_account_id: "x1200", accumulated_account_id: "x1290", expense_account_id: "x6300" }],
+        asset_account_id: "x1200", accumulated_account_id: "x1290", expense_account_id: "x6300", book_value: "1180.00" }],
     });
     expect(await getDepreciationMonth(one.client, P)).toEqual({
       periodId: P, year: 2026, month: 12, status: "open", runId: null, entryId: null, total: "20.00",
       assets: [{ assetId: "a1", name: "Mikser", purchaseDate: "2026-10-19", cost: "1200.00", years: 5, monthly: "20.00",
         firstMonth: "2026-11", lastMonth: "2031-10", thisMonth: "20.00", accumulated: "40.00", left: "1160.00",
-        assetAccountId: "x1200", accumulatedAccountId: "x1290", expenseAccountId: "x6300" }],
+        assetAccountId: "x1200", accumulatedAccountId: "x1290", expenseAccountId: "x6300", bookValue: "1180.00", disposal: null }],
     });
     expect(one.calls).toEqual([["rpc", "depreciation_preview", { p_period_id: P }]]);
+  });
+
+  it("reads a sale with its price and its result", async () => {
+    const one = db({ assets: [{ asset_id: "a1", disposed_on: "2026-12-31", proceeds: "0.00", result: "-960.00" }] });
+    expect((await getDepreciationMonth(one.client, P))?.assets[0].disposal).toEqual({ date: "2026-12-31", proceeds: "0.00", result: "-960.00" });
   });
 
   it("returns null for another company's month, and throws with the code only otherwise", async () => {
@@ -46,15 +51,19 @@ describe("getDepreciationMonth", () => {
 });
 
 describe("getAssetAccounts", () => {
-  it("reads the company's active posting accounts of class 1 and the expense accounts, the English name falling back to Albanian", async () => {
+  it("reads the company's active posting accounts of class 1, the money accounts and the expense accounts, the English name falling back to Albanian", async () => {
     const one = db([
       { id: "x1200", code: "1200", name_sq: "Pajisjet", name_en: "Equipment", type: "asset" },
       { id: "x6300", code: "6300", name_sq: "Amortizimi", name_en: null, type: "expense" },
       { id: "x2650", code: "2650", name_sq: "Arka", name_en: "Cash", type: "asset" },
+      { id: "x2430", code: "2430", name_sq: "Të tjera", name_en: "Other", type: "asset" },
+      { id: "x2410", code: "2410", name_sq: "Klientët", name_en: "Customers", type: "asset" },
     ]);
     expect(await getAssetAccounts(one.client, C)).toEqual([
       { id: "x1200", code: "1200", nameSq: "Pajisjet", nameEn: "Equipment", type: "asset" },
       { id: "x6300", code: "6300", nameSq: "Amortizimi", nameEn: "Amortizimi", type: "expense" },
+      { id: "x2650", code: "2650", nameSq: "Arka", nameEn: "Cash", type: "money" },
+      { id: "x2430", code: "2430", nameSq: "Të tjera", nameEn: "Other", type: "money" },
     ]);
     expect(one.calls).toEqual([
       ["from", "accounts"], ["select", "id, code, name_sq, name_en, type"], ["eq", "company_id", C],

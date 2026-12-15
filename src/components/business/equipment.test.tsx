@@ -9,7 +9,7 @@ import type { AssetAccount, AssetMonth, DepreciationMonth } from "../../modules/
 import { I18nProvider } from "../shell/i18n";
 import { translate, type Lang, type MessageKey, type MessageVars } from "../shell/messages";
 import { EquipmentScreen } from "./equipment";
-import { assetChangeInput, newAssetInput } from "./equipment-forms";
+import { assetChangeInput, disposalInput, newAssetInput } from "./equipment-forms";
 
 let render: (context: unknown, i18n: unknown) => Promise<ReactNode>;
 let month: DepreciationMonth | null;
@@ -20,7 +20,7 @@ vi.mock("./i18n", () => ({
 }));
 // I18nProvider refreshes the page when the language changes.
 vi.mock("next/navigation", () => ({ useRouter: () => ({ refresh: () => {} }) }));
-vi.mock("../../modules/assets/actions", () => ({ addAsset: vi.fn(), updateAsset: vi.fn(), postDepreciation: vi.fn() }));
+vi.mock("../../modules/assets/actions", () => ({ addAsset: vi.fn(), updateAsset: vi.fn(), disposeAsset: vi.fn(), postDepreciation: vi.fn() }));
 vi.mock("@/modules/assets", async () => ({
   ...(await import("../../modules/assets/calc")),
   getDepreciationMonth: async () => month,
@@ -35,13 +35,15 @@ const ACCOUNTS: AssetAccount[] = [
   { id: "x1290", code: "1290", nameSq: "Amortizimi i akumuluar i pajisjeve", nameEn: "Accumulated depreciation of equipment", type: "asset" },
   { id: "x6300", code: "6300", nameSq: "Amortizimi", nameEn: "Depreciation expense", type: "expense" },
   { id: "x6840", code: "6840", nameSq: "Shpenzime të tjera", nameEn: "Other expenses", type: "expense" },
+  { id: "x2430", code: "2430", nameSq: "Të arkëtueshme të tjera", nameEn: "Other receivables", type: "money" },
+  { id: "x2650", code: "2650", nameSq: "Arka", nameEn: "Cash on hand", type: "money" },
 ];
 const PERIOD = "11111111-1111-4111-8111-111111111111";
 // December 2026 in fixed_assets.test.sql.
 const asset = (assetId: string, name: string, purchaseDate: string, cost: string, years: number, monthly: string, thisMonth: string,
   accumulated: string, left: string, firstMonth: string, lastMonth: string, expense = "x6300"): AssetMonth => ({
   assetId, name, purchaseDate, cost, years, monthly, firstMonth, lastMonth, thisMonth, accumulated, left,
-  assetAccountId: "x1200", accumulatedAccountId: "x1290", expenseAccountId: expense,
+  assetAccountId: "x1200", accumulatedAccountId: "x1290", expenseAccountId: expense, bookValue: left, disposal: null,
 });
 const ASSETS = [
   asset("a1", "Furra me dru", "2023-03-01", "18000.00", 10, "150.00", "150.00", "6900.00", "11100.00", "2023-04", "2033-03"),
@@ -148,6 +150,50 @@ describe("Pajisjet, an open month", () => {
   });
 });
 
+describe("Pajisjet, an asset sold or scrapped (#233)", () => {
+  const SELL = (name: string) => `aria-label="Shit ose nxirr nga përdorimi ${name}"`;
+
+  it("offers the sale to the admin and the accountant, in an open month only", async () => {
+    for (const role of ["admin", "accountant"] as const) expect(await screen(role)).toContain(SELL("Laptop"));
+    expect(await screen("owner")).not.toContain(SELL("Laptop"));
+    month = decMonth({ status: "sealed" });
+    expect(await screen()).not.toContain(SELL("Laptop"));
+  });
+
+  it("the dialog starts on the month's last day, with 2430, and says what is left in the books", async () => {
+    month = decMonth({ assets: [{ ...ASSETS[2], bookValue: "1180.00" }] });
+    const html = await screen();
+    expect(html).toMatch(/min="2026-12-01" max="2026-12-31"[^>]*value="2026-12-31"/);
+    expect(html).toMatch(/name="accountId"(?:(?!<\/select>)[\s\S])*<option value="x2430" selected="">/);
+    // Only where money goes, and not offered for the asset itself.
+    expect(html).not.toMatch(/name="accountId"(?:(?!<\/select>)[\s\S])*value="x1200"/);
+    expect(html).not.toMatch(/name="assetAccountId"(?:(?!<\/select>)[\s\S])*value="x2650"/);
+    // The books' 1 180.00, not the plan's 1 160.00: December isn't posted yet.
+    expect(text(html)).toContain(`Vlera e mbetur në libra: ${fm("1180.00")} €.`);
+  });
+
+  it("shows what left this month with its result, out of the cost and of what is left", async () => {
+    const gone = (i: number, proceeds: string, result: string) => ({ ...ASSETS[i], disposal: { date: "2026-12-31", proceeds, result } });
+    month = decMonth({ assets: [gone(0, "0.00", "-11100.00"), gone(1, "28.05", "0.00"), gone(2, "1300.00", "140.00"), ASSETS[3]], runId: "r", entryId: "e" });
+    const html = await screen();
+    const page = text(html);
+    expect(page).toContain(`Mikser industrial Shitur më 31.12.2026 për ${fm("1300.00")} €, fitim 140,00 € 19.10.2026 – 5 – 20,00 –`);
+    expect(page).toContain(`Furra me dru Nxjerrë nga përdorimi më 31.12.2026, humbje ${fm("11100.00")} €`);
+    expect(page).toContain("Laptop Shitur më 31.12.2026 për 28,05 €, pa fitim dhe pa humbje");
+    expect(page).toContain("Gjithsej 600,00 197,77 600,00");
+    expect(html).not.toContain(SELL("Laptop"));
+    expect(html).not.toContain("Ndrysho Laptop");
+    expect(text(await screen("admin", "en"))).toContain(`Sold on 31.12.2026 for ${fm("1300.00")} €, gain 140,00 €`);
+  });
+
+  it("the dialog sends the asset, the date, the price and the account", () => {
+    const sent = { assetId: "a3", date: "2026-12-31", proceeds: "1100.00", accountId: "x2430" };
+    const data = new FormData();
+    for (const [k, v] of Object.entries(sent)) data.set(k, v);
+    expect(disposalInput(data)).toEqual(sent);
+  });
+});
+
 describe("Pajisjet, other months", () => {
   it("says a posted month is booked, also once it is sealed, with no post button", async () => {
     month = decMonth({ runId: "run-1", entryId: "entry-1", status: "sealed" });
@@ -179,7 +225,7 @@ describe("Pajisjet, other months", () => {
     month = decMonth({ assets: [], total: "0.00" });
     const html = await screen();
     const page = text(html);
-    expect(page).toContain("Ende nuk keni regjistruar asnjë pajisje.");
+    expect(page).toContain("Nuk ka asnjë pajisje në dhjetor 2026.");
     expect(page).not.toContain("Në libra");
     expect(page).not.toContain("nuk ka amortizim në dhjetor");
     expect(button(html, sq["assets.add"])).toBeDefined();

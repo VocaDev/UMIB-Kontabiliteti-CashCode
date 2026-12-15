@@ -9,19 +9,27 @@ export type AssetMonth = {
   assetId: string; name: string; purchaseDate: string; cost: string; years: number; monthly: string;
   firstMonth: string; lastMonth: string; thisMonth: string; accumulated: string; left: string;
   assetAccountId: string; accumulatedAccountId: string; expenseAccountId: string;
+  /** What the books hold for it now, and a sale takes off them. left is the plan: it can differ when a month went without the asset. */
+  bookValue: string;
+  /** Sold or scrapped in this month (#233): the price without VAT (0.00 is scrapped) and the gain, or a negative loss. */
+  disposal: { date: string; proceeds: string; result: string } | null;
 };
 /** The month's depreciation. A month whose entry was reversed counts as not posted: runId and entryId are null again. */
 export type DepreciationMonth = {
   periodId: string; year: number; month: number; status: "open" | "sealed";
   runId: string | null; entryId: string | null; assets: AssetMonth[]; total: string;
 };
-/** An account an asset may use: fixed-asset accounts (class 1) for the asset and its accumulated depreciation, expense accounts for the cost. */
-export type AssetAccount = { id: string; code: string; nameSq: string; nameEn: string; type: "asset" | "expense" };
+/**
+ * An account an asset may use: fixed-asset accounts (class 1) for the asset and its accumulated depreciation,
+ * expense accounts for the cost, and "money" for what a buyer pays: 2430, the banks and the cash.
+ */
+export type AssetAccount = { id: string; code: string; nameSq: string; nameEn: string; type: "asset" | "expense" | "money" };
 
 type RawAsset = {
   asset_id: string; name: string; purchase_date: string; cost: string; years: number; monthly: string;
   first_month: string; last_month: string; this_month: string; accumulated: string; left: string;
   asset_account_id: string; accumulated_account_id: string; expense_account_id: string;
+  book_value: string; disposed_on?: string | null; proceeds?: string | null; result?: string | null;
 };
 type RawMonth = {
   period_id: string; year: number; month: number; status: "open" | "sealed"; run_id: string | null;
@@ -43,9 +51,13 @@ export async function getDepreciationMonth(db: Db, periodId: string): Promise<De
       assetId: a.asset_id, name: a.name, purchaseDate: a.purchase_date, cost: a.cost, years: a.years, monthly: a.monthly,
       firstMonth: a.first_month, lastMonth: a.last_month, thisMonth: a.this_month, accumulated: a.accumulated, left: a.left,
       assetAccountId: a.asset_account_id, accumulatedAccountId: a.accumulated_account_id, expenseAccountId: a.expense_account_id,
+      bookValue: a.book_value,
+      disposal: a.disposed_on ? { date: a.disposed_on, proceeds: a.proceeds ?? "0.00", result: a.result ?? "0.00" } : null,
     })),
   };
 }
+
+const MONEY = /^(2430$|26)/;
 
 export async function getAssetAccounts(db: Db, companyId: string): Promise<AssetAccount[]> {
   const { data, error } = await db.from("accounts").select("id, code, name_sq, name_en, type")
@@ -53,7 +65,8 @@ export async function getAssetAccounts(db: Db, companyId: string): Promise<Asset
     .order("code");
   if (error) throw new Error(`accounts failed (${error.code ?? "unknown"})`);
   return (data as { id: string; code: string; name_sq: string; name_en: string | null; type: "asset" | "expense" }[])
-    // The same rule as fixed_assets_check: not the bank, the cash or the receivables.
-    .filter((a) => a.type === "expense" || a.code.startsWith("1"))
-    .map((a) => ({ id: a.id, code: a.code, nameSq: a.name_sq, nameEn: a.name_en ?? a.name_sq, type: a.type }));
+    // The same rule as fixed_assets_check: an asset is never on the bank, the cash or the receivables.
+    .filter((a) => a.type === "expense" || a.code.startsWith("1") || MONEY.test(a.code))
+    .map((a) => ({ id: a.id, code: a.code, nameSq: a.name_sq, nameEn: a.name_en ?? a.name_sq,
+      type: a.type === "asset" && MONEY.test(a.code) ? "money" : a.type }));
 }

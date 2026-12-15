@@ -11,6 +11,7 @@ export type AssetInput = {
 };
 export type NewAsset = AssetInput & { companyId: string };
 export type AssetChange = AssetInput & { id: string };
+export type AssetDisposal = { assetId: string; date: string; proceeds: string; accountId: string };
 type Parsed<T> = { ok: true; data: T } | { ok: false; code: "invalid" };
 
 const isUuid = (value: unknown): value is string => typeof value === "string" && UUID.test(value);
@@ -47,6 +48,16 @@ export function parseAssetChange(input: unknown): Parsed<AssetChange> {
   const fields = parseFields(record);
   if (!fields || !isUuid(record.id)) return { ok: false, code: "invalid" };
   return { ok: true, data: { ...fields, id: record.id } };
+}
+
+/** A sale or a scrapped asset (#233): what the buyer pays without VAT, 0 when there is no buyer. */
+export function parseDisposal(input: unknown): { ok: true; data: AssetDisposal } | { ok: false; code: "saleInvalid" } {
+  const { assetId, date, proceeds, accountId } = (input ?? {}) as Record<string, unknown>;
+  const money = typeof proceeds === "string" ? parseMoneyInput(proceeds) : { kind: "invalid" as const };
+  if (!isUuid(assetId) || !isUuid(accountId) || !isDate(date) || money.kind !== "ok" || money.cents < BigInt(0)) {
+    return { ok: false, code: "saleInvalid" };
+  }
+  return { ok: true, data: { assetId, date, proceeds: fromCents(money.cents), accountId } };
 }
 
 export const parsePeriodId = (input: unknown) => (isUuid(input) ? input : null);

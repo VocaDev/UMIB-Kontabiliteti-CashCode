@@ -33,7 +33,7 @@ vi.mock("../../lib/supabase/server", () => ({
   }),
 }));
 
-const { addAsset, postDepreciation, updateAsset } = await import("./actions");
+const { addAsset, disposeAsset, postDepreciation, updateAsset } = await import("./actions");
 const { revalidatePath } = await import("next/cache");
 const mixer = {
   companyId: C, name: " Mikser ", purchaseDate: "2026-10-19", cost: "1 200,00", years: "5",
@@ -144,6 +144,40 @@ describe("postDepreciation", () => {
     rpc.mockRejectedValueOnce(new Error("boom"));
     vi.spyOn(console, "error").mockImplementationOnce(() => {});
     expect(await postDepreciation(PERIOD)).toEqual({ ok: false, code: "failed" });
+  });
+});
+
+describe("disposeAsset", () => {
+  const sale = { assetId: ASSET, date: "2026-12-31", proceeds: "1 100,00", accountId: A1200 };
+
+  it("sells through dispose_asset, the price as a decimal string", async () => {
+    reply = { data: "disposal-1", error: null };
+    expect(await disposeAsset(sale)).toEqual({ ok: true, data: { id: "disposal-1" } });
+    expect(rpc).toHaveBeenCalledWith("dispose_asset", { p_asset_id: ASSET, p_date: "2026-12-31", p_proceeds: "1100.00", p_account_id: A1200 });
+    expect(revalidatePath).toHaveBeenCalledWith("/equipment");
+  });
+
+  it("takes 0 for a scrapped asset", async () => {
+    reply = { data: "disposal-1", error: null };
+    await disposeAsset({ ...sale, proceeds: "0" });
+    expect(rpc).toHaveBeenCalledWith("dispose_asset", expect.objectContaining({ p_proceeds: "0.00" }));
+  });
+
+  it("refuses a bad asset, date, price or account before the database", async () => {
+    for (const bad of [{ assetId: "a1" }, { date: "2026-12-32" }, { date: null }, { proceeds: "-1" }, { proceeds: "" }, { proceeds: "abc" }, { accountId: "" }]) {
+      expect(await disposeAsset({ ...sale, ...bad })).toEqual({ ok: false, code: "saleInvalid" });
+    }
+    expect(await disposeAsset(null)).toEqual({ ok: false, code: "saleInvalid" });
+    expect(rpc).not.toHaveBeenCalled();
+  });
+
+  it.each([
+    ["KX003", "saleAccount"], ["KX004", "saleSealed"], ["KX005", "saleInvalid"], ["KX006", "notAllowed"], ["KX007", "saleInvalid"],
+    ["KX010", "alreadyDisposed"], ["KX027", "postEarlier"], ["KX028", "postedLater"], ["connection reset", "failed"],
+  ])("maps %s to %s", async (message, expected) => {
+    reply = { data: null, error: { message } };
+    expect(await disposeAsset(sale)).toEqual({ ok: false, code: expected });
+    expect(revalidatePath).not.toHaveBeenCalled();
   });
 });
 
