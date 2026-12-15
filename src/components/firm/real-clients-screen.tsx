@@ -1,7 +1,7 @@
 // Klientët when the freelance accountant has real clients (#226). The list is resolveCompany's: the
 // companies where the user is admin or accountant, read through row security, with the open one marked.
 import { serverT } from "@/components/business/i18n";
-import { PageHeader } from "@/components/business/parts";
+import { LinkButton, PageHeader } from "@/components/business/parts";
 import { readMode } from "@/components/shell/server";
 import { resolveCompany } from "@/modules/tenancy/queries";
 import { RealClientList, type RealClient } from "./real-clients";
@@ -21,7 +21,9 @@ export async function RealClientsScreen({ clients }: { clients: RealClient[] }) 
   const { t } = await serverT();
   return (
     <>
-      <PageHeader title={t("nav.clients")} lede={t("firm.real.lede", { count: clients.length })} />
+      <PageHeader title={t("nav.clients")} lede={t("firm.real.lede", { count: clients.length })}>
+        <LinkButton href="/clients/new" variant="primary">{t("clientNew.cta")}</LinkButton>
+      </PageHeader>
       <RealClientList clients={clients} />
     </>
   );

@@ -88,6 +88,8 @@ export async function signIn(_previous: FormState<SignInField>, form: FormData):
 
 export async function signUp(_previous: FormState<SignUpField>, form: FormData): Promise<FormState<SignUpField>> {
   const values = typed(form, "fullName", "email", "accountType");
+  // An invitation link (#234): after signing up, the person goes back to the same link.
+  const next = safeNext(form.get("next"));
   const input = parseSignUp(form);
   if (!input.ok) return { fields: input.fields, values };
   const { fullName, email, password, accountType } = input.data;
@@ -98,7 +100,7 @@ export async function signUp(_previous: FormState<SignUpField>, form: FormData):
     email,
     password,
     options: {
-      emailRedirectTo: `${await siteOrigin()}${CONFIRM_PATH}`,
+      emailRedirectTo: `${await siteOrigin()}${CONFIRM_PATH}${next ? `?next=${encodeURIComponent(next)}` : ""}`,
       // The profile trigger copies these into profiles (#80).
       data: { full_name: fullName, account_type: accountType, locale: parseLang((await cookies()).get(LANG_COOKIE)?.value) },
     },
@@ -115,7 +117,10 @@ export async function signUp(_previous: FormState<SignUpField>, form: FormData):
   // Kontix (#327; until then it said "already has an account", as #66 asked). Supabase refuses it (above) or
   // returns a stand-in user without identities, and sends no mail. The "check your email" screen offers sign-in to everybody.
   // With email confirmation off, the user is signed in at once.
-  if (data.session) redirect(await landingFor(supabase));
+  if (data.session) {
+    const home = await landingFor(supabase);
+    redirect(next ?? home);
+  }
   return { sentTo: email };
 }
 
