@@ -131,6 +131,8 @@
   "people.since": "që nga {date}",
   "people.open": "Ftesa të hapura",
   "people.expires": "skadon më {date}",
+  "people.failed": "Njerëzit e kompanisë nuk u lexuan dot. Provoni përsëri më vonë.",
+  "people.invitedBy": "dërguar nga {name}",
   "people.revoke": "Anulo",
   "people.role.admin": "Administrator",
   "people.role.accountant": "Kontabilist",

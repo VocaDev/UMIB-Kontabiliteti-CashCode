@@ -29,12 +29,14 @@ describe("listMembers", () => {
 describe("listInvitations", () => {
   it("returns the invitations with their status, and skips an unknown status or role", async () => {
     const fake = db({ data: [
-      { id: "i1", email: "n@furra.ks", role: "accountant", status: "open", invited_by_name: "Ana", created_at: "a", expires_at: "b" },
+      { id: "i1", email: "n@furra.ks", role: "accountant", status: "open", invited_by_name: "Ana", created_at: "a", expires_at: "b", can_revoke: true },
+      { id: "i4", email: "z@furra.ks", role: "owner", status: "open", invited_by_name: "Ana", created_at: "a", expires_at: "b" },
       { id: "i2", email: "m@furra.ks", role: "owner", status: "gone", invited_by_name: null, created_at: "a", expires_at: "b" },
       { id: "i3", email: "k@furra.ks", role: "admin", status: "open", invited_by_name: null, created_at: "a", expires_at: "b" },
     ], error: null });
     expect(await listInvitations(fake, C)).toEqual([
-      { id: "i1", email: "n@furra.ks", role: "accountant", status: "open", invitedBy: "Ana", createdAt: "a", expiresAt: "b" },
+      { id: "i1", email: "n@furra.ks", role: "accountant", status: "open", invitedBy: "Ana", createdAt: "a", expiresAt: "b", canRevoke: true },
+      { id: "i4", email: "z@furra.ks", role: "owner", status: "open", invitedBy: "Ana", createdAt: "a", expiresAt: "b", canRevoke: false },
     ]);
   });
 

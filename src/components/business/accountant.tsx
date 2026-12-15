@@ -2,6 +2,7 @@
 import Link from "next/link";
 import { PeopleList } from "@/components/people/people-list";
 import { InviteForm } from "@/components/people/invite-form";
+import { rolesToInvite } from "@/modules/tenancy/people";
 import { resolveCompany } from "@/modules/tenancy/queries";
 import { BackupSection } from "./backup";
 import { serverT } from "./i18n";
@@ -21,6 +22,8 @@ const OWN_PAGES = [
 export async function AccountantScreen({ backup }: { backup?: string }) {
   const { t } = await serverT();
   const context = await resolveCompany().catch(() => null);
+  // This page is about an accountant's help, so it offers only that role of the ones the user may invite.
+  const roles = rolesToInvite(context?.status === "ready" ? context.role : "").filter((role) => role === "accountant");
 
   return (
     <>
@@ -47,8 +50,8 @@ export async function AccountantScreen({ backup }: { backup?: string }) {
 
         <Section title={t("business.accountant.help")}>
           <p className="text-ink-2">{t("business.accountant.helpText")}</p>
-          {context?.status === "ready" && context.role === "admin"
-            ? <div className="mt-4"><InviteForm companyId={context.company.id} roles={["accountant"]} /></div>
+          {context?.status === "ready" && roles.length > 0
+            ? <div className="mt-4"><InviteForm companyId={context.company.id} roles={roles} /></div>
             : <p className="mt-4 text-sm text-ink-2">{t("business.accountant.none")}</p>}
         </Section>
       </div>

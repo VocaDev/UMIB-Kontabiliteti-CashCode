@@ -131,6 +131,8 @@
   "people.since": "since {date}",
   "people.open": "Open invitations",
   "people.expires": "expires {date}",
+  "people.failed": "The company's people couldn't be read. Try again later.",
+  "people.invitedBy": "sent by {name}",
   "people.revoke": "Revoke",
   "people.role.admin": "Admin",
   "people.role.accountant": "Accountant",

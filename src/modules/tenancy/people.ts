@@ -1,5 +1,5 @@
 // The people of a company (#234): the members and the invitations, from list_members and list_invitations
-// (20261209100000_invitations.sql), which decide who may read what. Relative imports, so vitest can load this file.
+// (20261213120000_invitations.sql), which decide who may read what. Relative imports, so vitest can load this file.
 import { INVITE_ROLES, type InviteRole } from "./invitations";
 
 type Db = { rpc: (name: string, args: Record<string, unknown>) => PromiseLike<{ data: unknown; error: { code?: string; message?: string } | null }> };
@@ -8,6 +8,8 @@ export type Member = { userId: string; name: string; email: string; role: "admin
 export type InvitationRow = {
   id: string; email: string; role: InviteRole; status: "open" | "expired" | "accepted" | "revoked";
   invitedBy: string; createdAt: string; expiresAt: string;
+  /** What revoke_invitation would answer: the admin takes back any open one, an accountant only their own. */
+  canRevoke: boolean;
 };
 
 const MEMBER_ROLES = ["admin", "accountant", "owner"] as const;
@@ -36,7 +38,8 @@ export async function listInvitations(db: Db, companyId: string): Promise<Invita
     const role = INVITE_ROLES.find((r) => r === row?.role);
     const status = STATUSES.find((s) => s === row?.status);
     return role && status && typeof row.id === "string"
-      ? [{ id: row.id, email: text(row.email), role, status, invitedBy: text(row.invited_by_name), createdAt: text(row.created_at), expiresAt: text(row.expires_at) }]
+      ? [{ id: row.id, email: text(row.email), role, status, invitedBy: text(row.invited_by_name), createdAt: text(row.created_at), expiresAt: text(row.expires_at),
+          canRevoke: row.can_revoke === true }]
       : [];
   });
 }
