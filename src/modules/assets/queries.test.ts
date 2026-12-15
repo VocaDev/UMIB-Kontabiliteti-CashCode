@@ -46,10 +46,11 @@ describe("getDepreciationMonth", () => {
 });
 
 describe("getAssetAccounts", () => {
-  it("reads the company's active posting accounts of type asset and expense, the English name falling back to Albanian", async () => {
+  it("reads the company's active posting accounts of class 1 and the expense accounts, the English name falling back to Albanian", async () => {
     const one = db([
       { id: "x1200", code: "1200", name_sq: "Pajisjet", name_en: "Equipment", type: "asset" },
       { id: "x6300", code: "6300", name_sq: "Amortizimi", name_en: null, type: "expense" },
+      { id: "x2650", code: "2650", name_sq: "Arka", name_en: "Cash", type: "asset" },
     ]);
     expect(await getAssetAccounts(one.client, C)).toEqual([
       { id: "x1200", code: "1200", nameSq: "Pajisjet", nameEn: "Equipment", type: "asset" },

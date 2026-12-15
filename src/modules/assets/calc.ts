@@ -1,4 +1,4 @@
-// The depreciation schedule (#216), the same as depreciation_schedule in 20261211100000_fixed_assets.sql, so the
+// The depreciation schedule (#216), the same as depreciation_schedule in 20261217120000_fixed_assets.sql, so the
 // form can show an asset's plan while the cost is typed. The database computes again when a month is posted;
 // this copy never posts. Exact: integer cents.
 import { fromCents, toCents } from "../../lib/money";
