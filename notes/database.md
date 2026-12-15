@@ -543,7 +543,7 @@ Two views, both `security_invoker`, so a reader sees only the companies RLS lets
 - **A line that waits is open.** Everything that reads `bank_lines.status` tests it against `reconciled` only: `reconcile_bank_line`, `suggest_bank_matches`, `bank_reconciliation`, `period_checklist`, `firm_workload`. The accountant may match it without the answer; its question then stays unanswered in the history and leaves the client's list.
 - Both write an audit row on the line with the question's id, not its text.
 
-## 14. Closing the year (`20261217140000_close_year.sql`, #229)
+## 14. Closing the year (`20261217145000_close_year.sql`, #229)
 
 - **`close_year(company_id, year)`**, the admin only, in one transaction: one closing entry on 31 December (every revenue and expense account to zero, the result to 3400), the seal of December with that entry in its month hash, one row in `fiscal_years`, and the next year's twelve months. A second close is refused (`KX010`).
 - **`fiscal_years`**: append-only, one row per closed year, with the result and the closing balances of the balance sheet accounts. **No opening entry is posted in the next year**: the balances in `account_balances` already carry over, so an entry would count them twice.
