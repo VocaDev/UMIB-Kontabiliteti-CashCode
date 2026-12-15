@@ -41,7 +41,7 @@ export async function inviteMember(input: unknown): Promise<Result<{ link: strin
     const { companyId, email, role } = parsed.data;
     const { data: token, error } = await db.rpc("invite_user", { p_company_id: companyId, p_email: email, p_role: role });
     if (error || typeof token !== "string") {
-      return { ok: false, code: fromInviteError(error, { KX006: "notAllowed", KX010: "alreadyMember", KX019: "tooMany" }) };
+      return { ok: false, code: fromInviteError(error, { KX006: "notAllowed", KX010: "alreadyMember", KX019: "tooMany", KX023: "hourLimit" }) };
     }
     const link = inviteLink(await siteOrigin(), token, role);
     if (inviteGuard.allowed(userId, email)) {
