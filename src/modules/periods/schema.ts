@@ -1,4 +1,4 @@
-// What the seal form may send. The database checks the role, the order of months and the checklist.
+// What the seal and the reopen forms may send. The database checks the role, the order of months and the rest.
 export const SEAL_REASON_MAX = 500;
 
 const UUID = /^[\da-f]{8}-(?:[\da-f]{4}-){3}[\da-f]{12}$/i;
@@ -13,6 +13,8 @@ export function parseSeal(input: unknown):
   if (trimmed.length > SEAL_REASON_MAX || trimmed.includes("\0")) return { ok: false, code: "invalid" };
   return { ok: true, data: { periodId, reason: trimmed } };
 }
+
+export const isRequestId = (id: unknown): id is string => typeof id === "string" && UUID.test(id);
 
 // What "Dërgo raportin" may send (#298): the month and an optional note for the CEO. The database checks
 // the role, that the month is sealed and that it wasn't sent before.

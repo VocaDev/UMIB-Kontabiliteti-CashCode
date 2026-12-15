@@ -8,7 +8,7 @@ import { DRAFT_SELECT, parseCheck, toCard, type DraftRow } from "./supabase-stor
 import type { ApprovalClient } from "./approval-groups";
 import type { DraftCard } from "./types";
 
-export { groupDrafts, safeIds, type ApprovalClient } from "./approval-groups";
+export { groupDrafts, isBulkSafe, safeIds, type ApprovalClient } from "./approval-groups";
 
 /** How many drafts the page reads at most, oldest first: what waits longest comes first. */
 export const QUEUE_LIMIT = 200;
@@ -30,16 +30,20 @@ export async function getApprovalQueue(db: CompanyContext["db"], memberships: Me
     .limit(QUEUE_LIMIT);
   if (error) throw new Error(`approval queue read failed (${error.code})`);
   const rows = (data ?? []) as unknown as DraftRow[];
-  // draft_check runs as the user too: the warnings and "Pse?" of each draft.
+  // draft_check runs as the user too: the warnings and "Pse?" of each draft. One that fails doesn't
+  // break the page for every client: that draft shows without its check and stays out of bulk approval.
   const cards = await Promise.all(rows.map(async (row) => {
     const check = await db.rpc("draft_check", { p_draft_id: row.id });
-    if (check.error) throw new Error(`draft_check failed (${check.error.code})`);
-    return toCard(row, parseCheck(check.data));
+    return check.error ? { ...toCard(row), checkFailed: true as const } : toCard(row, parseCheck(check.data));
   }));
   return clients
     .map((c) => ({ id: c.id, name: c.name, color: c.color ?? "var(--link)", drafts: cards.filter((card) => card.companyId === c.id) }))
     .filter((client) => client.drafts.length > 0);
 }
+
+/** The clients the filter offers: every company where the user is admin or accountant, drafts or not. */
+export const approvalClients = (memberships: Member[]) =>
+  memberships.filter(keeps).map(({ company }) => ({ id: company.id, name: company.name }));
 
 export type ApprovalDocument = { id: string; fileName: string; mimeType: string };
 
@@ -58,8 +62,7 @@ export async function getApprovalDraft(db: CompanyContext["db"], memberships: Me
   if (!data) return null;
   const row = data as unknown as DraftRow;
   const check = await db.rpc("draft_check", { p_draft_id: row.id });
-  if (check.error) throw new Error(`draft_check failed (${check.error.code})`);
-  const draft = toCard(row, parseCheck(check.data));
+  const draft = check.error ? { ...toCard(row), checkFailed: true as const } : toCard(row, parseCheck(check.data));
   const company = clients.find((c) => c.id === row.company_id)!;
   let document: ApprovalDocument | null = null;
   if (row.document_id) {

@@ -6,6 +6,7 @@ import { StatusTag } from "../ui";
 import { formatMoney } from "../../lib/money";
 import { periodKey, type AccountingPeriod } from "../../modules/periods/calendar";
 import type { Checklist, MonthClose } from "../../modules/periods/close";
+import { ROUND_AMOUNT, WORKING_HOURS, type EntryWarnings } from "../../modules/periods/entry-checks";
 import type { T } from "./i18n";
 import { List, Row } from "./parts";
 
@@ -48,6 +49,28 @@ export function CloseChecklist({ checklist, t, earlierFix }: { checklist: Checkl
       ))}
     </List>
   );
+}
+
+const WARNINGS_SHOWN = 5;
+
+/** The two checks that only warn (#352): each entry links to itself in Regjistrimet. Rows of a `List`. */
+export function EntryWarningRows({ warnings, t }: { warnings: EntryWarnings; t: T }) {
+  const rows = [
+    { key: "afterHours", help: t("period.warn.afterHours.help", { from: WORKING_HOURS.from, to: WORKING_HOURS.to }),
+      entries: warnings.afterHours.map((e) => ({ id: e.id, label: e.entryNo })) },
+    { key: "round", help: t("period.warn.round.help", { min: formatMoney(ROUND_AMOUNT.atLeastCents), step: formatMoney(ROUND_AMOUNT.multipleOfCents) }),
+      entries: warnings.round.map((e) => ({ id: e.id, label: `${e.entryNo} (${formatMoney(e.amount)} €)` })) },
+  ] as const;
+  return rows.map(({ key, help, entries }) => (
+    <Row key={key} aside={<StatusTag tone={entries.length ? "warn" : "ok"}>{t(entries.length ? "period.warn.tag" : "business.month.ok")}</StatusTag>}>
+      <span className="block">{t(`period.warn.${key}.${entries.length ? "some" : "none"}`, { count: entries.length })}</span>
+      <span className="block text-sm text-ink-2">{help}</span>
+      {entries.length > 0 && <span className="mt-1 flex flex-wrap gap-x-3 gap-y-1 text-sm">
+        {entries.slice(0, WARNINGS_SHOWN).map((e) => <Link key={e.id} href={`/journal#entry-${e.id}`} className="font-medium text-link underline">{e.label}</Link>)}
+        {entries.length > WARNINGS_SHOWN && <Link href="/journal" className="text-link underline">{t("period.warn.more", { count: entries.length - WARNINGS_SHOWN })}</Link>}
+      </span>}
+    </Row>
+  ));
 }
 
 /** B17: months are sealed in order, so the way forward is the first month before `period` that is still open. */

@@ -90,9 +90,11 @@ describe.each(["owner", "admin"] as const)("CEO queries for %s membership", (rol
     await expect(getOwnerAccountCard(fixture(role, {}, "journal_lines").context, account)).rejects.toEqual(failure);
   });
   it("reads only waiting bank lines for the company, across page boundaries", async () => {
-    const bank_lines = Array.from({ length: 1001 }, (_, index) => ({ id: String(index), amount: "-3.27" }));
+    const bank_lines = Array.from({ length: 1001 }, (_, index) => ({ id: String(index), amount: "-3.27",
+      bank_line_questions: [{ question: "Për çfarë ishte?", asked_by: "accountant" }, { question: "Older", asked_by: "accountant" }] }));
     const { context, calls } = fixture(role, { bank_lines });
-    expect(await getOwnerBankQuestions(context)).toEqual(bank_lines.map((row) => ({ ...row, amount: BigInt(-327) })));
+    expect(await getOwnerBankQuestions(context)).toEqual(bank_lines.map(({ id }) => (
+      { id, amount: BigInt(-327), question: "Për çfarë ishte?", askedBy: "accountant" })));
     expect(calls).toContainEqual(["bank_lines", "eq", "company_id", "company"]);
     expect(calls).toContainEqual(["bank_lines", "eq", "status", "waiting_owner"]);
     expect(calls).toContainEqual(["bank_lines", "select", expect.stringContaining("amount::text")]);

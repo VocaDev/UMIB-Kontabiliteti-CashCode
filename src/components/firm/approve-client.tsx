@@ -11,37 +11,49 @@ import { Disclosure, LinkButton, PageHeader } from "@/components/business/parts"
 import { useI18n } from "@/components/shell/i18n";
 import { Button, SelectField, StatusTag, formatDate } from "@/components/ui";
 import { formatMoney } from "@/lib/money";
-import { groupDrafts, safeIds, type ApprovalClient } from "@/modules/documents/approval-groups";
+import { groupDrafts, isBulkSafe, notPostedKey, safeIds, type ApprovalClient } from "@/modules/documents/approval-groups";
 import type { DraftCard } from "@/modules/documents";
 import { askOwner } from "@/modules/documents/actions";
 import { MAX_QUESTION } from "@/modules/documents/schema";
 import { approveDrafts } from "@/modules/ledger";
 import { UNDO_MS, undoable } from "./undo";
 
-type Outcome = { posted: number; notPosted: number } | { failed: true };
+type Outcome = { posted: number; notPosted: number } | { failed: true } | { unknown: true };
+type ClientOption = { id: string; name: string };
 
-export function ApproveQueue({ clients, selected }: { clients: ApprovalClient[]; selected?: string }) {
+export function ApproveQueue({ clients, options, selected }: { clients: ApprovalClient[]; options: ClientOption[]; selected?: string }) {
   const { t } = useI18n();
   const router = useRouter();
   // The drafts sent or waiting to be sent: hidden here until the page reads them again.
   const [hidden, setHidden] = useState<ReadonlySet<string>>(new Set());
   const [waiting, setWaiting] = useState(0);
   const [outcome, setOutcome] = useState<Outcome | null>(null);
+  // Why each draft of the last approval wasn't posted, shown on its row.
+  const [problems, setProblems] = useState<ReadonlyMap<string, string>>(new Map());
 
   const queue = useRef<ReturnType<typeof undoable<string>> | null>(null);
   useEffect(() => {
+    const show = (ids: string[]) => setHidden((h) => new Set([...h].filter((id) => !ids.includes(id))));
     const send = async (ids: string[]) => {
       setWaiting(0);
       const result = await approveDrafts({ draftIds: ids }).catch(() => null);
-      if (!result?.ok) {
-        setHidden((h) => new Set([...h].filter((id) => !ids.includes(id))));
+      if (!result || (!result.ok && result.code === "failed")) {
+        // The connection dropped or the server failed midway: some may be posted. Read the list again.
+        show(ids);
+        setOutcome({ unknown: true });
+        router.refresh();
+        return;
+      }
+      if (!result.ok) {
+        // Refused before anything was posted (signed out, a bad list, a database error for the whole call).
+        show(ids);
         setOutcome({ failed: true });
         return;
       }
-      const back = new Set(result.data.notPosted.map((row) => row.draftId));
-      setHidden((h) => new Set([...h].filter((id) => !back.has(id))));
-      setOutcome({ posted: result.data.posted, notPosted: back.size });
-      router.refresh();
+      // approveDrafts revalidates /approve, so the list read again comes with the answer.
+      show(result.data.notPosted.map((row) => row.draftId));
+      setProblems(new Map(result.data.notPosted.map((row) => [row.draftId, row.code])));
+      setOutcome({ posted: result.data.posted, notPosted: result.data.notPosted.length });
     };
     queue.current = undoable<string>((ids) => void send(ids));
     // Leaving the page before the 5 seconds end sends nothing: the drafts are still here next time.
@@ -54,6 +66,7 @@ export function ApproveQueue({ clients, selected }: { clients: ApprovalClient[];
     setHidden((h) => new Set([...h, ...ids]));
     setWaiting(ids.length);
     setOutcome(null);
+    setProblems(new Map());
   };
   const undo = () => {
     const back = new Set(queue.current?.undo() ?? []);
@@ -69,6 +82,7 @@ export function ApproveQueue({ clients, selected }: { clients: ApprovalClient[];
     [clients, selected, hidden],
   );
   const allSafe = safeIds(shown);
+  const selectedName = options.find((client) => client.id === selected)?.name;
 
   return (
     <>
@@ -80,13 +94,15 @@ export function ApproveQueue({ clients, selected }: { clients: ApprovalClient[];
         )}
       </PageHeader>
 
-      <SelectField
-        label={t("approve.client")}
-        className="max-w-sm"
-        value={selected ?? ""}
-        onChange={(e) => router.push(e.target.value ? `/approve?client=${e.target.value}` : "/approve")}
-        options={[{ value: "", label: t("approve.allClients") }, ...clients.map((client) => ({ value: client.id, label: client.name }))]}
-      />
+      {options.length > 1 && (
+        <SelectField
+          label={t("approve.client")}
+          className="max-w-sm"
+          value={selected ?? ""}
+          onChange={(e) => router.push(e.target.value ? `/approve?client=${e.target.value}` : "/approve")}
+          options={[{ value: "", label: t("approve.allClients") }, ...options.map((client) => ({ value: client.id, label: client.name }))]}
+        />
+      )}
 
       <p role="status" className="mt-4 flex min-h-9 flex-wrap items-center gap-3 text-sm text-ink-2 empty:mt-0 empty:min-h-0">
         {waiting > 0 && (
@@ -95,21 +111,29 @@ export function ApproveQueue({ clients, selected }: { clients: ApprovalClient[];
             <Button onClick={undo}>{t("approve.undo")}</Button>
           </>
         )}
-        {outcome && ("failed" in outcome ? <span className="text-bad">{t("approve.failed")}</span> : (
+        {outcome && "unknown" in outcome && <span className="text-bad">{t("approve.unknown")}</span>}
+        {outcome && "failed" in outcome && <span className="text-bad">{t("approve.failed")}</span>}
+        {outcome && "posted" in outcome && (
           <span>
             {t("approve.posted", { count: outcome.posted })}
             {outcome.notPosted > 0 && ` ${t("approve.notPosted", { count: outcome.notPosted })}`}
           </span>
-        ))}
+        )}
       </p>
 
-      {shown.length === 0 && <p className="mt-6 text-sm text-ink-2">{t("approve.allDone")}</p>}
-      {shown.map((client) => <ClientDrafts key={client.id} client={client} onApprove={approve} />)}
+      {shown.length === 0 && (
+        <p className="mt-6 text-sm text-ink-2">
+          {selectedName ? t("approve.emptyClient", { client: selectedName }) : t(clients.length ? "approve.allDone" : "approve.empty")}
+        </p>
+      )}
+      {shown.map((client) => <ClientDrafts key={client.id} client={client} problems={problems} onApprove={approve} />)}
     </>
   );
 }
 
-function ClientDrafts({ client, onApprove }: { client: ApprovalClient; onApprove: (ids: string[]) => void }) {
+function ClientDrafts({ client, problems, onApprove }: {
+  client: ApprovalClient; problems: ReadonlyMap<string, string>; onApprove: (ids: string[]) => void;
+}) {
   const { t } = useI18n();
   const groups = groupDrafts(client.drafts);
   const safe = safeIds([client]);
@@ -127,7 +151,10 @@ function ClientDrafts({ client, onApprove }: { client: ApprovalClient; onApprove
 
       {groups.safe.length > 0 && (
         <Group title={t("approve.group.safe")}>
-          {groups.safe.map((draft) => <SafeRow key={draft.id} draft={draft} onApprove={onApprove} />)}
+          {groups.safe.map((draft) => isBulkSafe(draft)
+            ? <SafeRow key={draft.id} draft={draft} problem={problems.get(draft.id)} onApprove={onApprove} />
+            // A warning, or a check that couldn't run: the full card, read and answered one by one.
+            : <DraftCardView key={draft.id} draft={draft} canPost><OpenLink id={draft.id} />{draft.checkFailed && <CheckFailed />}</DraftCardView>)}
         </Group>
       )}
       {groups.decide.length > 0 && (
@@ -154,7 +181,7 @@ function Group({ title, children }: { title: string; children: ReactNode }) {
 }
 
 /** A safe draft: the AI's proposal, the amount, "Pse?" and "Mirato" (with the same 5 seconds to undo). */
-function SafeRow({ draft, onApprove }: { draft: DraftCard; onApprove: (ids: string[]) => void }) {
+function SafeRow({ draft, problem, onApprove }: { draft: DraftCard; problem?: string; onApprove: (ids: string[]) => void }) {
   const { t } = useI18n();
   return (
     <li className="flex flex-wrap items-start justify-between gap-x-4 gap-y-2 px-4 py-3.5">
@@ -165,7 +192,7 @@ function SafeRow({ draft, onApprove }: { draft: DraftCard; onApprove: (ids: stri
           <span>{formatDate(draft.entryDate)}</span>
           <StatusTag tone="ok">{t("approve.tag.safe")}</StatusTag>
         </p>
-        {draft.warnings.length > 0 && <p className="mt-1 text-sm text-warn">{t("approve.hasWarnings")}</p>}
+        {problem && <p role="alert" className="mt-1 text-sm text-bad">{t("approve.notPostedBecause", { reason: t(notPostedKey(problem)) })}</p>}
         <Disclosure label={t("business.why")}>
           {draft.reason || t("approve.noReason")}
           {draft.confidence !== null && <span className="mt-1 block">{t("business.why.score", { value: draft.confidence })}</span>}
@@ -220,4 +247,9 @@ export function AskOwner({ companyId, question }: { companyId: string; question:
       )}
     </div>
   );
+}
+
+export function CheckFailed() {
+  const { t } = useI18n();
+  return <span className="text-sm text-warn">{t("approve.checkFailed")}</span>;
 }

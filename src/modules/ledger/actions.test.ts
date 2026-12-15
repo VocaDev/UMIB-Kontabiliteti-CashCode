@@ -14,6 +14,7 @@ function from(table: string) {
   const chain = {
     select: () => chain,
     eq: () => chain,
+    in: () => chain,
     maybeSingle: async () => ({ data: tables[table]?.[0] ?? null, error: null }),
     then: (resolve: (v: unknown) => unknown) => resolve({ data: tables[table] ?? [], error: null }),
   };
@@ -56,6 +57,7 @@ beforeEach(() => {
   tables.vat_rates = VAT_RATES;
   tables.posting_accounts = POSTING_ROWS;
   tables.categories = [{ id: uid(5), direction: "in", account_id: EXPENSE }];
+  tables.entry_drafts = [];
   vi.mocked(revalidatePath).mockClear();
   vi.spyOn(console, "error").mockImplementation(() => {});
 });
@@ -219,9 +221,17 @@ describe("approveDrafts", () => {
       .toEqual({ ok: true, data: { posted: 2, notPosted: [{ draftId: B, code: "KX014" }] } });
   });
 
-  it("a second click posts nothing again: KX010 counts as done, not as a failure", async () => {
+  it("a second click posts nothing again: KX010 on a posted draft counts as done", async () => {
     rpcAnswers.approve_drafts = [ok([{ draft_id: A, code: "KX010" }])];
+    tables.entry_drafts = [{ id: A, status: "posted" }];
     expect(await approveDrafts({ draftIds: [A] })).toEqual({ ok: true, data: { posted: 1, notPosted: [] } });
+  });
+
+  it("KX010 on a draft rejected meanwhile (the owner said Jo) is not counted as posted", async () => {
+    rpcAnswers.approve_drafts = [ok([{ draft_id: B, code: "KX010" }])];
+    tables.entry_drafts = [{ id: B, status: "rejected" }];
+    expect(await approveDrafts({ draftIds: [A, B] }))
+      .toEqual({ ok: true, data: { posted: 1, notPosted: [{ draftId: B, code: "rejected" }] } });
   });
 
   it("an owner gets KX006 for every draft, so nothing counts as posted", async () => {
