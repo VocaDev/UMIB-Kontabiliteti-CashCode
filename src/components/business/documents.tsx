@@ -5,7 +5,7 @@ import type { MessageKey } from "@/components/shell/messages";
 import { formatMoney } from "@/lib/money";
 import { getDocumentsPage, type DocumentStatus } from "@/modules/documents";
 import { CompanyPage } from "./data-page";
-import { DocumentUpload, DraftCardView } from "./documents-client";
+import { DocumentUpload, DraftCardView, RefreshWhileReading } from "./documents-client";
 import { List, Note, PageHeader, Row, Section } from "./parts";
 
 const STATUS: Record<DocumentStatus, [MessageKey, Tone]> = {
@@ -29,6 +29,7 @@ export function DocumentsScreen() {
         <PageHeader title={t("nav.businessDocuments")} lede={t("business.documents.lede")} />
 
         <DocumentUpload companyId={context.company.id} />
+        <RefreshWhileReading reading={documents.some((doc) => doc.status === "reading")} />
         <Note>{t("business.documents.zReport")}</Note>
 
         <Section title={t("business.summary.attention")} count={questions.length}>

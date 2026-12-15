@@ -51,7 +51,6 @@ test("A14 · the month strip", async ({ page, context, kontix }) => {
 });
 
 test("A14 · reports from the accountant", async ({ page, kontix }) => {
-  test.fixme(true, "Waits for PR #310 (client_month_reports)");
   const db = await companyAdmin();
   const note = "Raporti i janarit u kontrollua.";
   await sendReport(db, await arberiaId(db), note);
@@ -68,7 +67,6 @@ test("A14 · reports from the accountant", async ({ page, kontix }) => {
 });
 
 test("A9 · the CEO fulfils a document request", async ({ page, kontix }) => {
-  test.fixme(true, "Waits for PR #274 (document_requests)");
   const db = await companyAdmin();
   const note = "Na dërgoni ekstraktin e nëntorit.";
   const id = await requestDocument(db, await arberiaId(db), note);
@@ -92,7 +90,6 @@ test("A9 · the CEO fulfils a document request", async ({ page, kontix }) => {
 });
 
 test("A16 · CEO A never sees B’s reports or requests", async ({ page, kontix }) => {
-  test.fixme(true, "Waits for PR #310 (client_month_reports) and #274 (document_requests)");
   const db = await companyAdmin();
   const { data: companyId, error } = await db.rpc("create_company", { p_name: "Client B", p_year: 2026 });
   expect(error).toBeNull();

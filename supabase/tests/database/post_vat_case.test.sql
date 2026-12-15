@@ -5,7 +5,7 @@ begin;
 create extension if not exists pgtap with schema extensions;
 select plan(29);
 
--- Fixture. A is admin of Furra (VAT-registered), O the owner of Furra, B admin of Besa. create_company
+-- Fixture. A is admin of Furra (VAT-registered), O the owner of Furra, B admin of Drini. create_company
 -- makes the chart, the posting accounts and the 2026 months. September is sealed, November's VAT is filed.
 insert into auth.users (id, email) values
   ('9d000000-0000-0000-0000-00000000000a', 'a@test.kontix'),
@@ -15,7 +15,7 @@ insert into auth.users (id, email) values
 select set_config('request.jwt.claims', '{"sub":"9d000000-0000-0000-0000-00000000000a"}', true);
 select set_config('test.furra', public.create_company('Furra Dardania', null, null, true, null, 2026)::text, true);
 select set_config('request.jwt.claims', '{"sub":"9d000000-0000-0000-0000-00000000000b"}', true);
-select set_config('test.besa', public.create_company('Besa Trade', null, null, true, null, 2026)::text, true);
+select set_config('test.drini', public.create_company('Drini Trade', null, null, true, null, 2026)::text, true);
 select set_config('request.jwt.claims', '', true);
 
 insert into public.company_members (company_id, user_id, role)
@@ -125,11 +125,11 @@ select throws_ok($$select pg_temp.post('aaaaaaaa-0000-0000-0000-000000000008', '
   '2026-10-15', '1000.00', '6830', '4020')$$, 'P0001', 'KX006', 'B can''t post for Furra: KX006');
 select is((select count(*)::int from public.vat_cases) + (select count(*)::int from public.vat_purchase_book), 0,
   'B reads none of Furra''s cases or book rows');
-select throws_ok($$select pg_temp.post('aaaaaaaa-0000-0000-0000-000000000001', 'test.besa', 'rc_services_abroad',
-  '2026-10-15', '1000.00', '6830', '4020')$$, 'P0001', 'KX010', 'A request id Furra used can''t post in Besa: KX010');
-select is((select count(*)::int from public.journal_entries), 0, 'and Besa''s entry was undone');
+select throws_ok($$select pg_temp.post('aaaaaaaa-0000-0000-0000-000000000001', 'test.drini', 'rc_services_abroad',
+  '2026-10-15', '1000.00', '6830', '4020')$$, 'P0001', 'KX010', 'A request id Furra used can''t post in Drini: KX010');
+select is((select count(*)::int from public.journal_entries), 0, 'and Drini''s entry was undone');
 select throws_ok($$insert into public.vat_cases (id, company_id, entry_id, kind, vat_code_id, document_no, partner_name, base, vat)
-  values (gen_random_uuid(), current_setting('test.besa')::uuid, gen_random_uuid(), 'import',
+  values (gen_random_uuid(), current_setting('test.drini')::uuid, gen_random_uuid(), 'import',
           (select id from public.vat_codes where code = 'in_import_18'), 'D', 'P', 1, 0.18)$$,
   '42501', null, 'Nobody writes vat_cases directly');
 
