@@ -2,6 +2,7 @@ code,name_sq,name_en,type
 1200,Pajisjet,Equipment,asset
 1210,Automjetet,Vehicles,asset
 1290,Amortizimi i akumuluar i pajisjeve,Accumulated depreciation of equipment,asset
+1291,Amortizimi i akumuluar i automjeteve,Accumulated depreciation of vehicles,asset
 2100,Mallra për rishitje (stok),Goods for resale (inventory),asset
 2410,Klientët vendorë,Domestic customers,asset
 2420,Klientët e huaj,Foreign customers,asset

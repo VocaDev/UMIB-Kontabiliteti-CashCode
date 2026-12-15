@@ -30,7 +30,7 @@
   - `immutability.test.sql`: posted entries, posted invoices and the audit log never change, and the rules below hold for every table (18 tests).
   - `profiles.test.sql`: every new user gets a profile with safe defaults, and the user's metadata can never make him platform admin (12 tests).
   - `ledger.test.sql`: `post_entry` and every error it raises, the hash format v2 rebuilt by hand, amounts such as `NaN`, `Infinity` and `1e20` rejected, no double posting, a user can't post a fake reversal or an invoice entry, Storno, "Kam gabuar" that nothing can block, entry numbers that restart each year, `verify_chain` finding one changed cent, and that nothing writes the journal except the ledger functions, for any role (63 tests). Two postings at the very same moment can't be tested with one connection; the lock on the chain head (`SELECT … FOR UPDATE`) is what keeps their numbers without gaps.
-  - `companies.test.sql`: `create_company` makes a working company (the caller as admin, 12 open months, the 45 accounts of the chart, the categories, the posting accounts, the chain head) that can post at once; who may change categories and posting accounts; company B sees nothing of A's (42 tests).
+  - `companies.test.sql`: `create_company` makes a working company (the caller as admin, 12 open months, the 46 accounts of the chart, the categories, the posting accounts, the chain head) that can post at once; who may change categories and posting accounts; company B sees nothing of A's (42 tests).
   - `documents.test.sql`: the private bucket and its limits, `add_document` (type and size from the stored object, the same file twice rejected, a missing file rejected), the Storage policies per company, what the worker may change in jobs and documents, and the daily AI limit (31 tests).
   - `drafts.test.sql`: every "never safe" case, run as the real `kontix_worker` role; what the worker may not do; the decision log is append-only and a posted draft frozen; company B sees none of A's drafts, lines or decisions (30 tests).
   - `draft_functions.test.sql`: `save_draft`, `post_draft` (kept, frozen, a second post is `KX010`, also through the ledger's unique index), `reject_draft`, `approve_drafts` (one bad draft doesn't block the others), the roles, and that the worker can't call any of them (36 tests).
@@ -73,6 +73,8 @@
 | `KX025` | `reopen_period`: the month is in a closed year, so it can't be reopened (#352) |
 | `KX024` | `close_year`: the year isn't ready to close. `year_close_check` lists why: VAT, depreciation or payroll of an open month, December's close checklist, a missing month, or account 3400 (#229) |
 | `KX026` | `seal_period`: December is sealed only by `close_year`, with the closing entry in it (#229) |
+| `KX027` | `dispose_asset`: an earlier open month has no depreciation posted for this asset. Post it first (#233) |
+| `KX028` | `dispose_asset`: a month after the date has depreciation posted for this asset. Reverse it first, or use a later date (#233) |
 
 `KX010` (already posted) from `architecture.md` is used for posted invoices. **To do (Genti):** add `KX011` and `KX012` to `architecture.md`, section 13.
 
@@ -405,7 +407,7 @@ erDiagram
 
 - **`create_company(name, nui, business_kind, vat_registered, vat_number, year)`** makes a working company in one transaction: the company, the caller as `admin`, the chain head, the 12 open months of the year (the current year if none is given), the chart of accounts, the categories and the posting accounts, copied from the templates, and one `create_company` row in the audit log. It writes nothing in the journal; the opening balances are an `opening` entry posted later. Without a signed-in user it raises `KX006`.
 - It is owned by the migration owner, not by `ledger_owner`, because it writes `companies`, `company_members` and `accounts`, where `ledger_owner` has no rights.
-- **The templates are in the migration**, not in `seed.sql`, because `seed.sql` never reaches the cloud project and `create_company` needs them there. `account_templates` is the 45 accounts of `data/seed/chart-of-accounts.csv` (#72). The 17 categories and their usual VAT code are a first proposal, to confirm with an accountant: electricity and water at 8%, bank charges without VAT, equipment and vehicles as investment purchases.
+- **The templates are in the migration**, not in `seed.sql`, because `seed.sql` never reaches the cloud project and `create_company` needs them there. `account_templates` is the 46 accounts of `data/seed/chart-of-accounts.csv` (#72, and 1291 since #233). The 17 categories and their usual VAT code are a first proposal, to confirm with an accountant: electricity and water at 8%, bank charges without VAT, equipment and vehicles as investment purchases.
 - **One template for every kind of business**, for now. `business_kind` is stored on the company, so templates per kind can come later without changing `create_company`'s callers.
 - **Posting accounts** say which account each kind of posting uses: `receivables` 2410, `payables` 4010, `vat_output` 4720, `vat_input` 4710, `bank` 2610, `cash` 2650, `retained_earnings` 3400, `current_year_result` 3500. `post_invoice`, the bank and year end read them. Only the admin changes them, and only to an account of the same company.
 - **Categories:** members read them, the admin and the accountant add and edit them, nobody deletes them (an unused one is switched off with `is_active`). The AI worker reads them to make drafts. A category has a usual **VAT code** (`vat_codes`), not a VAT rate as in the sketch: the code also says the ATK box, and it is what a journal line carries.
@@ -551,6 +553,14 @@ Two views, both `security_invoker`, so a reader sees only the companies RLS lets
 - **The month's close checklist asks for two more things**: the payroll of a month with an employee and the depreciation of a month with an asset are posted. A run whose entry was reversed counts as not posted.
 - **`year_close_check(company_id, year)`** returns `ready`, `blockers` and `warnings`. Missing VAT, payroll or depreciation blocks only in an open month. In a month that is already sealed (an asset registered late) it is a warning, because the month takes no entry any more.
 
+## 15. Selling or scrapping an asset (`20261218100000_asset_disposal.sql`, #233)
+
+- **`dispose_asset(asset_id, date, proceeds, account_id)`**, admin and accountant, once per asset: one entry through `ledger_post_entry` (source `depreciation`) that takes the cost and the accumulated depreciation off the books and books the gain to 7090 or the loss to 6840. `proceeds` is without VAT, and 0 for a scrapped asset. The money goes to 2430 "Të arkëtueshme të tjera" unless the caller names another receivable, bank or cash account. No VAT line is posted.
+- **The accumulated depreciation** is the posted months, plus the schedule for the months the opening balances carry. Earlier open months must be posted first (`KX027`), later ones must not be (`KX028`). The month of the sale counts only if it was posted before the sale.
+- **`asset_disposals`**: append-only. A reversed disposal doesn't count, so Storno brings the asset back, as with a depreciation run. While a disposal counts, only the asset's name changes.
+- **After the disposal** the asset is off `depreciation_preview` from the next month, and the close checklist doesn't wait for it.
+- **1291 "Amortizimi i akumuluar i automjeteve"** is new in the chart, also for the companies that exist, so vehicles don't share 1290 with the equipment.
+
 ## Functions
 
 **Built in #52**
@@ -618,6 +628,7 @@ Two views, both `security_invoker`, so a reader sees only the companies RLS lets
 | `period_checklist(period_id)` | The close checklist and the automatic checks | everyone in the company |
 | `seal_period(period_id, reason)` | Seals a month, stores the checkpoint hash and the month hash | admin, accountant (spec section 2) |
 | `reopen_period(period_id, reason)` | Reopens the latest sealed month. If an invited accountant sealed it and is still a member, he must approve (`period_reopen_requests`); if he has left, the admin reopens with a reason | admin |
+| `dispose_asset(asset_id, date, proceeds, account_id)` | Sells or scraps an asset, once (section 15, built in #233) | admin, accountant |
 | `post_depreciation(period_id)`, `post_payroll(period_id)` | The month's depreciation (#81) and salaries, through `ledger_post_entry`, once per month | admin, accountant |
 | `year_close_check(company_id, year)` | What still blocks the year's close, and the gaps of sealed months as warnings | everyone in the company |
 | `close_year(company_id, year)` | With January to November sealed and December ready: posts the closing entry, seals December, opens the next year's months (#82, #229) | admin |
