@@ -40,6 +40,8 @@ export type DraftCard = {
   grp: DraftGroup;
   /** False when the AI couldn't read the amounts: there is nothing to post, only "Ndrysho". */
   hasLines: boolean;
+  /** The plain form can correct it: one VAT rate at most, and a purchase (change.ts). */
+  canChange: boolean;
   /** "Ndrysho": the draft's lines, pre-filled, in line order. */
   lines: DraftLineView[];
   /** draft_check: the warnings before "Po". */

@@ -5,6 +5,7 @@
 import { createClient } from "../../lib/supabase/server";
 import { fromCents, toCents } from "../../lib/money";
 import { postDraft, rejectDraft } from "../ledger";
+import { isChangeable } from "./change";
 import type { AddResult, DocumentsStore } from "./store";
 import type { DocumentItem, DraftCard, DraftGroup, DraftWarning, PastEntry, VatRateCode } from "./types";
 
@@ -21,6 +22,7 @@ type DraftRow = {
   question: string | null;
   changed: boolean;
   reason: string | null;
+  unbalanced_reason?: string | null;
   grp: DraftGroup;
   partner: { name: string } | null;
   lines: {
@@ -83,6 +85,7 @@ export function toCard(d: DraftRow, check: DraftCheck = { warnings: [], lastEntr
     confidence: sure.length ? Math.round(Math.min(...sure) * 100) : null,
     grp: d.grp,
     hasLines: d.lines.length > 0,
+    canChange: isChangeable(d.unbalanced_reason, d.lines.map((l) => l.vat?.code ?? null)),
     lines: [...d.lines]
       .sort((a, b) => (a.line_no ?? 0) - (b.line_no ?? 0))
       .map((l) => ({
@@ -142,7 +145,7 @@ export function createSupabaseStore({ client = createClient } = {}): DocumentsSt
       const { data, error } = await db
         .from("entry_drafts")
         .select(
-          "id, company_id, document_id, entry_date, description, question, changed, reason, grp, partner:partners(name), " +
+          "id, company_id, document_id, entry_date, description, question, changed, reason, unbalanced_reason, grp, partner:partners(name), " +
             "lines:entry_draft_lines(line_no, debit::text, credit::text, confidence::text, account:accounts(code, name_sq, name_en), vat:vat_codes(code))",
         )
         .eq("company_id", companyId)

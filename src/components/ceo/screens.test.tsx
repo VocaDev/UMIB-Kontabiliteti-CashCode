@@ -408,7 +408,7 @@ describe.each(["owner", "admin"] as const)("CEO documents for %s membership", (r
     vi.mocked(getDocumentsPage).mockResolvedValue({
       documents, canPost: role === "admin", questions: [{ id: "draft", companyId: "c1", documentId: "reading",
         partnerName: "Partner", amount: "10.00", entryDate: "2027-01-21", question: "Hidden draft", changed: false,
-        reason: "", confidence: null, grp: "ask_owner", hasLines: true, lines: [], warnings: [], lastEntries: [] }],
+        reason: "", confidence: null, grp: "ask_owner", hasLines: true, canChange: true, lines: [], warnings: [], lastEntries: [] }],
     });
     const html = await render(OwnerDocumentsScreen, context(role), lang);
     const [upload, waiting, done, rejected] = lang === "sq"

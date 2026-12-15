@@ -2,6 +2,7 @@
 
 // The interactive parts of Dokumentet and Përmbledhja: the upload, the AI draft cards, and the
 // refresh while the AI reads. Texts come from the translation files; the data from the documents module.
+import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useEffect, useRef, useState, useTransition } from "react";
 import { useI18n, useT } from "@/components/shell/i18n";
@@ -191,7 +192,7 @@ export function RefreshWhileReading({ reading }: { reading: boolean }) {
  * One AI draft that waits for an answer. "Po" posts it (admin, accountant and owner, as
  * post_draft). A draft without lines has nothing to post, so "Po" is disabled with the reason.
  * "Jo" rejects it, for every member. The warnings come first, never as a block; "Ndrysho" shows
- * the lines that would be recorded. `primary` fills "Po": only one filled button per page (#218).
+ * the lines that would be recorded, and leads to the form that corrects them. `primary` fills "Po": only one filled button per page (#218).
  */
 export function DraftCardView({ draft, canPost, primary = false }: { draft: DraftCard; canPost: boolean; primary?: boolean }) {
   const { t, lang } = useI18n();
@@ -212,6 +213,11 @@ export function DraftCardView({ draft, canPost, primary = false }: { draft: Draf
       router.refresh();
     });
 
+  const change = (
+    <Link href={`/business-documents/${draft.id}`} className="font-medium text-link underline">
+      {t(draft.hasLines ? "business.documents.change.link" : "business.documents.change.fill")}
+    </Link>
+  );
   const title = draft.changed ? t("business.documents.draft.changed") : (draft.question ?? draft.partnerName);
 
   return (
@@ -262,7 +268,7 @@ export function DraftCardView({ draft, canPost, primary = false }: { draft: Draf
               ))}
             </tbody>
           </table>
-          <small className="mt-2 block">{t("business.documents.lines.note")}</small>
+          <p className="mt-2">{canPost && draft.canChange ? change : <small>{t("business.documents.lines.note")}</small>}</p>
         </Disclosure>
       )}
 
@@ -275,6 +281,7 @@ export function DraftCardView({ draft, canPost, primary = false }: { draft: Draf
         <Button disabled={busy} onClick={() => answer(rejectDraftReply)}>
           {t("business.no")}
         </Button>
+        {canPost && !draft.hasLines && draft.canChange && <span className="text-sm">{change}</span>}
       </div>
       {!canPost && <p className="mt-2 text-sm text-ink-2">{t("business.documents.draft.accountantPosts")}</p>}
       <ErrorLine code={error} />

@@ -67,6 +67,7 @@ describe("toCard", () => {
       confidence: 88,
       grp: "decide",
       hasLines: true,
+      canChange: true,
       lines: [
         { accountCode: "", accountNameSq: "", accountNameEn: null, debit: "101.69", credit: "0.00", vatCode: null },
         { accountCode: "", accountNameSq: "", accountNameEn: null, debit: "18.31", credit: "0.00", vatCode: null },
@@ -92,6 +93,9 @@ describe("toCard", () => {
     const card = toCard({ ...draftRow, partner: null, reason: null, lines: [{ debit: "5.00", confidence: null }] } as never);
     expect(card).toMatchObject({ partnerName: "Qiraja", reason: "", confidence: null, amount: "5.00", hasLines: true });
     expect(toCard({ ...draftRow, lines: [] } as never)).toMatchObject({ amount: "0.00", hasLines: false });
+    // A Z report has no lines either, but isn't a purchase the plain form could hold.
+    expect(toCard({ ...draftRow, lines: [], unbalanced_reason: "amounts_missing" } as never).canChange).toBe(true);
+    expect(toCard({ ...draftRow, lines: [], unbalanced_reason: "z_report_not_supported" } as never).canChange).toBe(false);
   });
 });
 

@@ -20,7 +20,7 @@ const { DraftCardView } = await import("./documents-client");
 
 const draft: DraftCard = {
   id: "d1", companyId: "c1", documentId: "doc1", partnerName: "Libraria Dukagjini", amount: "118.00", entryDate: "2026-10-05",
-  question: "Fatura e Librarisë, 118,00 €?", changed: false, reason: "Furnitori i njohur.", confidence: null, grp: "decide", hasLines: true,
+  question: "Fatura e Librarisë, 118,00 €?", changed: false, reason: "Furnitori i njohur.", confidence: null, grp: "decide", hasLines: true, canChange: true,
   lines: [
     { accountCode: "6600", accountNameSq: "Materiale zyre", accountNameEn: "Office supplies", debit: "100.00", credit: "0.00", vatCode: "in_18" },
     { accountCode: "4010", accountNameSq: "Furnitorët", accountNameEn: null, debit: "0.00", credit: "118.00", vatCode: null },
@@ -71,5 +71,16 @@ describe("the AI draft card", () => {
     const html = card(true, "sq", { warnings: [], hasLines: false, lines: [] });
     expect(html).not.toContain('aria-label="Paralajmërime"');
     expect(html).not.toContain(">Ndrysho</summary>");
+  });
+
+  it("leads to the form that corrects the bill, or says what to do when the form can't hold it", () => {
+    const link = 'href="/business-documents/d1"';
+    expect(card(true)).toContain(link);
+    expect(card(true)).toContain("Ndryshojeni këtë faturë");
+    expect(card(true, "sq", { hasLines: false, lines: [] })).toContain("Plotësojeni me dorë");
+    const twoRates = card(true, "sq", { canChange: false });
+    expect(twoRates).not.toContain(link);
+    expect(twoRates).toContain("thoni «Jo»");
+    expect(card(true, "sq", { hasLines: false, lines: [], canChange: false })).not.toContain(link);
   });
 });
