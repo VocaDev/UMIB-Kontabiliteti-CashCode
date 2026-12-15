@@ -15,14 +15,15 @@ const store = {
   postDraft: vi.fn<DocumentsStore["postDraft"]>(async () => ({ ok: true, data: { entryId: "e1" } })),
   rejectDraft: vi.fn<DocumentsStore["rejectDraft"]>(async () => ({ ok: true, data: null })),
 };
+const rpc = vi.fn();
 vi.mock("next/cache", () => ({ revalidatePath: vi.fn() }));
 vi.mock("next/server", () => ({ after: vi.fn() }));
 vi.mock("../../lib/supabase/server", () => ({
-  createClient: async () => ({ auth: { getUser: async () => ({ data: { user: signedIn ? { id: signedIn } : null } }) } }),
+  createClient: async () => ({ rpc, auth: { getUser: async () => ({ data: { user: signedIn ? { id: signedIn } : null } }) } }),
 }));
 vi.mock("./store", () => ({ store }));
 
-const { approveDraft, confirmUpload, rejectDraftReply, requestUpload } = await import("./actions");
+const { approveDraft, confirmUpload, fulfilDocumentRequest, rejectDraftReply, requestUpload } = await import("./actions");
 const { revalidatePath } = await import("next/cache");
 const { after } = await import("next/server");
 const { wakeWorker } = await import("../ai/wake");
@@ -36,6 +37,32 @@ beforeEach(() => {
 });
 
 describe("documents actions", () => {
+  const request = { requestId: DRAFT, documentId: DOC };
+
+  it("validates both request upload ids and requires a signed-in user", async () => {
+    for (const input of [{ ...request, requestId: "invalid" }, { ...request, documentId: "invalid" }]) {
+      expect(await fulfilDocumentRequest(input)).toEqual({ ok: false, code: "invalid" });
+    }
+    signedIn = null;
+    expect(await fulfilDocumentRequest(request)).toEqual({ ok: false, code: "signedOut" });
+    expect(rpc).not.toHaveBeenCalled();
+  });
+
+  it.each([["KX006", "notFound"], ["KX010", "alreadyDone"], ["other", "failed"]])(
+    "maps fulfil_request error %s to %s", async (message, code) => {
+      rpc.mockResolvedValueOnce({ error: { code: "P0001", message } });
+      expect(await fulfilDocumentRequest(request)).toEqual({ ok: false, code });
+      expect(revalidatePath).not.toHaveBeenCalled();
+    },
+  );
+
+  it("attaches the uploaded document and revalidates both CEO pages", async () => {
+    rpc.mockResolvedValueOnce({ error: null });
+    expect(await fulfilDocumentRequest(request)).toEqual({ ok: true, data: null });
+    expect(rpc).toHaveBeenCalledExactlyOnceWith("fulfil_request", { p_request_id: DRAFT, p_document_id: DOC });
+    expect(vi.mocked(revalidatePath).mock.calls).toEqual([["/send-documents"], ["/summary"]]);
+  });
+
   it("refuses everything when nobody is signed in", async () => {
     signedIn = null;
     expect(await requestUpload(file)).toEqual({ ok: false, code: "signedOut" });

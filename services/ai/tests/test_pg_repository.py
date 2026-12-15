@@ -12,7 +12,7 @@ import pytest
 
 from kontix_ai.config import Settings
 from kontix_ai.pg_repository import PgRepository
-from kontix_ai.repository import DraftLine, Job, NewDraft
+from kontix_ai.repository import DraftLine, Job, NewDraft, SupplierInfo
 from kontix_ai.storage import SupabaseFiles
 from kontix_ai.worker import make_runner
 
@@ -128,6 +128,17 @@ def test_fail_job_requeues_or_fails_and_rejects_the_document() -> None:
     conn = Conn()
     PgRepository(conn).fail_job(JOB, "refused", retry=False)
     assert conn.statements[0][1][0] == "failed" and "documents set status = 'rejected'" in conn.statements[1][0]
+
+
+def test_find_supplier_brings_what_was_confirmed() -> None:
+    partner = {"from public.partners": [("p1",)]}
+    conn = Conn({**partner, "to_regclass": [(True,)], "from public.supplier_rules": [("a1", "Energjia", "cat1", "v1")]})
+    assert PgRepository(conn).find_supplier("c1", "811000356") == SupplierInfo("p1", "a1", "Energjia", "cat1", "v1")
+    assert conn.statements[-1][1] == ("c1", "p1") and all(sql.startswith("select") for sql, _ in conn.statements)
+    # No rule yet, no table yet, no supplier
+    assert PgRepository(Conn({**partner, "to_regclass": [(True,)], "from public.supplier_rules": []})).find_supplier("c1", "8") == SupplierInfo("p1")
+    assert PgRepository(Conn({**partner, "to_regclass": [(False,)]}, fail_on="supplier_rules r")).find_supplier("c1", "8") == SupplierInfo("p1")
+    assert PgRepository(Conn({"from public.partners": []})).find_supplier("c1", "8") is None
 
 
 def test_no_statement_touches_the_journal() -> None:

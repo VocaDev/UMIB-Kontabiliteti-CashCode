@@ -28,6 +28,10 @@ vi.mock("@/modules/ledger/opening-queries", () => ({ getActiveOpening: async () 
 vi.mock("@/modules/vat/queries", () => ({ getVatReturn: async () => null, countLedgerPurchaseRows: async () => 0 }));
 vi.mock("@/modules/ledger/queries", () => ({ getJournal: async () => [] }));
 vi.mock("@/modules/periods/close", () => ({ getMonthClose: async () => ({ status: "sealed", sealedAt: null, reason: null, monthHash: null }) }));
+vi.mock("@/modules/periods/entry-checks", () => ({ getEntryWarnings: async () => null }));
+vi.mock("@/modules/periods/reopen", () => ({ getReopenState: async () => ({ kind: "hidden" }) }));
+vi.mock("./reopen-month", () => ({ ReopenMonth: () => null }));
+vi.mock("@/modules/tenancy/queries", () => ({ getBusinessSession: async () => null }));
 vi.mock("@/lib/demo", () => ({}));
 vi.mock("../books/storno-control", () => ({ StornoControl: () => null }));
 // The PDF button and its status (#125) read the session; this test is about the Excel and CSV links.

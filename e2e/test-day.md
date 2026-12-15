@@ -250,3 +250,36 @@ Console or network error, if any:
 ```
 
 Do not put passwords, tokens or real customer data in a bug report.
+
+## Freelance test data (#299)
+
+With the local Supabase stack running, run `node --env-file=.env.local data/seed/freelance.mjs`. The shared password is `FREELANCE_SEED_PASSWORD` in `.env.local`.
+
+Before the first run:
+- Put the local stack's secret key (from `npx supabase status`) in `.env.local` as `SUPABASE_SECRET_KEY`. Use the local key only, never the live one.
+- Stop the local document worker (`services/ai`) while the seed runs; otherwise it may read the seeded documents first and the seed stops with "Expected queued job".
+
+The seed checks the data it made. After you approve the draft (A8), post an entry (A10) or seal November (A12), a second run stops at its check without changing anything: reset the database (`npx supabase db reset --local`) and run it again for a fresh start.
+
+| Account | Company and role |
+|---|---|
+| `kontabilisti@kontix.test` | Admin of Furra Arbëria and Studio Lumi |
+| `ceo-a@kontix.test` | Owner of Furra Arbëria |
+| `ceo-b@kontix.test` | Owner of Studio Lumi |
+| `pa-kompani@kontix.test` | No companies |
+
+Both clients start with October 2026 sealed and November open. Each has two November documents, one with a waiting draft and one unread.
+
+| Acceptance step (#301) | Who signs in |
+|---|---|
+| A1–A5 · Sign-up, clients, CEO invitations (#234) | Fresh accounts. Use the seed accounts for the steps below. |
+| A6 · Switch clients | Kontabilisti |
+| A7–A9 · Documents, drafts and requests | Kontabilisti. CEO A for the CEO side of A9. |
+| A10 · Entry and invoice | Kontabilisti |
+| A11 · Bank | Kontabilisti |
+| A12–A13 · VAT, seal and month report | Kontabilisti. CEO A reads the report. |
+| A14 · CEO view | CEO A |
+| A15 · Klientët and Puna e sotme | Kontabilisti |
+| A16 · Company isolation | CEO A, CEO B and Pa-kompani |
+| A17 · Historia | Kontabilisti |
+| A18 · Verifiko and accounting checks | Each account on its own companies. Pa-kompani has no companies to check. |

@@ -511,6 +511,17 @@ One database function, `company_role(company_id)`, returns the user's role in a 
 
 **Invitations.** `invite_user(company_id, email, role)` stores an invitation with a hashed token and an expiry of 7 days. A new user gets the Supabase invitation email (this is the only use of the secret key); an existing user gets a link to `/ftesa/{token}`. `accept_invitation(token)` checks the token and adds the `company_members` row. Both are logged.
 
+**The session cookie (#327).** Supabase keeps the session in cookies that aren't `HttpOnly`, because the client in the browser reads them: photos and import files go from the browser straight to Supabase Storage as the signed-in user (`src/lib/supabase/client.ts`). So a script running in our pages could read the session. What protects it:
+
+- React escapes all text, and the only raw HTML is our own fixed theme script (`src/app/layout.tsx`).
+- The Content-Security-Policy (`src/lib/security-headers.ts`) loads scripts only from our own address, and lets a page send requests only to us, Supabase and the error tracker. Inline scripts are still allowed (Next.js needs them), so it limits the damage and doesn't replace the escaping.
+- The cookie is `SameSite=Lax`, so a form on another site doesn't send it, and HSTS keeps the browser on https.
+- The access token expires after an hour, a refresh token works once, and RLS limits what any session can read or write.
+
+`CSP_MODE=enforce` turns the policy from "report only" to "block". The headers are fixed when the app is built, so the change needs a new build, not only a restart.
+
+**Sign-up doesn't show who has an account (#327).** A second sign-up with the same email gets the same answer and the same "check your email" screen. Supabase sends no mail to the owner in that case and has no template for it, so that mail waits for our own sender (#351).
+
 **The platform admin can't see the books.** `is_platform_admin()` appears only in the policies of `profiles`, `companies`, `company_members`, `invitations` and `jobs`. No ledger, invoice, bank or document table has a policy for it, so the database itself keeps it out. Support access to the books (tier 2) will be a time-limited row the user creates, checked by `company_role`.
 
 **The RLS pattern, the same on every business table**

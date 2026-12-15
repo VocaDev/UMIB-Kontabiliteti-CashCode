@@ -2,9 +2,11 @@
 
 // "Faturat e papaguara" on Shpenzimet (#157, part C): the supplier bills saved as "Ende s'e kam paguar",
 // each with "Paguaj". Paying asks the date (today unless changed, B93) and cash or bank, then pays what is
-// still open through payBill (record_payment).
+// still open through payBill (record_payment). PayChooser is that choice; what is owed without an invoice
+// (unbilled-payables.tsx, #214) uses it too.
 import { useState, useTransition } from "react";
 import { useI18n } from "../shell/i18n";
+import type { MessageKey } from "../shell/messages";
 import { Button, DateField, checkPostingDate, formatDate, formatMoney, isPostingAllowed, type PostingDateCheck } from "../ui";
 import { dateMessages } from "./draft-form";
 import type { PostingContext } from "./plain-draft";
@@ -14,7 +16,7 @@ import type { OpenBill } from "../../modules/ledger/queries";
 export type PayBill = (input: { companyId: string; invoiceId: string; method: BillMethod; paidOn: string; requestId: string }) =>
   Promise<BillPayResult>;
 
-type PayError = BillPayError | LedgerErrorCode;
+export type PayError = BillPayError | LedgerErrorCode;
 // Paying a bill has its own words for these; the ledger's texts fit the other codes (KX006, failed…).
 const OWN_TEXT = ["notOpen", "beforeIssue", "KX003", "KX004", "KX005", "KX007", "KX010"] as const;
 const ownText = (code: PayError): code is (typeof OWN_TEXT)[number] => (OWN_TEXT as readonly string[]).includes(code);
@@ -24,11 +26,12 @@ export const billErrorKey = (code: PayError) =>
 
 /**
  * Why a payment date can't be used yet, or null: a date that isn't a date or is in a closed or missing month
- * (the DateField says which), or one before the bill's date (record_payment refuses it too).
+ * (the DateField says which), or one before the bill's date (record_payment refuses it too). With no bill (null),
+ * only the first two.
  */
-export function payDateProblem(check: PostingDateCheck | null, issueDate: string): "date" | "beforeIssue" | null {
+export function payDateProblem(check: PostingDateCheck | null, issueDate: string | null): "date" | "beforeIssue" | null {
   if (!check || !isPostingAllowed(check) || !("date" in check)) return "date";
-  return check.date < issueDate ? "beforeIssue" : null;
+  return issueDate !== null && check.date < issueDate ? "beforeIssue" : null;
 }
 
 /**
@@ -57,28 +60,6 @@ function BillRow({ bill, companyId, posting, canPay, payBill }: {
   bill: OpenBill; companyId: string; posting: PostingContext; canPay: boolean; payBill: PayBill;
 }) {
   const { t } = useI18n();
-  const [busy, startTransition] = useTransition();
-  // Whether the payment is being chosen, and its date: today, unless the owner paid on another day (B93).
-  const [choice, setChoice] = useState(() => payChoice(posting, false));
-  const { open: choosing, date } = choice;
-  const [error, setError] = useState<PayError | null>(null);
-  const amount = formatMoney(bill.amountOpen);
-  const problem = payDateProblem(date, bill.issueDate);
-  const blocked = problem === "beforeIssue" ? t("business.bills.error.beforeIssue") : problem ? t("business.bills.blocked.date") : undefined;
-
-  function pay(method: BillMethod) {
-    if (problem || !date || !("date" in date)) return;
-    const paidOn = date.date;
-    startTransition(async () => {
-      setError(null);
-      // A new request id for each submit. A payment that went through but lost its answer can't be
-      // paid again: the server pays only what is still open, so the second one is refused (notOpen).
-      const result = await payBill({ companyId, invoiceId: bill.id, method, paidOn, requestId: crypto.randomUUID() })
-        .catch(() => ({ ok: false as const, code: "failed" as const }));
-      if (!result.ok) setError(result.code);
-    });
-  }
-
   return (
     <li className="flex flex-col gap-2 p-4">
       <div className="flex items-start justify-between gap-3">
@@ -89,9 +70,50 @@ function BillRow({ bill, companyId, posting, canPay, payBill }: {
             {bill.dueDate && <> · {t("business.dueOn", { date: formatDate(bill.dueDate) })}</>}
           </span>
         </div>
-        <span className="shrink-0 whitespace-nowrap">{amount} €</span>
+        <span className="shrink-0 whitespace-nowrap">{formatMoney(bill.amountOpen)} €</span>
       </div>
-      {canPay && (choosing ? (
+      {canPay && <PayChooser amount={bill.amountOpen} notBefore={bill.issueDate} posting={posting}
+        pay={(method, paidOn, requestId) => payBill({ companyId, invoiceId: bill.id, method, paidOn, requestId })} />}
+    </li>
+  );
+}
+
+/**
+ * "Paguaj" {amount}: the payment date (today unless changed, B93) and cash or bank. `notBefore` is the bill's
+ * date, which the payment can't be before, or null when there is no bill. `errorKey` gives the text of a refusal.
+ */
+export function PayChooser({ amount, notBefore, posting, pay, errorKey = billErrorKey }: {
+  /** A decimal string, "54.00". */
+  amount: string; notBefore: string | null; posting: PostingContext;
+  pay: (method: BillMethod, paidOn: string, requestId: string) => Promise<BillPayResult>;
+  errorKey?: (code: PayError) => MessageKey;
+}) {
+  const { t } = useI18n();
+  const [busy, startTransition] = useTransition();
+  // Whether the payment is being chosen, and its date: today, unless the owner paid on another day (B93).
+  const [choice, setChoice] = useState(() => payChoice(posting, false));
+  const { open: choosing, date } = choice;
+  const [error, setError] = useState<PayError | null>(null);
+  const shown = formatMoney(amount);
+  const problem = payDateProblem(date, notBefore);
+  const blocked = problem === "beforeIssue" ? t("business.bills.error.beforeIssue") : problem ? t("business.bills.blocked.date") : undefined;
+
+  function choose(method: BillMethod) {
+    if (problem || !date || !("date" in date)) return;
+    const paidOn = date.date;
+    startTransition(async () => {
+      setError(null);
+      // A new request id for each submit. A payment that went through but lost its answer can't be
+      // paid again: the server pays only what is still open, so the second one is refused (notOpen).
+      const result = await pay(method, paidOn, crypto.randomUUID())
+        .catch(() => ({ ok: false as const, code: "failed" as const }));
+      if (!result.ok) setError(result.code);
+    });
+  }
+
+  return (
+    <>
+      {choosing ? (
         <div className="flex flex-col gap-3">
           <div className="max-w-xs">
             <DateField label={t("business.bills.date")} placeholder={t("ledger.date.placeholder")} defaultValue={posting.today}
@@ -99,17 +121,17 @@ function BillRow({ bill, companyId, posting, canPay, payBill }: {
               messages={dateMessages(t)} onCheck={(check) => setChoice((now) => ({ ...now, date: check }))} />
           </div>
           <div className="flex flex-wrap items-center gap-2">
-            <span className="text-sm text-ink-2">{t("business.bills.confirm", { amount })}:</span>
-            <Button variant="primary" disabled={busy} disabledReason={busy ? undefined : blocked} onClick={() => pay("cash")}>{t("ledger.plain.paidBy.cash")}</Button>
-            <Button variant="primary" disabled={busy} disabledReason={busy ? undefined : blocked} onClick={() => pay("bank")}>{t("ledger.plain.paidBy.bank")}</Button>
+            <span className="text-sm text-ink-2">{t("business.bills.confirm", { amount: shown })}:</span>
+            <Button variant="primary" disabled={busy} disabledReason={busy ? undefined : blocked} onClick={() => choose("cash")}>{t("ledger.plain.paidBy.cash")}</Button>
+            <Button variant="primary" disabled={busy} disabledReason={busy ? undefined : blocked} onClick={() => choose("bank")}>{t("ledger.plain.paidBy.bank")}</Button>
             <Button disabled={busy} onClick={() => setChoice(payChoice(posting, false))}>{t("business.bills.cancel")}</Button>
             {busy && <span role="status" className="text-sm text-ink-2">{t("business.bills.busy")}</span>}
           </div>
         </div>
       ) : (
         <div><Button onClick={() => setChoice(payChoice(posting, true))}>{t("business.bills.pay")}</Button></div>
-      ))}
-      {error && <p role="alert" className="text-sm text-bad">{t(billErrorKey(error))}</p>}
-    </li>
+      )}
+      {error && <p role="alert" className="text-sm text-bad">{t(errorKey(error))}</p>}
+    </>
   );
 }

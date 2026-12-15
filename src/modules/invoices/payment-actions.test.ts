@@ -98,6 +98,27 @@ describe("recordPayment", () => {
     expect(rpcCalls()).toEqual([]);
   });
 
+  it("says the invoice is already paid when another tab paid it in full (F20)", async () => {
+    invoiceRows = [openRow({ amount_paid: "118.00", amount_open: "0.00" })];
+    rpcResponse = refused("KX007");
+    expect(await recordPayment(input())).toEqual({ ok: false, code: "alreadyPaid" });
+  });
+
+  it("reads the invoice again after KX007, so a payment from another tab in between is still 'already paid'", async () => {
+    let reads = 0;
+    readResponse = () => Response.json([reads++ === 0 ? openRow() : openRow({ amount_paid: "118.00", amount_open: "0.00" })]);
+    rpcResponse = refused("KX007");
+    expect(await recordPayment(input())).toEqual({ ok: false, code: "alreadyPaid" });
+    expect(reads).toBe(2);
+  });
+
+  it("says the invoice is no longer open when it was cancelled before the database refused", async () => {
+    let reads = 0;
+    readResponse = () => Response.json(reads++ === 0 ? [openRow()] : []);
+    rpcResponse = refused("KX007");
+    expect(await recordPayment(input())).toEqual({ ok: false, code: "notOpen" });
+  });
+
   it("explains why the database refused the amount", async () => {
     rpcResponse = refused("KX007");
     expect(await recordPayment(input({ amount: "100.01" }))).toEqual({ ok: false, code: "tooMuch" });
