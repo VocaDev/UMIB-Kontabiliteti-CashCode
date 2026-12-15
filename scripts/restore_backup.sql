@@ -3,6 +3,17 @@
 -- migrations and without this company. One transaction: a failed check stops it and nothing is saved.
 set client_encoding = 'UTF8';
 begin;
+
+-- Only a local database: "docker exec ... psql" connects through the local socket, which has no server address.
+-- The live database is always reached over the network, so the file stops here before it changes anything.
+do $local$
+begin
+  if inet_server_addr() is not null then
+    raise exception 'This restore runs only on a local database, through docker exec (notes/architecture.md, "Restore").';
+  end if;
+end
+$local$;
+
 -- {{company}}
 
 create temp table kx_rows (tbl text primary key, rows jsonb not null) on commit drop;

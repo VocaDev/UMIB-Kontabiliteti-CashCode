@@ -451,7 +451,9 @@ Small exports (one month to CSV or Excel) run directly in a route handler. PDFs 
 
 ### Restore (#232)
 
-A company backup (the ZIP of `request_backup`, #128) can be loaded into another database, and the drill proves it. Run it on a **local** database, never on the live one.
+A company backup (the ZIP of `request_backup`, #128) can be loaded into another database, and the drill proves it. Run it on a **local** database, never on the live one: the SQL file stops at once when psql is connected over the network and not through the local socket.
+
+**Only the data comes back.** Stored files (the photos of documents, the PDFs) aren't in the ZIP, so they aren't restored: their rows are there, but opening such a file fails. Copy them from the storage bucket if they are needed.
 
 1. Start from a database with all migrations and **without this company**, for example `npx supabase db reset --no-seed` (the seed would bring back the demo companies).
 2. `python scripts/restore_backup.py backup.zip -o restore.sql`. The script first checks the ZIP itself (`chain.txt` against `chain.csv`) and writes one SQL file.
