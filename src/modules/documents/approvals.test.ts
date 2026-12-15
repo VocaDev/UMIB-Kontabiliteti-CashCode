@@ -1,0 +1,103 @@
+import { createClient } from "@supabase/supabase-js";
+import { beforeEach, describe, expect, it, vi } from "vitest";
+import type { DraftCard, DraftGroup } from "./types";
+
+// Për miratim (#181): the read across clients, and the grouping and ids of "Mirato të sigurtat".
+// A real Supabase client over a scripted fetch, standing in for the database and its row security.
+vi.mock("../../lib/supabase/server", () => ({ createClient: vi.fn() }));
+vi.mock("../ledger", () => ({ postDraft: vi.fn(), rejectDraft: vi.fn() }));
+const { getApprovalQueue, groupDrafts, safeIds } = await import("./approvals");
+
+const id = (n: number) => `00000000-0000-4000-8000-${String(n).padStart(12, "0")}`;
+const [A, B, OWNED] = [id(1), id(2), id(3)];
+const company = (cid: string, name: string) => ({ id: cid, name, nui: null, color: null, vat_registered: true });
+
+type Row = { id: string; company_id: string; grp: DraftGroup; debit?: string };
+let rows: Row[];
+let calls: URL[];
+
+const db = createClient("https://test.kontix.invalid", "test-key", {
+  global: {
+    fetch: async (url) => {
+      const u = new URL(String(url));
+      calls.push(u);
+      if (u.pathname.endsWith("/rpc/draft_check")) return Response.json({ warnings: [], last_entries: [] });
+      // Row security and the filter: only the companies asked for come back.
+      const asked = /^in\.\((.*)\)$/.exec(u.searchParams.get("company_id") ?? "")?.[1].split(",") ?? [];
+      return Response.json(rows.filter((r) => asked.includes(r.company_id)).map((r) => ({
+        id: r.id, company_id: r.company_id, document_id: null, entry_date: "2026-11-20", description: "Fatura", question: null,
+        changed: false, reason: "E njëjta si muajin e kaluar", grp: r.grp, partner: { name: "Metro Office Solutions" },
+        lines: [{ line_no: 1, debit: r.debit ?? "59.00", credit: "0.00", confidence: "0.99", account: null, vat: null },
+          { line_no: 2, debit: "0.00", credit: r.debit ?? "59.00", confidence: "0.99", account: null, vat: null }],
+      })));
+    },
+  },
+});
+
+beforeEach(() => {
+  calls = [];
+  rows = [
+    { id: id(11), company_id: A, grp: "safe" },
+    { id: id(12), company_id: A, grp: "decide" },
+    { id: id(21), company_id: B, grp: "safe" },
+    { id: id(22), company_id: B, grp: "ask_owner" },
+    { id: id(31), company_id: OWNED, grp: "safe" },
+  ];
+});
+
+const members = [
+  { company: company(A, "Furra Dardania"), role: "accountant" as const },
+  { company: company(B, "Hotel Bjeshka"), role: "admin" as const },
+  { company: company(OWNED, "Biznesi im"), role: "owner" as const },
+];
+
+describe("getApprovalQueue", () => {
+  it("asks only for the clients where the user is admin or accountant, never an owner's company", async () => {
+    const clients = await getApprovalQueue(db, members);
+    const read = calls.find((u) => u.pathname.endsWith("/entry_drafts"))!;
+    expect(read.searchParams.get("company_id")).toBe(`in.(${A},${B})`);
+    expect(read.searchParams.get("status")).toBe("eq.draft");
+    expect(read.searchParams.get("source")).toBe("eq.ai");
+    expect(clients.map((c) => c.name)).toEqual(["Furra Dardania", "Hotel Bjeshka"]);
+  });
+
+  it("a draft of client B never shows under client A", async () => {
+    const [a, b] = await getApprovalQueue(db, members);
+    expect(a.drafts.map((d) => d.id)).toEqual([id(11), id(12)]);
+    expect(b.drafts.map((d) => d.id)).toEqual([id(21), id(22)]);
+    expect(a.drafts.every((d) => d.companyId === A)).toBe(true);
+    expect(b.drafts.every((d) => d.companyId === B)).toBe(true);
+  });
+
+  it("leaves out a client with nothing waiting, and reads nothing for an owner alone", async () => {
+    rows = rows.filter((r) => r.company_id !== B);
+    expect((await getApprovalQueue(db, members)).map((c) => c.id)).toEqual([A]);
+    calls = [];
+    expect(await getApprovalQueue(db, [members[2]])).toEqual([]);
+    expect(calls).toEqual([]);
+  });
+});
+
+describe("groupDrafts and safeIds", () => {
+  const card = (n: number, companyId: string, grp: DraftGroup, hasLines = true) => ({ id: id(n), companyId, grp, hasLines }) as DraftCard;
+  const clients = [
+    { id: A, name: "A", color: "", drafts: [card(11, A, "safe"), card(12, A, "decide"), card(13, A, "safe", false)] },
+    { id: B, name: "B", color: "", drafts: [card(21, B, "safe"), card(22, B, "ask_owner")] },
+  ];
+
+  it("splits a client's drafts into the three groups", () => {
+    const groups = groupDrafts(clients[0].drafts);
+    expect(groups.safe.map((d) => d.id)).toEqual([id(11), id(13)]);
+    expect(groups.decide.map((d) => d.id)).toEqual([id(12)]);
+    expect(groups.ask_owner).toEqual([]);
+  });
+
+  it("\"Mirato të sigurtat\" sends only safe drafts that have lines", () => {
+    expect(safeIds(clients)).toEqual([id(11), id(21)]);
+  });
+
+  it("for one client it never sends another client's drafts", () => {
+    expect(safeIds(clients, A)).toEqual([id(11)]);
+    expect(safeIds(clients, B)).toEqual([id(21)]);
+  });
+});

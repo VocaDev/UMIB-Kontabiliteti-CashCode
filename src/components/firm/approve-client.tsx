@@ -1,0 +1,177 @@
+"use client";
+
+// Për miratim (#181), the part that clicks: "Mirato të sigurtat" for one client or for all, with
+// "Zhbëj" for 5 seconds before anything is sent, and the draft card (Po / Ndrysho / Jo / Pse?) for
+// the drafts that need a decision. The safe drafts go through approve_drafts, which posts each one
+// on its own and refuses any draft that isn't safe (KX014) or isn't the user's client (KX006).
+import { useRouter } from "next/navigation";
+import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
+import { DraftCardView } from "@/components/business/documents-client";
+import { Disclosure, PageHeader } from "@/components/business/parts";
+import { useI18n } from "@/components/shell/i18n";
+import { Button, SelectField, StatusTag, formatDate } from "@/components/ui";
+import { formatMoney } from "@/lib/money";
+import { groupDrafts, safeIds, type ApprovalClient } from "@/modules/documents/approval-groups";
+import type { DraftCard } from "@/modules/documents";
+import { approveDrafts } from "@/modules/ledger";
+import { UNDO_MS, undoable } from "./undo";
+
+type Outcome = { posted: number; notPosted: number } | { failed: true };
+
+export function ApproveQueue({ clients, selected }: { clients: ApprovalClient[]; selected?: string }) {
+  const { t } = useI18n();
+  const router = useRouter();
+  // The drafts sent or waiting to be sent: hidden here until the page reads them again.
+  const [hidden, setHidden] = useState<ReadonlySet<string>>(new Set());
+  const [waiting, setWaiting] = useState(0);
+  const [outcome, setOutcome] = useState<Outcome | null>(null);
+
+  const queue = useRef<ReturnType<typeof undoable<string>> | null>(null);
+  useEffect(() => {
+    const send = async (ids: string[]) => {
+      setWaiting(0);
+      const result = await approveDrafts({ draftIds: ids }).catch(() => null);
+      if (!result?.ok) {
+        setHidden((h) => new Set([...h].filter((id) => !ids.includes(id))));
+        setOutcome({ failed: true });
+        return;
+      }
+      const back = new Set(result.data.notPosted.map((row) => row.draftId));
+      setHidden((h) => new Set([...h].filter((id) => !back.has(id))));
+      setOutcome({ posted: result.data.posted, notPosted: back.size });
+      router.refresh();
+    };
+    queue.current = undoable<string>((ids) => void send(ids));
+    // Leaving the page before the 5 seconds end sends nothing: the drafts are still here next time.
+    return () => void queue.current?.undo();
+  }, [router]);
+
+  const approve = (ids: string[]) => {
+    if (!ids.length) return;
+    queue.current?.start(ids);
+    setHidden((h) => new Set([...h, ...ids]));
+    setWaiting(ids.length);
+    setOutcome(null);
+  };
+  const undo = () => {
+    const back = new Set(queue.current?.undo() ?? []);
+    setHidden((h) => new Set([...h].filter((id) => !back.has(id))));
+    setWaiting(0);
+  };
+
+  const shown = useMemo(
+    () => clients
+      .filter((client) => !selected || client.id === selected)
+      .map((client) => ({ ...client, drafts: client.drafts.filter((draft) => !hidden.has(draft.id)) }))
+      .filter((client) => client.drafts.length > 0),
+    [clients, selected, hidden],
+  );
+  const allSafe = safeIds(shown);
+
+  return (
+    <>
+      <PageHeader title={t("nav.approve")} lede={t("approve.lede")}>
+        {allSafe.length > 0 && (
+          <Button variant="primary" onClick={() => approve(allSafe)}>
+            {t(selected ? "approve.safeOfClient" : "approve.safeOfAll", { count: allSafe.length })}
+          </Button>
+        )}
+      </PageHeader>
+
+      <SelectField
+        label={t("approve.client")}
+        className="max-w-sm"
+        value={selected ?? ""}
+        onChange={(e) => router.push(e.target.value ? `/approve?client=${e.target.value}` : "/approve")}
+        options={[{ value: "", label: t("approve.allClients") }, ...clients.map((client) => ({ value: client.id, label: client.name }))]}
+      />
+
+      <p role="status" className="mt-4 flex min-h-9 flex-wrap items-center gap-3 text-sm text-ink-2 empty:mt-0 empty:min-h-0">
+        {waiting > 0 && (
+          <>
+            <span>{t("approve.waiting", { count: waiting, seconds: UNDO_MS / 1000 })}</span>
+            <Button onClick={undo}>{t("approve.undo")}</Button>
+          </>
+        )}
+        {outcome && ("failed" in outcome ? <span className="text-bad">{t("approve.failed")}</span> : (
+          <span>
+            {t("approve.posted", { count: outcome.posted })}
+            {outcome.notPosted > 0 && ` ${t("approve.notPosted", { count: outcome.notPosted })}`}
+          </span>
+        ))}
+      </p>
+
+      {shown.length === 0 && <p className="mt-6 text-sm text-ink-2">{t("approve.allDone")}</p>}
+      {shown.map((client) => <ClientDrafts key={client.id} client={client} onApprove={approve} />)}
+    </>
+  );
+}
+
+function ClientDrafts({ client, onApprove }: { client: ApprovalClient; onApprove: (ids: string[]) => void }) {
+  const { t } = useI18n();
+  const groups = groupDrafts(client.drafts);
+  const safe = safeIds([client]);
+  const headingId = `client-${client.id}`;
+  return (
+    <section aria-labelledby={headingId} className="mt-10 min-w-0">
+      <div className="mb-3 flex flex-wrap items-center justify-between gap-3">
+        <h2 id={headingId} className="flex min-w-0 items-center gap-2 text-[15px] font-semibold">
+          <span className="size-2.5 shrink-0 rounded-full" style={{ backgroundColor: client.color }} aria-hidden="true" />
+          <span className="wrap-anywhere">{client.name}</span>
+          <span className="font-normal text-ink-3">{t("approve.count", { count: client.drafts.length })}</span>
+        </h2>
+        {safe.length > 0 && <Button onClick={() => onApprove(safe)}>{t("approve.safeOfOne", { count: safe.length })}</Button>}
+      </div>
+
+      {groups.safe.length > 0 && (
+        <Group title={t("approve.group.safe")}>
+          {groups.safe.map((draft) => <SafeRow key={draft.id} draft={draft} onApprove={onApprove} />)}
+        </Group>
+      )}
+      {groups.decide.length > 0 && (
+        <Group title={t("approve.group.decide")}>
+          {groups.decide.map((draft) => <DraftCardView key={draft.id} draft={draft} canPost />)}
+        </Group>
+      )}
+      {groups.ask_owner.length > 0 && (
+        <Group title={t("approve.group.askOwner")}>
+          {groups.ask_owner.map((draft) => <DraftCardView key={draft.id} draft={draft} canPost />)}
+        </Group>
+      )}
+    </section>
+  );
+}
+
+function Group({ title, children }: { title: string; children: ReactNode }) {
+  return (
+    <div className="mt-4">
+      <h3 className="mb-2 text-sm font-medium text-ink-2">{title}</h3>
+      <ul className="divide-y divide-rule rounded-(--r-lg) border border-rule">{children}</ul>
+    </div>
+  );
+}
+
+/** A safe draft: the AI's proposal, the amount, "Pse?" and "Mirato" (with the same 5 seconds to undo). */
+function SafeRow({ draft, onApprove }: { draft: DraftCard; onApprove: (ids: string[]) => void }) {
+  const { t } = useI18n();
+  return (
+    <li className="flex flex-wrap items-start justify-between gap-x-4 gap-y-2 px-4 py-3.5">
+      <div className="min-w-0 flex-1 basis-56">
+        <p className="font-medium wrap-anywhere">{draft.partnerName}</p>
+        <p className="flex flex-wrap items-center gap-2 text-sm text-ink-2">
+          <span className="tabular-nums">{formatMoney(draft.amount)} €</span>
+          <span>{formatDate(draft.entryDate)}</span>
+          <StatusTag tone="ok">{t("approve.tag.safe")}</StatusTag>
+        </p>
+        {draft.warnings.length > 0 && <p className="mt-1 text-sm text-warn">{t("approve.hasWarnings")}</p>}
+        <Disclosure label={t("business.why")}>
+          {draft.reason || t("approve.noReason")}
+          {draft.confidence !== null && <span className="mt-1 block">{t("business.why.score", { value: draft.confidence })}</span>}
+        </Disclosure>
+      </div>
+      <Button onClick={() => onApprove([draft.id])} disabledReason={draft.hasLines ? undefined : t("business.documents.draft.noLines")} disabled={!draft.hasLines}>
+        {t("approve.one")}
+      </Button>
+    </li>
+  );
+}

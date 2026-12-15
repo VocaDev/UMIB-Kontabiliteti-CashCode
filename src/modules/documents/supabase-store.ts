@@ -12,7 +12,7 @@ import type { DocumentItem, DraftCard, DraftGroup, DraftWarning, PastEntry, VatR
 const LIST_LIMIT = 50;
 
 type DocumentRow = { id: string; company_id: string; file_name: string; mime_type: string; size_bytes: number; status: DocumentItem["status"]; created_at: string };
-type DraftRow = {
+export type DraftRow = {
   id: string;
   company_id: string;
   document_id: string | null;
@@ -32,6 +32,11 @@ type DraftRow = {
     vat?: { code: string } | null;
   }[];
 };
+
+/** The columns of a draft card, for every read of drafts (Dokumentet, Për miratim). */
+export const DRAFT_SELECT =
+  "id, company_id, document_id, entry_date, description, question, changed, reason, grp, partner:partners(name), " +
+  "lines:entry_draft_lines(line_no, debit::text, credit::text, confidence::text, account:accounts(code, name_sq, name_en), vat:vat_codes(code))";
 
 /** What draft_check returns for a draft (20261208100000_draft_replies.sql). */
 export type DraftCheck = { warnings: DraftWarning[]; lastEntries: PastEntry[] };
@@ -141,10 +146,7 @@ export function createSupabaseStore({ client = createClient } = {}): DocumentsSt
       const db = await client();
       const { data, error } = await db
         .from("entry_drafts")
-        .select(
-          "id, company_id, document_id, entry_date, description, question, changed, reason, grp, partner:partners(name), " +
-            "lines:entry_draft_lines(line_no, debit::text, credit::text, confidence::text, account:accounts(code, name_sq, name_en), vat:vat_codes(code))",
-        )
+        .select(DRAFT_SELECT)
         .eq("company_id", companyId)
         .eq("status", "draft")
         .eq("source", "ai")

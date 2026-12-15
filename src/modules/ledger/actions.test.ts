@@ -33,7 +33,7 @@ vi.mock("../../lib/supabase/server", () => ({
   }),
 }));
 
-const { postDraft, rejectDraft, reverseEntry, saveDraft, savePlainDraft } = await import("./actions");
+const { approveDrafts, postDraft, rejectDraft, reverseEntry, saveDraft, savePlainDraft } = await import("./actions");
 const { revalidatePath } = await import("next/cache");
 
 const DRAFT = uid(500);
@@ -199,6 +199,44 @@ describe("postDraft", () => {
 
   it("refuses an id that is not a uuid without asking the database", async () => {
     expect(await postDraft({ draftId: "draft-4" })).toEqual({ ok: false, code: "invalid" });
+    expect(rpcCalls).toEqual([]);
+  });
+});
+
+describe("approveDrafts", () => {
+  const [A, B, C] = [uid(501), uid(502), uid(503)];
+
+  it("sends the ids once each to approve_drafts and counts what posted", async () => {
+    rpcAnswers.approve_drafts = [ok([])];
+    expect(await approveDrafts({ draftIds: [A, B, A] })).toEqual({ ok: true, data: { posted: 2, notPosted: [] } });
+    expect(rpcCalls).toEqual([{ fn: "approve_drafts", args: { p_draft_ids: [A, B] } }]);
+    expect(revalidatePath).toHaveBeenCalledWith("/approve");
+  });
+
+  it("one bad draft doesn't block the others: it comes back with its code and stays unposted", async () => {
+    rpcAnswers.approve_drafts = [ok([{ draft_id: B, code: "KX014" }])];
+    expect(await approveDrafts({ draftIds: [A, B, C] }))
+      .toEqual({ ok: true, data: { posted: 2, notPosted: [{ draftId: B, code: "KX014" }] } });
+  });
+
+  it("a second click posts nothing again: KX010 counts as done, not as a failure", async () => {
+    rpcAnswers.approve_drafts = [ok([{ draft_id: A, code: "KX010" }])];
+    expect(await approveDrafts({ draftIds: [A] })).toEqual({ ok: true, data: { posted: 1, notPosted: [] } });
+  });
+
+  it("an owner gets KX006 for every draft, so nothing counts as posted", async () => {
+    rpcAnswers.approve_drafts = [ok([{ draft_id: A, code: "KX006" }, { draft_id: B, code: "KX006" }])];
+    const result = await approveDrafts({ draftIds: [A, B] });
+    expect(result).toEqual({ ok: true, data: { posted: 0, notPosted: [{ draftId: A, code: "KX006" }, { draftId: B, code: "KX006" }] } });
+  });
+
+  it.each([
+    ["no ids", { draftIds: [] }],
+    ["a bad id", { draftIds: [A, "x"] }],
+    ["too many ids", { draftIds: Array.from({ length: 201 }, (_, i) => uid(1000 + i)) }],
+    ["no list", { draftIds: A }],
+  ])("refuses %s without calling the database", async (_name, input) => {
+    expect(await approveDrafts(input)).toEqual({ ok: false, code: "invalid" });
     expect(rpcCalls).toEqual([]);
   });
 });
