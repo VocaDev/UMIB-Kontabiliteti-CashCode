@@ -15,6 +15,7 @@ import { GoToMonth } from "./go-to-month";
 import { formatDate, monthName } from "./i18n";
 import { CloseChecklist, EntryWarningRows, SealedMonth, firstOpenBefore } from "./month-close";
 import { List, Note, PageHeader, Row, Section } from "./parts";
+import { PdfButton, PdfStatus } from "./pdf-export";
 import { ReopenMonth } from "./reopen-month";
 import { SealMonth } from "./seal-month";
 import { VatFiling } from "./vat-filing";
@@ -26,7 +27,7 @@ const STEPS: [MessageKey, MessageKey][] = [
   ["business.vat.step4", "business.vat.step4Help"],
 ];
 
-export function MonthScreen() {
+export function MonthScreen({ pdf }: { pdf?: string } = {}) {
   return <PeriodPage titleKey="nav.month" render={async (context, { t }) => {
     const { period } = context;
     const session = await getBusinessSession();
@@ -36,12 +37,22 @@ export function MonthScreen() {
       period.status === "open" ? getEntryWarnings(context) : null, getReopenState({ ...context, userId: session?.user.id ?? "" })]);
     const month = monthName(t, period);
     const firstOpen = firstOpenBefore(context.periods, period);
+    // The two VAT books of the month: CSV for EDI, Excel, and PDF through the background job (#353).
+    const books = vat && <>
+      <ExportLink path="/api/export/vat-books" params={{ book: "sales" }} period={period}>{t("export.salesBook")}</ExportLink>
+      <ExportLink path="/api/export/vat-books" params={{ book: "purchases" }} period={period}>{t("export.purchaseBook")}</ExportLink>
+      <ExportLink path="/api/export/vat-books" params={{ book: "sales", format: "xlsx" }} period={period}>{t("export.salesBookExcel")}</ExportLink>
+      <ExportLink path="/api/export/vat-books" params={{ book: "purchases", format: "xlsx" }} period={period}>{t("export.purchaseBookExcel")}</ExportLink>
+      <PdfButton kind="vat_sales" target={period.id} back="/month" label={t("export.salesBookPdf")} />
+      <PdfButton kind="vat_purchases" target={period.id} back="/month" label={t("export.purchaseBookPdf")} />
+    </>;
     const missingNuis = [...new Set(purchases.filter((invoice) => !invoice.nui).map((invoice) => invoice.partnerName))];
     return (
       <>
         <PageHeader title={t("nav.month")} lede={t("business.month.lede", { month })}>
           {close.status === "open" && <SealMonth periodId={period.id} month={month} ready={close.checklist.ready} canSeal={context.role !== "owner"} />}
         </PageHeader>
+        <PdfStatus context={context} jobId={pdf} back="/month" t={t} />
         <Note>{t(period.status === "open" ? "business.monthOpen" : "data.periodSealed", { month })}</Note>
 
         {!opening && <Note>
@@ -77,23 +88,13 @@ export function MonthScreen() {
           </p>
           {/* The four steps on the VAT return of #186; without it, the steps as text only. */}
           {/* Keyed by the month, so choosing another month starts its steps afresh. */}
-          {vatReturn ? <VatFiling key={vatReturn.periodId} preview={vatReturn} canFile={context.role !== "owner"} exports={<>
-            <ExportLink path="/api/export/vat-books" params={{ book: "sales" }} period={period}>{t("export.salesBook")}</ExportLink>
-            <ExportLink path="/api/export/vat-books" params={{ book: "purchases" }} period={period}>{t("export.purchaseBook")}</ExportLink>
-            <ExportLink path="/api/export/vat-books" params={{ book: "sales", format: "xlsx" }} period={period}>{t("export.salesBookExcel")}</ExportLink>
-            <ExportLink path="/api/export/vat-books" params={{ book: "purchases", format: "xlsx" }} period={period}>{t("export.purchaseBookExcel")}</ExportLink>
-          </>} /> : <>
+          {vatReturn ? <VatFiling key={vatReturn.periodId} preview={vatReturn} canFile={context.role !== "owner"} exports={books} /> : <>
           <p className="mb-3 text-sm text-ink-2">{t("data.vatStepsUnavailable")}</p>
           <ol className="divide-y divide-rule rounded-(--r-lg) border border-rule">
             {STEPS.map(([title, help], i) => <li key={title} className="p-4">
               <span className="block font-medium">{i + 1}. {t(title)}</span>
               <span className="block text-sm text-ink-2">{t(help)}</span>
-              {title === "business.vat.step2" && <span className="mt-2 flex flex-wrap gap-2">
-                <ExportLink path="/api/export/vat-books" params={{ book: "sales" }} period={period}>{t("export.salesBook")}</ExportLink>
-                <ExportLink path="/api/export/vat-books" params={{ book: "purchases" }} period={period}>{t("export.purchaseBook")}</ExportLink>
-                <ExportLink path="/api/export/vat-books" params={{ book: "sales", format: "xlsx" }} period={period}>{t("export.salesBookExcel")}</ExportLink>
-                <ExportLink path="/api/export/vat-books" params={{ book: "purchases", format: "xlsx" }} period={period}>{t("export.purchaseBookExcel")}</ExportLink>
-              </span>}
+              {title === "business.vat.step2" && <div className="mt-2 flex flex-wrap gap-2">{books}</div>}
             </li>)}
           </ol>
           </>}
