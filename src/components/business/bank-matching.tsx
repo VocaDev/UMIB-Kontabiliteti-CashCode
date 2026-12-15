@@ -92,7 +92,7 @@ export function BankMatchingView({ matching, companyId, canMatch, canAsk, t }: {
         </Note>
       )}
       <Section title={t("data.bankUnmatched")} count={open.length}>
-        {canMatch && safeCount > 0 && <div className="mb-3"><AcceptSafeButton companyId={companyId} count={safeCount} accept={acceptSafeMatches} /></div>}
+        {canMatch && <AcceptSafeButton companyId={companyId} count={safeCount} accept={acceptSafeMatches} />}
         {open.length ? (
           <List>{open.map((line) => <OpenLine key={line.id} line={line} {...{ companyId, canMatch, canAsk, t }} />)}</List>
         ) : <p className="text-ink-2">{t("business.bank.none")}</p>}

@@ -39,10 +39,16 @@ export function LinkButton({ companyId, lineId, invoiceId, entryId, label, prima
   );
 }
 
+type AcceptMessage = { text: string; bad: boolean };
+
+/**
+ * Always drawn for who may match, also with nothing safe left: the refresh after the last safe line would
+ * otherwise take the result ("U lidhën: 1.") away with the button.
+ */
 export function AcceptSafeButton({ companyId, count, accept }: { companyId: string; count: number; accept: AcceptSafe }) {
   const t = useT();
   const router = useRouter();
-  const [message, setMessage] = useState<{ text: string; bad: boolean } | null>(null);
+  const [message, setMessage] = useState<AcceptMessage | null>(null);
   const [pending, start] = useTransition();
   const click = () => start(async () => {
     const result = await accept({ companyId });
@@ -52,13 +58,22 @@ export function AcceptSafeButton({ companyId, count, accept }: { companyId: stri
       : { text: t(matchErrorKey(result.code)), bad: true });
     router.refresh();
   });
+  return <AcceptSafeView {...{ count, message, pending, click }} />;
+}
+
+/** The button while there is something safe, the last result under it, and nothing at all without either. */
+export function AcceptSafeView({ count, message, pending, click }: {
+  count: number; message: AcceptMessage | null; pending: boolean; click: () => void;
+}) {
+  const t = useT();
+  if (!count && !message) return null;
   return (
-    <span className="inline-flex flex-col gap-1">
-      <Button variant="primary" onClick={click} disabled={pending}>
+    <div className="mb-3 flex flex-col items-start gap-1">
+      {count > 0 && <Button variant="primary" onClick={click} disabled={pending}>
         {pending ? t("bank.match.linking") : t("bank.match.acceptSafe", { count })}
-      </Button>
+      </Button>}
       {message && <span role={message.bad ? "alert" : "status"} className={`text-sm ${message.bad ? "text-bad" : "text-ink-2"}`}>{message.text}</span>}
-    </span>
+    </div>
   );
 }
 
