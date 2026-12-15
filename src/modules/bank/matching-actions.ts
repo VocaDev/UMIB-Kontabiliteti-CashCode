@@ -2,6 +2,7 @@
 
 // "Lidhe" and "Prano të sigurtat" (#179): a person confirms a suggested match through reconcile_bank_line,
 // which posts the payment (or links the existing entry) in one transaction, once per bank line (KX010).
+// "Pyet klientin" and the client's answer (#355) are here too: they keep a question on the line and post nothing.
 // Relative imports, so vitest can load this file (it has no "@/" alias).
 import { revalidatePath } from "next/cache";
 import { fromDbError } from "../ledger/errors";
@@ -12,21 +13,24 @@ export type MatchError = "signedOut" | "unauthorized" | "companyChanged" | "alre
   | "invalid" | "failed";
 export type MatchResult = { ok: true } | { ok: false; code: MatchError };
 export type AcceptSafeResult = { ok: true; accepted: number; skipped: number } | { ok: false; code: MatchError };
+export type QuestionError = "signedOut" | "unauthorized" | "companyChanged" | "closed" | "invalid" | "failed";
+export type QuestionResult = { ok: true } | { ok: false; code: QuestionError };
 
 /** A line that "Prano të sigurtat" passes over and goes on: it can't be linked now, but the others can. */
 const SKIP: readonly MatchError[] = ["alreadyMatched", "changed", "monthSealed", "noPeriod"];
 
 const UUID = /^[\da-f]{8}-(?:[\da-f]{4}-){3}[\da-f]{12}$/i;
-const PAGES = ["/business-bank", "/bank", "/reconciliation", "/sales", "/expenses", "/journal", "/business-summary", "/month"];
+const PAGES = ["/business-bank", "/bank", "/reconciliation", "/sales", "/expenses", "/journal", "/business-summary", "/summary", "/month"];
 
 type Target = { invoiceId: string | null; entryId: string | null };
 
-async function companyFor(companyId: string): Promise<CompanyContext | MatchError> {
+async function companyFor(companyId: string, refused: CompanyContext["role"] = "owner"):
+  Promise<CompanyContext | "signedOut" | "unauthorized" | "companyChanged"> {
   const context = await resolveCompany();
   if (context.status === "signedOut") return "signedOut";
   if (context.status !== "ready") return "unauthorized";
   if (context.company.id !== companyId) return "companyChanged";
-  return context.role === "owner" ? "unauthorized" : context;
+  return context.role === refused ? "unauthorized" : context;
 }
 
 async function reconcile(context: CompanyContext, lineId: string, target: Target): Promise<MatchError | null> {
@@ -95,4 +99,37 @@ export async function acceptSafeMatches(input: { companyId: string }): Promise<A
     console.error("bank accept-safe failed", error instanceof Error ? error.name : "database");
     return { ok: false, code: "failed" };
   }
+}
+
+type QuestionInput = { companyId: string; lineId: string; text: string };
+
+async function saveText(input: QuestionInput, refused: CompanyContext["role"], call: (context: CompanyContext, text: string) =>
+  PromiseLike<{ error: { message?: string } | null }>): Promise<QuestionResult> {
+  const text = typeof input?.text === "string" ? input.text.trim() : "";
+  if (!UUID.test(input?.companyId ?? "") || !UUID.test(input?.lineId ?? "") || !text || text.length > 500) {
+    return { ok: false, code: "invalid" };
+  }
+  try {
+    const context = await companyFor(input.companyId, refused);
+    if (typeof context === "string") return { ok: false, code: context };
+    const { error } = await call(context, text);
+    // KX010: the line is matched, asked about or answered already, so what the page shows is out of date.
+    const codes: Partial<Record<string, QuestionError>> = { KX006: "unauthorized", KX007: "invalid", KX010: "closed" };
+    const code = error ? codes[fromDbError(error)] ?? "failed" : null;
+    if (!code || code === "closed") refresh();
+    return code ? { ok: false, code } : { ok: true };
+  } catch (error) {
+    console.error("bank question failed", error instanceof Error ? error.name : "database");
+    return { ok: false, code: "failed" };
+  }
+}
+
+/** "Pyet klientin": the admin or the accountant asks the company's owner about an open line. */
+export async function askClient(input: QuestionInput): Promise<QuestionResult> {
+  return saveText(input, "owner", ({ db }, text) => db.rpc("ask_about_line", { p_bank_line_id: input.lineId, p_question: text }));
+}
+
+/** The owner (or the admin) answers from Përmbledhja. The line goes back to the open ones; nothing is posted. */
+export async function answerClientQuestion(input: QuestionInput): Promise<QuestionResult> {
+  return saveText(input, "accountant", ({ db }, text) => db.rpc("answer_line", { p_bank_line_id: input.lineId, p_answer: text }));
 }

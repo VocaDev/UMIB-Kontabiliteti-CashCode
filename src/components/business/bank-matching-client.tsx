@@ -1,13 +1,14 @@
 "use client";
 
 // The buttons of bank matching (#179): "Lidhe" on each suggestion and "Prano të sigurtat" for the safe
-// ones. The server actions come in as props, so the accountant's view (#237) can pass the same ones.
+// ones; and the field for a question to the client or its answer (#355). The server actions come in as props, so the accountant's view (#237) can pass the same ones.
 // Relative imports, so vitest can load this file (it has no "@/" alias).
 import { useRouter } from "next/navigation";
-import { useState, useTransition } from "react";
-import type { AcceptSafeResult, MatchError, MatchResult } from "../../modules/bank/matching-actions";
+import { useState, useTransition, type FormEvent } from "react";
+import type { AcceptSafeResult, MatchError, MatchResult, QuestionError, QuestionResult } from "../../modules/bank/matching-actions";
 import { useT } from "../shell/i18n";
 import { Button } from "../ui/Button";
+import { TextField } from "../ui/Field";
 
 export type ConfirmMatch = (input: { companyId: string; lineId: string; invoiceId: string | null; entryId: string | null }) => Promise<MatchResult>;
 export type AcceptSafe = (input: { companyId: string }) => Promise<AcceptSafeResult>;
@@ -58,5 +59,36 @@ export function AcceptSafeButton({ companyId, count, accept }: { companyId: stri
       </Button>
       {message && <span role={message.bad ? "alert" : "status"} className={`text-sm ${message.bad ? "text-bad" : "text-ink-2"}`}>{message.text}</span>}
     </span>
+  );
+}
+
+/** One short text about one bank line: the accountant's question ("ask") or the client's answer ("answer"). */
+export function QuestionForm({ companyId, lineId, kind, send }: {
+  companyId: string; lineId: string; kind: "ask" | "answer";
+  send: (input: { companyId: string; lineId: string; text: string }) => Promise<QuestionResult>;
+}) {
+  const t = useT();
+  const router = useRouter();
+  const [error, setError] = useState<QuestionError | null>(null);
+  const [pending, start] = useTransition();
+  function submit(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    const text = String(new FormData(event.currentTarget).get("text") ?? "").trim();
+    if (!text) return setError("invalid");
+    start(async () => {
+      const result = await send({ companyId, lineId, text });
+      setError(result.ok ? null : result.code);
+      // "closed": someone matched, asked or answered meanwhile, so the line is drawn again.
+      if (result.ok || result.code === "closed") router.refresh();
+    });
+  }
+  return (
+    <form onSubmit={submit} noValidate className="mt-2 flex flex-col items-start gap-2">
+      <div className="w-full">
+        <TextField name="text" required maxLength={500} autoComplete="off" label={t(`bank.question.${kind}.label`)}
+          error={error ? t(`bank.question.error.${error}`) : undefined} />
+      </div>
+      <Button type="submit" disabled={pending}>{pending ? t("bank.question.sending") : t(`bank.question.${kind}.send`)}</Button>
+    </form>
   );
 }
