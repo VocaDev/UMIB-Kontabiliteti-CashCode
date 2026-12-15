@@ -39,6 +39,7 @@
   - `export_pdf.test.sql`: who may ask for a PDF (a member, the owner too; not another company's month, not a draft invoice, not by hand), the same request twice is one job, `export_pdf_data` only for a running export job and only for the worker (the reports' opening, movement and names; the invoice, its partner and lines), the worker still has no rights on balances or invoice lines, and the `exports` bucket per company (31 tests).
   - `company_backup.test.sql`: only the admin asks for a backup (not the accountant, the owner, another company or nobody), the same request twice is one job; `backup_data` only for a running backup job and only for the worker; it holds every table with a `company_id` and no row of another company; sha256 of each entry's canonical text is the hash `verify_chain` checks; only admins read the `backups` bucket (29 tests).
   - `supplier_rules.test.sql`: an approved bill saves the supplier's account, category and VAT code, once per supplier; a corrected draft replaces them only when it is approved; a rejected draft, a failed post, a payment, an advance, a customer and a draft without a partner save nothing; a split bill keeps its largest account; company B reads none of A's rules; the worker reads them and can't write; a remembered supplier's first 3 bills are still never safe (25 tests).
+  - `reopen_period.test.sql`: the owner, the accountant, another company and nobody signed in are refused; no reason, an open month and a month before a sealed one are refused; the admin reopens his own seal alone, the accountant who sealed approves first, and one who left isn't asked; both seals stay in the audit log; the chain is valid after the reopen, the new entry and the second seal; the VAT lock stays; a month of a closed year is refused (50 tests).
 - **Run them** with `npx supabase@2.121.0 test db` (needs Docker), or without Docker: paste a test file into the SQL Editor of a **test project** and replace its last two lines (`select * from finish(); rollback;`) with `do $$ begin raise exception 'TAP RESULT: % failed', num_failed(); end $$;`. The answer `TAP RESULT: 0 failed` means every test passed, and the error rolls everything back.
 - The tests pass on an empty database and on one with the demo data of `seed.sql`, because their fixtures touch only their own companies.
 - **Tested on 6 Nov 2026** on an empty Supabase project (PostgreSQL 17.11): the four migrations ran, and both test files reported 0 failed. Breaking a protection on purpose (RLS off, the append-only trigger dropped, a too-wide policy) made the tests fail, so they really check what they say.
@@ -66,6 +67,7 @@
 | `KX018` | `accept_invitation`: the link isn't valid. The invitation is unknown, expired, already used or revoked (#227) |
 | `KX019` | `invite_user`: the company already has 20 open invitations (#227) |
 | `KX022` | `send_month_report`: the month isn't closed yet. Only a sealed month's report goes to the client's CEO (#298) |
+| `KX025` | `reopen_period`: the month is in a closed year, so it can't be reopened (#352). `KX024` is reserved for `close_year` (#229) |
 
 `KX010` (already posted) from `architecture.md` is used for posted invoices. **To do (Genti):** add `KX011` and `KX012` to `architecture.md`, section 13.
 
@@ -503,6 +505,17 @@ Two views, both `security_invoker`, so a reader sees only the companies RLS lets
 - **Over the limit:** **`KX023`**, "too many of this action in the last hour, try again later". The whole call is rolled back, so no document, job or audit row is left. A refused import stays `uploading`, to start later.
 - **Index:** `jobs (created_by, created_at)`.
 - **Not limited yet:** invitations, which come with #279 / #280.
+
+## 13. Reopening a sealed month (`20261217100000_reopen_period.sql`, #352)
+
+- **`reopen_period(period_id, reason)`**: the company's admin only. It returns `status` = `reopened` or `requested`. If the person who sealed the month is still the company's `accountant`, the month stays sealed and a waiting request is stored. If an admin sealed it, or that accountant has left, the month opens now, and a request that was still waiting becomes `dropped`.
+- **`approve_period_reopen(request_id)`**: only the accountant who sealed the month. It approves the request and opens the month in one transaction. There is no "refuse": a request nobody approves changes nothing.
+- **Errors:** `KX006` another role or company (or another accountant than the one who sealed); `KX016` no reason; `KX007` a reason above 500 characters; `KX022` the month isn't sealed; `KX008` a later month is sealed, only the last sealed month opens; `KX025` the month is in a closed year; `KX010` a request already waits, or was answered.
+- **`period_reopen_requests`**: `period_id`, `reason`, `requested_by`, `requested_at`, `status` (`waiting`, `approved`, `dropped`), `answered_by`, `answered_at`. At most one waiting request per month. Members read it; only the two functions write it.
+- **The earlier seal stays in the audit log**: the `seal` row has who, when, the reason, the checkpoint hash and the month hash, and the `reopen` row repeats them under `data.seal`, next to who reopened the month and why. `periods` holds only the seal in force, so its seal columns are empty while the month is open, and `seal_period` writes the new ones.
+- **What doesn't change:** the posted entries and the hash chain, the filed VAT return (a line with VAT is still `KX013`), and a month report already sent to the client (one per month, `KX010`).
+- **A closed year** is one with a `closing` entry dated in it, or with a `close_year` row in the audit log (a year with nothing to close has no entry).
+- `ledger_owner` may now read `company_id`, `user_id` and `role` of `company_members`, to know whether the person who sealed the month is still the accountant.
 
 ## Functions
 

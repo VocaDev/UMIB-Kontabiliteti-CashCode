@@ -5,13 +5,17 @@ import { getInvoices, getVatDue } from "@/modules/invoices/queries";
 import { getActiveOpening } from "@/modules/ledger/opening-queries";
 import { periodKey } from "@/modules/periods/calendar";
 import { getMonthClose } from "@/modules/periods/close";
+import { getEntryWarnings } from "@/modules/periods/entry-checks";
+import { getReopenState } from "@/modules/periods/reopen";
+import { getBusinessSession } from "@/modules/tenancy/queries";
 import { countLedgerPurchaseRows, getVatReturn } from "@/modules/vat/queries";
 import { PeriodPage } from "./data-page";
 import { ExportLink } from "./export-link";
 import { GoToMonth } from "./go-to-month";
 import { formatDate, monthName } from "./i18n";
-import { CloseChecklist, SealedMonth, firstOpenBefore } from "./month-close";
+import { CloseChecklist, EntryWarningRows, SealedMonth, firstOpenBefore } from "./month-close";
 import { List, Note, PageHeader, Row, Section } from "./parts";
+import { ReopenMonth } from "./reopen-month";
 import { SealMonth } from "./seal-month";
 import { VatFiling } from "./vat-filing";
 
@@ -25,9 +29,11 @@ const STEPS: [MessageKey, MessageKey][] = [
 export function MonthScreen() {
   return <PeriodPage titleKey="nav.month" render={async (context, { t }) => {
     const { period } = context;
-    const [vat, purchases, opening, close, vatReturn, ledgerPurchases] = await Promise.all([getVatDue(context), getInvoices(context, "purchase"),
+    const session = await getBusinessSession();
+    const [vat, purchases, opening, close, vatReturn, ledgerPurchases, warnings, reopen] = await Promise.all([getVatDue(context), getInvoices(context, "purchase"),
       getActiveOpening(context.db, context.company.id), getMonthClose(context), getVatReturn(context),
-      context.company.vat_registered ? countLedgerPurchaseRows(context) : 0]);
+      context.company.vat_registered ? countLedgerPurchaseRows(context) : 0,
+      period.status === "open" ? getEntryWarnings(context) : null, getReopenState({ ...context, userId: session?.user.id ?? "" })]);
     const month = monthName(t, period);
     const firstOpen = firstOpenBefore(context.periods, period);
     const missingNuis = [...new Set(purchases.filter((invoice) => !invoice.nui).map((invoice) => invoice.partnerName))];
@@ -43,18 +49,22 @@ export function MonthScreen() {
           <span className="block">{t("opening.link.help")}</span>
         </Note>}
         {close.status === "sealed"
-          ? <Section title={t("period.sealed.title")}><SealedMonth close={close} t={t} /></Section>
+          ? <Section title={t("period.sealed.title")}><SealedMonth close={close} t={t} />
+            <ReopenMonth key={period.id} periodId={period.id} month={month} state={reopen}
+              laterMonth={reopen.kind === "admin" && reopen.laterSealed ? monthName(t, reopen.laterSealed) : undefined} /></Section>
           : <Section title={t("business.month.checklist")}><CloseChecklist checklist={close.checklist} t={t}
             earlierFix={firstOpen && <GoToMonth periodKey={periodKey(firstOpen)} label={t("business.month.goTo", { month: monthName(t, firstOpen) })} />} /></Section>}
-        {vat && <Section title={t("business.month.checks")}>
+        {(vat || warnings) && <Section title={t("business.month.checks")}>
           <List>
-            <Row>
+            {vat && <Row>
               {purchases.length === 0 ? t("data.noPurchases") : missingNuis.length
                 ? t("business.month.nui.open", { names: missingNuis.join(", ") })
                 : t("business.month.nui.done")}
-            </Row>
-            {ledgerPurchases > 0 && <Row>{t("business.month.ledgerPurchases", { count: ledgerPurchases })}</Row>}
+            </Row>}
+            {vat && ledgerPurchases > 0 && <Row>{t("business.month.ledgerPurchases", { count: ledgerPurchases })}</Row>}
+            {warnings && <EntryWarningRows warnings={warnings} t={t} />}
           </List>
+          {warnings && (warnings.afterHours.length > 0 || warnings.round.length > 0) && <p className="mt-2 text-sm text-ink-2">{t("period.warn.help")}</p>}
         </Section>}
 
         {vat && <section id="vat" aria-labelledby="vat-title" className="mt-8 scroll-mt-20">
