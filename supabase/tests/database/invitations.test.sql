@@ -2,7 +2,7 @@
 -- Run with: npx supabase test db
 begin;
 create extension if not exists pgtap with schema extensions;
-select plan(44);
+select plan(45);
 
 -- Fixture. A is admin of Furra, C its accountant, O its owner; B is admin of Market. Nora, Pat and Uri
 -- have accounts but no company; Uri hasn't confirmed his email.
@@ -86,10 +86,13 @@ select pg_temp.as_user('0b');
 select throws_ok($$select public.revoke_invitation(current_setting('test.uri_id')::uuid)$$,
   'P0001', 'KX006', 'A user of another company can''t revoke Furra''s invitation: KX006');
 select pg_temp.as_user('0a');
-select is(pg_temp.status('uri@invite.test'), 'open', 'and the invitation stays open');
+select is((select string_agg(split_part(email, '@', 1) || ':' || can_revoke, ',' order by email) from public.list_invitations(current_setting('test.furra')::uuid)),
+  'nora:false,pat:true,uri:true', 'The invitation stays open, and the admin can take back every open one');
 select throws_ok($$select public.revoke_invitation((select id from public.list_invitations(current_setting('test.furra')::uuid) where email = 'nora@invite.test'))$$,
   'P0001', 'KX010', 'An accepted invitation can''t be revoked: KX010');
 select pg_temp.as_user('0c');
+select is((select string_agg(split_part(email, '@', 1) || ':' || can_revoke, ',' order by email) from public.list_invitations(current_setting('test.furra')::uuid)),
+  'nora:false,pat:true,uri:false', 'can_revoke tells the accountant which ones he can take back: only his own open one');
 select throws_ok($$select public.revoke_invitation((select id from public.list_invitations(current_setting('test.furra')::uuid) where email = 'uri@invite.test'))$$,
   'P0001', 'KX006', 'The accountant can''t revoke the admin''s invitation: KX006');
 select throws_ok($$select public.invite_user(current_setting('test.furra')::uuid, 'URI@invite.test', 'owner')$$,
