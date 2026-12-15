@@ -7,7 +7,7 @@ import { DraftCardView } from "@/components/business/documents-client";
 import { formatMoney } from "@/lib/money";
 import { getApprovalDraft, type ApprovalDocument } from "@/modules/documents/approvals";
 import { resolveCompany } from "@/modules/tenancy/queries";
-import { AskOwner } from "./approve-client";
+import { AskOwner, CheckFailed } from "./approve-client";
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
@@ -37,7 +37,7 @@ export async function ApproveDraftScreen({ draftId }: { draftId: string }) {
         </section>
         <section aria-label={t("approve.open.draft")} className="min-w-0">
           <ul className="divide-y divide-rule rounded-(--r-lg) border border-rule">
-            <DraftCardView draft={draft} canPost primary />
+            <DraftCardView draft={draft} canPost primary>{draft.checkFailed && <CheckFailed />}</DraftCardView>
           </ul>
           <AskOwner companyId={client.id} question={question} />
         </section>

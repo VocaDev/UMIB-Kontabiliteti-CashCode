@@ -2,34 +2,60 @@ import { randomBytes } from "node:crypto";
 import { expect, test } from "../../fixtures";
 import { finishDocument, smallPdf } from "../../worker";
 
-// A8 (#181): the freelance accountant approves on Për miratim. The company admin uploads two documents
-// through "Fotografo faturën"; e2e/worker.ts does only the AI job's part (one safe draft, one that needs a
-// decision), as CI starts no AI service. The rest goes through the screens as the accountant.
+// A8 (#181): the freelance accountant approves on Për miratim. The company admin uploads the documents
+// through "Fotografo faturën"; e2e/worker.ts does only the AI job's part, as CI starts no AI service. The
+// rest goes through the screens.
+//
+// A draft stays "safe" only for a known supplier (the database turns it into "decide" before the 3rd
+// posted bill of that supplier) and goes in "Mirato të sigurtat" only without a warning (no NUI is one).
+// So the admin gives Metro its NUI, and the accountant posts 3 of its bills with "Po" first.
+const euro = (cents: number) => `${Math.floor(cents / 100)},${String(cents % 100).padStart(2, "0")} €`;
+
 test("A8 · Për miratim: approve a safe draft with undo, open the other side by side, ask the owner, then Jo", async ({ page, kontix }) => {
+  test.slow();
   const run = randomBytes(4).toString("hex");
   const today = new Date().toISOString().slice(0, 10);
-  const files = { safe: `a8-safe-${run}.pdf`, decide: `a8-decide-${run}.pdf` };
+  // Amounts of this run only, so each draft is found by its amount, also on a retry.
+  const base = 2000 + (parseInt(run, 16) % 900);
+  const history = [0, 1, 2].map((n) => ({ file: `a8-history-${n}-${run}.pdf`, no: `A8-H${n}-${run}`, cents: base + n * 7 }));
+  const safeDoc = { file: `a8-safe-${run}.pdf`, no: `A8-S-${run}`, cents: base + 1100 };
+  const decideDoc = { file: `a8-decide-${run}.pdf`, no: `A8-D-${run}`, cents: base + 2200 };
 
   await kontix.signIn("companyAdmin");
-  for (const name of Object.values(files)) {
+  await page.goto("/partners");
+  await page.getByRole("link", { name: "Ndrysho: Metro Office Solutions" }).click();
+  await page.getByLabel("NUI (opsional)").fill("811811811");
+  await page.getByRole("button", { name: "Ruaj partnerin" }).click();
+  await expect(page.getByText("Partneri u ruajt.")).toBeVisible();
+
+  for (const doc of [...history, safeDoc, decideDoc]) {
     // A fresh page for each, so "U dërgua." is this upload's.
     await page.goto("/business-summary");
     const chooser = page.waitForEvent("filechooser");
     await page.getByRole("button", { name: "Fotografo faturën" }).click();
-    await (await chooser).setFiles({ name, mimeType: "application/pdf", buffer: smallPdf(name) });
+    await (await chooser).setFiles({ name: doc.file, mimeType: "application/pdf", buffer: smallPdf(doc.file) });
     await expect(page.getByText("U dërgua.")).toBeVisible();
   }
-  // Totals no other flow uses, so each draft is found by its amount.
-  finishDocument({ fileName: files.safe, documentNo: `A8-S-${run}`, date: today, grossCents: 3137, grp: "safe" });
-  finishDocument({ fileName: files.decide, documentNo: `A8-D-${run}`, date: today, grossCents: 4218 });
+  for (const doc of [...history, decideDoc]) {
+    finishDocument({ fileName: doc.file, documentNo: doc.no, date: today, grossCents: doc.cents });
+  }
 
   await page.context().clearCookies();
   await kontix.signIn("accountant");
   await page.goto("/approve");
   await expect(page.getByRole("heading", { name: "Për miratim", level: 1 })).toBeVisible();
+  const card = (cents: number) => page.getByRole("listitem").filter({ hasText: `Metro Office Solutions · ${euro(cents)}` }).first();
+  for (const doc of history) {
+    await card(doc.cents).getByRole("button", { name: "Po", exact: true }).click();
+    await expect(card(doc.cents)).toHaveCount(0);
+  }
+
+  // Metro has 3 posted bills and a NUI now: the AI's "safe" stands.
+  finishDocument({ fileName: safeDoc.file, documentNo: safeDoc.no, date: today, grossCents: safeDoc.cents, grp: "safe" });
+  await page.reload();
 
   // "Mirato" waits 5 seconds: "Zhbëj" brings the draft back and nothing is posted.
-  const safe = page.getByRole("listitem").filter({ hasText: "Metro Office Solutions" }).filter({ hasText: "31,37 €" });
+  const safe = page.getByRole("listitem").filter({ hasText: "Metro Office Solutions" }).filter({ hasText: euro(safeDoc.cents) });
   await safe.getByRole("button", { name: "Mirato", exact: true }).click();
   await expect(safe).toHaveCount(0);
   await expect(page.getByText("Postohen 1 regjistrime pas 5 sekondash.")).toBeVisible();
@@ -43,7 +69,7 @@ test("A8 · Për miratim: approve a safe draft with undo, open the other side by
   await expect(safe).toHaveCount(0);
 
   // The draft that needs a decision opens next to its document; the owner is asked, then "Jo" rejects it.
-  const decide = page.getByRole("listitem").filter({ hasText: /Metro Office Solutions · 42,18 €/ });
+  const decide = card(decideDoc.cents);
   await decide.getByRole("link", { name: "Hap", exact: true }).click();
   await expect(page).toHaveURL(/\/approve\/[0-9a-f-]{36}$/);
   await expect(page.getByRole("link", { name: /Hap dokumentin \(PDF\)/ })).toBeVisible();
