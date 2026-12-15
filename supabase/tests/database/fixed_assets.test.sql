@@ -2,7 +2,7 @@
 -- Run with: npx supabase test db
 begin;
 create extension if not exists pgtap with schema extensions;
-select plan(37);
+select plan(49);
 
 -- Fixture. A is admin of Furra, C its accountant, O its owner; B is admin of Market.
 insert into auth.users (id, email) values
@@ -67,6 +67,14 @@ select throws_ok($$insert into public.fixed_assets (company_id, name, purchase_d
                    values (current_setting('test.furra')::uuid, 'X', '2026-12-01', 500, 3, current_setting('test.market_1200')::uuid,
                            current_setting('test.acc_1290')::uuid, current_setting('test.acc_6300')::uuid)$$,
   'P0001', 'KX003', 'Another company''s account: KX003');
+select throws_ok($$insert into public.fixed_assets (company_id, name, purchase_date, cost, useful_life_years, asset_account_id, accumulated_account_id, expense_account_id)
+                   values (current_setting('test.furra')::uuid, 'X', '2026-12-01', 500, 3, current_setting('test.acc_2650')::uuid,
+                           current_setting('test.acc_1290')::uuid, current_setting('test.acc_6300')::uuid)$$,
+  'P0001', 'KX003', 'The cash account as the asset: KX003 (only class 1)');
+select throws_ok($$insert into public.fixed_assets (company_id, name, purchase_date, cost, useful_life_years, asset_account_id, accumulated_account_id, expense_account_id)
+                   values (current_setting('test.furra')::uuid, 'X', '2026-12-01', 500, 3, current_setting('test.acc_1200')::uuid,
+                           current_setting('test.acc_2650')::uuid, current_setting('test.acc_6300')::uuid)$$,
+  'P0001', 'KX003', 'or as the accumulated depreciation');
 select pg_temp.as_user('0d');
 select throws_ok($$select pg_temp.add('X', '2026-12-01', 500, 3)$$, '42501', null, 'The owner can''t register one');
 select is((select count(*)::int from public.fixed_assets), 4, 'but sees them');
@@ -123,6 +131,23 @@ select lives_ok($$update public.fixed_assets set cost = 650 where name = 'Printe
 select throws_ok($$update public.depreciation_lines set amount = 1 where run_id = current_setting('test.run')::uuid$$, '42501', null,
   'Nobody changes a posted line');
 select ok(not has_table_privilege('authenticated', 'public.depreciation_runs', 'insert'), 'nor writes a run directly');
+
+-- ---- Storno: the month and the assets open again ----
+select set_config('test.entry', (select entry_id from public.depreciation_runs where id = current_setting('test.run')::uuid)::text, true);
+select lives_ok($$select public.reverse_entry(current_setting('test.entry')::uuid, '2026-12-31', 'kosto e gabuar')$$, 'The December entry is reversed');
+select ok(public.depreciation_preview(current_setting('test.dec')::uuid) ->> 'run_id' is null, 'December shows as not posted');
+select is((select a ->> 'this_month' from jsonb_array_elements(public.depreciation_preview(current_setting('test.dec')::uuid) -> 'assets') a
+           where a ->> 'name' = 'Vitrina'), '40.00', 'with the schedule''s amounts, also for the asset added later');
+select lives_ok($$update public.fixed_assets set cost = 1500 where name = 'Mikser 60 l'$$, 'The wrong cost can be corrected');
+select pg_temp.as_user('0c');
+select lives_ok($$select set_config('test.run2', public.post_depreciation(current_setting('test.dec')::uuid)::text, true)$$, 'December is posted again');
+select is((select total from public.depreciation_runs where id = current_setting('test.run2')::uuid), 242.77::numeric,
+  'with the corrected cost: 150.00 + 27.77 + 25.00 + 40.00');
+select is(public.depreciation_preview(current_setting('test.dec')::uuid) ->> 'run_id', current_setting('test.run2'), 'The month shows the new run, not the reversed one');
+select is((select sum(l.credit - l.debit) from public.journal_lines l where l.account_id = current_setting('test.acc_1290')::uuid),
+  242.77::numeric, 'and 1290 holds December once');
+select throws_ok($$select public.post_depreciation(current_setting('test.dec')::uuid)$$, 'P0001', 'KX010', 'A third post: KX010');
+select throws_ok($$update public.fixed_assets set cost = 1600 where name = 'Mikser 60 l'$$, 'P0001', 'KX010', 'and the asset is locked again');
 
 -- ---- A sealed month ----
 reset role;

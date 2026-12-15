@@ -13,3 +13,17 @@ export function parseSeal(input: unknown):
   if (trimmed.length > SEAL_REASON_MAX || trimmed.includes("\0")) return { ok: false, code: "invalid" };
   return { ok: true, data: { periodId, reason: trimmed } };
 }
+
+// What "Dërgo raportin" may send (#298): the month and an optional note for the CEO. The database checks
+// the role, that the month is sealed and that it wasn't sent before.
+export const REPORT_NOTE_MAX = 2000;
+
+export function parseMonthReport(periodId: unknown, note: unknown):
+  { ok: true; data: { periodId: string; note: string | null } } | { ok: false; code: "invalid" | "KX007" } {
+  if (typeof periodId !== "string" || !UUID.test(periodId)) return { ok: false, code: "invalid" };
+  if (note !== undefined && note !== null && typeof note !== "string") return { ok: false, code: "invalid" };
+  const trimmed = (note ?? "").trim();
+  if (trimmed.includes("\0")) return { ok: false, code: "invalid" };
+  if (trimmed.length > REPORT_NOTE_MAX) return { ok: false, code: "KX007" };
+  return { ok: true, data: { periodId, note: trimmed || null } };
+}

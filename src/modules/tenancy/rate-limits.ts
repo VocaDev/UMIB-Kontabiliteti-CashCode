@@ -42,3 +42,17 @@ export const resetGuard = {
     return !byClient || !byEmail;
   },
 };
+
+// Each invitation can send an email to an address the inviter types (#227), so the emails are limited
+// per inviter and per address. Over the limit the invitation is still made; only the email is skipped,
+// and the screen shows the link to copy.
+const inviteEmailsPerUser = createLimiter({ max: 10, windowMs: 60 * 60_000 });
+const inviteEmailsPerEmail = createLimiter({ max: 3, windowMs: 60 * 60_000 });
+
+export const inviteGuard = {
+  allowed: (userId: string, email: string) => {
+    const byUser = inviteEmailsPerUser.hit(userId);
+    const byEmail = inviteEmailsPerEmail.hit(emailKey(email));
+    return byUser && byEmail;
+  },
+};
