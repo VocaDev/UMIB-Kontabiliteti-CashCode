@@ -11,6 +11,9 @@
 -- Each month posts that month's amount only: an asset bought before Kontix carries its earlier depreciation
 -- in the opening balances, so nothing is caught up. The useful lives are confirmed with ATK before go-live.
 --
+-- A mistake is corrected with Storno (reverse_entry): a run whose entry was reversed counts as not posted, so
+-- the asset can be corrected and the month posted again. The reversed run stays in the history.
+--
 -- Errors: KX006 not the company's admin or accountant, or not a period of the user's companies; KX010 the
 -- month is posted already, or the asset's amounts change after its depreciation was posted; KX004 the month
 -- is sealed; KX007 nothing to depreciate that month; KX003 a wrong account (type, group or switched off);
@@ -35,7 +38,8 @@ create table public.fixed_assets (
 );
 create index fixed_assets_company_idx on public.fixed_assets (company_id);
 
--- What was posted, per month and per asset. Append-only, like the journal.
+-- What was posted, per month and per asset. Append-only, like the journal. A month may have more than one run,
+-- when the earlier ones were reversed; post_depreciation keeps it to one that isn't.
 create table public.depreciation_runs (
   id         uuid primary key,
   company_id uuid not null references public.companies (id),
@@ -44,11 +48,11 @@ create table public.depreciation_runs (
   total      numeric(18,2) not null check (total > 0),
   posted_by  uuid,  -- no foreign key, like audit_log
   created_at timestamptz not null default now(),
-  unique (company_id, period_id),
   unique (id, company_id),
   foreign key (period_id, company_id) references public.periods (id, company_id),
   foreign key (entry_id, company_id) references public.journal_entries (id, company_id)
 );
+create index depreciation_runs_period_idx on public.depreciation_runs (company_id, period_id);
 
 create table public.depreciation_lines (
   id         uuid primary key default gen_random_uuid(),
@@ -71,8 +75,9 @@ create trigger depreciation_lines_append_only before update or delete on public.
 create trigger depreciation_lines_no_truncate before truncate on public.depreciation_lines
   for each statement execute function public.reject_change();
 
--- The accounts must fit: the asset and its accumulated depreciation are asset accounts, the expense an
--- expense account, all active posting accounts. Once the asset's depreciation is posted, only its name changes.
+-- The accounts must fit: the asset and its accumulated depreciation are fixed-asset accounts (class 1, so not
+-- the bank or the receivables), the expense an expense account, all active posting accounts. Once the asset's
+-- depreciation is posted and not reversed, only its name changes.
 create function public.fixed_assets_check()
 returns trigger
 language plpgsql
@@ -83,15 +88,17 @@ begin
                            new.accumulated_account_id, new.expense_account_id)
        is distinct from (old.purchase_date, old.cost, old.useful_life_years, old.asset_account_id,
                          old.accumulated_account_id, old.expense_account_id)
-     and exists (select 1 from public.depreciation_lines l where l.asset_id = old.id) then
+     and exists (select 1 from public.depreciation_lines l join public.depreciation_runs d on d.id = l.run_id
+                 where l.asset_id = old.id
+                   and not exists (select 1 from public.journal_entries r where r.reversal_of = d.entry_id)) then
     raise exception 'KX010';
   end if;
   if tg_op = 'INSERT' or (new.asset_account_id, new.accumulated_account_id, new.expense_account_id)
        is distinct from (old.asset_account_id, old.accumulated_account_id, old.expense_account_id) then
     if (select count(*) from public.accounts a
         where a.company_id = new.company_id and a.is_postable and a.is_active
-          and ((a.id = new.asset_account_id and a.type = 'asset')
-            or (a.id = new.accumulated_account_id and a.type = 'asset')
+          and ((a.id = new.asset_account_id and a.type = 'asset' and a.code like '1%')
+            or (a.id = new.accumulated_account_id and a.type = 'asset' and a.code like '1%')
             or (a.id = new.expense_account_id and a.type = 'expense'))) <> 3 then
       raise exception 'KX003';
     end if;
@@ -126,9 +133,11 @@ create policy "read own companies" on public.depreciation_runs
 create policy "read own companies" on public.depreciation_lines
   for select to authenticated using (public.company_role(company_id) is not null);
 
-grant select on public.fixed_assets to ledger_owner;
+-- The update right on the name is only there for the row lock in post_depreciation (select … for share).
+grant select, update (name) on public.fixed_assets to ledger_owner;
 grant select, insert on public.depreciation_runs, public.depreciation_lines to ledger_owner;
 create policy "ledger functions" on public.fixed_assets for select to ledger_owner using (true);
+create policy "ledger lock" on public.fixed_assets for update to ledger_owner using (true) with check (true);
 create policy "ledger functions" on public.depreciation_runs for all to ledger_owner using (true) with check (true);
 create policy "ledger functions" on public.depreciation_lines for all to ledger_owner using (true) with check (true);
 
@@ -151,7 +160,7 @@ $$;
 
 -- ---------------------------------------------------------------------------
 -- depreciation_preview(period): the company's assets in the month, for every member. Once the month is
--- posted, this_month is what was posted (depreciation_lines). Amounts are text.
+-- posted, this_month is what was posted (depreciation_lines); a reversed run doesn't count. Amounts are text.
 -- ---------------------------------------------------------------------------
 create function public.depreciation_preview(p_period_id uuid)
 returns jsonb
@@ -168,7 +177,9 @@ begin
   if v_period.id is null or public.company_role(v_period.company_id) is null then
     raise exception 'KX006';
   end if;
-  select * into v_run from public.depreciation_runs r where r.period_id = v_period.id;
+  select d.* into v_run from public.depreciation_runs d
+  where d.period_id = v_period.id
+    and not exists (select 1 from public.journal_entries r where r.reversal_of = d.entry_id);
 
   select coalesce(jsonb_agg(jsonb_build_object('asset_id', f.id, 'name', f.name, 'purchase_date', f.purchase_date,
            'cost', f.cost::text, 'years', f.useful_life_years, 'monthly', s.monthly::text,
@@ -213,12 +224,16 @@ begin
   if v_period.id is null or coalesce(public.company_role(v_period.company_id), '') not in ('admin', 'accountant') then
     raise exception 'KX006';
   end if;
-  if exists (select 1 from public.depreciation_runs r where r.period_id = v_period.id) then
+  if exists (select 1 from public.depreciation_runs d
+             where d.period_id = v_period.id
+               and not exists (select 1 from public.journal_entries r where r.reversal_of = d.entry_id)) then
     raise exception 'KX010';
   end if;
   if v_period.status <> 'open' then
     raise exception 'KX004';
   end if;
+  -- Nobody changes a cost or a life between the amounts read here and the lines written below.
+  perform 1 from public.fixed_assets f where f.company_id = v_period.company_id order by f.id for share;
   select coalesce(jsonb_agg(a), '[]') into v_assets
   from jsonb_array_elements(public.depreciation_preview(v_period.id) -> 'assets') a
   where (a ->> 'this_month')::numeric > 0;
@@ -240,14 +255,15 @@ begin
     (make_date(v_period.year, v_period.month, 1) + interval '1 month - 1 day')::date,
     'Amortizimi · ' || lpad(v_period.month::text, 2, '0') || '.' || v_period.year, v_lines, 'depreciation', v_run);
 
-  -- The unique month is the last word: of two runs at once, the second finds the first here, and its raise
-  -- undoes its entry too.
-  insert into public.depreciation_runs (id, company_id, period_id, entry_id, total, posted_by)
-  values (v_run, v_period.company_id, v_period.id, v_entry, v_total, public.current_user_id())
-  on conflict (company_id, period_id) do nothing;
-  if not found then
+  -- ledger_post_entry holds the company's chain-head lock until the end of the transaction, so of two runs at
+  -- once the second gets here after the first is committed: it finds it, and its raise undoes its entry too.
+  if exists (select 1 from public.depreciation_runs d
+             where d.period_id = v_period.id
+               and not exists (select 1 from public.journal_entries r where r.reversal_of = d.entry_id)) then
     raise exception 'KX010';
   end if;
+  insert into public.depreciation_runs (id, company_id, period_id, entry_id, total, posted_by)
+  values (v_run, v_period.company_id, v_period.id, v_entry, v_total, public.current_user_id());
   insert into public.depreciation_lines (run_id, company_id, asset_id, amount)
   select v_run, v_period.company_id, (a ->> 'asset_id')::uuid, (a ->> 'this_month')::numeric
   from jsonb_array_elements(v_assets) a;
