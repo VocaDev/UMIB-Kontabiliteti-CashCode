@@ -2,11 +2,12 @@
 
 import { useRouter } from "next/navigation";
 import { useState } from "react";
+import type { PlatformCounts } from "@/modules/admin";
 import { CompanySwitcher } from "./company-switcher";
 import { usePopover } from "./hooks";
 import { useT } from "./i18n";
 import { Icon } from "./icons";
-import { CLIENTS, FIRM, PLATFORM, type Client } from "./mock-data";
+import { CLIENTS, FIRM, type Client } from "./mock-data";
 import type { Mode } from "./nav-config";
 
 type Props = {
@@ -18,11 +19,13 @@ type Props = {
   firmLevel: boolean;
   /** The freelance accountant's real clients (#226); empty while the user has none, and the sample clients show. */
   clients?: Client[];
+  /** Read from the database for the platform admin; null shows no counts. */
+  platformCounts?: PlatformCounts | null;
   onChange: (clientId: string) => void;
 };
 
 // Shows which company is open, so nobody posts to the wrong client.
-export function ClientSwitcher({ mode, client, firmLevel, readOnly, companies, clients = [], onChange }: Props) {
+export function ClientSwitcher({ mode, client, firmLevel, readOnly, companies, clients = [], platformCounts, onChange }: Props) {
   const t = useT();
   const router = useRouter();
   const { open, toggle, close, buttonRef, panelRef } = usePopover<HTMLDivElement>();
@@ -33,9 +36,7 @@ export function ClientSwitcher({ mode, client, firmLevel, readOnly, companies, c
     return (
       <div className="shell-context">
         <span className="shell-context-name">{t("nav.group.platform")}</span>
-        <span className="shell-context-sub">
-          {t("platform.count", { users: PLATFORM.userCount, companies: PLATFORM.companyCount })}
-        </span>
+        {platformCounts && <span className="shell-context-sub">{t("platform.count", platformCounts)}</span>}
       </div>
     );
   }
