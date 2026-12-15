@@ -181,8 +181,8 @@ export async function updatePassword(_previous: FormState<ResetField>, form: For
   return { done: await landingFor(supabase) };
 }
 
-// "Send it again" on the check-your-email screen.
-export async function resendEmail(kind: "signup" | "reset", rawEmail: string): Promise<{ ok: true } | { ok: false; error: FormError }> {
+// "Send it again" on the check-your-email screen. `rawNext` keeps the invitation link of a sign-up (#234).
+export async function resendEmail(kind: "signup" | "reset", rawEmail: string, rawNext?: string): Promise<{ ok: true } | { ok: false; error: FormError }> {
   const input = parseForgot({ get: () => rawEmail });
   if (!input.ok) return { ok: false, error: "auth.err.failed" };
   const { email } = input.data;
@@ -190,9 +190,10 @@ export async function resendEmail(kind: "signup" | "reset", rawEmail: string): P
 
   const supabase = await createClient();
   const origin = await siteOrigin();
+  const next = safeNext(rawNext);
   const { error } =
     kind === "signup"
-      ? await supabase.auth.resend({ type: "signup", email, options: { emailRedirectTo: `${origin}${CONFIRM_PATH}` } })
+      ? await supabase.auth.resend({ type: "signup", email, options: { emailRedirectTo: `${origin}${CONFIRM_PATH}${next ? `?next=${encodeURIComponent(next)}` : ""}` } })
       : await supabase.auth.resetPasswordForEmail(email, { redirectTo: `${origin}${CONFIRM_PATH}?next=${RESET_PATH}` });
   return error && !justMailed(error) ? { ok: false, error: fromAuthError(error.code) } : { ok: true };
 }

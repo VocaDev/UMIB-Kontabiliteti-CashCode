@@ -53,6 +53,15 @@ describe("sign-up with an email that already has an account", () => {
 });
 
 describe("asking for a mail again", () => {
+  it("keeps the invitation link of a sign-up, and never an address outside the app", async () => {
+    auth.resend.mockResolvedValue({ error: null });
+    const link = `/ftesa/${"ab".repeat(32)}?si=owner`;
+    await resendEmail("signup", "invited@example.com", link);
+    expect(auth.resend.mock.lastCall?.[0].options.emailRedirectTo).toBe(`https://kontix.test/auth/confirm?next=${encodeURIComponent(link)}`);
+    await resendEmail("signup", "invited2@example.com", "//evil.example");
+    expect(auth.resend.mock.lastCall?.[0].options.emailRedirectTo).toBe("https://kontix.test/auth/confirm");
+  });
+
   it("answers the same for an address that was mailed a moment ago and for one without an account", async () => {
     const reset = new FormData();
     reset.set("email", "reset@example.com");

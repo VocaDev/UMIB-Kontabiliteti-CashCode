@@ -103,7 +103,7 @@ function ModeChoice({ preset, error, onPick }: { preset?: AccountType; error?: M
 export function SignUpForm({ mode, next }: { mode?: AccountType; next?: string }) {
   const t = useT();
   const { state, form, pending, fields, clear } = useAuthForm(signUp, parseSignUp);
-  if (state.sentTo) return <SentState text="auth.sent.signUp" email={state.sentTo} kind="signup" />;
+  if (state.sentTo) return <SentState text="auth.sent.signUp" email={state.sentTo} kind="signup" next={next} />;
 
   return (
     <>

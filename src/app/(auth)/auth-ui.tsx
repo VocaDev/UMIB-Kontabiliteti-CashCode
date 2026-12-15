@@ -211,8 +211,8 @@ export function TextLink({ href, children }: { href: string; children: ReactNode
 const RESEND_WAIT_MS = 60_000;
 
 // "Check your email": shown in place of the form once a link was sent, with a way
-// to send it again.
-export function SentState({ text, email, kind }: { text: MessageKey; email: string; kind: "signup" | "reset" }) {
+// to send it again. `next` is the invitation link (#234) a sign-up came from, so neither way out loses it.
+export function SentState({ text, email, kind, next }: { text: MessageKey; email: string; kind: "signup" | "reset"; next?: string }) {
   const t = useT();
   const [pending, startTransition] = useTransition();
   const [result, setResult] = useState<{ ok: true } | { ok: false; error: FormError } | null>(null);
@@ -228,7 +228,7 @@ export function SentState({ text, email, kind }: { text: MessageKey; email: stri
 
   const resend = () =>
     startTransition(async () => {
-      const answer = await resendEmail(kind, email);
+      const answer = await resendEmail(kind, email, next);
       // Updates after an await need their own transition to land with it.
       startTransition(() => {
         setResult(answer);
@@ -269,7 +269,7 @@ export function SentState({ text, email, kind }: { text: MessageKey; email: stri
         {result && (result.ok ? t("auth.sent.resent") : t(result.error))}
       </p>
       {/* For everybody: an email that already has an account gets no link, and the screen must not say so (#327). */}
-      {kind === "signup" && <SwitchLine text={t("auth.signUp.haveAccount")} href={SIGN_IN_PATH} link={t("auth.signUp.toSignIn")} />}
+      {kind === "signup" && <SwitchLine text={t("auth.signUp.haveAccount")} href={next ? `${SIGN_IN_PATH}?next=${encodeURIComponent(next)}` : SIGN_IN_PATH} link={t("auth.signUp.toSignIn")} />}
     </div>
   );
 }
