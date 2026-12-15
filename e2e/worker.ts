@@ -159,3 +159,26 @@ export function finishImport({ fileName, csv, lines, openingCents }: {
     commit;
   `);
 }
+
+/**
+ * The document job (read_document) for the file just uploaded to Arberia Tech, when the reading fails: one
+ * AI read counted for today, the job "failed" with its error code and the document "rejected", as fail_job
+ * and reserve_usage of services/ai do.
+ */
+export function failDocument({ fileName, errorCode }: { fileName: string; errorCode: string }) {
+  const id = ids("Finding the uploaded document", ["company", "document", "job"] as const, `
+    select concat_ws('|', c.id, d.id, j.id) from public.companies c
+    join public.documents d on d.company_id = c.id and d.file_name = ${text(fileName)}
+    join public.jobs j on j.company_id = c.id and j.target_id = d.id and j.type = 'read_document' and j.status = 'queued'
+    where c.nui = '${ARBERIA_NUI}';
+  `);
+  psql("Failing the document job", "supabase_admin", `
+    begin;
+    set local role kontix_worker;
+    insert into public.ai_usage as u (company_id, day, count) values ('${id.company}', current_date, 1)
+      on conflict (company_id, day) do update set count = u.count + 1;
+    update public.jobs set status = 'failed', attempts = attempts + 1, error_code = ${text(errorCode)}, updated_at = now() where id = '${id.job}';
+    update public.documents set status = 'rejected' where id = '${id.document}' and company_id = '${id.company}';
+    commit;
+  `);
+}
