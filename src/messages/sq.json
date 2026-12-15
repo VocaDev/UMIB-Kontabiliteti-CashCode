@@ -1147,7 +1147,7 @@
   "period.reopen.button": "Rihap muajin",
   "period.reopen.title": "Rihap {month}",
   "period.reopen.explain": "Muaji hapet për regjistrime të reja derisa ta vulosni përsëri. Regjistrimet e postuara nuk ndryshojnë dhe vulosja e mëparshme ruhet në historinë e ndryshimeve. Nëse TVSH-ja e muajit është deklaruar, rreshtat me TVSH nuk pranohen.",
-  "period.reopen.needsApproval": "Këtë muaj e ka vulosur kontabilisti. Muaji hapet vetëm pasi ai ta miratojë kërkesën tuaj.",
+  "period.reopen.needsApproval": "Këtë muaj e ka vulosur kontabilisti. Muaji hapet vetëm pasi kërkesa juaj të miratohet.",
   "period.reopen.reasonHint": "E detyrueshme, p.sh. \"Mungon një faturë e muajit\". Ruhet në historinë e ndryshimeve.",
   "period.reopen.reasonRequired": "Shkruani arsyen e rihapjes.",
   "period.reopen.confirm": "Rihape muajin",
