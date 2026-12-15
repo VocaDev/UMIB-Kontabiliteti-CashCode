@@ -1,6 +1,5 @@
 "use client";
 
-import Link from "next/link";
 import { useRef, useState } from "react";
 import { useT } from "@/components/shell/i18n";
 import { Icon, type IconName } from "@/components/shell/icons";
@@ -104,7 +103,7 @@ function ModeChoice({ preset, error, onPick }: { preset?: AccountType; error?: M
 export function SignUpForm({ mode, next }: { mode?: AccountType; next?: string }) {
   const t = useT();
   const { state, form, pending, fields, clear } = useAuthForm(signUp, parseSignUp);
-  if (state.sentTo) return <SentState text="auth.sent.signUp" email={state.sentTo} kind="signup" />;
+  if (state.sentTo) return <SentState text="auth.sent.signUp" email={state.sentTo} kind="signup" next={next} />;
 
   return (
     <>
@@ -135,13 +134,6 @@ export function SignUpForm({ mode, next }: { mode?: AccountType; next?: string }
           inputMode="email"
           defaultValue={state.values?.email}
           error={fields.email}
-          errorAction={
-            fields.email === "auth.err.emailTaken" && (
-              <Link href={SIGN_IN_PATH} className="font-medium text-link underline underline-offset-4">
-                {t("auth.signUp.toSignIn")}
-              </Link>
-            )
-          }
           onEdit={() => clear("email")}
           required
         />

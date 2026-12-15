@@ -4,6 +4,11 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 
 const resolveCompany = vi.fn();
 const getActiveOpening = vi.fn();
+const listMembers = vi.fn();
+const listInvitations = vi.fn();
+vi.mock("@/modules/tenancy/people", () => ({ listMembers, listInvitations }));
+vi.mock("@/components/people/invite-form", () => ({ InviteForm: ({ companyId, roles }: { companyId: string; roles: string[] }) => `<form>${companyId}:${roles.join()}</form>` }));
+vi.mock("@/components/people/people-list", () => ({ PeopleList: ({ companyId }: { companyId: string }) => `<ul>people:${companyId}</ul>` }));
 vi.mock("@/modules/tenancy/queries", () => ({ resolveCompany }));
 vi.mock("@/modules/ledger/opening-queries", () => ({ getActiveOpening }));
 vi.mock("@/components/business/i18n", () => ({
@@ -26,6 +31,8 @@ const render = async () => renderToStaticMarkup(await ClientSetup());
 beforeEach(() => {
   resolveCompany.mockReset();
   getActiveOpening.mockReset();
+  listMembers.mockReset().mockResolvedValue([{ role: "admin" }, { role: "owner" }]);
+  listInvitations.mockReset().mockResolvedValue([]);
 });
 
 describe("ClientSetup", () => {
@@ -57,6 +64,29 @@ describe("ClientSetup", () => {
   it("shows the chart step as to do when the chart has no accounts", async () => {
     resolveCompany.mockResolvedValue({ status: "ready", role: "admin", company, db: db(0) });
     getActiveOpening.mockResolvedValue({ id: "e1" });
+    expect(await render()).toContain("[warn:clientSetup.todo]");
+  });
+
+  it("invites the CEO: to do without one, waiting while an owner's invitation is open, done with an owner", async () => {
+    resolveCompany.mockResolvedValue({ status: "ready", role: "admin", company, db: db(120) });
+    getActiveOpening.mockResolvedValue({ id: "e1" });
+    listMembers.mockResolvedValue([{ role: "admin" }]);
+    const todo = await render();
+    expect(todo).toContain("[warn:clientSetup.todo]");
+    expect(todo).toContain("c1:owner");
+    expect(todo).toContain("people:c1");
+    listInvitations.mockResolvedValue([{ role: "accountant", status: "open" }, { role: "owner", status: "revoked" }]);
+    expect(await render()).toContain("[warn:clientSetup.todo]");
+    listInvitations.mockResolvedValue([{ role: "owner", status: "open" }]);
+    expect(await render()).toContain("[info:clientSetup.waiting]");
+    listMembers.mockResolvedValue([{ role: "admin" }, { role: "owner" }]);
+    expect(await render()).not.toMatch(/clientSetup\.(todo|waiting)/);
+  });
+
+  it("still shows the page when the people can't be read", async () => {
+    resolveCompany.mockResolvedValue({ status: "ready", role: "admin", company, db: db(120) });
+    getActiveOpening.mockResolvedValue({ id: "e1" });
+    listMembers.mockRejectedValue(new Error("no database"));
     expect(await render()).toContain("[warn:clientSetup.todo]");
   });
 });

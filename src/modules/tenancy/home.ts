@@ -39,6 +39,8 @@ export const RESET_PATH = "/fjalekalim-i-ri";
 export const CONFIRM_PATH = "/auth/confirm";
 // Where a signed-in user with no company makes one (#154).
 export const COMPANY_SETUP_PATH = "/kompania-e-re";
+// Works out the signed-in user's own home and goes there (#243), for a page that isn't his.
+export const OWN_HOME_PATH = "/auth/home";
 const PUBLIC_LEGAL_PATHS = new Set(["/privatesia", "/kushtet"]);
 
 // The forms a signed-in user has no reason to see: they go to their home instead.
