@@ -5,14 +5,22 @@
 -- then in one transaction:
 --   1. posts one closing entry (source 'closing', 31 December) through the ledger function: every revenue
 --      and expense account of the year goes to zero, and the result goes to 3400 Fitimi i mbajtur;
---   2. seals December with that entry in it (seal_period: the checkpoint and the month hash);
+--   2. seals December with that entry in it (seal_month: the checkpoint and the month hash);
 --   3. stores the year as closed in fiscal_years, with the result and the closing balances of the balance
 --      sheet accounts, which are where the next year opens;
 --   4. opens the twelve months of the next year, if they don't exist yet.
 --
+-- The seal of a month changes too (decided on #322):
+--   * period_checklist gets two items: the month's payroll (months with an employee) and its depreciation
+--     (months with an asset) are posted. So a gap can't reach a sealed month. A run whose entry was reversed
+--     counts as not posted, as in fixed_assets.sql.
+--   * seal_period refuses December (KX026): only close_year seals it, with the closing entry in it. The seal
+--     itself is now seal_month, which only the ledger functions may call.
+--
 -- Where the closing entry goes. A sealed month takes no entry (KX004, and its month hash would no longer
 -- match), so the close needs January to November sealed and December open but ready to seal (its close
--- checklist), and close_year seals December itself. A December that is already sealed can't take the entry.
+-- checklist), and close_year seals December itself. A December sealed before this migration can't take the
+-- entry: the admin reopens it first (reopen_period, #352).
 --
 -- No opening entry is posted in the next year. The balance sheet sums account_balances over every month
 -- up to the date (year_account_amounts, #308), so the closing balances already carry into January; an
@@ -64,6 +72,199 @@ as $$
 $$;
 
 -- ---------------------------------------------------------------------------
+-- month_payroll and month_depreciation: 'posted', 'missing' (due and not posted) or 'none' (nothing due).
+-- A run whose entry was reversed doesn't count. Internal: the callers check who asks.
+-- ---------------------------------------------------------------------------
+create function public.month_payroll(p_period_id uuid)
+returns text
+language sql
+stable
+security definer
+set search_path = ''
+as $$
+  select case
+    when exists (select 1 from public.payroll_runs r where r.period_id = p.id
+                   and not exists (select 1 from public.journal_entries x where x.reversal_of = r.entry_id)) then 'posted'
+    when exists (select 1 from public.employees e where e.company_id = p.company_id
+                   and e.start_date < make_date(p.year, p.month, 1) + interval '1 month'
+                   and (e.end_date is null or e.end_date >= make_date(p.year, p.month, 1))) then 'missing'
+    else 'none' end
+  from public.periods p where p.id = p_period_id;
+$$;
+
+create function public.month_depreciation(p_period_id uuid)
+returns text
+language sql
+stable
+security definer
+set search_path = ''
+as $$
+  select case
+    when exists (select 1 from public.depreciation_runs r where r.period_id = p.id
+                   and not exists (select 1 from public.journal_entries x where x.reversal_of = r.entry_id)) then 'posted'
+    when exists (select 1 from public.fixed_assets f
+                 cross join lateral public.depreciation_schedule(f.cost, f.useful_life_years, f.purchase_date, p.year, p.month) s
+                 where f.company_id = p.company_id and s.this_month > 0) then 'missing'
+    else 'none' end
+  from public.periods p where p.id = p_period_id;
+$$;
+
+-- ---------------------------------------------------------------------------
+-- period_checklist: as in 20261204100000_seal_vat_bank.sql, plus payroll and depreciation
+-- (payroll_required, payroll_posted, depreciation_required, depreciation_posted).
+-- ---------------------------------------------------------------------------
+create or replace function public.period_checklist(p_period_id uuid)
+returns jsonb
+language plpgsql
+stable
+security definer
+set search_path = ''
+as $$
+declare
+  v_period         record;
+  v_from           date;
+  v_to             date;
+  v_month_end      date;
+  v_earlier_open   int;
+  v_open_drafts    int;
+  v_draft_invoices int;
+  v_bal_debit      numeric;
+  v_bal_credit     numeric;
+  v_line_debit     numeric;
+  v_line_credit    numeric;
+  v_balanced       boolean;
+  v_chain_ok       boolean;
+  v_vat_required   boolean;
+  v_vat_filed      boolean;
+  v_bank_issues    jsonb;
+  v_payroll        text;
+  v_depreciation   text;
+begin
+  select p.* into v_period from public.periods p where p.id = p_period_id;
+  -- An unknown month and a month of another company look the same to the caller
+  if v_period.id is null or public.company_role(v_period.company_id) is null then
+    raise exception 'KX006';
+  end if;
+  v_from := make_date(v_period.year, v_period.month, 1);
+  v_to := (v_from + interval '1 month')::date;
+  v_month_end := v_to - 1;
+
+  -- Months close in order
+  select count(*) into v_earlier_open from public.periods p
+  where p.company_id = v_period.company_id and p.status = 'open'
+    and (p.year, p.month) < (v_period.year, v_period.month);
+
+  -- Nothing waits to be posted in the month: no entry draft, no draft invoice
+  select count(*) into v_open_drafts from public.entry_drafts d
+  where d.company_id = v_period.company_id and d.status = 'draft'
+    and d.entry_date >= v_from and d.entry_date < v_to;
+  select count(*) into v_draft_invoices from public.invoices i
+  where i.company_id = v_period.company_id and i.status = 'draft'
+    and i.issue_date >= v_from and i.issue_date < v_to;
+
+  -- The trial balance of the month: debit = credit, and the stored balances equal the journal lines
+  select coalesce(sum(b.debit), 0), coalesce(sum(b.credit), 0) into v_bal_debit, v_bal_credit
+  from public.account_balances b
+  where b.company_id = v_period.company_id and b.period_id = v_period.id;
+  select coalesce(sum(l.debit), 0), coalesce(sum(l.credit), 0) into v_line_debit, v_line_credit
+  from public.journal_entries e
+  join public.journal_lines l on l.entry_id = e.id
+  where e.company_id = v_period.company_id and e.period_id = v_period.id;
+  v_balanced := v_bal_debit = v_bal_credit and v_bal_debit = v_line_debit and v_bal_credit = v_line_credit;
+
+  -- The hash chain is whole
+  v_chain_ok := public.verify_chain(v_period.company_id) is null;
+
+  -- The VAT return, when the month has VAT lines and the company is VAT-registered
+  v_vat_required := coalesce((select c.vat_registered from public.companies c where c.id = v_period.company_id), false)
+    and exists (select 1 from public.journal_entries e
+                join public.journal_lines l on l.entry_id = e.id
+                where e.company_id = v_period.company_id and e.period_id = v_period.id and l.vat_code_id is not null);
+  v_vat_filed := exists (select 1 from public.vat_returns r
+                         where r.company_id = v_period.company_id and r.period_id = v_period.id);
+
+  -- The bank equation as at the month's end, per bank account with a statement up to then
+  select coalesce(jsonb_agg(jsonb_build_object(
+           'bank_account_id', x.id, 'bank_name', x.bank_name, 'statement_balance', x.statement_balance::numeric(18,2)::text,
+           'books_balance', x.books::numeric(18,2)::text, 'unreconciled', x.unreconciled::numeric(18,2)::text,
+           'difference', (x.statement_balance - x.books - x.unreconciled)::numeric(18,2)::text) order by x.bank_name, x.id), '[]'::jsonb)
+  into v_bank_issues
+  from (
+    -- The bank on the month's last day: the opening balance of the latest statement that started by then,
+    -- plus that statement's own lines dated up to the month's end. A statement that runs past the month's
+    -- end (16 Oct - 15 Nov) counts only its October lines; one that ends in the month gives its closing balance.
+    select a.id, a.bank_name,
+           s.opening_balance + coalesce((select sum(sl.amount) from public.bank_lines sl
+                                         where sl.statement_id = s.id and sl.booking_date <= v_month_end), 0) as statement_balance,
+           coalesce((select sum(b.debit - b.credit) from public.account_balances b
+                     join public.periods p on p.id = b.period_id
+                     where b.company_id = a.company_id and b.account_id = a.account_id
+                       and (p.year, p.month) <= (v_period.year, v_period.month)), 0) as books,
+           coalesce((select sum(l.amount) from public.bank_lines l
+                     where l.bank_account_id = a.id and l.booking_date <= v_month_end
+                       and l.status <> 'reconciled'), 0) as unreconciled
+    from public.bank_accounts a
+    join lateral (select st.id, st.opening_balance from public.bank_statements st
+                  where st.bank_account_id = a.id and coalesce(st.from_date, st.to_date) <= v_month_end
+                  order by coalesce(st.from_date, st.to_date) desc, st.created_at desc limit 1) s on true
+    where a.company_id = v_period.company_id
+  ) x
+  where x.statement_balance - x.books - x.unreconciled <> 0;
+
+  -- The month's own entries: payroll when somebody worked, depreciation when an asset wears out
+  v_payroll := public.month_payroll(v_period.id);
+  v_depreciation := public.month_depreciation(v_period.id);
+
+  return jsonb_build_object(
+    'period_id', v_period.id,
+    'year', v_period.year,
+    'month', v_period.month,
+    'status', v_period.status,
+    'earlier_open', v_earlier_open,
+    'open_drafts', v_open_drafts,
+    'draft_invoices', v_draft_invoices,
+    'debit', v_bal_debit::numeric(18,2)::text,
+    'credit', v_bal_credit::numeric(18,2)::text,
+    'trial_balance_ok', v_balanced,
+    'chain_ok', v_chain_ok,
+    'vat_required', v_vat_required,
+    'vat_filed', v_vat_filed,
+    'bank_ok', jsonb_array_length(v_bank_issues) = 0,
+    'bank_issues', v_bank_issues,
+    'payroll_required', v_payroll <> 'none',
+    'payroll_posted', v_payroll = 'posted',
+    'depreciation_required', v_depreciation <> 'none',
+    'depreciation_posted', v_depreciation = 'posted',
+    'ready', v_period.status = 'open' and v_earlier_open = 0 and v_open_drafts = 0
+             and v_draft_invoices = 0 and v_balanced and v_chain_ok
+             and (not v_vat_required or v_vat_filed) and jsonb_array_length(v_bank_issues) = 0
+             and v_payroll <> 'missing' and v_depreciation <> 'missing');
+end;
+$$;
+
+-- ---------------------------------------------------------------------------
+-- seal_period keeps its name, rights and errors, and refuses December: KX026. The seal of
+-- 20261129100000_month_seal.sql becomes seal_month, unchanged.
+-- ---------------------------------------------------------------------------
+alter function public.seal_period(uuid, text) rename to seal_month;
+
+create function public.seal_period(p_period_id uuid, p_reason text)
+returns jsonb
+language plpgsql
+security definer
+set search_path = ''
+as $$
+begin
+  -- Only for someone who may seal it: for anyone else seal_month answers KX006, as for any month.
+  if exists (select 1 from public.periods p where p.id = p_period_id and p.month = 12 and p.status = 'open'
+               and coalesce(public.company_role(p.company_id), '') in ('admin', 'accountant')) then
+    raise exception 'KX026';
+  end if;
+  return public.seal_month(p_period_id, p_reason);
+end;
+$$;
+
+-- ---------------------------------------------------------------------------
 -- year_close_check: what blocks the close of the year, as a list. Each blocker has a kind and, where it
 -- belongs to a month, the month:
 --   closed              the year is closed already
@@ -73,10 +274,13 @@ $$;
 --   month_open          a month from January to November isn't sealed
 --   december_sealed     December is sealed already, so it can't take the closing entry
 --   december_not_ready  December's close checklist isn't ready (period_checklist), the earlier months sealed
---   vat                 a VAT-registered company's month with VAT lines has no VAT return
---   depreciation        a month's depreciation is due and not posted
---   payroll             a month had employees and no posted payroll
+--   vat                 an open month of a VAT-registered company has VAT lines and no VAT return
+--   depreciation        an open month's depreciation is due and not posted
+--   payroll             an open month had employees and no posted payroll
 --   no_retained_earnings  the company has no active posting account 3400
+-- The last three before no_retained_earnings can also be missing in a month that is sealed already: an asset or
+-- an employee registered late, or a month sealed before the checklist asked for them. A sealed month takes no
+-- entry, so these don't block: they are in "warnings", with the same kind and month.
 -- Every member may read it. KX006 for anyone else, KX007 for a year outside 2000..2100.
 -- ---------------------------------------------------------------------------
 create function public.year_close_check(p_company_id uuid, p_year int)
@@ -91,6 +295,7 @@ declare
   v_vat      boolean;
   v_december public.periods;
   v_blockers jsonb;
+  v_warnings jsonb;
 begin
   if p_company_id is null or public.company_role(p_company_id) is null then
     raise exception 'KX006';
@@ -102,11 +307,20 @@ begin
   select * into v_december from public.periods p where p.company_id = p_company_id and p.year = p_year and p.month = 12;
 
   with months as (
-    select m, p.id, p.status,
-           make_date(p_year, m, 1) as first_day,
-           (make_date(p_year, m, 1) + interval '1 month - 1 day')::date as last_day
+    select m, p.id, p.status
     from generate_series(1, 12) m
     left join public.periods p on p.company_id = p_company_id and p.year = p_year and p.month = m
+  ), gaps as (
+    -- A VAT-registered company files the months that have VAT lines (the rule of period_checklist, #213)
+    select 8 as ord, mo.m, mo.status, 'vat' as kind from months mo
+    where v_vat
+      and exists (select 1 from public.journal_entries e join public.journal_lines l on l.entry_id = e.id
+                  where e.company_id = p_company_id and e.period_id = mo.id and l.vat_code_id is not null)
+      and not exists (select 1 from public.vat_returns r where r.company_id = p_company_id and r.period_id = mo.id)
+    union all
+    select 9, mo.m, mo.status, 'depreciation' from months mo where public.month_depreciation(mo.id) = 'missing'
+    union all
+    select 10, mo.m, mo.status, 'payroll' from months mo where public.month_payroll(mo.id) = 'missing'
   ), blockers as (
     select 1 as ord, 0 as m, jsonb_build_object('kind', 'closed') as b
     where exists (select 1 from public.fiscal_years f where f.company_id = p_company_id and f.year = p_year)
@@ -132,42 +346,27 @@ begin
     from (select public.period_checklist(v_december.id) as c where v_december.status = 'open') x
     where (x.c ->> 'earlier_open')::int = 0 and not (x.c ->> 'ready')::boolean
     union all
-    -- A VAT-registered company files the months that have VAT lines (the rule of period_checklist, #213)
-    select 8, mo.m, jsonb_build_object('kind', 'vat', 'month', mo.m) from months mo
-    where v_vat and mo.id is not null
-      and exists (select 1 from public.journal_entries e join public.journal_lines l on l.entry_id = e.id
-                  where e.company_id = p_company_id and e.period_id = mo.id and l.vat_code_id is not null)
-      and not exists (select 1 from public.vat_returns r where r.company_id = p_company_id and r.period_id = mo.id)
-    union all
-    select 9, mo.m, jsonb_build_object('kind', 'depreciation', 'month', mo.m) from months mo
-    where mo.id is not null
-      and not exists (select 1 from public.depreciation_runs r where r.company_id = p_company_id and r.period_id = mo.id)
-      and exists (select 1 from public.fixed_assets f
-                  cross join lateral public.depreciation_schedule(f.cost, f.useful_life_years, f.purchase_date, p_year, mo.m) s
-                  where f.company_id = p_company_id and s.this_month > 0)
-    union all
-    select 10, mo.m, jsonb_build_object('kind', 'payroll', 'month', mo.m) from months mo
-    where mo.id is not null
-      and not exists (select 1 from public.payroll_runs r where r.company_id = p_company_id and r.period_id = mo.id)
-      and exists (select 1 from public.employees e
-                  where e.company_id = p_company_id and e.start_date <= mo.last_day
-                    and (e.end_date is null or e.end_date >= mo.first_day))
+    select g.ord, g.m, jsonb_build_object('kind', g.kind, 'month', g.m) from gaps g where g.status = 'open'
     union all
     select 11, 0, jsonb_build_object('kind', 'no_retained_earnings')
     where not exists (select 1 from public.accounts a where a.company_id = p_company_id and a.code = '3400'
                         and a.type = 'equity' and a.is_active and a.is_postable)
   )
-  select coalesce(jsonb_agg(b order by ord, m), '[]'::jsonb) into v_blockers from blockers;
+  select (select coalesce(jsonb_agg(b.b order by b.ord, b.m), '[]'::jsonb) from blockers b),
+         (select coalesce(jsonb_agg(jsonb_build_object('kind', g.kind, 'month', g.m) order by g.ord, g.m), '[]'::jsonb)
+          from gaps g where g.status = 'sealed')
+    into v_blockers, v_warnings;
 
   return jsonb_build_object('company_id', p_company_id, 'year', p_year,
-    'ready', jsonb_array_length(v_blockers) = 0, 'blockers', v_blockers);
+    'ready', jsonb_array_length(v_blockers) = 0, 'blockers', v_blockers, 'warnings', v_warnings);
 end;
 $$;
 
 -- ---------------------------------------------------------------------------
 -- close_year: the admin closes the year (steps at the top of this file). Returns the fiscal_years row.
 -- Errors: KX006 not the company's admin; KX007 a bad year; KX010 closed already; KX017 the year hasn't
--- ended; KX008 an earlier year or a month before December isn't closed; KX004 December is sealed already;
+-- ended; KX008 an earlier year or a month before December isn't closed; KX004 December is sealed already
+-- (the admin reopens it first);
 -- KX024 anything else on the list of year_close_check (VAT, depreciation, payroll, December's checklist,
 -- a missing month or account 3400).
 -- ---------------------------------------------------------------------------
@@ -244,7 +443,7 @@ begin
   end if;
 
   -- 2. December is sealed with the closing entry in it.
-  perform public.seal_period(v_december.id, 'Mbyllja e vitit ' || p_year);
+  perform public.seal_month(v_december.id, 'Mbyllja e vitit ' || p_year);
 
   -- 3. Where the next year opens: the balance sheet accounts at the end of the year.
   select coalesce(jsonb_agg(jsonb_build_object('account_id', x.account_id, 'code', x.code,
@@ -275,13 +474,22 @@ end;
 $$;
 
 -- ---------------------------------------------------------------------------
--- Owners and rights. The two year functions are ledger functions: close_year calls ledger_post_entry and
--- seal_period, which only ledger_owner may call. year_open_periods writes periods, so it keeps the
+-- Owners and rights. These are ledger functions: close_year calls ledger_post_entry and seal_month, which
+-- only ledger_owner may call. year_open_periods writes periods, so it keeps the
 -- migration owner and only ledger_owner may call it.
 -- ---------------------------------------------------------------------------
+alter function public.month_payroll(uuid) owner to ledger_owner;
+alter function public.month_depreciation(uuid) owner to ledger_owner;
+alter function public.period_checklist(uuid) owner to ledger_owner;
+alter function public.seal_month(uuid, text) owner to ledger_owner;
+alter function public.seal_period(uuid, text) owner to ledger_owner;
 alter function public.year_close_check(uuid, int) owner to ledger_owner;
 alter function public.close_year(uuid, int) owner to ledger_owner;
 revoke all on function public.year_open_periods(uuid, int) from public, anon, authenticated, service_role;
 grant execute on function public.year_open_periods(uuid, int) to ledger_owner;
+revoke all on function public.month_payroll(uuid), public.month_depreciation(uuid), public.seal_month(uuid, text)
+  from public, anon, authenticated, service_role;
+revoke all on function public.period_checklist(uuid), public.seal_period(uuid, text) from public, anon, service_role;
+grant execute on function public.period_checklist(uuid), public.seal_period(uuid, text) to authenticated;
 revoke all on function public.year_close_check(uuid, int), public.close_year(uuid, int) from public, anon, service_role;
 grant execute on function public.year_close_check(uuid, int), public.close_year(uuid, int) to authenticated;

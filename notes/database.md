@@ -70,7 +70,9 @@
 | `KX018` | `accept_invitation`: the link isn't valid. The invitation is unknown, expired, already used or revoked (#227) |
 | `KX019` | `invite_user`: the company already has 20 open invitations (#227) |
 | `KX022` | `send_month_report`: the month isn't closed yet. Only a sealed month's report goes to the client's CEO (#298) |
-| `KX025` | `reopen_period`: the month is in a closed year, so it can't be reopened (#352). `KX024` is reserved for `close_year` (#229) |
+| `KX025` | `reopen_period`: the month is in a closed year, so it can't be reopened (#352) |
+| `KX024` | `close_year`: the year isn't ready to close. `year_close_check` lists why: VAT, depreciation or payroll of an open month, December's close checklist, a missing month, or account 3400 (#229) |
+| `KX026` | `seal_period`: December is sealed only by `close_year`, with the closing entry in it (#229) |
 
 `KX010` (already posted) from `architecture.md` is used for posted invoices. **To do (Genti):** add `KX011` and `KX012` to `architecture.md`, section 13.
 
@@ -541,6 +543,14 @@ Two views, both `security_invoker`, so a reader sees only the companies RLS lets
 - **A line that waits is open.** Everything that reads `bank_lines.status` tests it against `reconciled` only: `reconcile_bank_line`, `suggest_bank_matches`, `bank_reconciliation`, `period_checklist`, `firm_workload`. The accountant may match it without the answer; its question then stays unanswered in the history and leaves the client's list.
 - Both write an audit row on the line with the question's id, not its text.
 
+## 14. Closing the year (`20261217140000_close_year.sql`, #229)
+
+- **`close_year(company_id, year)`**, the admin only, in one transaction: one closing entry on 31 December (every revenue and expense account to zero, the result to 3400), the seal of December with that entry in its month hash, one row in `fiscal_years`, and the next year's twelve months. A second close is refused (`KX010`).
+- **`fiscal_years`**: append-only, one row per closed year, with the result and the closing balances of the balance sheet accounts. **No opening entry is posted in the next year**: the balances in `account_balances` already carry over, so an entry would count them twice.
+- **December**: `seal_period` refuses it (`KX026`), because a sealed month takes no closing entry. The seal itself is `seal_month`, which only the ledger functions call. A December sealed before this rule is reopened first (`reopen_period`).
+- **The month's close checklist asks for two more things**: the payroll of a month with an employee and the depreciation of a month with an asset are posted. A run whose entry was reversed counts as not posted.
+- **`year_close_check(company_id, year)`** returns `ready`, `blockers` and `warnings`. Missing VAT, payroll or depreciation blocks only in an open month. In a month that is already sealed (an asset registered late) it is a warning, because the month takes no entry any more.
+
 ## Functions
 
 **Built in #52**
@@ -609,7 +619,8 @@ Two views, both `security_invoker`, so a reader sees only the companies RLS lets
 | `seal_period(period_id, reason)` | Seals a month, stores the checkpoint hash and the month hash | admin, accountant (spec section 2) |
 | `reopen_period(period_id, reason)` | Reopens the latest sealed month. If an invited accountant sealed it and is still a member, he must approve (`period_reopen_requests`); if he has left, the admin reopens with a reason | admin |
 | `post_depreciation(period_id)`, `post_payroll(period_id)` | The month's depreciation (#81) and salaries, through `ledger_post_entry`, once per month | admin, accountant |
-| `close_year(year)` | All 12 months sealed, posts the closing entry, opens the next year with its opening balances (#82) | admin, accountant |
+| `year_close_check(company_id, year)` | What still blocks the year's close, and the gaps of sealed months as warnings | everyone in the company |
+| `close_year(company_id, year)` | With January to November sealed and December ready: posts the closing entry, seals December, opens the next year's months (#82, #229) | admin |
 
 ## Answers to the open points of the sketch
 

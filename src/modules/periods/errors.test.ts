@@ -1,10 +1,10 @@
 import { describe, expect, it } from "vitest";
 import en from "../../messages/en.json";
 import sq from "../../messages/sq.json";
-import { REPORT_ERROR_KEYS, reportErrorCode, SEAL_ERROR_KEYS, sealErrorCode } from "./errors";
+import { CLOSE_YEAR_ERROR_KEYS, closeYearErrorCode, REPORT_ERROR_KEYS, reportErrorCode, SEAL_ERROR_KEYS, sealErrorCode } from "./errors";
 
 // list of valid database error codes
-const DB_CODES = ["KX004", "KX006", "KX008", "KX009", "KX016"] as const;
+const DB_CODES = ["KX004", "KX006", "KX008", "KX009", "KX016", "KX026"] as const;
 
 describe("sealErrorCode", () => {
   // 1. Valid codes return themselves
@@ -50,6 +50,7 @@ describe("SEAL_ERROR_KEYS", () => {
       "KX008",
       "KX009",
       "KX016",
+      "KX026",
       "failed",
       "invalid",
       "signedOut",
@@ -70,6 +71,24 @@ describe("SEAL_ERROR_KEYS", () => {
       expect(Object.keys(en)).toContain(key);
       expect(Object.keys(sq)).toContain(key);
     });
+  });
+});
+
+describe("closeYearErrorCode", () => {
+  it.each(["KX004", "KX006", "KX007", "KX008", "KX010", "KX017", "KX024"] as const)("passes on %s", (code) => {
+    expect(closeYearErrorCode({ message: code })).toBe(code);
+  });
+
+  it("turns anything else into failed", () => {
+    for (const message of ["KX026", "KX024 ", "kx024", "KX024: VAT", ""]) expect(closeYearErrorCode({ message })).toBe("failed");
+    expect(closeYearErrorCode({})).toBe("failed");
+  });
+
+  it("has a message in Albanian and English for every code", () => {
+    for (const key of Object.values(CLOSE_YEAR_ERROR_KEYS)) {
+      expect(sq[key as keyof typeof sq]).toBeTruthy();
+      expect(en[key as keyof typeof en]).toBeTruthy();
+    }
   });
 });
 
