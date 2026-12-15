@@ -103,6 +103,8 @@ export function addError(error: { code?: string; message?: string }): AddResult 
   if (error.code === "23505") return { ok: false, code: "duplicate" };
   if (error.code === "23514") return { ok: false, code: "fileType" };
   if (error.code === "P0002" || /\bKX006\b/.test(error.message ?? "")) return { ok: false, code: "notFound" };
+  // KX023: the user's limit of uploads per hour (rate_limit in the database, #231).
+  if (/\bKX023\b/.test(error.message ?? "")) return { ok: false, code: "tooMany" };
   throw new Error(`add_document failed (${error.code ?? "unknown"})`);
 }
 
@@ -146,7 +148,8 @@ export function createSupabaseStore({ client = createClient } = {}): DocumentsSt
         .eq("company_id", companyId)
         .eq("status", "draft")
         .eq("source", "ai")
-        .in("grp", ["decide", "ask_owner"])
+        // Every group, "safe" too (#356): a remembered supplier's bill still waits for a person's "Po".
+        .in("grp", ["safe", "decide", "ask_owner"])
         .order("created_at", { ascending: false });
       if (error) throw new Error(`drafts read failed (${error.code})`);
       const rows = (data ?? []) as unknown as DraftRow[];

@@ -5,8 +5,8 @@
 // Relative imports, so vitest can load this file (it has no "@/" alias).
 import { revalidatePath } from "next/cache";
 import { createClient } from "../../lib/supabase/server";
-import { sealErrorCode, type SealErrorCode } from "./errors";
-import { parseSeal } from "./schema";
+import { reopenErrorCode, reportErrorCode, sealErrorCode, type ReopenErrorCode, type ReportErrorCode, type SealErrorCode } from "./errors";
+import { parseMonthReport, isRequestId, parseSeal } from "./schema";
 
 export type SealResult = { ok: true } | { ok: false; code: SealErrorCode };
 
@@ -28,6 +28,68 @@ export async function sealMonth(input: unknown): Promise<SealResult> {
   } catch (error) {
     // Only the error's name reaches the log, never the reason.
     console.error("seal month failed", error instanceof Error ? error.name : "unknown");
+    return { ok: false, code: "failed" };
+  }
+}
+
+export type ReopenResult = { ok: true; status: "reopened" | "requested" } | { ok: false; code: ReopenErrorCode };
+
+async function callReopen(name: "reopen_period" | "approve_period_reopen", args: Record<string, string>): Promise<ReopenResult> {
+  try {
+    const supabase = await createClient();
+    const { data: auth } = await supabase.auth.getUser();
+    if (!auth.user) return { ok: false, code: "signedOut" };
+
+    const { data, error } = await supabase.rpc(name, args);
+    if (error) return { ok: false, code: reopenErrorCode(error) };
+    const status = (data as { status?: unknown } | null)?.status;
+    if (status !== "reopened" && status !== "requested") return { ok: false, code: "failed" };
+    PAGES.forEach((path) => revalidatePath(path));
+    return { ok: true, status };
+  } catch (error) {
+    // Only the error's name reaches the log, never the reason.
+    console.error("reopen month failed", error instanceof Error ? error.name : "unknown");
+    return { ok: false, code: "failed" };
+  }
+}
+
+// "Rihap muajin" (#352), for the admin. "requested": the accountant who sealed the month must approve first.
+export async function reopenMonth(input: unknown): Promise<ReopenResult> {
+  const parsed = parseSeal(input);
+  if (!parsed.ok) return parsed;
+  return callReopen("reopen_period", { p_period_id: parsed.data.periodId, p_reason: parsed.data.reason });
+}
+
+// The accountant who sealed the month approves the admin's request, and the month opens.
+export async function approveReopen(requestId: unknown): Promise<ReopenResult> {
+  if (!isRequestId(requestId)) return { ok: false, code: "invalid" };
+  return callReopen("approve_period_reopen", { p_request_id: requestId });
+}
+
+export type SendReportResult = { ok: true; reportId: string } | { ok: false; code: ReportErrorCode };
+
+// The pages that show the sent reports: Periudhat for the accountant, the CEO's summary and reports.
+const REPORT_PAGES = ["/periods", "/month", "/summary", "/reports"];
+
+// "Dërgo raportin" (#298): send_month_report checks the role, that the month is sealed and that it wasn't
+// sent before, queues the reports PDF and writes the audit row. The report in Kontix is what counts: Kontix
+// sends no mail itself (only Supabase Auth does), so the CEO sees it on their dashboard (#300).
+export async function sendMonthReport(periodId: unknown, note?: unknown): Promise<SendReportResult> {
+  const parsed = parseMonthReport(periodId, note);
+  if (!parsed.ok) return parsed;
+  try {
+    const supabase = await createClient();
+    const { data: auth } = await supabase.auth.getUser();
+    if (!auth.user) return { ok: false, code: "signedOut" };
+
+    const { data, error } = await supabase.rpc("send_month_report", { p_period_id: parsed.data.periodId, p_note: parsed.data.note });
+    if (error) return { ok: false, code: reportErrorCode(error) };
+    if (typeof data !== "string") return { ok: false, code: "failed" };
+    REPORT_PAGES.forEach((path) => revalidatePath(path));
+    return { ok: true, reportId: data };
+  } catch (error) {
+    // Only the error's name reaches the log, never the note.
+    console.error("send month report failed", error instanceof Error ? error.name : "unknown");
     return { ok: false, code: "failed" };
   }
 }

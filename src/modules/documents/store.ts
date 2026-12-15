@@ -12,7 +12,7 @@ export type UploadTarget = { bucket: "documents"; path: string };
 /** Upload step 2. The type and the size come from the stored file, never from the browser. */
 export type NewDocument = { companyId: string; id: string; fileName: string; fileSha256: string };
 
-export type AddResult = { ok: true } | { ok: false; code: "notFound" | "duplicate" | "fileType" | "fileSize" };
+export type AddResult = { ok: true } | { ok: false; code: "notFound" | "duplicate" | "fileType" | "fileSize" | "tooMany" };
 
 export interface DocumentsStore {
   listDocuments(companyId: string): Promise<DocumentItem[]>;

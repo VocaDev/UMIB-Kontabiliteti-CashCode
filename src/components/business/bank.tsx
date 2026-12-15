@@ -1,30 +1,22 @@
 import { Button } from "@/components/ui";
-import { getBank } from "@/modules/bank";
+import { getBookCash } from "@/modules/bank";
+import { canAskClient, getBankMatching } from "@/modules/bank/matching";
+import { getChart } from "@/modules/ledger/queries";
+import { periodStart } from "@/modules/periods/calendar";
+import { getBusinessSession } from "@/modules/tenancy/queries";
+import { BankMatchingView } from "./bank-matching";
 import { PeriodPage } from "./data-page";
-import { formatDate, type T } from "./i18n";
-import { Eur, LinkButton, List, Note, PageHeader, Row, Section, Tile, Tiles } from "./parts";
-
-type Line = Awaited<ReturnType<typeof getBank>>["lines"][number];
-
-function Lines({ lines, t }: { lines: Line[]; t: T }) {
-  return lines.length ? (
-    <List>
-      {lines.map((line) => (
-        <Row key={line.id} aside={<Eur value={line.amount} />}>
-          <span className="block font-medium">{formatDate(line.booking_date)}</span>
-          <span className="block text-sm wrap-anywhere text-ink-2">{[line.counterparty, line.reference].filter(Boolean).join(" · ")}</span>
-          <span className="block text-sm text-ink-2">{t(`data.bank.${line.status}`)}</span>
-        </Row>
-      ))}
-    </List>
-  ) : <p className="text-ink-2">{t("business.bank.none")}</p>;
-}
+import { LinkButton, PageHeader } from "./parts";
 
 export function BankScreen() {
   return <PeriodPage titleKey="nav.businessBank" render={async (context, { t }) => {
-    const { bookBalance, lines } = await getBank(context);
-    const unmatched = lines.filter((line) => line.status !== "reconciled");
-    const matched = lines.filter((line) => line.status === "reconciled");
+    // Every open line, and the lines matched in the chosen month.
+    const session = await getBusinessSession();
+    const [matching, canAsk] = await Promise.all([
+      getBankMatching(context, periodStart(context.period)), session ? canAskClient(context, session.user.id) : false,
+    ]);
+    // No bank account added yet: the books still show what the bank posting account (2610) holds.
+    if (!matching.accounts.length) matching.booksBalance = (await getBookCash(context, await getChart(context), false)) ?? matching.booksBalance;
     return (
       <>
         <PageHeader title={t("nav.businessBank")} lede={t("business.bank.lede")}>
@@ -32,14 +24,7 @@ export function BankScreen() {
           {context.role === "owner" ? <Button disabledReason={t("io.blocked.role")}>{t("business.bank.import")}</Button>
             : <LinkButton href="/business-bank/import" variant="primary">{t("business.bank.import")}</LinkButton>}
         </PageHeader>
-        <Tiles>
-          <Tile label={t("business.bank.inBooks")} value={bookBalance} />
-          <Tile label={t("business.bank.atBank")} value={null} />
-          <Tile label={t("business.bank.unexplained")} value={null} sub={t("business.bank.lines", { count: unmatched.length })} />
-        </Tiles>
-        <Note>{t("data.statementUnavailable")}</Note>
-        <Section title={t("data.bankUnmatched")} count={unmatched.length}><Lines lines={unmatched} t={t} /></Section>
-        <Section title={t("business.bank.matched")} count={matched.length}><Lines lines={matched} t={t} /></Section>
+        <BankMatchingView matching={matching} companyId={context.company.id} canMatch={context.role !== "owner"} canAsk={canAsk} t={t} />
       </>
     );
   }} />;

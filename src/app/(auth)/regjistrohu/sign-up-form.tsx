@@ -1,6 +1,5 @@
 "use client";
 
-import Link from "next/link";
 import { useRef, useState } from "react";
 import { useT } from "@/components/shell/i18n";
 import { Icon, type IconName } from "@/components/shell/icons";
@@ -101,15 +100,16 @@ function ModeChoice({ preset, error, onPick }: { preset?: AccountType; error?: M
   );
 }
 
-export function SignUpForm({ mode }: { mode?: AccountType }) {
+export function SignUpForm({ mode, next }: { mode?: AccountType; next?: string }) {
   const t = useT();
   const { state, form, pending, fields, clear } = useAuthForm(signUp, parseSignUp);
-  if (state.sentTo) return <SentState text="auth.sent.signUp" email={state.sentTo} kind="signup" />;
+  if (state.sentTo) return <SentState text="auth.sent.signUp" email={state.sentTo} kind="signup" next={next} />;
 
   return (
     <>
       <AuthHeading title={t("auth.signUp.title")} lede={t("auth.signUp.lede")} />
       <form {...form} className="flex flex-col gap-5">
+        {next && <input type="hidden" name="next" value={next} />}
         <ModeChoice
           preset={parseAccountType(state.values?.accountType) ?? mode}
           error={fields.accountType}
@@ -134,13 +134,6 @@ export function SignUpForm({ mode }: { mode?: AccountType }) {
           inputMode="email"
           defaultValue={state.values?.email}
           error={fields.email}
-          errorAction={
-            fields.email === "auth.err.emailTaken" && (
-              <Link href={SIGN_IN_PATH} className="font-medium text-link underline underline-offset-4">
-                {t("auth.signUp.toSignIn")}
-              </Link>
-            )
-          }
           onEdit={() => clear("email")}
           required
         />
@@ -157,7 +150,7 @@ export function SignUpForm({ mode }: { mode?: AccountType }) {
         <FormAlert error={state.error} />
         <SubmitButton pending={pending} label={t("auth.signUp.submit")} pendingLabel={t("auth.signUp.submitting")} />
       </form>
-      <SwitchLine text={t("auth.signUp.haveAccount")} href={SIGN_IN_PATH} link={t("auth.signUp.toSignIn")} />
+      <SwitchLine text={t("auth.signUp.haveAccount")} href={next ? `${SIGN_IN_PATH}?next=${encodeURIComponent(next)}` : SIGN_IN_PATH} link={t("auth.signUp.toSignIn")} />
     </>
   );
 }
