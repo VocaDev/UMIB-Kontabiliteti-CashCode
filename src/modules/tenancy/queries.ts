@@ -1,5 +1,6 @@
 import { cookies } from "next/headers";
-import { BUSINESS_COMPANY_COOKIE } from "../../components/shell/preferences";
+import { BUSINESS_COMPANY_COOKIE, CLIENT_COOKIE, MODE_COOKIE, parseMode } from "../../components/shell/preferences";
+import { pickMembership } from "./pick";
 import { readRows } from "../../lib/supabase/read";
 import { cache } from "react";
 import { createClient } from "../../lib/supabase/server";
@@ -25,7 +26,8 @@ export const getBusinessSession = cache(async () => {
   return user ? { db, user } : null;
 });
 
-// Own-business users normally belong to one company. Demo users may belong to both.
+// Own-business users normally belong to one company. Demo users may belong to both. In freelance mode the
+// company is the open client, among the user's admin and accountant memberships (#226, see pick.ts).
 export const resolveCompany = cache(async (): Promise<
   { status: "signedOut" | "noCompany" } | ({ status: "ready"; memberships: Membership[] } & CompanyContext)
 > => {
@@ -40,9 +42,9 @@ export const resolveCompany = cache(async (): Promise<
     .order("company_id")
     .range(from, to)
     .overrideTypes<Membership[], { merge: false }>());
-  const first = memberships[0];
-  if (!first) return { status: "noCompany" };
-  const selected = (await cookies()).get(BUSINESS_COMPANY_COOKIE)?.value;
-  const membership = memberships.find(({ company }) => company.id === selected) ?? first;
-  return { status: "ready", db, memberships, ...membership };
+  const jar = await cookies();
+  const picked = pickMembership(memberships, parseMode(jar.get(MODE_COOKIE)?.value),
+    jar.get(BUSINESS_COMPANY_COOKIE)?.value, jar.get(CLIENT_COOKIE)?.value);
+  if (!picked) return { status: "noCompany" };
+  return { status: "ready", db, memberships: picked.memberships, ...picked.membership };
 });

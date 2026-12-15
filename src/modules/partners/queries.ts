@@ -32,9 +32,12 @@ export async function getPartnerBalances(context: PeriodContext, partnerId?: str
   if (partnerId) query.eq("partner_id", partnerId);
   const rows = accountIds.length ? await readRows<PartnerLine>((from, to) => query.range(from, to).overrideTypes<PartnerLine[], { merge: false }>()) : [];
   let unattributed = false;
+  // What is owed on the payables account with no supplier on the line (#214): old AI bills, mostly.
+  let unattributedPayables = BigInt(0);
   for (const line of rows) {
     if (!line.partner_id || !line.partner) {
       unattributed = true;
+      if (line.account_id === ap) unattributedPayables += toCents(line.credit) - toCents(line.debit);
       continue;
     }
     const isReceivable = line.account_id === ar;
@@ -45,7 +48,7 @@ export async function getPartnerBalances(context: PeriodContext, partnerId?: str
     balance.amountOpen += isReceivable ? debit - credit : credit - debit;
     balances.set(line.partner_id, balance);
   }
-  return { receivables, payables, unattributed };
+  return { receivables, payables, unattributed, unattributedPayables };
 }
 
 export type PartnerBalance = { partnerId: string; partnerName: string; amountOpen: bigint };
@@ -53,6 +56,12 @@ export type PartnerBalance = { partnerId: string; partnerName: string; amountOpe
 export function outstanding(balances: Map<string, PartnerBalance> | null) {
   return balances && [...balances.values()].filter((row) => row.amountOpen > BigInt(0))
     .sort((a, b) => a.amountOpen === b.amountOpen ? a.partnerName.localeCompare(b.partnerName) : a.amountOpen > b.amountOpen ? -1 : 1);
+}
+
+/** The payables to show, plus one "Pa furnitor" row for what is owed without a supplier, so the list adds up to 4010. */
+export function withUnattributed(rows: PartnerBalance[] | null, amount: bigint, label: string) {
+  if (rows === null || amount <= BigInt(0)) return rows;
+  return [...rows, { partnerId: "unattributed", partnerName: label, amountOpen: amount }];
 }
 
 export async function getPartner({ db, company }: CompanyContext, partnerId: string) {

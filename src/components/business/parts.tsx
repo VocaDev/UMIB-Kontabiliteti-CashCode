@@ -75,7 +75,7 @@ export function Tiles({ children }: { children: ReactNode }) {
 
 export function Tile({ label, value, sub }: { label: string; value: bigint | null; sub?: string }) {
   return (
-    <div className="min-w-0 bg-bg px-4 py-4 sm:px-5 sm:py-5">
+    <div className={`min-w-0 bg-bg px-4 py-4 sm:px-5 sm:py-5 ${sub ? "" : "max-sm:grid max-sm:grid-rows-[1fr_auto]"}`}>
       <div className="text-[13px] text-ink-3">{label}</div>
       <Eur value={value} className="mt-2 block text-[26px] font-semibold leading-none tracking-tight" />
       {sub && <div className="mt-2 text-xs text-ink-3">{sub}</div>}
