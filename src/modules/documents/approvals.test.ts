@@ -6,7 +6,8 @@ import type { DraftCard, DraftGroup } from "./types";
 // A real Supabase client over a scripted fetch, standing in for the database and its row security.
 vi.mock("../../lib/supabase/server", () => ({ createClient: vi.fn() }));
 vi.mock("../ledger", () => ({ postDraft: vi.fn(), rejectDraft: vi.fn() }));
-const { getApprovalQueue, groupDrafts, safeIds } = await import("./approvals");
+const { approvalClients, getApprovalQueue, groupDrafts, safeIds } = await import("./approvals");
+const { notPostedKey, pickClient } = await import("./approval-groups");
 
 const id = (n: number) => `00000000-0000-4000-8000-${String(n).padStart(12, "0")}`;
 const [A, B, OWNED] = [id(1), id(2), id(3)];
@@ -15,13 +16,16 @@ const company = (cid: string, name: string) => ({ id: cid, name, nui: null, colo
 type Row = { id: string; company_id: string; grp: DraftGroup; debit?: string };
 let rows: Row[];
 let calls: URL[];
+let failCheck = false;
 
 const db = createClient("https://test.kontix.invalid", "test-key", {
   global: {
     fetch: async (url) => {
       const u = new URL(String(url));
       calls.push(u);
-      if (u.pathname.endsWith("/rpc/draft_check")) return Response.json({ warnings: [], last_entries: [] });
+      if (u.pathname.endsWith("/rpc/draft_check")) {
+        return failCheck ? Response.json({ message: "boom" }, { status: 500 }) : Response.json({ warnings: [], last_entries: [] });
+      }
       // Row security and the filter: only the companies asked for come back.
       const asked = /^in\.\((.*)\)$/.exec(u.searchParams.get("company_id") ?? "")?.[1].split(",") ?? [];
       return Response.json(rows.filter((r) => asked.includes(r.company_id)).map((r) => ({
@@ -36,6 +40,7 @@ const db = createClient("https://test.kontix.invalid", "test-key", {
 
 beforeEach(() => {
   calls = [];
+  failCheck = false;
   rows = [
     { id: id(11), company_id: A, grp: "safe" },
     { id: id(12), company_id: A, grp: "decide" },
@@ -78,16 +83,64 @@ describe("getApprovalQueue", () => {
   });
 });
 
+describe("when draft_check fails", () => {
+  it("still shows every client's drafts, marks them unchecked, and leaves them out of bulk approval", async () => {
+    failCheck = true;
+    const clients = await getApprovalQueue(db, members);
+    expect(clients.map((c) => c.drafts.length)).toEqual([2, 2]);
+    expect(clients[0].drafts[0].checkFailed).toBe(true);
+    expect(safeIds(clients)).toEqual([]);
+  });
+});
+
+describe("approvalClients", () => {
+  it("offers every client where the user is admin or accountant, with drafts or not, never an owner's company", () => {
+    expect(approvalClients(members)).toEqual([{ id: A, name: "Furra Dardania" }, { id: B, name: "Hotel Bjeshka" }]);
+  });
+});
+
+describe("the client filter", () => {
+  it("stays on client A after A's last draft is approved, so the page never falls back to every client", async () => {
+    rows = rows.filter((r) => r.company_id !== A);
+    const clients = await getApprovalQueue(db, members);
+    expect(clients.map((c) => c.id)).toEqual([B]);
+    expect(pickClient(approvalClients(members), A)).toBe(A);
+    // What "Mirato të sigurtat" would send on that page: nothing of B's.
+    expect(safeIds(clients.filter((c) => c.id === pickClient(approvalClients(members), A)))).toEqual([]);
+  });
+
+  it("shows every client for an id that isn't one of the user's clients", () => {
+    expect(pickClient(approvalClients(members), OWNED)).toBeUndefined();
+    expect(pickClient(approvalClients(members), undefined)).toBeUndefined();
+  });
+});
+
+describe("notPostedKey", () => {
+  it("uses the ledger's text for its codes, its own for KX014 and a rejected draft, else a general one", () => {
+    expect(notPostedKey("KX004")).toBe("ledger.error.KX004");
+    expect(notPostedKey("KX014")).toBe("approve.error.KX014");
+    expect(notPostedKey("rejected")).toBe("approve.error.rejected");
+    expect(notPostedKey("KX099")).toBe("approve.error.failed");
+    expect(notPostedKey("failed")).toBe("approve.error.failed");
+  });
+});
+
 describe("groupDrafts and safeIds", () => {
-  const card = (n: number, companyId: string, grp: DraftGroup, hasLines = true) => ({ id: id(n), companyId, grp, hasLines }) as DraftCard;
+  const card = (n: number, companyId: string, grp: DraftGroup, hasLines = true, warnings: DraftCard["warnings"] = []) =>
+    ({ id: id(n), companyId, grp, hasLines, warnings }) as DraftCard;
   const clients = [
-    { id: A, name: "A", color: "", drafts: [card(11, A, "safe"), card(12, A, "decide"), card(13, A, "safe", false)] },
+    { id: A, name: "A", color: "", drafts: [card(11, A, "safe"), card(12, A, "decide"), card(13, A, "safe", false),
+      card(14, A, "safe", true, [{ code: "unusual_amount", total: "900.00", usual: "100.00" }])] },
     { id: B, name: "B", color: "", drafts: [card(21, B, "safe"), card(22, B, "ask_owner")] },
   ];
 
+  it("leaves a safe draft with a warning out of \"Mirato të sigurtat\"", () => {
+    expect(safeIds(clients, A)).not.toContain(id(14));
+  });
+
   it("splits a client's drafts into the three groups", () => {
     const groups = groupDrafts(clients[0].drafts);
-    expect(groups.safe.map((d) => d.id)).toEqual([id(11), id(13)]);
+    expect(groups.safe.map((d) => d.id)).toEqual([id(11), id(13), id(14)]);
     expect(groups.decide.map((d) => d.id)).toEqual([id(12)]);
     expect(groups.ask_owner).toEqual([]);
   });
