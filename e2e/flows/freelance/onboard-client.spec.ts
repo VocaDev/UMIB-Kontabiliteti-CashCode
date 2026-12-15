@@ -3,7 +3,7 @@
 import { randomBytes } from "node:crypto";
 import type { Browser, Page } from "@playwright/test";
 import { APP_URL } from "../../environment";
-import { confirmationLink, expect, test } from "../../fixtures";
+import { confirmationLink, expect, fromNewAddress, test } from "../../fixtures";
 
 const newEmail = () => `ceo-${randomBytes(6).toString("hex")}@kontix.test`;
 
@@ -45,8 +45,10 @@ async function signUpFromLink(page: Page, link: string, email: string) {
   await page.getByLabel("Emri dhe mbiemri").fill("CEO i ftuar");
   await page.getByLabel("Email-i").fill(email);
   await page.getByLabel("Fjalëkalimi", { exact: true }).fill(randomBytes(24).toString("base64url"));
-  await page.getByRole("button", { name: "Krijo llogarinë" }).click();
-  await expect(page.getByRole("heading", { name: "Kontrolloni email-in" })).toBeVisible();
+  await fromNewAddress(page, async () => {
+    await page.getByRole("button", { name: "Krijo llogarinë" }).click();
+    await expect(page.getByRole("heading", { name: "Kontrolloni email-in" })).toBeVisible();
+  });
   await page.goto(await confirmationLink(email));
 }
 
