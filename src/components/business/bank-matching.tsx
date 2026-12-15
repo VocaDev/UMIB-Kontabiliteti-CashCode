@@ -1,34 +1,44 @@
 // Bank matching (#179), for one company: statement, books and the difference, each open line with its
 // text (F11) and what the rules suggest, "Lidhe" on a suggestion and "Prano të sigurtat". Built once for a
-// company id: Banka uses it for the own business, and the accountant's open client (#237) can too.
+// company id ("Pyet klientin" too, #355): Banka uses it for the own business, and the accountant's open client (#237) can too.
 // Relative imports, so vitest can load this file (it has no "@/" alias).
 import { formatMoney } from "../../lib/money";
 import { safeSuggestion, type BankMatching, type MatchLine } from "../../modules/bank/matching";
-import { acceptSafeMatches, confirmMatch } from "../../modules/bank/matching-actions";
+import { acceptSafeMatches, askClient, confirmMatch } from "../../modules/bank/matching-actions";
 import { formatDate } from "../ui/postingDate";
 import { StatusTag } from "../ui/StatusTag";
-import { AcceptSafeButton, LinkButton } from "./bank-matching-client";
+import { AcceptSafeButton, LinkButton, QuestionForm } from "./bank-matching-client";
 import type { T } from "./i18n";
-import { Eur, List, Note, Row, Section, Tile, Tiles } from "./parts";
+import { Disclosure, Eur, List, Note, Row, Section, Tile, Tiles } from "./parts";
 
-function LineText({ line }: { line: MatchLine }) {
+function LineText({ line, t }: { line: MatchLine; t: T }) {
+  const { question } = line;
   const extra = [line.counterparty, line.reference].filter(Boolean).join(" · ");
   return (
     <>
       <span className="block font-medium">{formatDate(line.bookingDate)}</span>
       {line.description && <span className="block text-sm wrap-anywhere">{line.description}</span>}
       {extra && <span className="block text-sm wrap-anywhere text-ink-2">{extra}</span>}
+      {question && (question.answer || line.waiting) && (
+        <span className="mt-1 block text-sm wrap-anywhere">{t("bank.question.asked")} {question.question}</span>
+      )}
+      {question?.answer && (
+        <span className="block text-sm font-medium wrap-anywhere">{t("bank.question.answered")} {question.answer}</span>
+      )}
     </>
   );
 }
 
-function OpenLine({ line, companyId, canMatch, t }: { line: MatchLine; companyId: string; canMatch: boolean; t: T }) {
+function OpenLine({ line, companyId, canMatch, canAsk, t }: {
+  line: MatchLine; companyId: string; canMatch: boolean; canAsk: boolean; t: T;
+}) {
   const safe = safeSuggestion(line);
   return (
     <Row aside={<Eur value={line.amount} />}>
-      <LineText line={line} />
+      <LineText line={line} t={t} />
       <span className="mt-1 block">
-        {safe ? <StatusTag tone="ok">{t("bank.match.safe")}</StatusTag>
+        {line.waiting ? <StatusTag tone="warn">{t("bank.question.waiting")}</StatusTag>
+          : safe ? <StatusTag tone="ok">{t("bank.match.safe")}</StatusTag>
           : line.suggestions.length ? <StatusTag tone="warn">{t("bank.match.decide")}</StatusTag>
             : <StatusTag tone="neutral">{t("bank.match.noTrace")}</StatusTag>}
       </span>
@@ -49,14 +59,21 @@ function OpenLine({ line, companyId, canMatch, t }: { line: MatchLine; companyId
           })}
         </ul>
       )}
+      {canMatch && canAsk && !line.waiting && (
+        <Disclosure label={t("bank.question.ask")}>
+          <QuestionForm companyId={companyId} lineId={line.id} kind="ask" send={askClient} />
+        </Disclosure>
+      )}
     </Row>
   );
 }
 
-export function BankMatchingView({ matching, companyId, canMatch, t }: {
+export function BankMatchingView({ matching, companyId, canMatch, canAsk, t }: {
   matching: BankMatching; companyId: string;
   /** Admin and accountant; the owner sees the same lines without the buttons. */
-  canMatch: boolean; t: T;
+  canMatch: boolean;
+  /** Someone else in the company could answer a question (canAskClient). */
+  canAsk: boolean; t: T;
 }) {
   const { open, matched, statementBalance, booksBalance, unreconciled } = matching;
   const difference = statementBalance === null ? null : statementBalance - booksBalance;
@@ -75,14 +92,14 @@ export function BankMatchingView({ matching, companyId, canMatch, t }: {
         </Note>
       )}
       <Section title={t("data.bankUnmatched")} count={open.length}>
-        {canMatch && safeCount > 0 && <div className="mb-3"><AcceptSafeButton companyId={companyId} count={safeCount} accept={acceptSafeMatches} /></div>}
+        {canMatch && <AcceptSafeButton companyId={companyId} count={safeCount} accept={acceptSafeMatches} />}
         {open.length ? (
-          <List>{open.map((line) => <OpenLine key={line.id} line={line} companyId={companyId} canMatch={canMatch} t={t} />)}</List>
+          <List>{open.map((line) => <OpenLine key={line.id} line={line} {...{ companyId, canMatch, canAsk, t }} />)}</List>
         ) : <p className="text-ink-2">{t("business.bank.none")}</p>}
       </Section>
       <Section title={t("business.bank.matched")} count={matched.length}>
         {matched.length ? (
-          <List>{matched.map((line) => <Row key={line.id} aside={<Eur value={line.amount} />}><LineText line={line} /></Row>)}</List>
+          <List>{matched.map((line) => <Row key={line.id} aside={<Eur value={line.amount} />}><LineText line={line} t={t} /></Row>)}</List>
         ) : <p className="text-ink-2">{t("business.bank.none")}</p>}
       </Section>
     </>

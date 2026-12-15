@@ -19,12 +19,14 @@ let reconciled: Set<string>;
 let sealed: Set<string>;
 let noPeriod: Set<string>;
 let moreSafe = false;
+// What ask_about_line and answer_line refuse with (#355).
+let refusal: string | null = null;
 let role: "admin" | "accountant" | "owner" = "admin";
 let companyId = COMPANY;
 
 const line = (lineId: string, amount: string, extra: Record<string, unknown> = {}) => ({
   id: lineId, bank_account_id: ACCOUNT, booking_date: "2026-11-20", amount, reference: null, counterparty: null,
-  status: reconciled.has(lineId) ? "reconciled" : "imported", statement_id: null, row_no: null, ...extra,
+  status: reconciled.has(lineId) ? "reconciled" : "imported", statement_id: null, row_no: null, bank_line_questions: [], ...extra,
 });
 const suggestion = (lineId: string, grp: "safe" | "decide", target: { invoice_id?: string; entry_id?: string }, documentNo: string) => ({
   bank_line_id: lineId, grp, kind: target.invoice_id ? "invoice" : "entry", invoice_id: target.invoice_id ?? null,
@@ -57,6 +59,7 @@ function respond(path: string, body: Record<string, unknown> | null) {
     reconciled.add(lineId);
     return Response.json({ bank_line_id: lineId });
   }
+  if (/\/rpc\/(ask_about|answer)_line$/.test(path) && refusal) return Response.json({ message: refusal, code: "P0001" }, { status: 400 });
   return Response.json([]);
 }
 
@@ -76,7 +79,7 @@ vi.mock("../tenancy/queries", () => ({
   resolveCompany: async () => ({ status: "ready", db, role, company: { id: companyId } }),
 }));
 
-const { acceptSafeMatches, confirmMatch } = await import("./matching-actions");
+const { acceptSafeMatches, answerClientQuestion, askClient, confirmMatch } = await import("./matching-actions");
 const reconcileCalls = () => calls.filter((call) => call.path.endsWith("/rpc/reconcile_bank_line")).map((call) => call.body);
 
 beforeEach(() => {
@@ -85,6 +88,7 @@ beforeEach(() => {
   sealed = new Set();
   noPeriod = new Set();
   moreSafe = false;
+  refusal = null;
   role = "admin";
   companyId = COMPANY;
   vi.spyOn(console, "error").mockImplementation(() => {});
@@ -151,5 +155,39 @@ describe("acceptSafeMatches", () => {
     role = "owner";
     expect(await acceptSafeMatches({ companyId: COMPANY })).toEqual({ ok: false, code: "unauthorized" });
     expect(calls).toEqual([]);
+  });
+});
+
+describe("askClient and answerClientQuestion (#355)", () => {
+  const input = { companyId: COMPANY, lineId: NONE, text: " Për çfarë ishte? " };
+
+  it("the accountant asks and the owner answers, each through its own function, with the text trimmed", async () => {
+    role = "accountant";
+    expect(await askClient(input)).toEqual({ ok: true });
+    role = "owner";
+    expect(await answerClientQuestion({ ...input, text: "Qiraja" })).toEqual({ ok: true });
+    expect(calls.map(({ path, body }) => [path, body])).toEqual([
+      ["/rest/v1/rpc/ask_about_line", { p_bank_line_id: NONE, p_question: "Për çfarë ishte?" }],
+      ["/rest/v1/rpc/answer_line", { p_bank_line_id: NONE, p_answer: "Qiraja" }],
+    ]);
+  });
+
+  it("refuses the wrong role, another company and an empty or too long text, without calling the database", async () => {
+    role = "owner";
+    expect(await askClient(input)).toEqual({ ok: false, code: "unauthorized" });
+    role = "accountant";
+    expect(await answerClientQuestion(input)).toEqual({ ok: false, code: "unauthorized" });
+    for (const text of [" ", "a".repeat(501), undefined as unknown as string]) {
+      expect(await askClient({ ...input, text })).toEqual({ ok: false, code: "invalid" });
+    }
+    companyId = id(99);
+    expect(await askClient(input)).toEqual({ ok: false, code: "companyChanged" });
+    expect(calls).toEqual([]);
+  });
+
+  it.each([["KX010", "closed"], ["KX006", "unauthorized"], ["KX007", "invalid"], ["boom", "failed"]])("turns %s into %s", async (message, code) => {
+    refusal = message;
+    expect(await askClient(input)).toEqual({ ok: false, code });
+    expect(await answerClientQuestion(input)).toEqual({ ok: false, code });
   });
 });

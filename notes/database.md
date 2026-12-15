@@ -19,6 +19,8 @@
 > **Status (26 Nov 2026):** #128: `20261126170000_company_backup.sql` adds the job type `export_backup`, the private bucket `backups`, `request_backup` and `backup_data` (section 11).
 >
 > **Status (15 Dec 2026):** #356: `20261217110000_supplier_rules.sql` adds `supplier_rules`: what a person confirmed for a supplier, saved by a trigger when a draft is posted (section 6).
+>
+> **Status (15 Dec 2026):** #355: `20261217130000_bank_line_questions.sql` adds `bank_line_questions`, `ask_about_line` and `answer_line`: the accountant asks the client about a bank line, and the client answers (section 13).
 
 ## How to change and test the schema
 
@@ -40,6 +42,7 @@
   - `company_backup.test.sql`: only the admin asks for a backup (not the accountant, the owner, another company or nobody), the same request twice is one job; `backup_data` only for a running backup job and only for the worker; it holds every table with a `company_id` and no row of another company; sha256 of each entry's canonical text is the hash `verify_chain` checks; only admins read the `backups` bucket (29 tests).
   - `supplier_rules.test.sql`: an approved bill saves the supplier's account, category and VAT code, once per supplier; a corrected draft replaces them only when it is approved; a rejected draft, a failed post, a payment, an advance, a customer and a draft without a partner save nothing; a split bill keeps its largest account; company B reads none of A's rules; the worker reads them and can't write; a remembered supplier's first 3 bills are still never safe (25 tests).
   - `reopen_period.test.sql`: the owner, the accountant, another company and nobody signed in are refused; no reason, an open month and a month before a sealed one are refused; the admin reopens his own seal alone, the accountant who sealed approves first, and one who left isn't asked; both seals stay in the audit log; the chain is valid after the reopen, the new entry and the second seal; the VAT lock stays; a month of a closed year is refused (50 tests).
+  - `bank_line_questions.test.sql`: the owner, another company and nobody signed in can't ask, the accountant and another company can't answer; an empty or too long text, a second question while one waits and a matched line are refused; neither the question nor the answer changes a balance or the bank's equation; a line that waits still counts as open and can still be matched; an audit row for each (36 tests).
 - **Run them** with `npx supabase@2.121.0 test db` (needs Docker), or without Docker: paste a test file into the SQL Editor of a **test project** and replace its last two lines (`select * from finish(); rollback;`) with `do $$ begin raise exception 'TAP RESULT: % failed', num_failed(); end $$;`. The answer `TAP RESULT: 0 failed` means every test passed, and the error rolls everything back.
 - The tests pass on an empty database and on one with the demo data of `seed.sql`, because their fixtures touch only their own companies.
 - **Tested on 6 Nov 2026** on an empty Supabase project (PostgreSQL 17.11): the four migrations ran, and both test files reported 0 failed. Breaking a protection on purpose (RLS off, the append-only trigger dropped, a too-wide policy) made the tests fail, so they really check what they say.
@@ -239,6 +242,7 @@ erDiagram
     COMPANIES ||--o{ BANK_ACCOUNTS : has
     ACCOUNTS ||--o| BANK_ACCOUNTS : "ledger account of"
     BANK_ACCOUNTS ||--o{ BANK_LINES : has
+    BANK_LINES ||--o{ BANK_LINE_QUESTIONS : "asked about"
 
     VAT_RATES {
         uuid id PK
@@ -308,12 +312,23 @@ erDiagram
         text line_hash UK "per bank account"
         text status "imported, suggested, waiting_owner, reconciled"
     }
+    BANK_LINE_QUESTIONS {
+        uuid id PK
+        uuid company_id FK
+        uuid bank_line_id FK
+        text question "at most 500 characters"
+        uuid asked_by
+        timestamptz asked_at
+        text answer "null while it waits"
+        uuid answered_by
+        timestamptz answered_at
+    }
 ```
 
 - **VAT rates are data.** Four rows since 1 September 2015 (law 05/L-037): standard 18%, reduced 8%, zero 0% (with input VAT credit) and exempt (no credit). A rate change is a new row with its own `valid_from`, never an edit. Everyone signed in reads them; nobody changes them from the app.
 - Members read partners, invoices, invoice lines and bank accounts; the admin and the accountant edit them. A posted invoice and its lines are frozen (`KX010`).
 - **On invoices, users type only some columns:** company, kind, partner, number, dates, document and the corrected invoice. `status`, `entry_id` and the three totals are set only by the ledger functions, so nobody can mark an invoice posted by hand and skip `post_invoice`.
-- **Bank lines are facts from the statement.** Users only read them. The import job (`kontix_worker`) adds them with status `imported`; `reconcile_bank_line` (`ledger_owner`) changes the status. Since #122 there are two more doors, both for an admin or accountant: `confirm_import` moves a read statement's lines in, and `add_bank_line` adds one line typed by hand, without a statement (section 8). Both write status `imported` and post nothing. A bank line reaches the books only through reconciliation.
+- **Bank lines are facts from the statement.** Users only read them. The import job (`kontix_worker`) adds them with status `imported`; `reconcile_bank_line`, `ask_about_line` and `answer_line` (`ledger_owner`) change the status. Since #122 there are two more doors, both for an admin or accountant: `confirm_import` moves a read statement's lines in, and `add_bank_line` adds one line typed by hand, without a statement (section 8). Both write status `imported` and post nothing. A bank line reaches the books only through reconciliation.
 - `line_hash` skips a statement line imported twice. The import must build it from something that tells two equal lines apart, such as the running balance after the line, not only date, amount and text: two 2,00 € coffees on the same day are two lines.
 
 ## 4. Audit log (migration 4, `20261106130300_audit_log.sql`)
@@ -517,6 +532,15 @@ Two views, both `security_invoker`, so a reader sees only the companies RLS lets
 - **A closed year** is one with a `closing` entry dated in it, or with a `close_year` row in the audit log (a year with nothing to close has no entry).
 - `ledger_owner` may now read `company_id`, `user_id` and `role` of `company_members`, to know whether the person who sealed the month is still the accountant.
 
+## 13. Questions about a bank line (`20261217130000_bank_line_questions.sql`, #355)
+
+- **`bank_line_questions`**: one row per question, with who asked and answered and when. A table and not columns on `bank_lines`, because a line is a fact from the statement and can get a second question after the first answer; nothing is overwritten. At most one question per line waits (a partial unique index). Members read their company's rows; only the two functions write. `bank_lines` gets the unique key `(id, company_id)`, so a question and its line are always of the same company.
+- **`ask_about_line(bank_line_id, question)`**: the accountant or the admin. The line goes to `waiting_owner`. Returns the question's id. Asking again while a question waits is refused; after the answer it is allowed.
+- **`answer_line(bank_line_id, answer)`**: the owner or the admin. The answer is saved and the line goes back to `imported`. **Nothing is posted and no balance changes**: the accountant matches the line himself.
+- **Errors:** `KX006` another role or company; `KX007` an empty text or one above 500 characters; `KX010` a matched line, a line that waits already (asking), or one that doesn't wait (answering).
+- **A line that waits is open.** Everything that reads `bank_lines.status` tests it against `reconciled` only: `reconcile_bank_line`, `suggest_bank_matches`, `bank_reconciliation`, `period_checklist`, `firm_workload`. The accountant may match it without the answer; its question then stays unanswered in the history and leaves the client's list.
+- Both write an audit row on the line with the question's id, not its text.
+
 ## Functions
 
 **Built in #52**
@@ -579,7 +603,8 @@ Two views, both `security_invoker`, so a reader sees only the companies RLS lets
 | `post_draft(draft_id)` | Posts one approved draft and **keeps it** (`status = 'posted'`, `entry_id`). The owner's **Po** in own-business mode | admin, accountant |
 | `approve_drafts(draft_ids)` | Bulk approval of `safe` drafts. Each draft posts in its own sub-transaction; the failed ones come back with their error code | admin, accountant |
 | `reconcile_bank_line(line_id, matches)` | Matches a bank line, posts the payment if needed | admin, accountant |
-| `answer_question(question_id, answer)` | Saves the answer on the line or draft | admin, owner |
+| `ask_about_line(bank_line_id, question)` | Asks the client about an open bank line (section 13, built in #355) | admin, accountant |
+| `answer_line(bank_line_id, answer)` | Saves the client's answer; the line is open again (section 13, built in #355) | admin, owner |
 | `period_checklist(period_id)` | The close checklist and the automatic checks | everyone in the company |
 | `seal_period(period_id, reason)` | Seals a month, stores the checkpoint hash and the month hash | admin, accountant (spec section 2) |
 | `reopen_period(period_id, reason)` | Reopens the latest sealed month. If an invited accountant sealed it and is still a member, he must approve (`period_reopen_requests`); if he has left, the admin reopens with a reason | admin |
