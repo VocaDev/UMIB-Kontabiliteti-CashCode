@@ -170,7 +170,9 @@ class PgRepository:
     # ---- exports (#125) --------------------------------------------------------------
     @_read
     def export_data(self, job: Job) -> dict[str, Any]:
-        (data,), = self._run("select public.export_pdf_data(%s)", (job.id,))
+        # The VAT books (#353) have a function of their own.
+        source = "vat_book_pdf_data" if job.export_kind in ("vat_sales", "vat_purchases") else "export_pdf_data"
+        (data,), = self._run(f"select public.{source}(%s)", (job.id,))
         return json.loads(data) if isinstance(data, str) else data
 
     @_read
