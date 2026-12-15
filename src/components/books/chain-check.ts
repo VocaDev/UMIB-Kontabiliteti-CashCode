@@ -10,5 +10,5 @@ export function checkedCount(chain: { seq: string }[], result: ChainResult): num
 /** When the check ran: `at` tells two runs apart, `label` is the time on the screen, with its seconds. */
 export const runTime = (lang: string, now = new Date()) => ({
   at: now.getTime(),
-  label: new Intl.DateTimeFormat(lang, { timeZone: "Europe/Belgrade", dateStyle: "medium", timeStyle: "medium" }).format(now),
+  label: new Intl.DateTimeFormat(lang, { timeZone: "Europe/Belgrade", dateStyle: "medium", timeStyle: "medium", hourCycle: "h23" }).format(now),
 });

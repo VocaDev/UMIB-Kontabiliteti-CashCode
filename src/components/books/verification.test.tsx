@@ -77,7 +77,7 @@ describe.each([["business and firm", VerificationScreen], ["CEO", OwnerVerificat
 
 it("gives two runs in one minute different times, in Kosovo time", () => {
   const [first, second] = ["2026-12-15T13:03:12Z", "2026-12-15T13:03:15Z"].map((at) => runTime("en", new Date(at)).label);
-  expect(first).toContain("03:12");
+  expect(first).toContain("14:03:12");
   expect(second).not.toBe(first);
 });
 
