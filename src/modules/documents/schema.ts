@@ -10,6 +10,9 @@ type Parsed<T> = { ok: true; data: T } | { ok: false; code: DocumentsErrorCode }
 const ID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const MAX_NAME = 200;
 
+/** The longest question to the owner that request_document accepts as a note ("Pyet pronarin", #181). */
+export const MAX_QUESTION = 500;
+
 export type UploadRequest = { companyId: string; fileName: string; mimeType: string; sizeBytes: number };
 
 export function parseUploadRequest(input: unknown): Parsed<UploadRequest> {
@@ -61,4 +64,13 @@ export function parseTarget(input: unknown): Parsed<Target> {
   const id = String(v.id ?? "");
   if (!ID.test(companyId) || !ID.test(id)) return { ok: false, code: "invalid" };
   return { ok: true, data: { companyId, id } };
+}
+
+/** "Pyet pronarin": the client and a question of 1 to MAX_QUESTION characters, trimmed. */
+export function parseQuestion(input: unknown): Parsed<{ companyId: string; note: string }> {
+  const v = (input ?? {}) as Record<string, unknown>;
+  const companyId = String(v.companyId ?? "");
+  const note = typeof v.note === "string" ? v.note.trim() : "";
+  if (!ID.test(companyId) || !note || note.length > MAX_QUESTION) return { ok: false, code: "invalid" };
+  return { ok: true, data: { companyId, note } };
 }

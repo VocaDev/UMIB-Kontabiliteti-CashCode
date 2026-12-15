@@ -7,12 +7,14 @@
 import { useRouter } from "next/navigation";
 import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { DraftCardView } from "@/components/business/documents-client";
-import { Disclosure, PageHeader } from "@/components/business/parts";
+import { Disclosure, LinkButton, PageHeader } from "@/components/business/parts";
 import { useI18n } from "@/components/shell/i18n";
 import { Button, SelectField, StatusTag, formatDate } from "@/components/ui";
 import { formatMoney } from "@/lib/money";
 import { groupDrafts, safeIds, type ApprovalClient } from "@/modules/documents/approval-groups";
 import type { DraftCard } from "@/modules/documents";
+import { askOwner } from "@/modules/documents/actions";
+import { MAX_QUESTION } from "@/modules/documents/schema";
 import { approveDrafts } from "@/modules/ledger";
 import { UNDO_MS, undoable } from "./undo";
 
@@ -130,12 +132,12 @@ function ClientDrafts({ client, onApprove }: { client: ApprovalClient; onApprove
       )}
       {groups.decide.length > 0 && (
         <Group title={t("approve.group.decide")}>
-          {groups.decide.map((draft) => <DraftCardView key={draft.id} draft={draft} canPost />)}
+          {groups.decide.map((draft) => <DraftCardView key={draft.id} draft={draft} canPost><OpenLink id={draft.id} /></DraftCardView>)}
         </Group>
       )}
       {groups.ask_owner.length > 0 && (
         <Group title={t("approve.group.askOwner")}>
-          {groups.ask_owner.map((draft) => <DraftCardView key={draft.id} draft={draft} canPost />)}
+          {groups.ask_owner.map((draft) => <DraftCardView key={draft.id} draft={draft} canPost><OpenLink id={draft.id} /></DraftCardView>)}
         </Group>
       )}
     </section>
@@ -169,9 +171,53 @@ function SafeRow({ draft, onApprove }: { draft: DraftCard; onApprove: (ids: stri
           {draft.confidence !== null && <span className="mt-1 block">{t("business.why.score", { value: draft.confidence })}</span>}
         </Disclosure>
       </div>
-      <Button onClick={() => onApprove([draft.id])} disabledReason={draft.hasLines ? undefined : t("business.documents.draft.noLines")} disabled={!draft.hasLines}>
-        {t("approve.one")}
-      </Button>
+      <div className="flex flex-wrap gap-2">
+        <OpenLink id={draft.id} />
+        <Button onClick={() => onApprove([draft.id])} disabledReason={draft.hasLines ? undefined : t("business.documents.draft.noLines")} disabled={!draft.hasLines}>
+          {t("approve.one")}
+        </Button>
+      </div>
     </li>
+  );
+}
+
+/** "Hap": the document and the draft side by side. */
+function OpenLink({ id }: { id: string }) {
+  const { t } = useI18n();
+  return <LinkButton href={`/approve/${id}`}>{t("approve.open")}</LinkButton>;
+}
+
+type AskState = "closed" | "open" | "sending" | "sent" | "notAllowed" | "failed";
+
+/**
+ * "Pyet pronarin": a question to the client's owner, sent as a document request (#228). The owner
+ * sees it on the CEO's home and answers with a document; the draft keeps waiting here.
+ */
+export function AskOwner({ companyId, question }: { companyId: string; question: string }) {
+  const { t } = useI18n();
+  const [state, setState] = useState<AskState>("closed");
+  const [note, setNote] = useState(question);
+  const send = async () => {
+    setState("sending");
+    const result = await askOwner({ companyId, note }).catch(() => null);
+    setState(result?.ok ? "sent" : result && !result.ok && result.code === "notAllowed" ? "notAllowed" : "failed");
+  };
+  if (state === "closed") return <Button className="mt-4" onClick={() => setState("open")}>{t("approve.ask")}</Button>;
+  if (state === "sent") return <p role="status" className="mt-4 text-sm text-ink-2">{t("approve.ask.sent")}</p>;
+  return (
+    <div className="mt-4">
+      <label htmlFor="ask-owner" className="text-sm font-medium">{t("approve.ask.label")}</label>
+      <textarea id="ask-owner" value={note} maxLength={MAX_QUESTION} rows={3} onChange={(e) => setNote(e.target.value)}
+        className="mt-1 block w-full rounded-(--r) border border-rule bg-bg p-2 text-sm" />
+      <div className="mt-2 flex flex-wrap gap-2">
+        <Button disabled={state === "sending" || !note.trim()} onClick={() => void send()}>
+          {state === "sending" ? t("approve.ask.sending") : t("approve.ask.send")}
+        </Button>
+        <Button onClick={() => setState("closed")}>{t("approve.ask.cancel")}</Button>
+      </div>
+      {(state === "failed" || state === "notAllowed") && (
+        <p role="alert" className="mt-2 text-sm text-bad">{t(state === "failed" ? "approve.ask.failed" : "approve.ask.notAllowed")}</p>
+      )}
+    </div>
   );
 }

@@ -6,7 +6,7 @@ import type { DraftCard, DraftGroup } from "./types";
 // A real Supabase client over a scripted fetch, standing in for the database and its row security.
 vi.mock("../../lib/supabase/server", () => ({ createClient: vi.fn() }));
 vi.mock("../ledger", () => ({ postDraft: vi.fn(), rejectDraft: vi.fn() }));
-const { getApprovalQueue, groupDrafts, safeIds } = await import("./approvals");
+const { getApprovalDraft, getApprovalQueue, groupDrafts, safeIds } = await import("./approvals");
 
 const id = (n: number) => `00000000-0000-4000-8000-${String(n).padStart(12, "0")}`;
 const [A, B, OWNED] = [id(1), id(2), id(3)];
@@ -22,10 +22,12 @@ const db = createClient("https://test.kontix.invalid", "test-key", {
       const u = new URL(String(url));
       calls.push(u);
       if (u.pathname.endsWith("/rpc/draft_check")) return Response.json({ warnings: [], last_entries: [] });
+      if (u.pathname.endsWith("/documents")) return Response.json([{ id: id(91), file_name: "fatura.pdf", mime_type: "application/pdf" }]);
+      const one = /^eq\.(.*)$/.exec(u.searchParams.get("id") ?? "")?.[1];
       // Row security and the filter: only the companies asked for come back.
       const asked = /^in\.\((.*)\)$/.exec(u.searchParams.get("company_id") ?? "")?.[1].split(",") ?? [];
-      return Response.json(rows.filter((r) => asked.includes(r.company_id)).map((r) => ({
-        id: r.id, company_id: r.company_id, document_id: null, entry_date: "2026-11-20", description: "Fatura", question: null,
+      return Response.json(rows.filter((r) => asked.includes(r.company_id) && (!one || r.id === one)).map((r) => ({
+        id: r.id, company_id: r.company_id, document_id: id(91), entry_date: "2026-11-20", description: "Fatura", question: null,
         changed: false, reason: "E njëjta si muajin e kaluar", grp: r.grp, partner: { name: "Metro Office Solutions" },
         lines: [{ line_no: 1, debit: r.debit ?? "59.00", credit: "0.00", confidence: "0.99", account: null, vat: null },
           { line_no: 2, debit: "0.00", credit: r.debit ?? "59.00", confidence: "0.99", account: null, vat: null }],
@@ -74,6 +76,22 @@ describe("getApprovalQueue", () => {
     expect((await getApprovalQueue(db, members)).map((c) => c.id)).toEqual([A]);
     calls = [];
     expect(await getApprovalQueue(db, [members[2]])).toEqual([]);
+    expect(calls).toEqual([]);
+  });
+});
+
+describe("getApprovalDraft", () => {
+  it("opens a waiting draft of a client, with its client and document", async () => {
+    const found = await getApprovalDraft(db, members, id(21));
+    expect(found?.client.name).toBe("Hotel Bjeshka");
+    expect(found?.draft.id).toBe(id(21));
+    expect(found?.document).toEqual({ id: id(91), fileName: "fatura.pdf", mimeType: "application/pdf" });
+  });
+
+  it("gives nothing for a draft of the owner's company, or for an owner alone", async () => {
+    expect(await getApprovalDraft(db, members, id(31))).toBeNull();
+    calls = [];
+    expect(await getApprovalDraft(db, [members[2]], id(31))).toBeNull();
     expect(calls).toEqual([]);
   });
 });

@@ -34,11 +34,13 @@ const money = (cents: number) => (cents / 100).toFixed(2);
 
 /**
  * The document job (read_document) for the file just uploaded to Arberia Tech: a waiting AI draft from
- * Metro Office Solutions, grp "decide", with balanced lines (the category's account against 4010), and
+ * Metro Office Solutions, grp "decide" (or "safe"), with balanced lines (the category's account against 4010), and
  * the document set to "waiting". `documentNo` is what the card is found by.
  */
-export function finishDocument({ fileName, documentNo, date, grossCents }: {
+export function finishDocument({ fileName, documentNo, date, grossCents, grp = "decide" }: {
   fileName: string; documentNo: string; date: string; grossCents: number;
+  /** "safe" for a draft "Mirato të sigurtat" may post (Për miratim, #181). */
+  grp?: "safe" | "decide";
 }) {
   const gross = money(grossCents);
   const fields = {
@@ -49,7 +51,8 @@ export function finishDocument({ fileName, documentNo, date, grossCents }: {
   };
   const confidence = Object.fromEntries(Object.keys(fields).map((key) => [key, 1]));
   const description = `Metro Office Solutions ${documentNo}`;
-  const reason = "Kontrollo kategorinë e propozuar për këtë furnitor.";
+  const reason = grp === "safe" ? "E njëjta kategori si faturat e mëparshme të këtij furnitori."
+    : "Kontrollo kategorinë e propozuar për këtë furnitor.";
   const id = ids("Finding the uploaded document", ["company", "document", "job", "partner", "category", "expense", "payable"] as const, `
     with c as (select id from public.companies where nui = '${ARBERIA_NUI}'),
     d as (select d.id from public.documents d, c where d.company_id = c.id and d.file_name = ${text(fileName)}
@@ -71,14 +74,14 @@ export function finishDocument({ fileName, documentNo, date, grossCents }: {
       insert into public.entry_drafts (company_id, source, status, entry_date, description, document_id, partner_id,
         category_id, grp, reason, ai_fields)
       values ('${id.company}', 'ai', 'draft', ${text(date)}, ${text(description)}, '${id.document}', '${id.partner}',
-        '${id.category}', 'decide', ${text(reason)}, ${text(JSON.stringify({ fields, confidence }))}::jsonb)
+        '${id.category}', '${grp}', ${text(reason)}, ${text(JSON.stringify({ fields, confidence }))}::jsonb)
       returning id into v_draft;
       insert into public.entry_draft_lines (draft_id, company_id, line_no, account_id, partner_id, debit, credit, description, confidence)
       values (v_draft, '${id.company}', 1, '${id.expense}', null, ${gross}, 0, ${text(description)}, 1),
              (v_draft, '${id.company}', 2, '${id.payable}', '${id.partner}', 0, ${gross}, ${text(description)}, 1);
       insert into public.ai_decisions (company_id, draft_id, model_version, fields, confidence, grp, reason)
       values ('${id.company}', v_draft, 'e2e-worker', ${text(JSON.stringify(fields))}::jsonb,
-        ${text(JSON.stringify(confidence))}::jsonb, 'decide', ${text(reason)});
+        ${text(JSON.stringify(confidence))}::jsonb, '${grp}', ${text(reason)});
       update public.jobs set status = 'done', error_code = null, updated_at = now() where id = '${id.job}';
       update public.documents set status = 'waiting' where id = '${id.document}' and company_id = '${id.company}';
     end;
@@ -158,4 +161,26 @@ export function finishImport({ fileName, csv, lines, openingCents }: {
     update public.jobs set status = 'done', error_code = null, updated_at = now() where id = '${id.job}';
     commit;
   `);
+}
+
+/** A one-page PDF, different on every run, as the same file twice in one company is refused. */
+export function smallPdf(text: string) {
+  const stream = `BT /F1 12 Tf 40 760 Td (${text}) Tj ET`;
+  const objects = [
+    "<< /Type /Catalog /Pages 2 0 R >>",
+    "<< /Type /Pages /Kids [3 0 R] /Count 1 >>",
+    "<< /Type /Page /Parent 2 0 R /MediaBox [0 0 595 842] /Contents 4 0 R /Resources << /Font << /F1 5 0 R >> >> >>",
+    `<< /Length ${stream.length} >>\nstream\n${stream}\nendstream`,
+    "<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica >>",
+  ];
+  let body = "%PDF-1.4\n";
+  const offsets = objects.map((object, i) => {
+    const at = body.length;
+    body += `${i + 1} 0 obj\n${object}\nendobj\n`;
+    return at;
+  });
+  const xref = body.length;
+  body += `xref\n0 ${objects.length + 1}\n0000000000 65535 f \n${offsets.map((o) => `${String(o).padStart(10, "0")} 00000 n \n`).join("")}`;
+  body += `trailer\n<< /Size ${objects.length + 1} /Root 1 0 R >>\nstartxref\n${xref}\n%%EOF\n`;
+  return Buffer.from(body, "latin1");
 }
