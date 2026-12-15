@@ -60,7 +60,9 @@ test("A8 · Për miratim: approve a safe draft with undo, open the other side by
   await page.reload();
 
   // "Mirato" waits 5 seconds: "Zhbëj" brings the draft back and nothing is posted.
-  const safe = page.getByRole("listitem").filter({ hasText: "Metro Office Solutions" }).filter({ hasText: euro(safeDoc.cents) });
+  // The safe row is the one with "Mirato": once posted, the amount shows again in the other Metro card's history.
+  const safe = page.getByRole("listitem").filter({ hasText: euro(safeDoc.cents) })
+    .filter({ has: page.getByRole("button", { name: "Mirato", exact: true }) });
   await safe.getByRole("button", { name: "Mirato", exact: true }).click();
   await expect(safe).toHaveCount(0);
   await expect(page.getByText("Postohen 1 regjistrime pas 5 sekondash.")).toBeVisible();
@@ -72,6 +74,7 @@ test("A8 · Për miratim: approve a safe draft with undo, open the other side by
   await expect(page.getByText("U postuan 1 regjistrime.")).toBeVisible({ timeout: 15_000 });
   await page.reload();
   await expect(safe).toHaveCount(0);
+  await expect(card(decideDoc.cents).getByText(new RegExp(euro(safeDoc.cents)))).toBeVisible();
 
   // The draft that needs a decision opens next to its document; the owner is asked, then "Jo" rejects it.
   const decide = card(decideDoc.cents);
