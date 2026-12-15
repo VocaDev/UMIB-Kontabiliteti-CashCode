@@ -484,7 +484,8 @@ One database function, `company_role(company_id)`, returns the user's role in a 
 |---|---|---|
 | See the books and reports | admin, accountant, owner | RLS `SELECT` policies |
 | Send documents | admin, accountant, owner | Storage and `documents` policies |
-| Create and edit drafts | admin, accountant | RLS on draft tables |
+| Create and edit drafts | admin, accountant; the owner only changes a draft the AI wrote (#214) | `save_draft`, RLS on draft tables |
+| Say **Po** to one AI draft | admin, accountant, owner (#214) | `post_draft` |
 | Approve and post, reverse, post invoices, reconcile | admin, accountant | `post_entry` and the functions above |
 | VAT filing steps | admin, accountant | `vat_returns` policies |
 | Seal a period | admin, accountant | `seal_period` |

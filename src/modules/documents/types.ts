@@ -95,7 +95,7 @@ export type ApproveErrorCode = DocumentsErrorCode | LedgerErrorCode;
 
 export type ActionResult<T = null, C = DocumentsErrorCode> = { ok: true; data: T } | { ok: false; code: C };
 
-/** What the Dokumentet page needs. canPost: post_draft is for admins and accountants only. */
+/** What the Dokumentet page needs. canPost: who may say "Po" (post_draft), the owner too. */
 export type DocumentsPage = {
   documents: DocumentItem[];
   questions: DraftCard[];

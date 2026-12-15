@@ -188,7 +188,7 @@ export function RefreshWhileReading({ reading }: { reading: boolean }) {
 }
 
 /**
- * One AI draft that waits for an answer. "Po" posts it (admins and accountants only, as
+ * One AI draft that waits for an answer. "Po" posts it (admin, accountant and owner, as
  * post_draft). A draft without lines has nothing to post, so "Po" is disabled with the reason.
  * "Jo" rejects it, for every member. The warnings come first, never as a block; "Ndrysho" shows
  * the lines that would be recorded. `primary` fills "Po": only one filled button per page (#218).
