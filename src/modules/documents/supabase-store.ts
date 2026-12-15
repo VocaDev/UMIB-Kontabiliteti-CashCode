@@ -148,7 +148,8 @@ export function createSupabaseStore({ client = createClient } = {}): DocumentsSt
         .eq("company_id", companyId)
         .eq("status", "draft")
         .eq("source", "ai")
-        .in("grp", ["decide", "ask_owner"])
+        // Every group, "safe" too (#356): a remembered supplier's bill still waits for a person's "Po".
+        .in("grp", ["safe", "decide", "ask_owner"])
         .order("created_at", { ascending: false });
       if (error) throw new Error(`drafts read failed (${error.code})`);
       const rows = (data ?? []) as unknown as DraftRow[];
