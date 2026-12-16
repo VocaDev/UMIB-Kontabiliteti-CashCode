@@ -18,16 +18,12 @@ export async function generateMetadata(): Promise<Metadata> {
       description,
       type: "website",
       locale: lang === "sq" ? "sq_AL" : "en_US",
-      images: [{
-        url: "/site/img/desk-crop-summary.webp",
-        width: 1600,
-        height: 884,
-        alt: t("site.image.desk-crop-summary"),
-      }],
+      images: [{ url: `/site/img/shot-approve-${lang}-light.webp`, width: 1640, height: 1360, alt: t("site.shot.approve") }],
     },
   };
 }
 
 export default async function HomePage() {
-  return <SiteHome t={siteT(await readLang())} />;
+  const lang = await readLang();
+  return <SiteHome t={siteT(lang)} lang={lang} />;
 }
