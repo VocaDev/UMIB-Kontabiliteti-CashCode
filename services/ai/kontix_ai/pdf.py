@@ -26,14 +26,15 @@ def mono_width(text: str, size: float) -> float:
 
 
 class Document:
-    def __init__(self, title: str) -> None:
+    def __init__(self, title: str, landscape: bool = False) -> None:
         self.title = title
+        self.width, self.height = (PAGE_HEIGHT, PAGE_WIDTH) if landscape else (PAGE_WIDTH, PAGE_HEIGHT)
         self.pages: list[list[bytes]] = []
         self.new_page()
 
     def new_page(self) -> None:
         self.pages.append([])
-        self.y = PAGE_HEIGHT - MARGIN
+        self.y = self.height - MARGIN
 
     def text(self, x: float, y: float, text: str, size: float = 9, font: str = "regular") -> None:
         name = _FONTS[font][0]
@@ -63,7 +64,7 @@ class Document:
             content = add(b"<< /Length %d >>\nstream\n%s\nendstream" % (len(stream), stream))
             kids.append(add(
                 b"<< /Type /Page /Parent 2 0 R /MediaBox [0 0 %d %d] /Resources << /Font << %s >> >> /Contents %d 0 R >>"
-                % (PAGE_WIDTH, PAGE_HEIGHT, fonts, content)
+                % (self.width, self.height, fonts, content)
             ))
         objects[0] = b"<< /Type /Catalog /Pages 2 0 R >>"
         objects[1] = b"<< /Type /Pages /Kids [%s] /Count %d >>" % (b" ".join(b"%d 0 R" % k for k in kids), len(kids))

@@ -7,7 +7,8 @@ import { createLimiter } from "../../lib/rate-limit";
 // is not locked out by one person's typos.
 const signInFailuresPerEmail = createLimiter({ max: 5, windowMs: 60_000 });
 const signInFailuresPerClient = createLimiter({ max: 20, windowMs: 60_000 });
-const signUpPerClient = createLimiter({ max: 5, windowMs: 10 * 60_000 });
+// A class or an office signing up together shares one address (#351), so this one is higher too.
+const signUpPerClient = createLimiter({ max: 30, windowMs: 10 * 60_000 });
 const resetPerClient = createLimiter({ max: 5, windowMs: 10 * 60_000 });
 const resetPerEmail = createLimiter({ max: 3, windowMs: 10 * 60_000 });
 

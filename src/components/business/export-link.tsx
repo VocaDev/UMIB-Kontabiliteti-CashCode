@@ -4,7 +4,7 @@ import { buttonClass } from "@/components/ui";
 import { periodKey, type Period } from "@/modules/periods/calendar";
 
 export function ExportLink({ path, period, params, label, children }: {
-  path: "/api/export/vat-books" | "/api/export/journal" | "/api/export/trial-balance"
+  path: "/api/export/vat-books" | "/api/export/journal" | "/api/export/trial-balance" | "/api/export/general-ledger"
     | "/api/export/income-statement" | "/api/export/balance-sheet";
   period: Period; params?: Record<string, string>; label?: string; children: ReactNode;
 }) {

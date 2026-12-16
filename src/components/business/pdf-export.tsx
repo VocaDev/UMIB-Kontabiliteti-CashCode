@@ -1,15 +1,15 @@
-// "PDF" on Raportet and on a posted invoice (#125): a form that queues the job, and the line that says
+// "PDF" on Raportet, on a posted invoice (#125) and of a VAT book on Muaji (#353): a form that queues the job, and the line that says
 // how the PDF of ?pdf=<job id> is doing. No browser code: the user refreshes until it is ready.
 import { buttonClass } from "@/components/ui";
 import type { MessageKey } from "@/components/shell/messages";
-import { getPdfJob } from "@/modules/exports/pdf";
+import { getPdfJob, type PdfKind } from "@/modules/exports/pdf";
 import { requestPdf } from "@/modules/exports/pdf-actions";
 import type { CompanyContext } from "@/modules/tenancy/queries";
 import type { T } from "./i18n";
 
 
 export function PdfButton({ kind, target, back, label, ariaLabel, primary }: {
-  kind: "reports" | "invoice"; target: string; back: string; label: string; ariaLabel?: string; primary?: boolean;
+  kind: PdfKind; target: string; back: string; label: string; ariaLabel?: string; primary?: boolean;
 }) {
   return (
     <form action={requestPdf}>

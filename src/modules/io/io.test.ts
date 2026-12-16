@@ -26,6 +26,9 @@ describe("parseStartImport", () => {
   it("takes a CSV statement for one bank account, or a chart of accounts for none", () => {
     expect(parseStartImport(bankFile).ok).toBe(true);
     expect(parseStartImport({ ...bankFile, kind: "chart_of_accounts", bankAccountId: null }).ok).toBe(true);
+    expect(parseStartImport({ ...bankFile, kind: "opening_balances", bankAccountId: null, fileName: "gjendja.csv" }))
+      .toEqual({ ok: true, data: { companyId: C, kind: "opening_balances", bankAccountId: null, fileName: "gjendja.csv", sizeBytes: 200 } });
+    expect(parseStartImport({ ...bankFile, kind: "opening_balances" })).toEqual({ ok: false, code: "invalid" });
   });
 
   it.each([

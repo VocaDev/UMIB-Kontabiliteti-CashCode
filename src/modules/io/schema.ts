@@ -6,7 +6,7 @@ type Parsed<T> = { ok: true; data: T } | { ok: false; code: IoErrorCode };
 
 // Company, bank account and batch ids are UUIDs, as in the database.
 const ID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
-const KINDS: ImportKind[] = ["bank_statement", "chart_of_accounts"];
+const KINDS: ImportKind[] = ["bank_statement", "chart_of_accounts", "opening_balances"];
 export const IMPORT_MAX_BYTES = 10 * 1024 * 1024;
 
 export type StartImport = { companyId: string; kind: ImportKind; bankAccountId: string | null; fileName: string; sizeBytes: number };
@@ -19,7 +19,7 @@ export function parseStartImport(input: unknown): Parsed<StartImport> {
   const fileName = String(v.fileName ?? "").trim().slice(0, 200);
   const sizeBytes = Number(v.sizeBytes);
   if (!ID.test(companyId) || !KINDS.includes(kind) || !fileName || !Number.isInteger(sizeBytes)) return { ok: false, code: "invalid" };
-  // A statement belongs to one bank account; the chart of accounts to none.
+  // A statement belongs to one bank account; the chart of accounts and the opening balances to none.
   if ((kind === "bank_statement") !== (bankAccountId !== null)) return { ok: false, code: "invalid" };
   if (bankAccountId !== null && !ID.test(bankAccountId)) return { ok: false, code: "invalid" };
   if (!fileName.toLowerCase().endsWith(".csv")) return { ok: false, code: "fileType" };
