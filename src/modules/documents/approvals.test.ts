@@ -7,7 +7,7 @@ import type { DraftCard, DraftGroup } from "./types";
 vi.mock("../../lib/supabase/server", () => ({ createClient: vi.fn() }));
 vi.mock("../ledger", () => ({ postDraft: vi.fn(), rejectDraft: vi.fn() }));
 const { approvalClients, getApprovalDraft, getApprovalQueue, groupDrafts, safeIds } = await import("./approvals");
-const { notPostedKey, pickClient } = await import("./approval-groups");
+const { approveHref, notPostedKey, pickClient } = await import("./approval-groups");
 
 const id = (n: number) => `00000000-0000-4000-8000-${String(n).padStart(12, "0")}`;
 const [A, B, OWNED] = [id(1), id(2), id(3)];
@@ -130,6 +130,25 @@ describe("the client filter", () => {
   it("shows every client for an id that isn't one of the user's clients", () => {
     expect(pickClient(approvalClients(members), OWNED)).toBeUndefined();
     expect(pickClient(approvalClients(members), undefined)).toBeUndefined();
+  });
+});
+
+describe("the filter before the limit", () => {
+  it("reads only the chosen client's drafts, so the 200 count is that client's", async () => {
+    const clients = await getApprovalQueue(db, members, B);
+    expect(clients.map((c) => c.id)).toEqual([B]);
+    const read = calls.find((u) => u.pathname.endsWith("/entry_drafts"))!;
+    expect(read.searchParams.get("company_id")).toBe(`in.(${B})`);
+    expect(read.searchParams.get("limit")).toBe("200");
+  });
+});
+
+describe("approveHref", () => {
+  it("keeps the client filter on the list and on an opened draft, and drops a value that isn't an id", () => {
+    expect(approveHref(A)).toBe(`/approve?client=${A}`);
+    expect(approveHref(A, id(21))).toBe(`/approve/${id(21)}?client=${A}`);
+    expect(approveHref(undefined, id(21))).toBe(`/approve/${id(21)}`);
+    expect(approveHref("x&y")).toBe("/approve");
   });
 });
 

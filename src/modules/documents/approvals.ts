@@ -16,9 +16,13 @@ export const QUEUE_LIMIT = 200;
 type Member = Pick<CompanyContext, "company" | "role">;
 const keeps = (m: Member) => m.role === "admin" || m.role === "accountant";
 
-/** The clients with at least one waiting draft, in the order of the client list, with their drafts. */
-export async function getApprovalQueue(db: CompanyContext["db"], memberships: Member[]): Promise<ApprovalClient[]> {
-  const clients = memberships.filter(keeps).map((m) => m.company);
+/**
+ * The clients with at least one waiting draft, in the order of the client list, with their drafts. With
+ * a client id (the filter), only that client is read: the limit of QUEUE_LIMIT then counts its drafts
+ * alone, so a client never looks empty because the other clients' drafts filled the limit.
+ */
+export async function getApprovalQueue(db: CompanyContext["db"], memberships: Member[], clientId?: string): Promise<ApprovalClient[]> {
+  const clients = memberships.filter(keeps).map((m) => m.company).filter((c) => !clientId || c.id === clientId);
   if (!clients.length) return [];
   const { data, error } = await db
     .from("entry_drafts")

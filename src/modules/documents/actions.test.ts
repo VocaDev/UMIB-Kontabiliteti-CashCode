@@ -148,4 +148,9 @@ describe("askOwner (Pyet pronarin, #181)", () => {
     rpc.mockResolvedValueOnce({ error: { code: "22023", message: "note too long" } });
     expect(await askOwner({ companyId: C, note: "Pyetje" })).toEqual({ ok: false, code: "failed" });
   });
+
+  it("too many questions in an hour (KX023) is its own answer", async () => {
+    rpc.mockResolvedValueOnce({ error: { code: "P0001", message: "KX023" } });
+    expect(await askOwner({ companyId: C, note: "Pyetje" })).toEqual({ ok: false, code: "tooMany" });
+  });
 });

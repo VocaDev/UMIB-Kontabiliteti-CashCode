@@ -102,13 +102,17 @@ export async function rejectDraftReply(input: unknown): Promise<ActionResult<nul
  * owner sees it on the CEO's home; the draft stays waiting. request_document allows only the admin and
  * the accountant (KX006).
  */
-export async function askOwner(input: unknown): Promise<ActionResult<null, DocumentsErrorCode | "notAllowed">> {
-  return asUser<null, DocumentsErrorCode | "notAllowed">(async (supabase) => {
+export async function askOwner(input: unknown): Promise<ActionResult<null, DocumentsErrorCode | "notAllowed" | "tooMany">> {
+  return asUser<null, DocumentsErrorCode | "notAllowed" | "tooMany">(async (supabase) => {
     const parsed = parseQuestion(input);
     if (!parsed.ok) return parsed;
     const { companyId, note } = parsed.data;
     const { error } = await supabase.rpc("request_document", { p_company_id: companyId, p_kind: "other", p_note: note });
-    if (error) return { ok: false, code: fromDbError(error) === "KX006" ? "notAllowed" : "failed" };
+    if (error) {
+      // KX023: the user's limit of document requests per hour (#231, #379); it isn't a ledger code.
+      if (/\bKX023\b/.test(error.message ?? "")) return { ok: false, code: "tooMany" };
+      return { ok: false, code: fromDbError(error) === "KX006" ? "notAllowed" : "failed" };
+    }
     revalidatePath("/approve");
     revalidatePath("/summary");
     return { ok: true, data: null };

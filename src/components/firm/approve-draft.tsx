@@ -5,18 +5,19 @@ import { serverT } from "@/components/business/i18n";
 import { LinkButton, Note, PageHeader } from "@/components/business/parts";
 import { DraftCardView } from "@/components/business/documents-client";
 import { formatMoney } from "@/lib/money";
+import { approveHref } from "@/modules/documents/approval-groups";
 import { getApprovalDraft, type ApprovalDocument } from "@/modules/documents/approvals";
 import { resolveCompany } from "@/modules/tenancy/queries";
 import { AskOwner, CheckFailed } from "./approve-client";
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
-export async function ApproveDraftScreen({ draftId }: { draftId: string }) {
+export async function ApproveDraftScreen({ draftId, clientId }: { draftId: string; clientId?: string }) {
   const { t } = await serverT();
   const context = await resolveCompany().catch(() => null);
   const found = context?.status === "ready" && UUID.test(draftId)
     ? await getApprovalDraft(context.db, context.memberships, draftId) : null;
-  const back = <LinkButton href="/approve">{t("approve.open.back")}</LinkButton>;
+  const back = <LinkButton href={approveHref(clientId)}>{t("approve.open.back")}</LinkButton>;
   if (!found) {
     return (
       <>
