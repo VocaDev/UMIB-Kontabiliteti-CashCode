@@ -215,6 +215,14 @@ def test_an_export_job_reads_only_through_export_pdf_data_and_never_rejects_a_do
     assert conn.commits == 1
 
 
+@pytest.mark.parametrize("kind", ["vat_sales", "vat_purchases"])
+def test_a_vat_book_job_reads_only_through_vat_book_pdf_data(kind: str) -> None:
+    conn = Conn({"vat_book_pdf_data": [({"kind": kind, "rows": []},)]})
+    job = Job("j4", "c1", "p1", 1, "export_pdf", kind)
+    assert PgRepository(conn).export_data(job) == {"kind": kind, "rows": []}
+    assert conn.statements == [("select public.vat_book_pdf_data(%s)", ("j4",))]
+
+
 def test_storage_upload_posts_the_pdf_with_upsert(monkeypatch: pytest.MonkeyPatch) -> None:
     seen: dict[str, Any] = {}
 
