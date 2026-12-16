@@ -1,7 +1,7 @@
 // The public API of the ledger module (notes/architecture.md, section 3).
 // Other modules and pages import from here, never from a file inside this folder.
-export { payBill, paySupplierBalance, postDraft, rejectDraft, reverseEntry, saveDraft, savePlainDraft, saveUnpaidBill } from "./actions";
-export type { BalancePayResult, BillPayError, BillPayResult } from "./actions";
+export { approveDrafts, payBill, paySupplierBalance, postDraft, rejectDraft, reverseEntry, saveDraft, savePlainDraft, saveUnpaidBill } from "./actions";
+export type { BalancePayResult, BillPayError, BillPayResult, NotPosted } from "./actions";
 export { getAccountCard, getPostedLines, withRunning, type CardLine, type PostedLine } from "./account-card";
 export { billTotals, splitGross, type BillMethod, type BillPaymentInput, type UnpaidBillInput } from "./bills-schema";
 export { buildLines, checkVat, resolveVat } from "./build-lines";

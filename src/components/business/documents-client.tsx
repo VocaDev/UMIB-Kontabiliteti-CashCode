@@ -3,7 +3,7 @@
 // The interactive parts of Dokumentet and Përmbledhja: the upload, the AI draft cards, and the
 // refresh while the AI reads. Texts come from the translation files; the data from the documents module.
 import { useRouter } from "next/navigation";
-import { useEffect, useRef, useState, useTransition } from "react";
+import { useEffect, useRef, useState, useTransition, type ReactNode } from "react";
 import { useI18n, useT } from "@/components/shell/i18n";
 import type { MessageKey } from "@/components/shell/messages";
 import {
@@ -193,7 +193,11 @@ export function RefreshWhileReading({ reading }: { reading: boolean }) {
  * "Jo" rejects it, for every member. The warnings come first, never as a block; "Ndrysho" shows
  * the lines that would be recorded. `primary` fills "Po": only one filled button per page (#218).
  */
-export function DraftCardView({ draft, canPost, primary = false }: { draft: DraftCard; canPost: boolean; primary?: boolean }) {
+export function DraftCardView({ draft, canPost, primary = false, children }: {
+  draft: DraftCard; canPost: boolean; primary?: boolean;
+  /** More actions next to Po and Jo, e.g. "Hap" on Për miratim (#181). */
+  children?: ReactNode;
+}) {
   const { t, lang } = useI18n();
   const router = useRouter();
   const [busy, startTransition] = useTransition();
@@ -275,6 +279,7 @@ export function DraftCardView({ draft, canPost, primary = false }: { draft: Draf
         <Button disabled={busy} onClick={() => answer(rejectDraftReply)}>
           {t("business.no")}
         </Button>
+        {children}
       </div>
       {!canPost && <p className="mt-2 text-sm text-ink-2">{t("business.documents.draft.accountantPosts")}</p>}
       <ErrorLine code={error} />
