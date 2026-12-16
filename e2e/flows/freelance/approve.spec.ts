@@ -74,6 +74,8 @@ test("A8 · Për miratim: approve a safe draft with undo, open the other side by
   await expect(page.getByText("U postuan 1 regjistrime.")).toBeVisible({ timeout: 15_000 });
   await page.reload();
   await expect(safe).toHaveCount(0);
+  // Proof that it was posted: the other Metro card lists it in the supplier's history, under "Pse?".
+  await card(decideDoc.cents).getByText("Pse?", { exact: true }).click();
   await expect(card(decideDoc.cents).getByText(new RegExp(euro(safeDoc.cents)))).toBeVisible();
 
   // The draft that needs a decision opens next to its document; the owner is asked, then "Jo" rejects it.
