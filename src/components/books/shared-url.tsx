@@ -47,6 +47,15 @@ export async function BooksByMode({ titleKey, children, demo }: {
   return <ForModes modes={["firm"]} titleKey={titleKey}>{demo}</ForModes>;
 }
 
+// A freelance-only page (#236): the real client's books when one is open, else the demo.
+export async function ClientByMode({ titleKey, children, demo }: {
+  titleKey: MessageKey; children: ReactNode; demo: (companyId: string) => ReactNode;
+}) {
+  const client = (await readMode()) === "firm" ? await openRealClient() : null;
+  if (client) return <><RealBooksNote company={client} />{children}</>;
+  return <ForModes modes={["firm"]} titleKey={titleKey}>{demo}</ForModes>;
+}
+
 /** The name of the open real client in freelance mode, or null when the user has none. */
 export async function openRealClient() {
   const context = await resolveCompany().catch(() => null);
