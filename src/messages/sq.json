@@ -1119,7 +1119,7 @@
   "business.documents.draft.changed": "E ndryshuat. Shtypni «Po» për ta regjistruar.",
   "business.documents.draft.busy": "Duke u ruajtur…",
   "business.documents.draft.accountantPosts": "Kontabilisti juaj e regjistron këtë.",
-  "business.documents.draft.noLines": "AI-ja nuk i lexoi dot shumat, ndaj s'ka ende çfarë të regjistrohet.",
+  "business.documents.draft.noLines": "AI-ja nuk përgatiti dot një regjistrim nga ky dokument, ndaj s'ka ende çfarë të regjistrohet.",
   "business.no": "Jo",
   "business.documents.warnings": "Paralajmërime",
   "business.documents.warning.duplicate": "Kjo faturë duket e regjistruar më {date} ({entry}). Kontrollojeni para se të thoni «Po».",

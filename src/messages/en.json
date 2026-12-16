@@ -1119,7 +1119,7 @@
   "business.documents.draft.changed": "You changed it. Tap “Yes” to record it.",
   "business.documents.draft.busy": "Saving…",
   "business.documents.draft.accountantPosts": "Your accountant records this.",
-  "business.documents.draft.noLines": "The AI couldn't read the amounts, so there is nothing to record yet.",
+  "business.documents.draft.noLines": "The AI couldn't prepare an entry from this document, so there is nothing to record yet.",
   "business.no": "No",
   "business.documents.warnings": "Warnings",
   "business.documents.warning.duplicate": "This bill looks already recorded on {date} ({entry}). Check it before you say Yes.",
