@@ -1,4 +1,5 @@
 // The VAT return of a month (#182), on Muaji and, for the open client, on TVSH dhe librat (#236).
+import type { ReactNode } from "react";
 import type { MessageKey } from "@/components/shell/messages";
 import { formatMoney } from "@/lib/money";
 import type { getVatDue } from "@/modules/invoices/queries";
@@ -15,17 +16,20 @@ const STEPS: [MessageKey, MessageKey][] = [
   ["business.vat.step4", "business.vat.step4Help"],
 ];
 
-export function VatSection({ vat, vatReturn, period, month, canFile, t }: {
+export function VatSection({ vat, vatReturn, period, month, canFile, t, pdf }: {
   vat: NonNullable<Awaited<ReturnType<typeof getVatDue>>>;
   /** null without the VAT return of #186: the steps then show as text only. */
   vatReturn: VatPreview | null;
   period: Period; month: string; canFile: boolean; t: T;
+  /** The PDF buttons of Muaji (#353). */
+  pdf?: ReactNode;
 }) {
   const exports = <>
     <ExportLink path="/api/export/vat-books" params={{ book: "sales" }} period={period}>{t("export.salesBook")}</ExportLink>
     <ExportLink path="/api/export/vat-books" params={{ book: "purchases" }} period={period}>{t("export.purchaseBook")}</ExportLink>
     <ExportLink path="/api/export/vat-books" params={{ book: "sales", format: "xlsx" }} period={period}>{t("export.salesBookExcel")}</ExportLink>
     <ExportLink path="/api/export/vat-books" params={{ book: "purchases", format: "xlsx" }} period={period}>{t("export.purchaseBookExcel")}</ExportLink>
+    {pdf}
   </>;
   return (
     <section id="vat" aria-labelledby="vat-title" className="mt-8 scroll-mt-20">
@@ -43,7 +47,7 @@ export function VatSection({ vat, vatReturn, period, month, canFile, t }: {
           {STEPS.map(([title, help], i) => <li key={title} className="p-4">
             <span className="block font-medium">{i + 1}. {t(title)}</span>
             <span className="block text-sm text-ink-2">{t(help)}</span>
-            {title === "business.vat.step2" && <span className="mt-2 flex flex-wrap gap-2">{exports}</span>}
+            {title === "business.vat.step2" && <div className="mt-2 flex flex-wrap gap-2">{exports}</div>}
           </li>)}
         </ol>
       </>}

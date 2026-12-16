@@ -141,6 +141,17 @@ def test_find_supplier_brings_what_was_confirmed() -> None:
     assert PgRepository(Conn({"from public.partners": []})).find_supplier("c1", "8") is None
 
 
+def test_load_context_reads_the_own_nui_once_the_worker_may() -> None:
+    answers = {"c.vat_registered": [(True, None, False)], "has_column_privilege": [(True,)], "select nui": [("811299001",)]}
+    conn = Conn(answers)
+    assert PgRepository(conn).load_context(Job("j1", "c1", "doc-1", 1), date(2026, 9, 1)).nui == "811299001"
+
+    # Before the migration the worker still reads documents, and never asks for the column it may not read.
+    conn = Conn({**answers, "has_column_privilege": [(False,)]})
+    assert PgRepository(conn).load_context(Job("j1", "c1", "doc-1", 1), date(2026, 9, 1)).nui is None
+    assert not any("select nui" in sql for sql, _ in conn.statements)
+
+
 def test_no_statement_touches_the_journal() -> None:
     conn = Conn({"insert into public.entry_drafts": [("d", "safe")], "attempts < %s": [("j1", "c1", "d1", 0, "read_document", None)],
                  "export_pdf_data": [({"kind": "reports"},)], "backup_data": [('{"tables": {}}',)]})
@@ -213,6 +224,14 @@ def test_an_export_job_reads_only_through_export_pdf_data_and_never_rejects_a_do
     PgRepository(conn).complete_export(EXPORT_JOB)
     assert conn.statements == [("update public.jobs set status = 'done', error_code = null, updated_at = now() where id = %s", ("j2",))]
     assert conn.commits == 1
+
+
+@pytest.mark.parametrize("kind", ["vat_sales", "vat_purchases"])
+def test_a_vat_book_job_reads_only_through_vat_book_pdf_data(kind: str) -> None:
+    conn = Conn({"vat_book_pdf_data": [({"kind": kind, "rows": []},)]})
+    job = Job("j4", "c1", "p1", 1, "export_pdf", kind)
+    assert PgRepository(conn).export_data(job) == {"kind": kind, "rows": []}
+    assert conn.statements == [("select public.vat_book_pdf_data(%s)", ("j4",))]
 
 
 def test_storage_upload_posts_the_pdf_with_upsert(monkeypatch: pytest.MonkeyPatch) -> None:

@@ -9,7 +9,7 @@ export const INVITE_PATH = "/ftesa";
 
 export const INVITE_ERROR_CODES = [
   "signedOut", "invalid", "notAllowed", "alreadyMember", "alreadyJoined",
-  "tooMany", "linkInvalid", "wrongEmail", "notOpen", "failed",
+  "tooMany", "hourLimit", "linkInvalid", "wrongEmail", "notOpen", "failed",
 ] as const;
 export type InviteErrorCode = (typeof INVITE_ERROR_CODES)[number];
 
@@ -52,7 +52,7 @@ export function inviteAccountType(next: unknown): "business" | "accountant" | un
 /** Maps the database's KX codes to the action's codes; 22023 is a bad email; anything else is "failed". */
 export function fromInviteError(
   error: { code?: string; message?: string } | null | undefined,
-  codes: Partial<Record<"KX006" | "KX010" | "KX018" | "KX019", InviteErrorCode>>,
+  codes: Partial<Record<"KX006" | "KX010" | "KX018" | "KX019" | "KX023", InviteErrorCode>>,
 ): InviteErrorCode {
   if (error?.code === "22023") return "invalid";
   const found = /\bKX\d{3}\b/.exec(error?.message ?? "")?.[0] as keyof typeof codes | undefined;

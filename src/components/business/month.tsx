@@ -12,11 +12,12 @@ import { GoToMonth } from "./go-to-month";
 import { monthName } from "./i18n";
 import { CloseChecklist, EntryWarningRows, SealedMonth, firstOpenBefore } from "./month-close";
 import { List, Note, PageHeader, Row, Section } from "./parts";
+import { PdfButton, PdfStatus } from "./pdf-export";
 import { ReopenMonth } from "./reopen-month";
 import { SealMonth } from "./seal-month";
 import { VatSection } from "./vat-section";
 
-export function MonthScreen() {
+export function MonthScreen({ pdf }: { pdf?: string } = {}) {
   return <PeriodPage titleKey="nav.month" render={async (context, { t }) => {
     const { period } = context;
     const session = await getBusinessSession();
@@ -32,6 +33,7 @@ export function MonthScreen() {
         <PageHeader title={t("nav.month")} lede={t("business.month.lede", { month })}>
           {close.status === "open" && <SealMonth periodId={period.id} month={month} ready={close.checklist.ready} canSeal={context.role !== "owner"} />}
         </PageHeader>
+        <PdfStatus context={context} jobId={pdf} back="/month" t={t} />
         <Note>{t(period.status === "open" ? "business.monthOpen" : "data.periodSealed", { month })}</Note>
 
         {!opening && <Note>
@@ -57,7 +59,10 @@ export function MonthScreen() {
           {warnings && (warnings.afterHours.length > 0 || warnings.round.length > 0) && <p className="mt-2 text-sm text-ink-2">{t("period.warn.help")}</p>}
         </Section>}
 
-        {vat && <VatSection vat={vat} vatReturn={vatReturn} period={period} month={month} canFile={context.role !== "owner"} t={t} />}
+        {vat && <VatSection vat={vat} vatReturn={vatReturn} period={period} month={month} canFile={context.role !== "owner"} t={t} pdf={<>
+          <PdfButton kind="vat_sales" target={period.id} back="/month" label={t("export.salesBookPdf")} />
+          <PdfButton kind="vat_purchases" target={period.id} back="/month" label={t("export.purchaseBookPdf")} />
+        </>} />}
 
         <Note>
           {t("business.month.helpNote")}{" "}
