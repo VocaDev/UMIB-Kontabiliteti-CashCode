@@ -71,6 +71,7 @@
 | `KX019` | `invite_user`: the company already has 20 open invitations (#227) |
 | `KX022` | `send_month_report`: the month isn't closed yet. Only a sealed month's report goes to the client's CEO (#298) |
 | `KX025` | `reopen_period`: the month is in a closed year, so it can't be reopened (#352). `KX024` is reserved for `close_year` (#229) |
+| `KX029` | `reverse_entry`, `correct_entry`: the entry is itself a reversal. Reversing it would bring the original back while every "was it reversed?" check still says yes (#231) |
 
 `KX010` (already posted) from `architecture.md` is used for posted invoices. **To do (Genti):** add `KX011` and `KX012` to `architecture.md`, section 13.
 
@@ -520,7 +521,15 @@ Two views, both `security_invoker`, so a reader sees only the companies RLS lets
 - **Who is not limited:** a job inserted with no signed-in user (the worker, a seed, a migration). A call that returns a job already waiting (the same export or backup, an import started twice) inserts nothing, so it doesn't count.
 - **Over the limit:** **`KX023`**, "too many of this action in the last hour, try again later". The whole call is rolled back, so no document, job or audit row is left. A refused import stays `uploading`, to start later.
 - **Index:** `jobs (created_by, created_at)`.
-- **Not limited yet:** invitations, which come with #279 / #280.
+- **Invitations, document requests and sent reports** (`20261218110000_more_limits.sql`): they queue no limited job, so a trigger on each table, `rows_rate_limit`, counts the user's own rows of the last hour. Same error, same lock, same list of numbers.
+
+  | Action | Table | Per user per hour |
+  |---|---|---|
+  | Invitation (`invite_user`) | `invitations` | 30 |
+  | Document request (`request_document`) | `document_requests` | 60 |
+  | Sent month report (`send_month_report`) | `client_month_reports` | 30 |
+
+  A revoked invitation and a cancelled request still count. A sent report also counts as a PDF export.
 
 ## 13. Reopening a sealed month (`20261217100000_reopen_period.sql`, #352)
 

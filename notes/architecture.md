@@ -551,6 +551,7 @@ The database raises errors with a code as the message. The server action turns t
 | `KX013` | The month's VAT return is filed: no new lines with a VAT code in that month |
 | `KX014` | The draft isn't `safe`, so it is approved only on its own (`approve_drafts`, #108) |
 | `KX015` | The import isn't ready to confirm: not read yet, a bad row, or a statement's lines don't add up to its closing balance (`confirm_import`, #122) |
+| `KX029` | A reversal can't be reversed. To bring the amount back, post a new entry (`reverse_entry`, #231) |
 
 New codes are added here first, then in the code.
 

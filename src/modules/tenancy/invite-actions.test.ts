@@ -83,6 +83,7 @@ describe("inviteMember", () => {
     ["KX006", undefined, "notAllowed"],
     ["KX010", undefined, "alreadyMember"],
     ["KX019", undefined, "tooMany"],
+    ["KX023", undefined, "hourLimit"],
     ["invalid email", "22023", "invalid"],
     ["KX018", undefined, "failed"],
     ["connection reset", "08006", "failed"],
