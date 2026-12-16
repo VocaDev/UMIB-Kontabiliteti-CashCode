@@ -1,8 +1,8 @@
 // The shapes of the io module (imports). They follow #122 (import_batches, import_rows,
 // confirm_import) and the parser output of #138 (rows, errors, summary).
 
-/** What is imported. Opening balances come with /opening-balances (#121). */
-export type ImportKind = "bank_statement" | "chart_of_accounts";
+/** What is imported. Opening balances also come with /opening-balances (#121); the file import is #232. */
+export type ImportKind = "bank_statement" | "chart_of_accounts" | "opening_balances";
 
 /**
  * The batch's life: the file is uploading, the job reads it, then a person looks at the preview
