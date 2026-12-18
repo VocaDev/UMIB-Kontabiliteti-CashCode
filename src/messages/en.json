@@ -1424,11 +1424,10 @@
   "ledger.plain.customer": "Customer",
   "ledger.plain.blocked.customer": "Choose the customer.",
   "ledger.plain.doneSale": "Invoice {number} to {partner} for €{amount} is recorded. It stays open on Sales until you collect it.",
-  "templates.title": "Download CSV templates",
   "templates.chartDownload": "Chart of accounts template",
   "templates.openingDownload": "Opening balances template",
   "templates.bankDownload": "Bank statement template",
   "templates.chartHelp": "One row per account: code, Albanian name, English name and account type.",
-  "templates.openingHelp": "Enter opening balances by purpose: bank, cash, receivables or payables.",
+  "templates.openingHelp": "Enter the account code and either a debit or a credit. For receivables and payables, include the partner’s 9-digit NUI.",
   "templates.bankHelp": "Import the transaction date, description, signed amount, balance after the transaction and bank reference."
 }

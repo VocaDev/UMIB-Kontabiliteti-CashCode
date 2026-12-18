@@ -8,25 +8,18 @@ import type { MessageKey } from "@/components/shell/messages";
 import { AddBankAccount } from "./add-bank-account";
 import { ImportFlow } from "./import-flow";
 
-const IMPORT_TEMPLATES = [
-  ["chart-of-accounts.csv", "templates.chartDownload", "templates.chartHelp"],
-  ["opening-balances.csv", "templates.openingDownload", "templates.openingHelp"],
-  ["bank-statement.csv", "templates.bankDownload", "templates.bankHelp"],
-] as const;
+const templates = {
+  bank: ["bank-statement.csv", "templates.bankDownload", "templates.bankHelp"],
+  chart: ["chart-of-accounts.csv", "templates.chartDownload", "templates.chartHelp"],
+} as const;
 
-function ImportTemplates({ t }: { t: (key: MessageKey) => string }) {
+function ImportTemplate({ kind, t }: { kind: keyof typeof templates; t: (key: MessageKey) => string }) {
+  const [file, label, description] = templates[kind];
   return (
-    <section aria-labelledby="import-templates-title" className="flex flex-col gap-3 rounded-(--r) border border-line p-4">
-      <h2 id="import-templates-title" className="font-medium">{t("templates.title")}</h2>
-      <ul className="flex flex-col gap-3">
-        {IMPORT_TEMPLATES.map(([file, label, description]) => (
-          <li key={file}>
-            <a href={`/templates/${file}`} download className="font-medium text-link underline">{t(label)}</a>
-            <p className="mt-1 text-sm text-ink-2">{t(description)}</p>
-          </li>
-        ))}
-      </ul>
-    </section>
+    <div className="rounded-(--r) border border-rule p-4">
+      <a href={`/templates/${file}`} download className="font-medium text-link underline">{t(label)}</a>
+      <p className="mt-1 text-sm text-ink-2">{t(description)}</p>
+    </div>
   );
 }
 
@@ -48,7 +41,7 @@ export function BankImportScreen() {
             </div>
           )
           : <ImportFlow key={context.company.id} kind="bank_statement" companyId={context.company.id} bankAccounts={accounts} backHref="/business-bank" />}
-        <ImportTemplates t={t} />
+        <ImportTemplate kind="bank" t={t} />
       </>
     );
   }} />;
@@ -62,7 +55,7 @@ export function ChartImportScreen() {
       </PageHeader>
       {context.role === "owner" ? <Note tone="warn">{t("io.blocked.role")}</Note>
         : <ImportFlow key={context.company.id} kind="chart_of_accounts" companyId={context.company.id} backHref="/chart-of-accounts" />}
-      <ImportTemplates t={t} />
+      <ImportTemplate kind="chart" t={t} />
     </>
   )} />;
 }

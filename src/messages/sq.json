@@ -1424,11 +1424,10 @@
   "ledger.plain.customer": "Klienti",
   "ledger.plain.blocked.customer": "Zgjidhni klientin.",
   "ledger.plain.doneSale": "U regjistrua fatura {number} për {partner}, {amount} €. Mbetet e hapur te Shitjet derisa ta arkëtoni.",
-  "templates.title": "Shkarkoni modelet CSV",
   "templates.chartDownload": "Modeli i planit kontabël",
   "templates.openingDownload": "Modeli i bilanceve fillestare",
   "templates.bankDownload": "Modeli i ekstraktit bankar",
   "templates.chartHelp": "Një rresht për çdo llogari: kodi, emri shqip, emri anglisht dhe lloji i llogarisë.",
-  "templates.openingHelp": "Vendosni bilancet fillestare sipas qëllimit: bankë, para në arkë, të arkëtueshme ose të pagueshme.",
+  "templates.openingHelp": "Shënoni kodin e llogarisë dhe shumën vetëm në debi ose vetëm në kredi. Për të arkëtueshmet dhe të pagueshmet, shtoni NUI-n 9-shifror të partnerit.",
   "templates.bankHelp": "Importoni datën e transaksionit, përshkrimin, shumën me shenjë, gjendjen pas transaksionit dhe referencën bankare."
 }
