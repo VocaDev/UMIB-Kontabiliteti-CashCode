@@ -1,6 +1,7 @@
 // The rows of each export, from data already read. Pure functions, so they are tested without a database.
 import type { AmountGroup, BalanceSheet, ProfitAndLoss } from "../ledger/figures";
 import { periodEnd, type Period } from "../periods/calendar";
+import type { getGeneralLedger } from "../reports/general-ledger";
 import type { Chart } from "../ledger/queries";
 import type { getJournal } from "../ledger/queries";
 import { amount, atkDate, text } from "./csv";
@@ -80,6 +81,29 @@ export function trialBalanceRows(chart: Chart, lang: "sq" | "en", labels: Labels
       amount(a.credit), amount(a.closing)]),
     [labels.total, "", amount(sum((a) => a.opening)), amount(sum((a) => a.debit)), amount(sum((a) => a.credit)),
       amount(sum((a) => a.closing))],
+  ];
+}
+
+type LedgerBook = NonNullable<Awaited<ReturnType<typeof getGeneralLedger>>>;
+
+/**
+ * Libri i madh of one month (#353): for each account its opening balance, a row per posted line with the
+ * balance after it, then its totals and closing balance. The account is on every row, so a spreadsheet can
+ * filter by it. Balances are debit − credit, as in the trial balance.
+ */
+export function generalLedgerRows(book: LedgerBook, lang: "sq" | "en", labels: Labels & Record<"partner" | "running", string>): string[][] {
+  return [
+    [labels.accountCode, labels.account, labels.date, labels.entryNo, labels.description, labels.partner,
+      labels.debit, labels.credit, labels.running],
+    ...book.flatMap(({ account, lines }) => {
+      const name = [text(account.code), text(lang === "sq" ? account.nameSq : account.nameEn)];
+      return [
+        [...name, "", "", labels.opening, "", "", "", amount(account.opening)],
+        ...lines.map((line) => [...name, atkDate(line.entry_date), text(line.entry_no), text(line.description), text(line.partner),
+          amount(line.debit), amount(line.credit), amount(line.running)]),
+        [...name, "", "", labels.closing, "", amount(account.debit), amount(account.credit), amount(account.closing)],
+      ];
+    }),
   ];
 }
 

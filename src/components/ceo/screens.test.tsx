@@ -66,6 +66,7 @@ vi.mock("@/modules/exports/pdf", async () => await import("../../modules/exports
 vi.mock("../../modules/exports/pdf", () => ({ getPdfJob: vi.fn() }));
 vi.mock("../../modules/ledger/queries", () => ({ getPostingAccounts: vi.fn() }));
 vi.mock("../../modules/reports/queries", () => ({ getReports: vi.fn() }));
+vi.mock("../../modules/reports/ledger-actions", () => ({ loadLedgerLines: vi.fn() }));
 
 const cents = BigInt;
 const period = { id: "jan", status: "open", year: 2027, month: 1 } as const;
@@ -574,7 +575,7 @@ describe.each(["owner", "admin"] as const)("CEO reports for %s membership", (rol
     expect(trial).not.toContain(">0000 ·");
     expect(trialTable).toContain("<tfoot");
     vi.mocked(getOwnerAccountCard).mockResolvedValue([{
-      id: "line", entry_no: "RK-1", entry_date: "2027-01-12", description: "Posting", debit: cents(1000), credit: cents(0),
+      id: "line", account_id: "ar", entry_id: "e1", seq: "1", partner: null, entry_no: "RK-1", entry_date: "2027-01-12", description: "Posting", debit: cents(1000), credit: cents(0),
       running: cents(12300),
     }]);
     vi.mocked(getPdfJob).mockResolvedValue({ id: job, status: "done", export_kind: "reports", target_id: period.id });
@@ -595,9 +596,22 @@ describe.each(["owner", "admin"] as const)("CEO reports for %s membership", (rol
   });
 });
 
+it.each(["sq", "en"] as const)("lists the accounts with movements in Libri i madh, folded, with the trial balance's figures in %s", async (lang) => {
+  const html = await render(() => OwnerReportsScreen({ tab: "ledger" }), context("owner"), lang);
+  expect(html).toContain(`<a href="/reports?tab=ledger" aria-current="page"`);
+  expect(html.match(/<details /g)).toHaveLength(2); // the account with no movement is left out
+  const [first] = html.match(/<summary.*?<\/summary>/g)!;
+  expect(first).toContain(lang === "sq" ? "2410 · Blerësit" : "2410 · Customers");
+  const plain = first.replace(/<[^>]+>/g, "");
+  for (const label of lang === "sq" ? ["Saldo fillestare 113,00", "Debi 10,00", "Kredi 0,00", "Saldo përfundimtare 123,00"]
+    : ["Opening balance 113,00", "Debit 10,00", "Credit 0,00", "Closing balance 123,00"]) expect(plain).toContain(label);
+  expect(html).not.toContain("<table"); // the lines are read when an account is unfolded
+  expect(html).toContain('href="/api/export/general-ledger?format=xlsx&amp;period=2027-01"');
+});
+
 it("shows the books-changed warning without figures when the last running balance differs from closing", async () => {
   vi.mocked(getOwnerAccountCard).mockResolvedValue([{
-    id: "line", entry_no: "RK-1", entry_date: "2027-01-12", description: "Posting", debit: cents(900), credit: cents(0),
+    id: "line", account_id: "ar", entry_id: "e1", seq: "1", partner: null, entry_no: "RK-1", entry_date: "2027-01-12", description: "Posting", debit: cents(900), credit: cents(0),
     running: cents(12200),
   }]);
   const card = await render(() => OwnerReportsScreen({ tab: "card", accountCode: account.code }), context("owner"), "en");

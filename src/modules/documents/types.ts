@@ -46,6 +46,8 @@ export type DraftCard = {
   warnings: DraftWarning[];
   /** draft_check: the supplier's last 3 entries, newest first, for "Pse?". */
   lastEntries: PastEntry[];
+  /** Për miratim (#181): draft_check failed, so the warnings are unknown and it never goes in a bulk approval. */
+  checkFailed?: true;
 };
 
 /** entry_draft_lines, as "Ndrysho" shows them. Amounts are decimal strings. */

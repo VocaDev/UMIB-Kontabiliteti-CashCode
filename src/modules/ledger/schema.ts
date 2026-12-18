@@ -154,6 +154,18 @@ export function parseDraftId(input: unknown): Parsed<{ draftId: string }> {
   return draftId ? { ok: true, data: { draftId } } : bad;
 }
 
+/** How many drafts one "Mirato të sigurtat" may send: the page lists at most this many. */
+export const MAX_BULK_DRAFTS = 200;
+
+/** The drafts of one "Mirato të sigurtat": 1 to MAX_BULK_DRAFTS ids, each once. */
+export function parseDraftIds(input: unknown): Parsed<{ draftIds: string[] }> {
+  const raw = isObject(input) && Array.isArray(input.draftIds) ? input.draftIds : null;
+  if (!raw || raw.length === 0 || raw.length > MAX_BULK_DRAFTS) return bad;
+  const ids = raw.map(uuid);
+  if (ids.some((id) => id === null)) return bad;
+  return { ok: true, data: { draftIds: [...new Set(ids as string[])] } };
+}
+
 /** The jsonb that save_draft receives (contract with #108, section "save_draft"). Keys are snake_case. */
 export function toDbDraft(d: DraftInput) {
   return {

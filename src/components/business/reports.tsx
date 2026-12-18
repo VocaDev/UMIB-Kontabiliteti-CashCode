@@ -1,9 +1,10 @@
-// Raportet: a plain profit and loss and a plain balance, with "Shpjego" on every number.
+// Raportet: a plain profit and loss and a plain balance, with "Shpjego" on every number, then Libri i madh (#353).
 import type { ReactNode } from "react";
 import { getReports } from "@/modules/reports";
 import { periodEnd } from "@/modules/periods/calendar";
 import { PeriodPage } from "./data-page";
 import { ExportLink } from "./export-link";
+import { GeneralLedger } from "./general-ledger";
 import { PdfButton, PdfStatus } from "./pdf-export";
 import { formatMoney } from "@/lib/money";
 import { formatDate, monthName } from "./i18n";
@@ -64,6 +65,7 @@ export function ReportsScreen({ pdf }: { pdf?: string } = {}) {
             </p>
           </Section>
         </div>
+        <GeneralLedger context={context} chart={chart} lang={lang} t={t} entryLinks="journal" />
       </>
     );
   }} />;

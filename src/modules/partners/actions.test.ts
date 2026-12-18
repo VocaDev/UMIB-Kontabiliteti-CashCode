@@ -2,7 +2,7 @@ import { createClient } from "@supabase/supabase-js";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { revalidatePath } from "next/cache";
 import { resolveCompany } from "../tenancy/queries";
-import { savePartner } from "./actions";
+import { savePartner, saveSupplierNui } from "./actions";
 import { PARTNER_NAME_LIMIT } from "./schema";
 
 vi.mock("next/cache", () => ({ revalidatePath: vi.fn() }));
@@ -111,4 +111,46 @@ describe("savePartner", () => {
       expect(revalidatePath).not.toHaveBeenCalled();
     },
   );
+});
+
+describe("saveSupplierNui (#236)", () => {
+  const ENTRY = "bb1b2c3d-abcd-4eff-8010-123456789abc";
+  /** The entry's line, then the answer of the update. */
+  const answers = (update: Response) => request.mockImplementation(async (call) =>
+    call.method === "GET" ? Response.json([{ partner_id: PARTNER }]) : update);
+
+  it("fills in the empty NUI of the entry's supplier, inside the open company", async () => {
+    answers(Response.json([{ id: PARTNER }]));
+    expect(await saveSupplierNui(ENTRY, " 810 000 001 ")).toEqual({ ok: true });
+    const [read, write] = request.mock.calls.map(([call]) => call);
+    const line = new URL(read.url).searchParams;
+    expect([line.get("company_id"), line.get("entry_id"), line.get("partner_id")]).toEqual([`eq.${COMPANY.id}`, `eq.${ENTRY}`, "not.is.null"]);
+    const filters = new URL(write.url).searchParams;
+    expect(write.method).toBe("PATCH");
+    expect([filters.get("company_id"), filters.get("id")]).toEqual([`eq.${COMPANY.id}`, `eq.${PARTNER}`]);
+    // A NUI that is already there is never replaced from here.
+    expect(filters.get("or")).toBe("(nui.is.null,nui.eq.)");
+    expect(await write.json()).toEqual({ nui: "810000001" });
+    for (const path of ["/vat", "/periods", "/month"]) expect(revalidatePath).toHaveBeenCalledWith(path);
+  });
+
+  it("refuses a bad NUI, a bad entry and the owner without writing", async () => {
+    for (const nui of ["", "12345678", "1234567890", "81000000a", null]) {
+      expect(await saveSupplierNui(ENTRY, nui)).toEqual({ ok: false, code: "nui" });
+    }
+    expect(await saveSupplierNui("entry", "810000001")).toEqual({ ok: false, code: "notFound" });
+    signIn("owner");
+    expect(await saveSupplierNui(ENTRY, "810000001")).toEqual({ ok: false, code: "unauthorized" });
+    expect(request).not.toHaveBeenCalled();
+  });
+
+  it("reports an entry of another company, a supplier that already has a NUI and a NUI in use", async () => {
+    request.mockImplementation(async () => Response.json([]));
+    expect(await saveSupplierNui(ENTRY, "810000001")).toEqual({ ok: false, code: "notFound" });
+    expect(request).toHaveBeenCalledTimes(1);
+    answers(Response.json([]));
+    expect(await saveSupplierNui(ENTRY, "810000001")).toEqual({ ok: false, code: "notFound" });
+    answers(Response.json({ code: "23505", message: "duplicate" }, { status: 409 }));
+    expect(await saveSupplierNui(ENTRY, "810000001")).toEqual({ ok: false, code: "duplicateNui" });
+  });
 });
