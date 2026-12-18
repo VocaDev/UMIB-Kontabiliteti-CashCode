@@ -2,6 +2,7 @@ import { Button } from "@/components/ui";
 import { sumCents } from "@/lib/money";
 import { overdue, todayInKosovo } from "@/modules/invoices";
 import { getSalesInvoices } from "@/modules/invoices/queries";
+import { postingContext } from "@/modules/ledger/queries";
 import { getPartnerBalances, outstanding } from "@/modules/partners";
 import { getReports } from "@/modules/reports";
 import { PeriodPage } from "./data-page";
@@ -39,7 +40,8 @@ export function SalesScreen() {
           {balances.unattributed && <Note>{t("data.unattributed")}</Note>}
         </Section>
         <Section title={t("business.sales.issued")} count={invoices.length}>
-          <SalesInvoiceList invoices={invoices} companyId={context.company.id} role={context.role} today={today} t={t} />
+          <SalesInvoiceList invoices={invoices} companyId={context.company.id} role={context.role}
+            posting={postingContext(context.periods, today)} t={t} />
         </Section>
       </>
     );

@@ -20,6 +20,13 @@ export type RealClient = {
 
 export type ClientFilter = "all" | "action" | "deadline" | "drafts" | "bank" | "requests" | "months";
 
+export function workloadDeadline(row: { next_vat_date: string | null; vat_days_left: number | null }): WorkloadDeadline | null {
+  const { next_vat_date: date, vat_days_left: daysLeft } = row;
+  if (date === null && daysLeft === null) return null;
+  if (date === null || daysLeft === null) throw new Error("Incomplete VAT deadline");
+  return { date, daysLeft };
+}
+
 export function adjustDeadline(deadline: WorkloadDeadline | null) {
   if (!deadline) return null;
   const date = new Date(`${deadline.date}T00:00:00Z`);
@@ -40,8 +47,10 @@ export function deadlinePresentation(deadline: WorkloadDeadline | null, t: T) {
   const status = adjusted.daysLeft < 0
     ? t("firm.real.daysLate", { days: Math.abs(adjusted.daysLeft) })
     : adjusted.daysLeft === 0
-      ? t("firm.real.dueToday")
-      : t("firm.real.daysLeft", { days: adjusted.daysLeft });
+      ? t("firm.client.today")
+      : adjusted.daysLeft === 1
+        ? t("firm.real.tomorrow")
+        : t("firm.client.inDays", { days: adjusted.daysLeft });
   return {
     date: formatDate(adjusted.date),
     status,

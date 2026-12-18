@@ -10,7 +10,7 @@ import { periodKey } from "@/modules/periods/calendar";
 import { resolveBusinessPeriod } from "@/modules/periods";
 import { getReports } from "@/modules/reports";
 import { getFirmWorkload, resolveCompany } from "@/modules/tenancy/queries";
-import { deadlinePresentation, type WorkloadDeadline } from "./workload";
+import { deadlinePresentation, workloadDeadline } from "./workload";
 import { DemoBooksNote } from "./demo-note";
 import { readOpenClient } from "./open-client";
 
@@ -38,13 +38,7 @@ async function RealTodayScreen({ context }: { context: Extract<Awaited<ReturnTyp
     ? await Promise.all([getReports(periodContext), getOwnerRecentEntries(periodContext)])
     : [null, []];
 
-  let deadline: WorkloadDeadline | null = null;
-  if (workload.next_vat_date !== null) {
-    if (workload.vat_days_left === null) throw new Error(`firm_workload returned an incomplete VAT deadline for ${context.company.id}`);
-    deadline = { date: workload.next_vat_date, daysLeft: workload.vat_days_left };
-  } else if (workload.vat_days_left !== null) {
-    throw new Error(`firm_workload returned an incomplete VAT deadline for ${context.company.id}`);
-  }
+  const deadline = workloadDeadline(workload);
   const due = deadlinePresentation(deadline, t);
   const tasks: { key: string; title: string; text: ReactNode; when: string; href: string; action: string }[] = [];
 
