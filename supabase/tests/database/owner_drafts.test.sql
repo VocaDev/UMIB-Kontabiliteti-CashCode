@@ -3,7 +3,7 @@
 -- Run with: npx supabase test db
 begin;
 create extension if not exists pgtap with schema extensions;
-select plan(34);
+select plan(39);
 
 -- Fixture, as the migration owner. A is admin of Furra, O its owner; B is admin of Market and P Market's owner.
 insert into auth.users (id, email) values
@@ -125,6 +125,38 @@ select is((select string_agg(a.code || ' ' || l.debit || ' ' || l.credit, ', ' o
 select is(pg_temp.owed('Libraria Dukagjini'), 59.00, 'and the supplier is still the one the AI read');
 select is((select count(*)::int from public.entry_drafts where id in (current_setting('test.manual')::uuid, current_setting('test.opening')::uuid)
              and status = 'draft' and description like 'Fatura%'), 2, 'The drafts that aren''t the AI''s are as they were');
+-- ---- A changed "safe" draft goes to "decide" ----
+-- Druri Plus gets two more posted bills, three with the first. The new bill keeps the supplier, is dated
+-- today, in euro and under the limit, so nothing but the change can take "safe" away from it.
+select set_config('request.jwt.claims', '{"sub":"2f000000-0000-0000-0000-00000000000a"}', true);
+reset role;
+select set_config('test.again1', pg_temp.waiting('ai', 'Druri Plus')::text, true);
+select set_config('test.again2', pg_temp.waiting('ai', 'Druri Plus')::text, true);
+select set_config('test.safe', pg_temp.waiting('ai', 'Druri Plus')::text, true);
+select set_config('test.druri', (select id::text from public.partners where company_id = current_setting('test.furra')::uuid and name = 'Druri Plus'), true);
+set local role authenticated;
+select public.post_draft(current_setting('test.again1')::uuid);
+select public.post_draft(current_setting('test.again2')::uuid);
+reset role;
+update public.entry_drafts
+set grp = 'safe', reason = 'Furnitor i njohur', entry_date = current_date, partner_id = current_setting('test.druri')::uuid,
+    ai_fields = jsonb_set(ai_fields, '{fields,currency}', '"EUR"')
+where id = current_setting('test.safe')::uuid;
+select is((select grp from public.entry_drafts where id = current_setting('test.safe')::uuid), 'safe',
+  'A bill of a known supplier, today, in euro and under the limit is safe');
+set local role authenticated;
+select set_config('request.jwt.claims', '{"sub":"2f000000-0000-0000-0000-00000000000d"}', true);
+select lives_ok(format('select public.save_draft(%L::jsonb)', jsonb_build_object('id', current_setting('test.safe'),
+    'company_id', current_setting('test.furra'), 'source', 'ai', 'entry_date', current_date, 'description', 'E ndryshuar',
+    'partner_id', current_setting('test.druri'), 'lines', pg_temp.lines(150, '6300'))),
+  'The owner changes it to 177.00 and another account, with the same supplier');
+select is((select grp || '|' || (partner_id = current_setting('test.druri')::uuid)::text from public.entry_drafts where id = current_setting('test.safe')::uuid),
+  'decide|true', 'It is no longer safe, and the supplier stays');
+select set_config('request.jwt.claims', '{"sub":"2f000000-0000-0000-0000-00000000000a"}', true);
+select is((select string_agg(code, ',') from public.approve_drafts(array[current_setting('test.safe')::uuid])), 'KX014',
+  'so the admin can''t approve it together with others: KX014');
+select is((select status from public.entry_drafts where id = current_setting('test.safe')::uuid), 'draft', 'and it still waits for its own "Po"');
+
 select is((select public.verify_chain(current_setting('test.furra')::uuid)), null, 'The books verify');
 
 select * from finish();

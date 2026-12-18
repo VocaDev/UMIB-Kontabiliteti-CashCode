@@ -146,7 +146,7 @@ describe("sendMonthReport", () => {
   });
 
   it("passes on the database's codes, and nothing else from its error", async () => {
-    for (const code of ["KX006", "KX007", "KX010", "KX022"]) {
+    for (const code of ["KX006", "KX007", "KX010", "KX022", "KX023"]) {
       answer = { data: null, error: { message: code } };
       expect(await sendMonthReport(PERIOD, "ok")).toEqual({ ok: false, code });
     }
