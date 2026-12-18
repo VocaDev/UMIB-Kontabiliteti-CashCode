@@ -65,8 +65,8 @@ export const REOPEN_ERROR_KEYS: Record<ReopenErrorCode, MessageKey> = {
   failed: "ledger.error.failed",
 };
 
-// The error codes of send_month_report (#298) and their messages. KX022: the month isn't sealed yet.
-const REPORT_DB_CODES = ["KX006", "KX007", "KX010", "KX022"] as const;
+// The error codes of send_month_report (#298) and their messages. KX022: the month isn't sealed yet. KX023: too many in an hour (#231).
+const REPORT_DB_CODES = ["KX006", "KX007", "KX010", "KX022", "KX023"] as const;
 export type ReportErrorCode = (typeof REPORT_DB_CODES)[number] | "signedOut" | "invalid" | "failed";
 
 /** Like sealErrorCode: only the exact code is passed on, anything else is "failed". */
@@ -79,6 +79,7 @@ export const REPORT_ERROR_KEYS: Record<ReportErrorCode, MessageKey> = {
   KX007: "period.report.error.KX007", // here it means "the note is too long"
   KX010: "period.report.error.KX010",
   KX022: "period.report.error.KX022",
+  KX023: "period.report.error.KX023",
   signedOut: "ledger.error.signedOut",
   invalid: "ledger.error.invalid",
   failed: "ledger.error.failed",

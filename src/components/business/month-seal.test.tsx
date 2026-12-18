@@ -19,6 +19,8 @@ let warnings: EntryWarnings;
 let reopen: ReopenState;
 let ledgerPurchases = 0;
 const zero = vi.hoisted(() => BigInt(0));
+// The PDF buttons of the VAT books (#353) have their own tests; this one is about the seal.
+vi.mock("./pdf-export", () => ({ PdfButton: () => null, PdfStatus: () => null }));
 vi.mock("./data-page", () => ({ PeriodPage: (props: { render: typeof render }) => { render = props.render; return null; } }));
 vi.mock("./i18n", () => ({ formatDate: (date: string) => date, monthName: () => "tetor 2026" }));
 vi.mock("next/navigation", () => ({ useRouter: () => ({ refresh: () => {} }) }));

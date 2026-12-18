@@ -1,33 +1,23 @@
 "use client";
 
 import { useEffect, useRef } from "react";
-import { Icon } from "@/components/shell/icons";
 import { useI18n } from "@/components/shell/i18n";
 import { LANGS } from "@/components/shell/messages";
-import { useTheme } from "@/components/shell/hooks";
-import { setTheme } from "@/components/shell/preferences";
 import { siteT } from "./messages";
 
-export function SiteControls({ header = false }: { header?: boolean }) {
+/** The language switch. The website has one light look, so there is no theme switch here. */
+export function SiteControls() {
   const { lang, setLang } = useI18n();
   const t = siteT(lang);
-  const theme = useTheme();
-  const nextTheme = theme === "dark" ? "light" : "dark";
 
   return (
-    <div className="site-controls">
-      <div className="site-languages" role="group" aria-label={t("site.language.label")}>
-        {LANGS.map((language) => (
-          <button key={language} type="button" aria-pressed={lang === language}
-            onClick={() => { if (lang !== language) setLang(language); }}>
-            {t(`site.language.${language}`)}
-          </button>
-        ))}
-      </div>
-      <button className={`site-icon-button${header ? " site-header-theme" : ""}`} type="button"
-        onClick={() => setTheme(nextTheme)} aria-label={t(`site.theme.${nextTheme}`)}>
-        <Icon name={theme === "dark" ? "sun" : "moon"} />
-      </button>
+    <div className="site-languages" role="group" aria-label={t("site.language.label")}>
+      {LANGS.map((language) => (
+        <button key={language} type="button" aria-pressed={lang === language}
+          onClick={() => { if (lang !== language) setLang(language); }}>
+          {t(`site.language.${language}`)}
+        </button>
+      ))}
     </div>
   );
 }
