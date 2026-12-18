@@ -13,7 +13,7 @@ vi.mock("../../lib/supabase/server", () => ({
   createClient: async () => ({ auth: { getUser: async () => ({ data: { user: signedIn ? { id: "user-1" } : null } }) }, rpc }),
 }));
 
-const { sealMonth } = await import("./actions");
+const { approveReopen, reopenMonth, sealMonth, sendMonthReport } = await import("./actions");
 const { revalidatePath } = await import("next/cache");
 
 const PERIOD = "11111111-1111-4111-8111-111111111111";
@@ -62,6 +62,102 @@ describe("sealMonth", () => {
     expect(await sealMonth(input)).toEqual({ ok: false, code: "failed" });
     answer = new Error("network down");
     expect(await sealMonth(input)).toEqual({ ok: false, code: "failed" });
+    expect(revalidatePath).not.toHaveBeenCalled();
+  });
+});
+
+describe("reopenMonth and approveReopen", () => {
+  const REQUEST = "33333333-3333-4333-8333-333333333333";
+  beforeEach(() => { answer = { data: { period_id: PERIOD, status: "reopened" }, error: null }; });
+
+  it("calls reopen_period with the trimmed reason and says if the accountant must approve first", async () => {
+    expect(await reopenMonth({ periodId: PERIOD, reason: "  Mungon një faturë " })).toEqual({ ok: true, status: "reopened" });
+    expect(rpc).toHaveBeenCalledExactlyOnceWith("reopen_period", { p_period_id: PERIOD, p_reason: "Mungon një faturë" });
+    expect(revalidatePath).toHaveBeenCalledWith("/month");
+    answer = { data: { period_id: PERIOD, status: "requested" }, error: null };
+    expect(await reopenMonth(input)).toEqual({ ok: true, status: "requested" });
+  });
+
+  it("calls approve_period_reopen with the request", async () => {
+    expect(await approveReopen(REQUEST)).toEqual({ ok: true, status: "reopened" });
+    expect(rpc).toHaveBeenCalledExactlyOnceWith("approve_period_reopen", { p_request_id: REQUEST });
+  });
+
+  it("refuses a missing reason, bad input and a signed-out user before calling the database", async () => {
+    expect(await reopenMonth({ periodId: PERIOD, reason: " " })).toEqual({ ok: false, code: "KX016" });
+    expect(await reopenMonth({ periodId: "october", reason: "ok" })).toEqual({ ok: false, code: "invalid" });
+    for (const bad of [null, "r1", { id: REQUEST }]) expect(await approveReopen(bad)).toEqual({ ok: false, code: "invalid" });
+    signedIn = false;
+    expect(await reopenMonth(input)).toEqual({ ok: false, code: "signedOut" });
+    expect(await approveReopen(REQUEST)).toEqual({ ok: false, code: "signedOut" });
+    expect(rpc).not.toHaveBeenCalled();
+  });
+
+  it("passes on the database's codes, and nothing else from its error", async () => {
+    for (const code of ["KX006", "KX008", "KX010", "KX016", "KX022", "KX025"]) {
+      answer = { data: null, error: { message: code } };
+      expect(await reopenMonth(input)).toEqual({ ok: false, code });
+      expect(await approveReopen(REQUEST)).toEqual({ ok: false, code });
+    }
+    for (const bad of [{ data: null, error: { message: "permission denied for table periods" } }, { data: null, error: null }, new Error("network down")]) {
+      answer = bad;
+      expect(await reopenMonth(input)).toEqual({ ok: false, code: "failed" });
+    }
+    expect(revalidatePath).not.toHaveBeenCalled();
+  });
+});
+
+describe("sendMonthReport", () => {
+  const REPORT = "22222222-2222-4222-8222-222222222222";
+  beforeEach(() => { answer = { data: REPORT, error: null }; });
+
+  it("calls send_month_report with the month and the trimmed note, and refreshes the report pages", async () => {
+    expect(await sendMonthReport(PERIOD, "  Janari u kontrollua.  ")).toEqual({ ok: true, reportId: REPORT });
+    expect(rpc).toHaveBeenCalledExactlyOnceWith("send_month_report", { p_period_id: PERIOD, p_note: "Janari u kontrollua." });
+    for (const path of ["/periods", "/month", "/summary", "/reports"]) expect(revalidatePath).toHaveBeenCalledWith(path);
+  });
+
+  it("sends no note when there is none or it is blank", async () => {
+    for (const note of [undefined, null, "", "   "]) {
+      rpc.mockClear();
+      expect(await sendMonthReport(PERIOD, note)).toEqual({ ok: true, reportId: REPORT });
+      expect(rpc).toHaveBeenCalledExactlyOnceWith("send_month_report", { p_period_id: PERIOD, p_note: null });
+    }
+  });
+
+  it("refuses a month that isn't one, or a note that isn't text, before calling the database", async () => {
+    for (const [periodId, note] of [[null, "ok"], ["october", "ok"], [PERIOD, 12], [PERIOD, { text: "ok" }], [PERIOD, "a\u0000b"]]) {
+      expect(await sendMonthReport(periodId, note)).toEqual({ ok: false, code: "invalid" });
+    }
+    expect(rpc).not.toHaveBeenCalled();
+  });
+
+  it("takes a note of 2000 characters and refuses a longer one with KX007", async () => {
+    expect(await sendMonthReport(PERIOD, "a".repeat(2000))).toEqual({ ok: true, reportId: REPORT });
+    rpc.mockClear();
+    expect(await sendMonthReport(PERIOD, "a".repeat(2001))).toEqual({ ok: false, code: "KX007" });
+    expect(rpc).not.toHaveBeenCalled();
+  });
+
+  it("refuses a signed-out user and never calls the database", async () => {
+    signedIn = false;
+    expect(await sendMonthReport(PERIOD, "ok")).toEqual({ ok: false, code: "signedOut" });
+    expect(rpc).not.toHaveBeenCalled();
+  });
+
+  it("passes on the database's codes, and nothing else from its error", async () => {
+    for (const code of ["KX006", "KX007", "KX010", "KX022", "KX023"]) {
+      answer = { data: null, error: { message: code } };
+      expect(await sendMonthReport(PERIOD, "ok")).toEqual({ ok: false, code });
+    }
+    for (const message of ["KX004", "permission denied for function send_month_report", "KX022: not sealed"]) {
+      answer = { data: null, error: { message } };
+      expect(await sendMonthReport(PERIOD, "ok")).toEqual({ ok: false, code: "failed" });
+    }
+    answer = { data: null, error: null };
+    expect(await sendMonthReport(PERIOD, "ok")).toEqual({ ok: false, code: "failed" });
+    answer = new Error("network down");
+    expect(await sendMonthReport(PERIOD, "ok")).toEqual({ ok: false, code: "failed" });
     expect(revalidatePath).not.toHaveBeenCalled();
   });
 });

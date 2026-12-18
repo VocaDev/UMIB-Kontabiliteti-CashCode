@@ -1,5 +1,8 @@
 import { createClient } from "@supabase/supabase-js";
 import { beforeEach, expect, it, vi } from "vitest";
+import vatBooks from "../../../services/ai/tests/fixtures/vat-books.json";
+import { fromCents, toCents } from "../../lib/money";
+import { VAT_BOOK_COLUMNS } from "./books";
 import { unzip } from "./xlsx-read.test-helper";
 
 const resolveBusinessPeriod = vi.fn();
@@ -9,7 +12,7 @@ vi.mock("../periods/queries", () => ({ resolveBusinessPeriod: () => resolveBusin
 vi.mock("../ledger/queries", () => ({ getJournal: (context: unknown) => getJournal(context), getChart: (context: unknown) => getChart(context) }));
 vi.mock("../../components/business/i18n", () => ({ serverT: async () => ({ lang: "sq", t: (key: string) => key }) }));
 
-const { exportVatBook: GET, exportJournal, exportTrialBalance, exportIncomeStatement, exportBalanceSheet, exportAccountCard } = await import("./routes");
+const { exportVatBook: GET, exportJournal, exportTrialBalance, exportIncomeStatement, exportBalanceSheet, exportAccountCard, exportGeneralLedger } = await import("./routes");
 
 const october = { id: "october", year: 2026, month: 10, status: "open" } as const;
 const september = { id: "september", year: 2026, month: 9, status: "sealed" } as const;
@@ -194,4 +197,60 @@ it.each(["admin", "owner"])("exports the requested income statement and balance 
   const balanceExcel = await exportBalanceSheet(new Request("https://kontix.test/api/export/balance-sheet?period=2026-09&format=xlsx"));
   expect(balanceExcel.headers.get("content-disposition")).toBe('attachment; filename="export.file.balanceSheet-2026-09.xlsx"');
   expect(await sheetOf(balanceExcel)).toContain(amountCell("C2", "1680.00"));
+});
+
+// services/ai/tests/test_exports.py prints the same rows and checks the same totals in the PDF (#353).
+it.each([["sales", "vat_sales"], ["purchases", "vat_purchases"]] as const)(
+  "the Excel %s book adds up to the totals the PDF prints", async (book, kind) => {
+    const { rows, codes, totals } = vatBooks[kind];
+    resolveBusinessPeriod.mockResolvedValue(ready(vi.fn(async () => Response.json(rows))));
+    const sheet = await sheetOf(await GET(request(`book=${book}&format=xlsx`)));
+    const letter = (index: number) => (index >= 26 ? "A" : "") + String.fromCharCode(65 + (index % 26));
+    const sums = VAT_BOOK_COLUMNS[book].map((column, i) => {
+      const cells = [...sheet.matchAll(new RegExp(`<c r="${letter(i + 5)}\\d+" s="1"><v>([^<]+)</v></c>`, "g"))];
+      expect(cells).toHaveLength(rows.length);
+      return [column, fromCents(cells.reduce((sum, [, value]) => sum + toCents(value), BigInt(0)))];
+    });
+    expect(Object.fromEntries(sums.filter(([, value]) => value !== "0.00"))).toEqual(totals);
+    codes.forEach((code, i) => { if (code) expect(sheet).toContain(textCell(`D${i + 2}`, code)); });
+  });
+
+it("sends the general ledger as Excel: opening, lines with the running balance, and closing per account", async () => {
+  const line = (id: string, account: string, no: number, debit: string, credit: string, partner: string | null) => ({ id, account_id: account,
+    line_no: no, debit, credit, partner: partner && { name: partner },
+    journal_entries: { id: "e1", seq: "1", entry_date: "2026-10-05", entry_no: "RK-2026-0001", description: "=Shitje" } });
+  const fetch = vi.fn(async (input: RequestInfo | URL) => {
+    const url = new URL(String(input));
+    expect(url.pathname).toBe("/rest/v1/journal_lines");
+    expect(url.searchParams.get("company_id")).toBe("eq.company-a");
+    expect(url.searchParams.get("journal_entries.period_id")).toBe("eq.october");
+    expect(url.searchParams.has("account_id")).toBe(false);
+    return Response.json([line("l1", "customers", 1, "118.00", "0.00", "+Klienti"), line("l2", "sales", 2, "0.00", "118.00", null)]);
+  });
+  const account = (id: string, code: string, opening: number, debit: number, credit: number) => ({ id, code, type: "asset", nameSq: `Llogaria ${code}`,
+    nameEn: code, opening: BigInt(opening), debit: BigInt(debit), credit: BigInt(credit), closing: BigInt(opening + debit - credit) });
+  resolveBusinessPeriod.mockResolvedValue({ ...ready(fetch), role: "owner" });
+  const balances = [account("customers", "2410", 5000, 11800, 0), account("capital", "3100", -5000, 0, 0), account("sales", "7010", 0, 0, 11800)];
+  getChart.mockResolvedValue({ hasMovements: true, balances });
+  const url = "https://kontix.test/api/export/general-ledger";
+  expect((await (await exportGeneralLedger(new Request(url))).text()).split("\r\n").slice(0, -1)).toEqual([
+    "export.accountCode,books.account,export.date,export.entryNo,export.description,export.partner,books.debit,books.credit,ceo.reports.running",
+    "2410,Llogaria 2410,,,export.opening,,,,50.00",
+    "2410,Llogaria 2410,05.10.2026,RK-2026-0001,'=Shitje,'+Klienti,118.00,0.00,168.00", // the formula guard, also on a partner's name
+    "2410,Llogaria 2410,,,export.closing,,118.00,0.00,168.00",
+    "7010,Llogaria 7010,,,export.opening,,,,0.00",
+    "7010,Llogaria 7010,05.10.2026,RK-2026-0001,'=Shitje,,0.00,118.00,-118.00",
+    "7010,Llogaria 7010,,,export.closing,,0.00,118.00,-118.00",
+  ]);
+  const excel = await exportGeneralLedger(new Request(`${url}?format=xlsx`));
+  expect(excel.headers.get("content-disposition")).toBe('attachment; filename="export.file.generalLedger-2026-10.xlsx"');
+  const sheet = await sheetOf(excel);
+  expect(sheet).toContain(amountCell("I3", "168.00"));
+  expect(sheet).toContain(textCell("F3", "'+Klienti"));
+
+  // The lines and the totals don't agree: an entry came in between, so no file with a wrong balance.
+  getChart.mockResolvedValue({ hasMovements: true, balances: [account("customers", "2410", 5000, 11900, 0), ...balances.slice(1)] });
+  expect((await exportGeneralLedger(new Request(url))).status).toBe(409);
+  resolveBusinessPeriod.mockResolvedValue({ status: "signedOut" });
+  expect((await exportGeneralLedger(new Request(url))).status).toBe(401);
 });

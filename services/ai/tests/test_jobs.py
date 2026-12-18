@@ -163,6 +163,58 @@ def test_happy_path_writes_one_balanced_draft_and_marks_the_job_done(settings, i
     assert draft.grp == "safe" and draft.reason and draft.model_version == settings.model
 
 
+SAME_AS_LAST_TIME = "E njëjta kategori si herën e fundit nga ky furnitor"
+INVEST_8 = VatCode("vc-inv-8", "in_invest_8", "input", Decimal("8"))
+
+
+def test_the_second_document_of_a_supplier_gets_what_was_confirmed(settings, invoice_id) -> None:
+    # The first time there is no rule: the catch-all category, and nothing about a last time.
+    ctx = make_ctx(input_vat_codes=[IN_18, IN_8, INVEST_8], categories=[Category("cat-other-power", "Gjeneratori", POWER.account_id, "6200", IN_18), POWER, OTHER])
+    repo = FakeRepo([job()], ctx=ctx, supplier=SupplierInfo("partner-1"))
+    run(repo, lambda data: result_for(invoice_id, settings))
+    (_, first) = repo.completed[0]
+    assert first.category_id == OTHER.id and first.grp == "decide" and SAME_AS_LAST_TIME not in first.reason
+
+    # A person corrected it to Rryma with the investment code at 8%; neither is what the code would pick alone.
+    repo = FakeRepo([job()], ctx=ctx, supplier=SupplierInfo("partner-1", POWER.account_id, "Energjia", POWER.id, INVEST_8.id))
+    run(repo, lambda data: result_for(invoice_id, settings))
+    (_, second) = repo.completed[0]
+    assert second.category_id == POWER.id and second.lines[0].account_id == POWER.account_id
+    assert {l.vat_code_id for l in second.lines if l.vat_role} == {INVEST_8.id}
+    assert second.grp == "safe" and second.reason.startswith(SAME_AS_LAST_TIME)
+
+
+def test_a_confirmed_account_without_a_category_is_used_by_its_name(settings, invoice_id) -> None:
+    supplier = SupplierInfo("partner-1", "acc-6850", "Riparimet", None, IN_8.id)
+    repo = FakeRepo([job()], ctx=make_ctx(own_business=True, safe_limit=Decimal("0.01")), supplier=supplier)
+    run(repo, lambda data: result_for(invoice_id, settings))
+    (_, draft) = repo.completed[0]
+    assert draft.lines[0].account_id == "acc-6850" and draft.category_id is None
+    assert draft.question and "Riparimet" in draft.question
+
+
+def test_the_documents_vat_rate_wins_over_the_remembered_code(settings, invoice_id) -> None:
+    # The document is at 8%, the rule says 18%: the lines follow the document, and a person looks at it.
+    repo = FakeRepo([job()], supplier=SupplierInfo("partner-1", POWER.account_id, "Energjia", POWER.id, IN_18.id))
+    run(repo, lambda data: result_for(invoice_id, settings))
+    (_, draft) = repo.completed[0]
+    assert {l.vat_code_id for l in draft.lines if l.vat_role} == {IN_8.id}
+    assert draft.grp == "decide" and "TVSH 8%" in draft.reason and draft.reason.startswith(SAME_AS_LAST_TIME)
+
+
+@pytest.mark.parametrize("vat_code_id", [None, "vc-no-credit"])
+def test_without_a_usable_remembered_vat_code_it_is_never_safe(settings, invoice_id, vat_code_id) -> None:
+    # Last time there was no VAT code, or one such as "no credit": the category's own 8% must not pass as confirmed.
+    supplier = SupplierInfo("partner-1", POWER.account_id, "Energjia", POWER.id, vat_code_id)
+    repo = FakeRepo([job()], supplier=supplier)
+    run(repo, lambda data: result_for(invoice_id, settings))
+    assert repo.completed[0][1].grp == "decide" and "kodi i TVSH-së" in repo.completed[0][1].reason
+
+    repo = FakeRepo([job()], supplier=supplier, ctx=make_ctx(vat_registered=False))  # no VAT code is right here
+    run(repo, lambda data: result_for(invoice_id, settings))
+    assert repo.completed[0][1].grp == "safe"
+
+
 def test_new_supplier_is_never_safe_and_a_business_gets_a_question(settings, invoice_id) -> None:
     repo = FakeRepo([job()])
     run(repo, lambda data: result_for(invoice_id, settings))
@@ -203,6 +255,74 @@ def test_duplicate_low_confidence_and_a_limit_stop_safe(settings, invoice_id) ->
     repo = FakeRepo([job()], supplier=confirmed_supplier(), ctx=make_ctx(safe_limit=Decimal("0.01")))
     run(repo, lambda data: result_for(invoice_id, settings))
     assert repo.completed[0][1].grp == "decide"
+
+
+OWN_NUI = "811299001"
+
+
+@pytest.mark.parametrize("printed", ["811299001", "811 299 001", "NUI: 811299001"])
+def test_a_bill_under_the_companys_own_nui_is_a_sale_never_a_purchase(settings, invoice_id, printed) -> None:
+    # Even when a partner with that NUI was confirmed before: no supplier, no category and no lines are proposed.
+    for own_business, grp in ((False, "decide"), (True, "ask_owner")):
+        repo = FakeRepo([job()], ctx=make_ctx(nui=OWN_NUI, own_business=own_business), supplier=confirmed_supplier())
+        run(repo, lambda data: result_for(invoice_id, settings, supplier_nui=printed))
+        (_, draft) = repo.completed[0]
+        assert draft.lines == [] and draft.unbalanced_reason == "own_invoice" and draft.grp == grp
+        assert draft.partner_id is None and draft.category_id is None
+        assert draft.question == "Kjo është faturë shitjeje?"
+        assert "regjistrojeni te Shitjet" in draft.reason and SAME_AS_LAST_TIME not in draft.reason
+
+
+@pytest.mark.parametrize(("own", "printed"), [(None, None), ("", ""), (None, OWN_NUI), (OWN_NUI, None), (OWN_NUI, "811299002")])
+def test_another_or_an_unknown_nui_is_still_a_purchase(settings, invoice_id, own, printed) -> None:
+    repo = FakeRepo([job()], ctx=make_ctx(nui=own))
+    run(repo, lambda data: result_for(invoice_id, settings, supplier_nui=printed))
+    (_, draft) = repo.completed[0]
+    assert draft.unbalanced_reason is None and len(draft.lines) >= 2
+
+
+def test_a_z_report_carries_the_own_nui_and_stays_a_z_report(settings) -> None:
+    repo = FakeRepo([job()], ctx=make_ctx(nui=OWN_NUI))
+    run(repo, lambda data: result_for(find_answer("z_report"), settings, supplier_nui=OWN_NUI))
+    assert repo.completed[0][1].unbalanced_reason == "z_report_not_supported"
+
+
+def with_lines(doc_id: str, *descriptions: str) -> dict[str, Any]:
+    item = load_answer(doc_id).line_items[0]
+    return {"line_items": [item.model_copy(update={"description": d}) for d in descriptions]}
+
+
+@pytest.mark.parametrize("supplier_name", ["KEDS Sh.A.", "Kompania KESCO"])
+def test_electricity_by_its_supplier_proposes_rryma(settings, invoice_id, supplier_name) -> None:
+    repo = FakeRepo([job()])
+    run(repo, lambda data: result_for(invoice_id, settings, supplier_name=supplier_name))
+    (_, draft) = repo.completed[0]
+    assert draft.category_id == POWER.id and draft.lines[0].account_id == POWER.account_id
+    assert draft.grp == "decide" and "është propozim" in draft.reason  # still a person's answer
+
+
+@pytest.mark.parametrize(
+    ("descriptions", "category"),
+    [
+        (["Energji elektrike"], POWER), (["Energjia elektrike, gusht", "Rrymë, tarifa e ulët"], POWER), (["Fatura e rrymës"], POWER),
+        (["Kabllo elektrike 3x2.5 mm (m)"], OTHER), (["Energji elektrike", "Letër A4"], OTHER), ([], OTHER),
+    ],
+)
+def test_electricity_by_its_lines_proposes_rryma(settings, invoice_id, descriptions, category) -> None:
+    repo = FakeRepo([job()])
+    run(repo, lambda data: result_for(invoice_id, settings, **with_lines(invoice_id, *descriptions)))
+    assert repo.completed[0][1].category_id == category.id
+
+
+def test_what_was_confirmed_and_a_missing_rryma_come_before_the_electricity_rule(settings, invoice_id) -> None:
+    keds = {"supplier_name": "KEDS"}
+    repo = FakeRepo([job()], supplier=SupplierInfo("partner-1", OTHER.account_id, "Të tjera", OTHER.id, IN_8.id))
+    run(repo, lambda data: result_for(invoice_id, settings, **keds))
+    assert repo.completed[0][1].category_id == OTHER.id
+
+    repo = FakeRepo([job()], ctx=make_ctx(categories=[OTHER]))  # "Rryma" was switched off or renamed
+    run(repo, lambda data: result_for(invoice_id, settings, **keds))
+    assert repo.completed[0][1].category_id == OTHER.id
 
 
 def test_text_on_the_document_cannot_choose_the_account_or_the_group(settings, invoice_id) -> None:

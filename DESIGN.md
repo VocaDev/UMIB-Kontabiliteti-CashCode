@@ -14,3 +14,46 @@ Kontix looks like a bank app or a Stripe dashboard: white space, a few strong nu
 - **Phone:** controls are 40 px tall (36 px on a desktop), figures in two columns, no horizontal scroll.
 - **Accessibility:** text keeps 4.5:1, focus is a visible 2 px ring, status never depends on colour alone.
 - **Tokens** live in `src/app/globals.css`; the shared blocks are `src/components/ui/` and `src/components/business/parts.tsx`. Change them there and every page follows.
+
+# The website theme: signed in blue
+
+The public website (`src/app/(site)/`) has its own look, louder than the app. Chosen by Genti on 16 Dec 2026. The sign-in and sign-up pages should move to it later; until then they follow the app rules above. All values live in `src/app/(site)/site.css`, in the `.kontix-site` block.
+
+## Colours
+
+One colour, and only a light look: no dark mode, no second accent.
+
+| Use | Token | Value |
+|---|---|---|
+| Opening, last call, buttons, links, key numbers | `--site-lead`, `--action` | pen blue `#2344c4` |
+| Text, the one dark section | `--ink`, `--site-navy` | navy `#13254a` |
+| Quieter text | `--ink-2`, `--ink-3` | `#43506b`, `#5a6680` |
+| Panels, light to strong | `--site-tint-1` to `-3` | `#eaf0fd`, `#d9e4fc`, `#c5d6fb` |
+| Accent on navy | `--site-light` | `#a9c2ff` |
+| Double rule under a final total, nothing else | `--site-gold` | `#b8891c` |
+
+Red appears only for a real problem. `--ink-3` is too weak on `--site-tint-3`; use `--ink-2` there.
+
+## Type, shape, space
+
+- **Schibsted Grotesk** for everything (its I has bars, so "AI" never reads as "Al"). IBM Plex Mono only for hashes.
+- Headings are bold and tight (letter spacing about -0.035em, line height 1 to 1.06). Body text is 18 px.
+- Buttons: 56 px tall, 12 px corners. On blue the main one is white and the second is a white outline. Panels: 28 px corners. Shadows only under paper, devices and floating cards.
+- Wide space between sections (`--site-pad`, 88 to 168 px). One idea per section: a headline, one or two short sentences, one big visual. Details open on a click.
+
+## Pictures
+
+- Real Kontix screens inside a drawn phone or computer (`devices.tsx`).
+- Realistic Kosovo papers with made-up companies (`paper.tsx`, `public/site/img/paper-*.webp`, `photo-pile.webp`).
+- At most one photo of a person on a page, never scenery. Sources are in `public/site/CREDITS.md`.
+
+## Motion
+
+Each piece plays once, to show what the product does (a bill is read, a payment finds its invoice). With reduced motion only the fades stay.
+
+## For the sign-in and sign-up pages
+
+- Left panel: pen blue with white text and one visual (the phone, or the stamped invoice) in place of the grey panel in `src/app/(auth)/layout.tsx`. Right side: white, with the form.
+- Use the same font, blue and button shape. Fields keep a visible label, a clear border and the blue focus ring.
+- The tokens sit under `.kontix-site`, so move them to a place both can load instead of copying the values.
+- These pages have a dark mode today and the website does not: decide that first.
