@@ -1,6 +1,6 @@
 "use client";
 
-// The VAT return of a month in four steps on Muaji (#182): check the books, download them for EDI,
+// The VAT return of a month in four steps on Muaji (#182) and on TVSH dhe librat (#236): check the books, download them for EDI,
 // file on ATK's site, then save the EDI confirmation number (file_vat_return, #186).
 // The buttons are outlined: the one filled primary on Muaji is "Vulos muajin".
 // Only the next step has a button. Steps 2 and 3 happen outside Kontix, so the screen moves
@@ -13,6 +13,7 @@ import { fileVatReturn } from "../../modules/vat/actions";
 import { currentStep, EDI_REF_MAX, FILING_ERROR_KEYS, firstStep, nonZero, type VatPreview, type VatStep } from "../../modules/vat/return";
 import { useT } from "../shell/i18n";
 import { Button, StatusTag, TextField, formatDate, formatMoney } from "../ui";
+import { SupplierNui } from "./supplier-nui";
 
 /** "c10a" → "10a", "k1" → "K1": the box numbers of ATK's form. */
 const boxName = (key: string) => (key.startsWith("c") ? key.slice(1) : key.toUpperCase());
@@ -64,12 +65,15 @@ export function VatFiling({ preview, canFile, exports }: {
           <p className="text-sm text-ink-2">{t("business.vat.step1Help")}</p>
           {preview.problems.length > 0 && (
             <ul className="mt-2 flex flex-col gap-1 text-sm">
-              {preview.problems.map((p) => (
+              {preview.problems.map((p, i) => (
                 <li key={`${p.entryId}-${p.problem}`}>
                   {p.partnerName ? (
                     <>
                       {t("business.vat.problem.nui", { partner: p.partnerName, document: p.documentNo, date: formatDate(p.entryDate) })}{" "}
-                      <Link href="/partners" className="font-medium text-link underline">{t("business.vat.problem.fix")}</Link>
+                      {/* One field per supplier, at its first document. Only an admin or an accountant may save it. */}
+                      {!canFile ? <Link href="/partners" className="font-medium text-link underline">{t("business.vat.problem.fix")}</Link>
+                        : preview.problems.findIndex((other) => other.partnerName === p.partnerName) === i
+                          && <SupplierNui entryId={p.entryId} partner={p.partnerName} />}
                     </>
                   ) : t("business.vat.problem.noPartner", { document: p.documentNo, date: formatDate(p.entryDate) })}
                 </li>

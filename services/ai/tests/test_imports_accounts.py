@@ -93,7 +93,7 @@ def test_opening_balances_sample_is_balanced() -> None:
 
     assert result.ok
     assert result.kind == "opening_balances"
-    assert [r.fields["code"] for r in result.rows] == ["2610", "2410", "4010", "3100"]
+    assert [r.fields["code"] for r in result.rows] == ["2610", "2410", "4010", "3010"]
     assert result.rows[0].fields == {"code": "2610", "debit": "1000.00", "credit": "0.00", "partner_nui": None}
     assert result.rows[2].fields["credit"] == "200.00"
     assert result.rows[2].fields["partner_nui"] == "822222222"
