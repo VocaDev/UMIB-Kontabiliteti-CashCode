@@ -170,7 +170,9 @@ class PgRepository:
     # ---- exports (#125) --------------------------------------------------------------
     @_read
     def export_data(self, job: Job) -> dict[str, Any]:
-        (data,), = self._run("select public.export_pdf_data(%s)", (job.id,))
+        # The VAT books (#353) have a function of their own.
+        source = "vat_book_pdf_data" if job.export_kind in ("vat_sales", "vat_purchases") else "export_pdf_data"
+        (data,), = self._run(f"select public.{source}(%s)", (job.id,))
         return json.loads(data) if isinstance(data, str) else data
 
     @_read
@@ -208,6 +210,10 @@ class PgRepository:
         if not company:
             raise LookupError("company_missing")
         vat_registered, safe_limit, own_business = company[0]
+        # A worker deployed before the grant on companies.nui (#214) still reads documents, without the own-NUI rule.
+        nui = None
+        if self._run("select has_column_privilege('public.companies', 'nui', 'select')")[0][0]:
+            nui = self._run("select nui from public.companies where id = %(company)s", p)[0][0]
         categories = [
             Category(
                 str(cid), label, str(acc_id), acc_code,
@@ -245,6 +251,7 @@ class PgRepository:
             categories=categories,
             posting_accounts=posting,
             input_vat_codes=input_codes,
+            nui=nui,
         )
 
     @_read

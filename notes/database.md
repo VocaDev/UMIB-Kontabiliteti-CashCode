@@ -32,7 +32,7 @@
   - `ledger.test.sql`: `post_entry` and every error it raises, the hash format v2 rebuilt by hand, amounts such as `NaN`, `Infinity` and `1e20` rejected, no double posting, a user can't post a fake reversal or an invoice entry, Storno, "Kam gabuar" that nothing can block, entry numbers that restart each year, `verify_chain` finding one changed cent, and that nothing writes the journal except the ledger functions, for any role (63 tests). Two postings at the very same moment can't be tested with one connection; the lock on the chain head (`SELECT … FOR UPDATE`) is what keeps their numbers without gaps.
   - `companies.test.sql`: `create_company` makes a working company (the caller as admin, 12 open months, the 45 accounts of the chart, the categories, the posting accounts, the chain head) that can post at once; who may change categories and posting accounts; company B sees nothing of A's (42 tests).
   - `documents.test.sql`: the private bucket and its limits, `add_document` (type and size from the stored object, the same file twice rejected, a missing file rejected), the Storage policies per company, what the worker may change in jobs and documents, and the daily AI limit (31 tests).
-  - `drafts.test.sql`: every "never safe" case, run as the real `kontix_worker` role; what the worker may not do; the decision log is append-only and a posted draft frozen; company B sees none of A's drafts, lines or decisions (30 tests).
+  - `drafts.test.sql`: every "never safe" case, run as the real `kontix_worker` role; what the worker may not do; the decision log is append-only and a posted draft frozen; company B sees none of A's drafts, lines or decisions (31 tests).
   - `draft_functions.test.sql`: `save_draft`, `post_draft` (kept, frozen, a second post is `KX010`, also through the ledger's unique index), `reject_draft`, `approve_drafts` (one bad draft doesn't block the others), the roles, and that the worker can't call any of them (36 tests).
   - `invoices.test.sql`: `post_invoice` recomputes the lines (VAT per rate, rounded per line), numbers sales `SH-2026-0001`, `0002`… with no gap after a refused post and from `0001` again in a new year, posts receivable / revenue / VAT (or payable / expense / VAT) with the partner on every line, refuses a second post (`KX010`), freezes the invoice, and refuses other companies, the owner, an invoice without lines or a line without an account; a company that isn't VAT-registered can't post a VAT rate (`KX007`); a draft sale can't take or be renamed into the `SH-` series (37 tests). Two posts at the very same moment can't be tested with one connection; the invoice row lock and the counter row keep their numbers without gaps.
   - `payments.test.sql`: `record_payment` in part (50.00, then 68.00 of 118.00, open 0.00) and for a supplier, with the right lines and the partner on both; the same request twice (`KX010`), more than is open, a fully paid or a draft invoice, zero, negative, `NaN`, three decimals, no request id, an unknown method or a date before the invoice (`KX007`), a sealed month (`KX004`); a Storno of a payment opens the bill again so it can be paid once more, and a Storno of the invoice refuses payments (`KX007`) and drops it from the open amounts; other companies and the owner refused; company B sees none of A's open amounts; payments are append-only (36 tests).
@@ -70,9 +70,11 @@
 | `KX018` | `accept_invitation`: the link isn't valid. The invitation is unknown, expired, already used or revoked (#227) |
 | `KX019` | `invite_user`: the company already has 20 open invitations (#227) |
 | `KX022` | `send_month_report`: the month isn't closed yet. Only a sealed month's report goes to the client's CEO (#298) |
-| `KX025` | `reopen_period`: the month is in a closed year, so it can't be reopened (#352) |
 | `KX024` | `close_year`: the year isn't ready to close. `year_close_check` lists why: VAT, depreciation or payroll of an open month, December's close checklist, a missing month, or account 3400 (#229) |
+| `KX025` | `reopen_period`: the month is in a closed year, so it can't be reopened (#352) |
 | `KX026` | `seal_period`: December is sealed only by `close_year`, with the closing entry in it (#229) |
+| `KX029` | `reverse_entry`, `correct_entry`: the entry is itself a reversal. Reversing it would bring the original back while every "was it reversed?" check still says yes (#231) |
+| `KX030` | `reverse_entry`, `correct_entry`: the entry is a year's closing entry. Reversing it would move the year's result into the next year and leave the closed year with no way back (#229) |
 
 `KX010` (already posted) from `architecture.md` is used for posted invoices. **To do (Genti):** add `KX011` and `KX012` to `architecture.md`, section 13.
 
@@ -83,7 +85,7 @@
 | `anon` (signed out) | Nothing on any table |
 | `authenticated` (every signed-in user) | Reads through RLS. Writes only what the table allows (accounts, partners, invoices, bank accounts, his own profile). **Never** writes the journal, balances, periods or the audit log |
 | `ledger_owner` | No login. Owns the ledger functions (`SECURITY DEFINER`, migration 6). The only role that writes the journal, balances, chain heads and the audit log. Its policies are `using (true)`, because the functions check the caller's role themselves. It has `CREATE` on `public` only so that functions can be handed over to it |
-| `kontix_worker` | No login yet: the password is set in the dashboard when the Python service starts, never in the repo. Reads accounts, categories, the templates, partners and bank accounts, imports bank lines, writes audit rows as `ai`. Since #108: reads documents, jobs, drafts, the posting accounts, `companies (id, vat_registered, safe_limit)` and `profiles (id, account_type)`; inserts AI drafts, their lines and the decisions; moves jobs, marks documents `waiting` or `rejected`, counts `ai_usage`. Since #356: reads `supplier_rules`. **No rights on the journal, balances, periods or invoices, and no EXECUTE on the draft functions** |
+| `kontix_worker` | No login yet: the password is set in the dashboard when the Python service starts, never in the repo. Reads accounts, categories, the templates, partners and bank accounts, imports bank lines, writes audit rows as `ai`. Since #108: reads documents, jobs, drafts, the posting accounts, `companies (id, nui, vat_registered, safe_limit)` (`nui` since #214) and `profiles (id, account_type)`; inserts AI drafts, their lines and the decisions; moves jobs, marks documents `waiting` or `rejected`, counts `ai_usage`. Since #356: reads `supplier_rules`. **No rights on the journal, balances, periods or invoices, and no EXECUTE on the draft functions** |
 | `service_role` | Supabase's own key, used only to invite users. Supabase gives it every right on new tables, so migration 6 takes away its rights on the journal, balances, chain heads, entry counters and audit log: it can't write them, and the trigger would stop a change anyway. It also loses EXECUTE on the internal ledger functions. Migration 7 does the same on its five new tables |
 
 ## 1. Users and companies (migration 1, `20261106130000_tenancy.sql`)
@@ -489,6 +491,7 @@ Two views, both `security_invoker`, so a reader sees only the companies RLS lets
 - `jobs.type` gets `export_pdf`, and `jobs.export_kind` says what: `reports` (`target_id` is the month, `periods.id`) or `invoice` (`target_id` is a posted invoice). An `export_pdf` job always has a kind, and no other job has one.
 - **`request_export_pdf(company_id, kind, target_id)`** returns the job id. Any member may ask (the owner reads the reports). The month or the posted invoice must be the company's (`KX006`); an unknown kind is `22023`. The same export still queued or running is returned instead of a second job. It writes an audit row (`export_pdf`).
 - **`export_pdf_data(job_id)`** is for `kontix_worker` only, and only for a running `export_pdf` job (else `KX006`). It returns jsonb: for `reports`, the company, the month and every account with a balance or a movement (opening = all earlier months, debit and credit of the month, from `account_balances`, as Raportet reads them); for `invoice`, the company, the invoice, its partner and its lines with the VAT rate. Amounts are text. The worker gets no rights on the books themselves.
+- **The VAT books as PDF (`20261217140000_vat_books_pdf.sql`, #353).** Two more kinds, `vat_sales` and `vat_purchases`, with the period as their target, for VAT-registered companies only (else `KX006`). `vat_book_pdf_data(job_id)` is for `kontix_worker` only, and only for a running job of these kinds. It returns the company, the month and the rows of `vat_sales_book` or `vat_purchase_book`, as text, in the order of the CSV and Excel files.
 - **Storage:** the private bucket `exports` takes PDFs only, at most 10 MB. The worker saves the file at `{company_id}/{job_id}` with its Storage key; members of the company read it (the app makes a signed link). Nobody else uploads, changes or deletes a file.
 
 ## 11. Company backup (`20261126170000_company_backup.sql`, #128)
@@ -521,7 +524,15 @@ Two views, both `security_invoker`, so a reader sees only the companies RLS lets
 - **Who is not limited:** a job inserted with no signed-in user (the worker, a seed, a migration). A call that returns a job already waiting (the same export or backup, an import started twice) inserts nothing, so it doesn't count.
 - **Over the limit:** **`KX023`**, "too many of this action in the last hour, try again later". The whole call is rolled back, so no document, job or audit row is left. A refused import stays `uploading`, to start later.
 - **Index:** `jobs (created_by, created_at)`.
-- **Not limited yet:** invitations, which come with #279 / #280.
+- **Invitations, document requests and sent reports** (`20261218110000_more_limits.sql`): they queue no limited job, so a trigger on each table, `rows_rate_limit`, counts the user's own rows of the last hour. Same error, same lock, same list of numbers.
+
+  | Action | Table | Per user per hour |
+  |---|---|---|
+  | Invitation (`invite_user`) | `invitations` | 30 |
+  | Document request (`request_document`) | `document_requests` | 60 |
+  | Sent month report (`send_month_report`) | `client_month_reports` | 30 |
+
+  A revoked invitation and a cancelled request still count. A sent report also counts as a PDF export.
 
 ## 13. Reopening a sealed month (`20261217100000_reopen_period.sql`, #352)
 
@@ -543,7 +554,7 @@ Two views, both `security_invoker`, so a reader sees only the companies RLS lets
 - **A line that waits is open.** Everything that reads `bank_lines.status` tests it against `reconciled` only: `reconcile_bank_line`, `suggest_bank_matches`, `bank_reconciliation`, `period_checklist`, `firm_workload`. The accountant may match it without the answer; its question then stays unanswered in the history and leaves the client's list.
 - Both write an audit row on the line with the question's id, not its text.
 
-## 14. Closing the year (`20261217145000_close_year.sql`, #229)
+## 14. Closing the year (`20261218120000_close_year.sql`, #229)
 
 - **`close_year(company_id, year)`**, the admin only, in one transaction: one closing entry on 31 December (every revenue and expense account to zero, the result to 3400), the seal of December with that entry in its month hash, one row in `fiscal_years`, and the next year's twelve months. A second close is refused (`KX010`).
 - **`fiscal_years`**: append-only, one row per closed year, with the result and the closing balances of the balance sheet accounts. **No opening entry is posted in the next year**: the balances in `account_balances` already carry over, so an entry would count them twice.

@@ -8,16 +8,40 @@ never from text on the document. The database still has the last word: a trigger
 
 from __future__ import annotations
 
+import re
+import unicodedata
 from datetime import date
 from decimal import Decimal
 
 from .config import Settings
 from .extract import ExtractionResult
 from .repository import Category, CompanyContext, DraftLine, NewDraft, SupplierInfo, VatCode
+from .schema import Extraction
 from .validate import parse_money
 
 # The fields a wrong read of which would put a wrong amount, date or supplier in the books.
 KEY_CONFIDENCE_FIELDS = ("supplier_nui", "date", "currency", "totals_by_rate", "total_gross")
+
+# An electricity bill (#214): the supplier is KEDS or KESCO, or every line is electricity. A line that only
+# mentions something electric ("kabllo elektrike") is not one. ë is compared as e.
+ELECTRICITY_CATEGORY = "rryma"
+_ELECTRICITY_SUPPLIER = re.compile(r"\b(keds|kesco)\b")
+_ELECTRICITY_LINE = re.compile(r"\benergji\w* elektrike\b|^(fatura e )?rrym(a|e|es)?\b")
+
+
+def _plain(text: str | None) -> str:
+    return "".join(c for c in unicodedata.normalize("NFD", (text or "").lower()) if not unicodedata.combining(c)).strip()
+
+
+def _is_electricity(ex: Extraction) -> bool:
+    lines = [_plain(item.description) for item in ex.line_items]
+    return bool(_ELECTRICITY_SUPPLIER.search(_plain(ex.supplier_name))) or (bool(lines) and all(map(_ELECTRICITY_LINE.search, lines)))
+
+
+def _is_own_invoice(ex: Extraction, ctx: CompanyContext) -> bool:
+    """The issuer is the company itself, so it's one of its sales. A Z report always carries its own NUI."""
+    digits = [re.sub(r"\D", "", nui or "") for nui in (ex.supplier_nui, ctx.nui)]
+    return ex.document_kind != "z_report" and bool(digits[0]) and digits[0] == digits[1]
 
 
 class DraftError(Exception):
@@ -28,14 +52,20 @@ class DraftError(Exception):
         self.code = code
 
 
-def _pick_category(ctx: CompanyContext, supplier: SupplierInfo | None, settings: Settings) -> tuple[Category, bool]:
-    """(category, confirmed): what was confirmed for the supplier if anything, else the catch-all expense."""
+def _pick_category(
+    ctx: CompanyContext, supplier: SupplierInfo | None, settings: Settings, ex: Extraction
+) -> tuple[Category, bool]:
+    """(category, confirmed): what was confirmed for the supplier if anything, else "Rryma" for electricity or the catch-all."""
     if supplier and supplier.confirmed_account_id:
         same = [c for c in ctx.categories if c.account_id == supplier.confirmed_account_id]
         if same:
             return next((c for c in same if c.id == supplier.confirmed_category_id), same[0]), True
         # An accountant may confirm an account that no category uses: it goes by the account's name.
         return Category(None, supplier.confirmed_account_name, supplier.confirmed_account_id, "", None), True
+    if _is_electricity(ex):
+        power = next((c for c in ctx.categories if _plain(c.label_sq) == ELECTRICITY_CATEGORY), None)
+        if power:
+            return power, False
     for category in ctx.categories:
         if category.account_code == settings.fallback_account_code:
             return category, False
@@ -85,8 +115,12 @@ def build_draft(
     why: list[str] = []  # Albanian reasons a person must look at this one
     unbalanced: str | None = None
 
-    category, confirmed = _pick_category(ctx, supplier, settings)
-    if not confirmed:
+    category, confirmed = _pick_category(ctx, supplier, settings, ex)
+    own_invoice = _is_own_invoice(ex, ctx)
+    if own_invoice:  # nothing about a purchase is proposed: no supplier, no category, no lines
+        supplier, confirmed = None, False
+        why.append("NUI i lëshuesit është i kompanisë suaj, ndaj duket faturë shitjeje, regjistrojeni te Shitjet")
+    elif not confirmed:
         why.append(f"furnitor i ri ose pa kategori të konfirmuar, kategoria \"{category.label_sq}\" është propozim")
     if result.warnings:
         why.append("leximi ka paralajmërime (" + ", ".join(sorted({w.code for w in result.warnings})) + ")")
@@ -108,7 +142,9 @@ def build_draft(
     # ---- lines: every amount comes from the document, every account from the company ----
     lines: list[DraftLine] = []
     gross_sum: Decimal | None = None
-    if ex.document_kind == "z_report":
+    if own_invoice:
+        unbalanced = "own_invoice"
+    elif ex.document_kind == "z_report":
         unbalanced = "z_report_not_supported"  # Z reports book sales; they come with step 4 (z_reports)
     else:
         parts: list[tuple[Decimal, Decimal, Decimal]] = []  # (rate, net, vat)
@@ -133,7 +169,7 @@ def build_draft(
             stated = parse_money(ex.total_gross)
             if stated is not None and abs(gross_sum - stated) > settings.money_tolerance:
                 unbalanced = "totals_mismatch"
-    if unbalanced:
+    if unbalanced and not own_invoice:
         why.append(f"shumat nuk u kthyen në regjistrim ({unbalanced})")
     elif gross_sum is not None:
         credit_purpose = {"cash": "cash", "card": "bank"}.get(ex.payment_method or "", "payables")
@@ -182,7 +218,9 @@ def build_draft(
     if confirmed:
         reason = "E njëjta kategori si herën e fundit nga ky furnitor. " + reason
     question = None
-    if grp == "ask_owner":
+    if own_invoice:
+        question = "Kjo është faturë shitjeje?"
+    elif grp == "ask_owner":
         question = f"{ex.supplier_name or 'Furnitori'}, {_format_amount(total, ex.currency)}: e regjistrojmë te \"{category.label_sq}\"?"
 
     return NewDraft(
@@ -191,7 +229,7 @@ def build_draft(
         entry_date=entry_date,
         description=" ".join(p for p in (ex.supplier_name, ex.document_number) if p) or "Dokument i lexuar nga AI",
         partner_id=supplier.partner_id if supplier else None,
-        category_id=category.id,
+        category_id=None if own_invoice else category.id,
         grp=grp,
         reason=reason,
         question=question,
