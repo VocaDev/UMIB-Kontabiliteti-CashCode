@@ -29,10 +29,10 @@ const draft: DraftCard = {
   lastEntries: [{ entryNo: "RK-2026-0012", entryDate: "2026-10-05", total: "118.00", accountCode: "6600", accountNameSq: "Materiale zyre", accountNameEn: "Office supplies" }],
 };
 
-const card = (canPost: boolean, lang: Lang = "sq", over: Partial<DraftCard> = {}, primary?: boolean) =>
+const card = (canPost: boolean, lang: Lang = "sq", over: Partial<DraftCard> = {}, primary?: boolean, changeLink?: boolean) =>
   renderToStaticMarkup(
     <I18nProvider initialLang={lang}>
-      <DraftCardView draft={{ ...draft, ...over }} canPost={canPost} primary={primary} />
+      <DraftCardView draft={{ ...draft, ...over }} canPost={canPost} primary={primary} changeLink={changeLink} />
     </I18nProvider>,
   );
 
@@ -82,5 +82,12 @@ describe("the AI draft card", () => {
     expect(twoRates).not.toContain(link);
     expect(twoRates).toContain("thoni «Jo»");
     expect(card(true, "sq", { hasLines: false, lines: [], canChange: false })).not.toContain(link);
+  });
+
+  it("has no link to the form on Për miratim, which lists other clients' drafts too", () => {
+    const link = 'href="/business-documents/d1"';
+    expect(card(true, "sq", {}, false, false)).not.toContain(link);
+    expect(card(true, "sq", { hasLines: false, lines: [] }, false, false)).not.toContain(link);
+    expect(card(true, "sq", { hasLines: false, lines: [] }, false, false)).not.toContain("Plotësojeni me dorë");
   });
 });

@@ -10,7 +10,7 @@ import type { ActionResult } from "../ledger/errors";
 import { parseDraftId } from "../ledger/schema";
 import { isChangeable } from "./change";
 
-type Saved = { description: string; company_id: string; partner_id: string | null; document_id: string | null; unbalanced_reason: string | null };
+type Saved = { description: string; company_id: string; partner_id: string | null; document_id: string | null; unbalanced_reason: string | null; rates?: unknown };
 
 export async function changeDraft(input: unknown): Promise<ActionResult<{ draftId: string }>> {
   const parsed = parseDraftId(input);
@@ -19,7 +19,7 @@ export async function changeDraft(input: unknown): Promise<ActionResult<{ draftI
   let draft: Saved | null;
   try {
     const db = await createClient();
-    const { data, error } = await db.from("entry_drafts").select("description,company_id,partner_id,document_id,unbalanced_reason")
+    const { data, error } = await db.from("entry_drafts").select("description,company_id,partner_id,document_id,unbalanced_reason,rates:ai_fields->fields->totals_by_rate")
       .eq("id", parsed.data.draftId).eq("source", "ai").maybeSingle();
     if (error) return { ok: false, code: "failed" };
     draft = data as Saved | null;
@@ -28,7 +28,7 @@ export async function changeDraft(input: unknown): Promise<ActionResult<{ draftI
   }
   // An unknown draft and a draft of another company look the same, as in the database.
   if (!draft) return { ok: false, code: "KX006" };
-  if (!isChangeable(draft.unbalanced_reason, [])) return { ok: false, code: "invalid" };
+  if (!isChangeable(draft.unbalanced_reason, [], draft.rates)) return { ok: false, code: "invalid" };
   return savePlainDraft({
     id: parsed.data.draftId, companyId: draft.company_id, description: draft.description,
     partnerId: draft.partner_id, documentId: draft.document_id,

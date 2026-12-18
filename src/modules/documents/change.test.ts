@@ -42,6 +42,11 @@ describe("isChangeable", () => {
   });
   it("doesn't take a bill with two rates, nor what isn't a purchase with one total", () => {
     expect(isChangeable(null, ["in_18", "in_8", null])).toBe(false);
+    // Totals that didn't match leave no lines, but the VAT summary the AI read still has both rates.
+    const both = [{ vat_rate: "18", net: "100.00" }, { vat_rate: "8", net: "50.00" }];
+    expect(isChangeable("totals_mismatch", [], both)).toBe(false);
+    expect(isChangeable("totals_mismatch", [], [{ vat_rate: "18" }, { vat_rate: " 18 " }])).toBe(true);
+    expect(isChangeable("totals_mismatch", [], "not a list")).toBe(true);
     for (const reason of ["z_report_not_supported", "negative_amounts", "own_invoice", "something_new"]) expect(isChangeable(reason, [])).toBe(false);
   });
 });
@@ -60,6 +65,10 @@ describe("toDraftToChange", () => {
     const unread = (total_gross: unknown) => toDraftToChange({ ...bill, unbalanced_reason: "totals_mismatch", lines: [], ai_fields: { fields: { total_gross } } }, accounts);
     expect(unread("59.9")).toMatchObject({ amount: "59.90", vatCodeId: null, paidBy: null, supplier: "Druri Plus 12" });
     for (const bad of [null, "-5.00", "0.00", "1e5", 59.9]) expect(unread(bad)?.amount).toBeNull();
+  });
+  it("gives nothing for a bill with two rates in its VAT summary and no lines", () => {
+    const totals_by_rate = [{ vat_rate: "18", gross: "118.00" }, { vat_rate: "8", gross: "54.00" }];
+    expect(toDraftToChange({ ...bill, unbalanced_reason: "totals_mismatch", lines: [], ai_fields: { fields: { total_gross: "172.00", totals_by_rate } } }, accounts)).toBeNull();
   });
 });
 
@@ -92,6 +101,8 @@ describe("changeDraft", () => {
     row = null;
     expect(await changeDraft(answer)).toEqual({ ok: false, code: "KX006" });
     row = { unbalanced_reason: "z_report_not_supported" };
+    expect(await changeDraft(answer)).toEqual({ ok: false, code: "invalid" });
+    row = { unbalanced_reason: "totals_mismatch", rates: [{ vat_rate: "18" }, { vat_rate: "8" }] };
     expect(await changeDraft(answer)).toEqual({ ok: false, code: "invalid" });
     expect(await changeDraft({ ...answer, draftId: null })).toEqual({ ok: false, code: "invalid" });
     expect(await changeDraft(null)).toEqual({ ok: false, code: "invalid" });

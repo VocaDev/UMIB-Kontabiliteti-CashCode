@@ -12,10 +12,21 @@ import type { CompanyContext } from "../tenancy/queries";
  */
 const FIXABLE = ["amounts_missing", "totals_mismatch", "unknown_vat_rate"];
 
-/** The plain form has one category and one VAT rate. A bill with two rates would lose one of them. */
-export function isChangeable(unbalancedReason: string | null | undefined, vatCodes: (string | null)[]): boolean {
+/** The rates of the VAT summary the AI read (ai_fields.fields.totals_by_rate), e.g. ["18", "8"]. */
+export function readRates(totalsByRate: unknown): string[] {
+  if (!Array.isArray(totalsByRate)) return [];
+  const rates = totalsByRate.map((t) => (t && typeof t === "object" ? String((t as { vat_rate?: unknown }).vat_rate ?? "").trim() : ""));
+  return [...new Set(rates.filter(Boolean))];
+}
+
+/**
+ * The plain form has one category and one VAT rate. A bill with two rates would lose one of them.
+ * The rates are counted on the lines and on the VAT summary the AI read: a bill whose totals didn't match
+ * has no lines, but its summary still shows two rates.
+ */
+export function isChangeable(unbalancedReason: string | null | undefined, vatCodes: (string | null)[], totalsByRate?: unknown): boolean {
   if (unbalancedReason && !FIXABLE.includes(unbalancedReason)) return false;
-  return new Set(vatCodes.filter((c) => c !== null)).size <= 1;
+  return new Set(vatCodes.filter((c) => c !== null)).size <= 1 && readRates(totalsByRate).length <= 1;
 }
 
 export type DraftToChange = {
@@ -35,7 +46,7 @@ type Row = {
   entry_date: string;
   category_id: string | null;
   unbalanced_reason: string | null;
-  ai_fields: { fields?: { supplier_name?: unknown; total_gross?: unknown } } | null;
+  ai_fields: { fields?: { supplier_name?: unknown; total_gross?: unknown; totals_by_rate?: unknown } } | null;
   partner: { name: string } | null;
   lines: { account_id: string; debit: string; credit: string; vat_code_id: string | null }[];
 };
@@ -48,7 +59,7 @@ function readTotal(value: unknown): string | null {
 }
 
 export function toDraftToChange(row: Row, accounts: ReadonlyMap<string, string>): DraftToChange | null {
-  if (!isChangeable(row.unbalanced_reason, row.lines.map((l) => l.vat_code_id))) return null;
+  if (!isChangeable(row.unbalanced_reason, row.lines.map((l) => l.vat_code_id), row.ai_fields?.fields?.totals_by_rate)) return null;
   // The side that was paid, or is owed: cash, bank or the suppliers' account.
   const settled = row.lines.find((l) => toCents(l.credit) > BigInt(0))?.account_id;
   const purposes: [string, PaidBy][] = [["cash", "cash"], ["bank", "bank"], ["payables", "unpaid"]];
