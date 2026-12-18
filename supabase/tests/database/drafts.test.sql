@@ -3,7 +3,7 @@
 -- Run with: npx supabase test db
 begin;
 create extension if not exists pgtap with schema extensions;
-select plan(30);
+select plan(31);
 
 -- Fixture, as the migration owner. A is admin of Furra, B is admin of Market.
 insert into auth.users (id, email) values
@@ -152,6 +152,11 @@ select is(
     or has_table_privilege('kontix_worker', 'public.chain_heads', 'SELECT, INSERT, UPDATE, DELETE')
     or has_any_column_privilege('kontix_worker', 'public.invoices', 'SELECT, INSERT, UPDATE'),
   false, 'The worker has no right on the journal, balances, periods, chain heads or invoices');
+select is(
+  (select array_agg(column_name::text order by column_name::text) from information_schema.column_privileges
+   where grantee = 'kontix_worker' and table_schema = 'public' and table_name = 'companies'),
+  array['id', 'nui', 'safe_limit', 'vat_registered'],
+  'Of a company the worker reads only its VAT status, its limit and its own NUI (#214), and changes nothing');
 
 -- ---------------------------------------------------------------------------
 -- Append-only and frozen, for every role

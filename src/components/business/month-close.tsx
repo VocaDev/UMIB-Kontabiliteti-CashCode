@@ -15,7 +15,7 @@ type Item = {
   vars?: Record<string, string | number>; fix?: string;
 };
 
-function items(checklist: Checklist): Item[] {
+function items(checklist: Checklist, vatFix?: string): Item[] {
   return [
     { id: "earlier", key: "earlier", done: checklist.earlierOpen === 0, vars: { count: checklist.earlierOpen } },
     { id: "drafts", key: "drafts", done: checklist.openDrafts === 0, vars: { count: checklist.openDrafts }, fix: "/business-documents" },
@@ -24,7 +24,7 @@ function items(checklist: Checklist): Item[] {
       vars: { debit: formatMoney(checklist.debit), credit: formatMoney(checklist.credit) } },
     { id: "chain", key: "chain", done: checklist.chainOk },
     // Only a month with VAT lines in a VAT-registered company needs its return before the seal.
-    ...(checklist.vatRequired ? [{ id: "vat", key: "vat" as const, done: checklist.vatFiled }] : []),
+    ...(checklist.vatRequired ? [{ id: "vat", key: "vat" as const, done: checklist.vatFiled, fix: vatFix }] : []),
     // One row per bank that doesn't add up at the month's end, or one row saying they all do.
     ...(checklist.bankIssues.length
       ? checklist.bankIssues.map((issue, i) => ({ id: `bank-${i}`, key: "bank" as const, done: false,
@@ -36,11 +36,12 @@ function items(checklist: Checklist): Item[] {
 /**
  * One row per rule of period_checklist, with a tag in words, so it never depends on colour alone.
  * `earlierFix`: the way to the first earlier month that is still open (B17).
+ * `vatFix`: the page of the VAT return, when it isn't on this page (#236).
  */
-export function CloseChecklist({ checklist, t, earlierFix }: { checklist: Checklist; t: T; earlierFix?: ReactNode }) {
+export function CloseChecklist({ checklist, t, earlierFix, vatFix }: { checklist: Checklist; t: T; earlierFix?: ReactNode; vatFix?: string }) {
   return (
     <List>
-      {items(checklist).map(({ id, key, done, vars, fix }) => (
+      {items(checklist, vatFix).map(({ id, key, done, vars, fix }) => (
         <Row key={id} aside={<StatusTag tone={done ? "ok" : "warn"}>{t(done ? "business.month.ok" : "business.month.missing")}</StatusTag>}>
           <span>{t(`period.close.${key}.${done ? "done" : "open"}` as MessageKey, vars)}</span>
           {!done && fix && <> <Link href={fix} className="font-medium text-link underline">{t("business.month.fix")}</Link></>}

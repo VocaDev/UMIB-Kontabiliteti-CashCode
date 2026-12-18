@@ -2,7 +2,7 @@
 -- Run with: npx supabase test db
 begin;
 create extension if not exists pgtap with schema extensions;
-select plan(47);
+select plan(51);
 
 -- Fixture. A is the admin of Furra (2025, not VAT-registered), C its accountant. B is the admin of Market
 -- (2025, VAT-registered, with an employee and a fixed asset) and of Studio (2025, nothing posted).
@@ -231,6 +231,23 @@ select is((select count(*)::int from public.journal_entries e join public.period
   'and no opening entry is posted: the balances already carry into 2026');
 select is((select count(*)::int from public.audit_log where company_id = current_setting('test.furra')::uuid and action = 'close_year'),
   1, 'The close has its audit row');
+select set_config('test.closing', (select id from closing)::text, true);
+
+-- The closing entry is never reversed. In January it would move the 700.00 into 2026 and leave 2025 with
+-- an empty 3400 and no way back (close_year answers KX010).
+set local role authenticated;
+select pg_temp.as_user('0c');
+select throws_ok($$select public.reverse_entry(current_setting('test.closing')::uuid, '2026-01-15', 'Gabim')$$, 'P0001', 'KX030',
+  'The accountant can''t reverse the closing entry in January: KX030');
+select pg_temp.as_user('0a');
+select throws_ok($$select public.reverse_entry(current_setting('test.closing')::uuid, '2026-01-15', 'Gabim')$$, 'P0001', 'KX030',
+  'nor can the admin');
+select throws_ok(format('select public.correct_entry(%L::uuid, %L::jsonb, %L)', current_setting('test.closing'),
+    jsonb_build_array(pg_temp.line('test.furra', '7010', '700.00', null), pg_temp.line('test.furra', '3400', null, '700.00')), 'Gabim'),
+  'P0001', 'KX030', 'and "Kam gabuar" refuses it too');
+reset role;
+select is((select count(*)::int from public.journal_entries where company_id = current_setting('test.furra')::uuid and reversal_of = current_setting('test.closing')::uuid),
+  0, 'Nothing reverses the closing entry, so 3400 keeps the 700.00');
 
 set local role authenticated;
 select pg_temp.as_user('0a');

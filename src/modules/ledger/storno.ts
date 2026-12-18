@@ -11,10 +11,13 @@ export type StornoState =
   /** Already reversed: a tag with a link to the reversal. */
   | "reversed"
   /** The entry is itself a reversal: nothing to do, a link to the original. */
-  | "isReversal";
+  | "isReversal"
+  /** A year's closing entry (#229): never reversed, so no button. The database refuses it too (KX030). */
+  | "isClosing";
 
 export function stornoState(entry: { source: string; reversedBy: unknown }, role: Role): StornoState {
   if (entry.source === "reversal") return "isReversal";
+  if (entry.source === "closing") return "isClosing";
   if (entry.reversedBy) return "reversed";
   return role === "owner" ? "noRole" : "available";
 }

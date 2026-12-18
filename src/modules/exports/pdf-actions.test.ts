@@ -67,6 +67,12 @@ describe("requestPdf", () => {
     expect(rpc).toHaveBeenCalledWith("request_export_pdf", { p_company_id: "company-a", p_kind: "invoice", p_target_id: ID });
   });
 
+  it.each(["vat_sales", "vat_purchases"])("the %s book of the month, back to Muaji (#353)", async (kind) => {
+    const url = await redirectedTo(form({ kind, back: "/month" }));
+    expect(url).toBe("/month?pdf=job-1");
+    expect(rpc).toHaveBeenCalledWith("request_export_pdf", { p_company_id: "company-a", p_kind: kind, p_target_id: ID });
+  });
+
   it("back to reports", async () => {
     const url = await redirectedTo(form({ back: "/reports" }));
     expect(url).toBe("/reports?pdf=job-1");

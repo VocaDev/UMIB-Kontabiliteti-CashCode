@@ -12,12 +12,12 @@ import { createClient } from "../../lib/supabase/server";
 import { parseBalancePayment, parseBillPayment, parseUnpaidBill, splitGross } from "./bills-schema";
 import { buildLines, checkVat, resolveVat, type PostingAccounts, type VatCodeRow, type VatRateRow } from "./build-lines";
 import { fromDbError, type ActionResult, type LedgerErrorCode } from "./errors";
-import { parseDraft, parseDraftId, parsePlainDraft, parseReversal, toDbDraft, type DraftInput } from "./schema";
+import { parseDraft, parseDraftId, parseDraftIds, parsePlainDraft, parseReversal, toDbDraft, type DraftInput } from "./schema";
 
 type Supabase = Awaited<ReturnType<typeof createClient>>;
 
 // The pages that show the books. A posted draft changes the journal, the balances and the inbox (a hand-written sale shows on Shitjet).
-const PAGES = ["/journal", "/expenses", "/sales", "/business-documents", "/business-summary", "/business-bank", "/business-reports", "/month"];
+const PAGES = ["/approve", "/journal", "/expenses", "/sales", "/business-documents", "/business-summary", "/business-bank", "/business-reports", "/month"];
 const refresh = () => PAGES.forEach((p) => revalidatePath(p));
 
 async function asUser<T, C extends string = LedgerErrorCode>(
@@ -135,6 +135,41 @@ export async function postDraft(input: unknown): Promise<ActionResult<{ entryId:
   });
 }
 
+/** A draft approve_drafts didn't post, with its code: KX014 not safe, KX006 not yours, KX004 a sealed month, "rejected"... */
+export type NotPosted = { draftId: string; code: string };
+
+/**
+ * "Mirato të sigurtat" (#181): approve_drafts posts each "safe" draft in its own sub-transaction, so one
+ * bad draft doesn't block the others, and returns only the ones it didn't post. It checks the role and
+ * the group itself (an owner gets KX006 for every draft). KX010 means the draft isn't a draft any more:
+ * posted already (a second click), or rejected meanwhile (the owner said "Jo"). Its status is read, so only
+ * a posted one counts as done; a rejected one comes back as "rejected". Nothing is ever posted twice:
+ * post_draft posts with source_id = the draft id.
+ */
+export async function approveDrafts(input: unknown): Promise<ActionResult<{ posted: number; notPosted: NotPosted[] }>> {
+  const parsed = parseDraftIds(input);
+  if (!parsed.ok) return { ok: false, code: parsed.code };
+
+  return asUser(async (supabase) => {
+    const { data, error } = await supabase.rpc("approve_drafts", { p_draft_ids: parsed.data.draftIds });
+    if (error) return { ok: false, code: fromDbError(error) };
+    const rows = (Array.isArray(data) ? data : []) as { draft_id: string; code: string }[];
+    const done = rows.filter((row) => row.code === "KX010").map((row) => row.draft_id);
+    let posted = new Set<string>();
+    if (done.length) {
+      const { data: statuses, error: readError } = await supabase.from("entry_drafts").select("id, status").in("id", done);
+      // The posts are in; only the count is unknown. "failed" makes the page say so and read the list again.
+      if (readError) throw new Error("draft status read failed");
+      posted = new Set((statuses ?? []).filter((d) => d.status === "posted").map((d) => d.id as string));
+    }
+    const notPosted = rows
+      .filter((row) => !posted.has(row.draft_id))
+      .map((row) => ({ draftId: row.draft_id, code: row.code === "KX010" ? "rejected" : row.code }));
+    refresh();
+    return { ok: true, data: { posted: parsed.data.draftIds.length - notPosted.length, notPosted } };
+  });
+}
+
 /** "Hiq": the draft stays, with status rejected, and never posts. */
 export async function rejectDraft(input: unknown): Promise<ActionResult<null>> {
   const parsed = parseDraftId(input);
@@ -150,7 +185,7 @@ export async function rejectDraft(input: unknown): Promise<ActionResult<null>> {
 
 /**
  * Storno: a reversing entry for a posted entry, dated in an open month, with a required reason.
- * The database checks the role (KX006), the month (KX004, KX005) and "reversed once" (KX010).
+ * The database checks the role (KX006), the month (KX004, KX005) "reversed once" (KX010) that it isn't a reversal itself (KX029) and isn't a closing entry (KX030).
  */
 export async function reverseEntry(input: unknown): Promise<ActionResult<{ entryId: string }>> {
   const parsed = parseReversal(input);

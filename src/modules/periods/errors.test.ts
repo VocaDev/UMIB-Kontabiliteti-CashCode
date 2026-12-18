@@ -93,7 +93,7 @@ describe("closeYearErrorCode", () => {
 });
 
 describe("reportErrorCode", () => {
-  it.each(["KX006", "KX007", "KX010", "KX022"] as const)("passes on %s", (code) => {
+  it.each(["KX006", "KX007", "KX010", "KX022", "KX023"] as const)("passes on %s", (code) => {
     expect(reportErrorCode({ message: code })).toBe(code);
   });
 
