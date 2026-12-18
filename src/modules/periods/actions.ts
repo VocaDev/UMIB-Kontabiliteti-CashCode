@@ -11,7 +11,7 @@ import { parseMonthReport, isRequestId, parseSeal } from "./schema";
 export type SealResult = { ok: true } | { ok: false; code: SealErrorCode };
 
 // The pages that show whether a month is sealed.
-const PAGES = ["/month", "/business-summary", "/journal", "/expenses"];
+const PAGES = ["/month", "/periods", "/vat", "/business-summary", "/journal", "/expenses"];
 
 export async function sealMonth(input: unknown): Promise<SealResult> {
   const parsed = parseSeal(input);
