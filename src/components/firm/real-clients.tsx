@@ -66,6 +66,7 @@ export function RealClientList({ clients }: { clients: RealClient[] }) {
             const metrics = [
               ["draftsWaiting", "firm.real.drafts"],
               ["bankLinesOpen", "firm.real.bankLines"],
+              ["documentsOpen", "firm.real.documents"],
               ["requestsOpen", "firm.real.requests"],
               ["monthsOpenBefore", "firm.real.months"],
             ] as const;
@@ -89,7 +90,7 @@ export function RealClientList({ clients }: { clients: RealClient[] }) {
                         {deadline.date ? `${deadline.date} · ${deadline.status}` : deadline.status}
                       </p>
                       {deadline.weekendReason && <p className="text-xs text-ink-2">{deadline.weekendReason}</p>}
-                      <dl aria-label={t("firm.real.workload")} className="mt-3 grid grid-cols-2 gap-x-4 gap-y-2 text-sm sm:grid-cols-4">
+                      <dl aria-label={t("firm.real.workload")} className="mt-3 grid grid-cols-2 gap-x-4 gap-y-2 text-sm sm:grid-cols-3 lg:grid-cols-5">
                         {metrics.map(([key, label]) => {
                           const count = client[key];
                           return (

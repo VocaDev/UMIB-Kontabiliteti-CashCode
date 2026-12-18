@@ -97,6 +97,7 @@ describe("RealClientList", () => {
     expect(html).toContain("me vonesë 10 ditë");
     expect(html).toContain("Draftet për miratim: 2");
     expect(html).toContain("Kërkesa të hapura: 4");
+    expect(html).toContain("Dokumente për shqyrtim: 1");
     expect(html).toContain(sq["firm.real.accountant"]);
     expect(html).toContain(sq["firm.real.admin"]);
     expect(html).toContain(sq["firm.real.vatRegistered"]);

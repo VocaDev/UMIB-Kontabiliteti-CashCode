@@ -26,11 +26,11 @@ async function requestDocument(db: Awaited<ReturnType<typeof companyAdmin>>["db"
   return data;
 }
 
-async function openRequestsCount(row: Locator) {
-  const label = await row.getByLabel(/^Kërkesa të hapura: \d+$/).getAttribute("aria-label");
-  if (!label) throw new Error("The client row has no open-request count.");
+async function metric(row: Locator, labelPrefix: "Kërkesa të hapura" | "Draftet për miratim") {
+  const label = await row.getByLabel(new RegExp(`^${labelPrefix}: [0-9]+$`)).getAttribute("aria-label");
+  if (!label) throw new Error(`Missing metric: ${labelPrefix}`);
   const count = Number(label.slice(label.lastIndexOf(": ") + 2));
-  if (!Number.isInteger(count)) throw new Error("The client row has an invalid open-request count.");
+  if (!Number.isInteger(count)) throw new Error("The client row has an invalid count.");
   return count;
 }
 
@@ -50,11 +50,25 @@ test("A15 · workload counts update after A8 and A9, and client books open", asy
     const row = page.getByRole("listitem").filter({ hasText: "300123456" });
     await expect(row).toHaveCount(1);
     expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(390);
-    const before = await openRequestsCount(row);
+    const drafts = await metric(row, "Draftet për miratim");
+    const { data: draftId, error } = await db.rpc("save_draft", {
+      p_draft: { company_id: companyId, entry_date: new Date().toISOString().slice(0, 10), description: note, lines: [] },
+    });
+    if (error) throw error;
+    try {
+      await page.reload();
+      expect(await metric(row, "Draftet për miratim")).toBe(drafts + 1);
+    } finally {
+      const { error: rejectError } = await db.rpc("reject_draft", { p_draft_id: draftId });
+      if (rejectError) throw rejectError;
+    }
+    await page.reload();
+    expect(await metric(row, "Draftet për miratim")).toBe(drafts);
+    const before = await metric(row, "Kërkesa të hapura");
 
     requestId = await requestDocument(db, companyId, note);
     await page.reload();
-    const afterRequest = await openRequestsCount(row);
+    const afterRequest = await metric(row, "Kërkesa të hapura");
     expect(afterRequest).toBe(before + 1);
 
     await context.clearCookies();
@@ -82,7 +96,7 @@ test("A15 · workload counts update after A8 and A9, and client books open", asy
     await page.goto("/clients");
     const updatedRow = page.getByRole("listitem").filter({ hasText: "300123456" });
     await expect(updatedRow).toHaveCount(1);
-    await expect.poll(() => openRequestsCount(updatedRow)).toBe(before);
+    await expect.poll(() => metric(updatedRow, "Kërkesa të hapura")).toBe(before);
     await updatedRow.getByRole("button", { name: "Hap librat" }).click();
     await expect(page).toHaveURL(/\/today$/);
   } finally {
