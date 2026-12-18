@@ -4,7 +4,6 @@ import { formatDate, monthName, serverT } from "@/components/business/i18n";
 import { Eur, LinkButton, List, Note, PageHeader, Row, Section, Tile, Tiles } from "@/components/business/parts";
 import { DEMO_PERIOD, DEMO_TODAY, daysBetween, getFirmClient } from "@/lib/demo";
 import { formatMoney } from "@/lib/money";
-import { readMode } from "@/components/shell/server";
 import { getOwnerRecentEntries } from "@/modules/ledger/owner-queries";
 import { kosovoToday } from "@/modules/ledger/queries";
 import { periodKey } from "@/modules/periods/calendar";
@@ -16,7 +15,6 @@ import { DemoBooksNote } from "./demo-note";
 import { readOpenClient } from "./open-client";
 
 export async function TodayScreen() {
-  if ((await readMode()) !== "firm") return <DemoTodayScreen />;
   const context = await resolveCompany();
   if (context.status === "ready") return <RealTodayScreen context={context} />;
   return <DemoTodayScreen />;
