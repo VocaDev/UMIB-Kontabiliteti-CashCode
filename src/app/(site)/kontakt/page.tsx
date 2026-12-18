@@ -17,7 +17,7 @@ export default async function ContactPage() {
   return (
     <>
       <SiteHeader t={t} />
-      <main id="site-main" className="site-legal-main">
+      <main id="site-main" tabIndex={-1} className="site-legal-main">
         <h1>{t("site.contact.title")}</h1>
         <p className="site-legal-intro">{t("site.contact.lead")}</p>
         <p>{t("site.contact.email")}: <a href={emailHref}>{SUPPORT_EMAIL}</a></p>

@@ -1168,7 +1168,7 @@
 }
 @media (min-width: 1024px) {
   .site-footer-main {
-    grid-template-columns: minmax(0, 1.4fr) minmax(0, 1fr) minmax(0, 1fr) minmax(0, .8fr);
+    grid-template-columns: minmax(0, 1.4fr) repeat(4, minmax(0, 1fr));
   }
 }
 

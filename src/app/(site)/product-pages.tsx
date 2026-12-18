@@ -25,20 +25,14 @@ const accountants: ProductContent = {
   lead: "site.accountants.lead",
   features: [
     {
-      title: "site.accountants.queue.title",
-      text: "site.accountants.queue.text",
+      title: "site.accountants.journal.title",
+      text: "site.accountants.journal.text",
       screenshot: "desk-journal",
       alt: "site.image.desk-journal",
     },
     {
-      title: "site.accountants.requests.title",
-      text: "site.accountants.requests.text",
-      screenshot: "phone-ai",
-      alt: "site.image.phone-ai.alt",
-    },
-    {
-      title: "site.accountants.vat.title",
-      text: "site.accountants.vat.text",
+      title: "site.accountants.reports.title",
+      text: "site.accountants.reports.text",
       screenshot: "desk-reports",
       alt: "site.image.desk-reports",
     },
@@ -110,7 +104,7 @@ function ProductScreenshots({ t, content }: { t: SiteT; content: ProductContent 
                   <h2 id={`site-product-feature-${index + 1}`}>{t(feature.title)}</h2>
                   <p>{t(feature.text)}</p>
                 </div>
-                <figure className={phone ? "site-phone site-product-phone" : "site-browser"}>
+                <figure className={phone ? "site-phone site-product-phone" : undefined}>
                   {phone
                     ? <ProductImage name={feature.screenshot} alt={t(feature.alt)} sizes={sizes}
                       fetchPriority={index === 0 ? "high" : undefined} />
@@ -120,6 +114,16 @@ function ProductScreenshots({ t, content }: { t: SiteT; content: ProductContent 
               </section>
             );
           })}
+          {content === accountants && (
+            <div className="grid gap-8 py-10 sm:grid-cols-2">
+              {(["queue", "requests", "ceo", "vat"] as const).map((key) => (
+                <section key={key} className="site-product-copy">
+                  <h2>{t(`site.accountants.${key}.title`)}</h2>
+                  <p>{t(`site.accountants.${key}.text`)}</p>
+                </section>
+              ))}
+            </div>
+          )}
           <p className="site-caption site-product-note">{t("site.gallery.note")}</p>
         </div>
         <section className="site-product-cta site-navy" aria-labelledby="site-product-cta-title">
@@ -158,7 +162,6 @@ const includedItems = [
 const excludedItems = [
   "site.pricing.excluded.1",
   "site.pricing.excluded.2",
-  "site.pricing.excluded.3",
 ] as const satisfies readonly SiteKey[];
 
 export function PricingProductPage({ t }: { t: SiteT }) {

@@ -56,12 +56,20 @@ export function SiteFooter({ t }: { t: SiteT }) {
           </div>
           <nav className="site-footer-links" aria-labelledby="site-footer-page">
             <p id="site-footer-page">{t("site.footer.page")}</p>
+            <Link href="/#si-funksionon">{t("site.nav.story")}</Link>
+            <Link href="/#siguria">{t("site.nav.security")}</Link>
+            <Link href="/#pyetje">{t("site.nav.faq")}</Link>
+          </nav>
+          <nav className="site-footer-links" aria-labelledby="site-footer-product">
+            <p id="site-footer-product">{t("site.footer.product")}</p>
             {navigation.map(([href, key]) => <Link key={href} href={href}>{t(key)}</Link>)}
           </nav>
           <nav className="site-footer-links" aria-labelledby="site-footer-legal">
             <p id="site-footer-legal">{t("site.legal.footerNavigation")}</p>
             <Link href="/privatesia">{t("site.legal.privacy")}</Link>
             <Link href="/kushtet">{t("site.legal.terms")}</Link>
+            <Link href="/#pyetje">{t("site.footer.help")}</Link>
+            <Link href="/kontakt">{t("site.contact.title")}</Link>
           </nav>
           <nav className="site-footer-links" aria-labelledby="site-footer-account">
             <p id="site-footer-account">{t("site.footer.account")}</p>

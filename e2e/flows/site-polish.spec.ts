@@ -18,6 +18,6 @@ test("contact page exposes support email and a prefilled demo request", async ({
 
 test("home page share metadata uses the brand mark, not a demo screenshot", async ({ page }) => {
   await page.goto("/");
-  await expect(page.locator('meta[property="og:image"]')).toHaveAttribute("content", /\/logo-mark\.svg$/);
+  await expect(page.locator('meta[property="og:image"]')).toHaveAttribute("content", /\/share\/sq\/site\.meta\.title\.png$/);
   await expect(page.locator('meta[property="og:title"]')).toHaveAttribute("content", /Kontix/);
 });

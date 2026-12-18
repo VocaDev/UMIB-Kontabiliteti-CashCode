@@ -14,7 +14,7 @@ export default async function MaintenancePage() {
   return (
     <>
       <SiteHeader t={t} />
-      <main id="site-main" className="site-legal-main">
+      <main id="site-main" tabIndex={-1} className="site-legal-main">
         <h1>{t("site.maintenance.title")}</h1>
         <p className="site-legal-intro">{t("site.maintenance.body")}</p>
         <p><Link className="site-pricing-access" href="/">{t("site.maintenance.home")}</Link></p>
