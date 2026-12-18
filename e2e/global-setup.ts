@@ -105,6 +105,8 @@ export default async function setup() {
     if (!publicKey || !adminKey) throw new Error("Local Supabase did not provide API keys.");
     await seedRoles(adminKey, project);
     process.env.KONTIX_E2E_PUBLISHABLE_KEY = publicKey;
+    // e2e/worker.ts does what the AI and import jobs would do, in this database (CI starts no Python service).
+    process.env.KONTIX_E2E_DB_CONTAINER = `supabase_db_${project}`;
 
     const env: NodeJS.ProcessEnv = {
       ...process.env, NEXT_PUBLIC_SUPABASE_URL: API_URL, NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY: publicKey,

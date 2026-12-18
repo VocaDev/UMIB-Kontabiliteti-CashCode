@@ -26,7 +26,7 @@ class Job:
     target_id: str  # the document id (an export: the period or the invoice; an import: the batch); ids only
     attempts: int  # already counted for this run
     type: str = "read_document"  # or export_pdf (#125), export_backup (#128), import_bank, import_excel (#155)
-    export_kind: str | None = None  # export_pdf only: reports or invoice
+    export_kind: str | None = None  # export_pdf only: reports, invoice, vat_sales or vat_purchases
 
 
 @dataclass(frozen=True)
@@ -45,7 +45,7 @@ class VatCode:
 
 @dataclass(frozen=True)
 class Category:
-    id: str
+    id: str | None  # None for a confirmed account that no category uses
     label_sq: str
     account_id: str
     account_code: str
@@ -62,13 +62,16 @@ class CompanyContext:
     categories: list[Category]  # active ones with direction 'in'
     posting_accounts: dict[str, str]  # purpose -> account id: payables, cash, bank, vat_input
     input_vat_codes: list[VatCode]  # kind 'input' with a rate valid on the document's date
+    nui: str | None = None  # the company's own NUI: a bill issued under it is a sale, never a purchase (#214)
 
 
 @dataclass(frozen=True)
 class SupplierInfo:
     partner_id: str
-    # What the owner confirmed for this supplier (supplier_rules, step 4), if anything.
+    # What a person confirmed for this supplier the last time (supplier_rules, #356), if anything.
     confirmed_account_id: str | None = None
+    confirmed_account_name: str = ""
+    confirmed_category_id: str | None = None
     confirmed_vat_code_id: str | None = None
 
 
@@ -123,7 +126,8 @@ class Repository(Protocol):
         """Job back to queued (retry) or failed, with a code and never a message."""
 
     def export_data(self, job: Job) -> dict[str, Any]:
-        """What an export_pdf job prints, from `export_pdf_data` (only for this running job)."""
+        """What an export_pdf job prints, from `export_pdf_data` or, for a VAT book, `vat_book_pdf_data`
+        (only for this running job)."""
 
     def backup_data(self, job: Job) -> dict[str, Any]:
         """Every company table and the chain, from `backup_data` (only for this running job)."""

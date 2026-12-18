@@ -3,7 +3,8 @@
 import { useId, useState } from "react";
 import { useT } from "@/components/shell/i18n";
 import { useOpenClient } from "@/components/shell/open-client";
-import { PageHeader } from "@/components/business/parts";
+import { CLIENT_SETUP_PATH } from "./client-setup-path";
+import { LinkButton, PageHeader } from "@/components/business/parts";
 import type { MessageKey } from "@/components/shell/messages";
 import { Button, StatusTag } from "@/components/ui";
 import { deadlinePresentation, filterAndSortClients, type ClientFilter, type RealClient } from "./workload";
@@ -31,7 +32,9 @@ export function RealClientList({ clients }: { clients: RealClient[] }) {
 
   return (
     <>
-      <PageHeader title={t("nav.clients")} lede={t("firm.real.lede", { count: visible.length })} />
+      <PageHeader title={t("nav.clients")} lede={t("firm.real.lede", { count: visible.length })}>
+        <LinkButton href="/clients/new" variant="primary">{t("clientNew.cta")}</LinkButton>
+      </PageHeader>
       <div className="mb-4 grid grid-cols-1 gap-3 sm:grid-cols-[minmax(0,1fr)_auto]">
         <div>
           <label className="sr-only" htmlFor={searchId}>{t("firm.real.searchLabel")}</label>
@@ -104,9 +107,12 @@ export function RealClientList({ clients }: { clients: RealClient[] }) {
                     </div>
                   </div>
                 </div>
-                <Button variant={client.open ? "ghost" : "soft"} onClick={() => openClient(client.id)}>
-                  {t("firm.real.open")}
-                </Button>
+                <div className="flex flex-wrap gap-2">
+                  <Button variant="ghost" onClick={() => openClient(client.id, CLIENT_SETUP_PATH)}>{t("firm.real.setup")}</Button>
+                  <Button variant={client.open ? "ghost" : "soft"} onClick={() => openClient(client.id)}>
+                    {t("firm.real.open")}
+                  </Button>
+                </div>
               </li>
             );
           })}

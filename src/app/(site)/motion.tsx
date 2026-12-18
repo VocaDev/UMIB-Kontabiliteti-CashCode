@@ -1,55 +1,27 @@
 "use client";
 
-import { useEffect, useSyncExternalStore } from "react";
+import { useEffect } from "react";
 
-export const REDUCED_MOTION = "(prefers-reduced-motion: reduce)";
-export const WIDE_STORY = "(min-width: 1024px)";
-const STORY_QUERY = `${WIDE_STORY} and (prefers-reduced-motion: no-preference)`;
-
-function subscribeToWideStory(onChange: () => void) {
-  const query = matchMedia(WIDE_STORY);
-  query.addEventListener("change", onChange);
-  return () => query.removeEventListener("change", onChange);
-}
-
-export function useWideStory(): boolean | null {
-  return useSyncExternalStore(
-    subscribeToWideStory,
-    () => matchMedia(WIDE_STORY).matches,
-    () => null,
-  );
-}
-
-function subscribeToStory(onChange: () => void) {
-  const query = matchMedia(STORY_QUERY);
-  query.addEventListener("change", onChange);
-  return () => query.removeEventListener("change", onChange);
-}
-
-export function useStickyStory() {
-  return useSyncExternalStore(
-    subscribeToStory,
-    () => "IntersectionObserver" in window && matchMedia(STORY_QUERY).matches,
-    () => false,
-  );
-}
-
-export function RevealSections() {
+// Starts the animation of a [data-play] block once, when it comes into view. Until then the block waits
+// in its first state, so the class "site-motion" is set here: without JavaScript everything is final.
+// With reduced motion the CSS keeps only the fades and drops every movement.
+export function PlayWhenSeen() {
   useEffect(() => {
-    if (!("IntersectionObserver" in window) || matchMedia(REDUCED_MOTION).matches) return;
-
+    if (!("IntersectionObserver" in window)) return;
+    const blocks = [...document.querySelectorAll("[data-play]")];
     const observer = new IntersectionObserver((entries) => {
       for (const { target, isIntersecting } of entries) {
         if (!isIntersecting) continue;
-        target.classList.add("site-revealed");
+        target.classList.add("site-seen");
         observer.unobserve(target);
       }
-    });
-
-    const sections = document.querySelectorAll("[data-site-reveal]");
-    for (const section of sections) {
-      if (section.getBoundingClientRect().top > window.innerHeight) observer.observe(section);
+    }, { rootMargin: "0px 0px -22% 0px" });
+    for (const block of blocks) {
+      // What the visitor already sees stays as it is: hiding it now would flash.
+      if (block.getBoundingClientRect().top < window.innerHeight * 0.78) block.classList.add("site-seen");
+      else observer.observe(block);
     }
+    document.querySelector(".kontix-site")?.classList.add("site-motion");
     return () => observer.disconnect();
   }, []);
 

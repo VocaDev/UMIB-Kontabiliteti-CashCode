@@ -3,6 +3,7 @@ import type { ReactNode } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it, vi } from "vitest";
 import sq from "../../messages/sq.json";
+import { I18nProvider } from "../shell/i18n";
 import { JournalScreen } from "../books/journal";
 import { MonthScreen } from "./month";
 import { ReportsScreen } from "./reports";
@@ -18,6 +19,9 @@ let render: (context: unknown, i18n: unknown) => Promise<ReactNode>;
 vi.mock("./data-page", () => ({ PeriodPage: (props: { render: typeof render }) => { render = props.render; return null; } }));
 const i18n = vi.hoisted(() => ({ formatDate: (date: string) => date, monthName: () => "tetor 2026" }));
 vi.mock("./i18n", () => i18n);
+vi.mock("next/navigation", () => ({ useRouter: () => ({ refresh: () => {} }) }));
+vi.mock("@/messages/sq.json", async () => ({ default: (await import("../../messages/sq.json")).default }));
+vi.mock("@/messages/en.json", async () => ({ default: (await import("../../messages/en.json")).default }));
 vi.mock("@/components/business/i18n", () => i18n);
 vi.mock("@/components/business/data-page", () => import("./data-page"));
 vi.mock("@/components/business/export-link", () => import("./export-link"));
@@ -28,16 +32,25 @@ vi.mock("@/modules/ledger/opening-queries", () => ({ getActiveOpening: async () 
 vi.mock("@/modules/vat/queries", () => ({ getVatReturn: async () => null, countLedgerPurchaseRows: async () => 0 }));
 vi.mock("@/modules/ledger/queries", () => ({ getJournal: async () => [] }));
 vi.mock("@/modules/periods/close", () => ({ getMonthClose: async () => ({ status: "sealed", sealedAt: null, reason: null, monthHash: null }) }));
+vi.mock("@/modules/periods/entry-checks", () => ({ getEntryWarnings: async () => null }));
+vi.mock("@/modules/periods/reopen", () => ({ getReopenState: async () => ({ kind: "hidden" }) }));
+vi.mock("./reopen-month", () => ({ ReopenMonth: () => null }));
+vi.mock("@/modules/tenancy/queries", () => ({ getBusinessSession: async () => null }));
 vi.mock("@/lib/demo", () => ({}));
 vi.mock("../books/storno-control", () => ({ StornoControl: () => null }));
-// The PDF button and its status (#125) read the session; this test is about the Excel and CSV links.
-vi.mock("./pdf-export", () => ({ PdfButton: () => null, PdfStatus: () => null }));
+// The PDF button and its status (#125) read the session; here the button is only what it would ask for.
+vi.mock("./pdf-export", () => ({ PdfStatus: () => null,
+  PdfButton: ({ kind, target, back, label }: Record<string, string>) => <button data-pdf={`${kind} ${target} ${back}`}>{label}</button> }));
+// Libri i madh reads its lines when an account is unfolded (general-ledger.test.ts); here only the download.
+vi.mock("../../modules/reports/ledger-actions", () => ({ loadLedgerLines: vi.fn() }));
+vi.mock("../../modules/ledger/queries", () => ({ getChart: vi.fn() }));
 // Vitest runs without a config file, so it doesn't know the "@/" alias. Each module is the real one unless said.
 vi.mock("@/components/ui", () => import("../ui"));
 vi.mock("@/lib/money", () => import("../../lib/money"));
 vi.mock("@/modules/periods/calendar", () => import("../../modules/periods/calendar"));
 vi.mock("@/modules/reports", () => ({ getReports: async () => ({
-  chart: { hasMovements: true, balances: [] },
+  chart: { hasMovements: true, balances: [{ id: "bank", code: "2610", type: "asset", nameSq: "Banka", nameEn: "Bank",
+    opening: zero, debit: BigInt(118000), credit: zero, closing: BigInt(118000) }] },
   pl: { revenue: group, expenses: group, profit: zero },
   balance: { assets: group, liabilities: group, equity: group, currentProfit: zero, netWorth: zero },
 }) }));
@@ -45,9 +58,10 @@ vi.mock("@/modules/reports", () => ({ getReports: async () => ({
 describe("Raportet", () => {
   it("offers each report as Excel, for the month on the screen", async () => {
     renderToStaticMarkup(ReportsScreen());
-    const html = renderToStaticMarkup(await render(context, { lang: "sq", t }));
+    const html = renderToStaticMarkup(<I18nProvider initialLang="sq">{await render(context, { lang: "sq", t })}</I18nProvider>);
     for (const [path, label] of [["trial-balance", "export.trialBalanceExcel"],
-      ["income-statement", "export.incomeStatementExcel"], ["balance-sheet", "export.balanceSheetExcel"]] as const) {
+      ["income-statement", "export.incomeStatementExcel"], ["balance-sheet", "export.balanceSheetExcel"],
+      ["general-ledger", "export.generalLedgerExcel"]] as const) {
       expect(html).toContain(`href="/api/export/${path}?format=xlsx&amp;period=2026-10"`);
       expect(html).toContain(`>${sq[label]}</a>`);
     }
@@ -67,6 +81,12 @@ describe("the VAT books and the journal", () => {
       expect(html).toContain(`href="/api/export/vat-books?book=${book}&amp;format=xlsx&amp;period=2026-10"`);
       expect(html).toContain(`href="/api/export/vat-books?book=${book}&amp;period=2026-10"`);
     }
+  });
+
+  it("offers both VAT books as PDF of the month on the screen, and comes back to Muaji", async () => {
+    const html = await htmlOf(MonthScreen);
+    expect(html).toContain(`<button data-pdf="vat_sales october /month">${sq["export.salesBookPdf"]}</button>`);
+    expect(html).toContain(`<button data-pdf="vat_purchases october /month">${sq["export.purchaseBookPdf"]}</button>`);
   });
 
   it("offers the journal as Excel next to the CSV", async () => {

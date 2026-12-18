@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { translate } from "../shell/messages";
-import { deadlinePresentation, filterAndSortClients, type RealClient } from "./workload";
+import { workloadDeadline, deadlinePresentation, filterAndSortClients, type RealClient } from "./workload";
 import type { T } from "../business/i18n";
 
 const t: T = (key, vars) => translate("sq", key, vars);
@@ -23,6 +23,14 @@ function client(overrides: Partial<RealClient> & Pick<RealClient, "id" | "name">
 }
 
 describe("workload deadlines", () => {
+  it("shows tomorrow in both languages and rejects incomplete deadlines", () => {
+    const deadline = workloadDeadline({ next_vat_date: "2026-11-20", vat_days_left: 1 });
+    expect(deadlinePresentation(deadline, t).status).toBe("nesër");
+    expect(deadlinePresentation(deadline, (key, vars) => translate("en", key, vars)).status).toBe("tomorrow");
+    expect(workloadDeadline({ next_vat_date: null, vat_days_left: null })).toBeNull();
+    expect(() => workloadDeadline({ next_vat_date: null, vat_days_left: 1 })).toThrow();
+  });
+
   it("uses the requested Albanian overdue wording", () => {
     expect(deadlinePresentation({ date: "2026-11-20", daysLeft: -10 }, t))
       .toEqual({ date: "20.11.2026", status: "me vonesë 10 ditë", weekendReason: null });

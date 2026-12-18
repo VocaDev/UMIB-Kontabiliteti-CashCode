@@ -13,7 +13,7 @@ vi.mock("../../lib/supabase/server", () => ({
   createClient: async () => ({ auth: { getUser: async () => ({ data: { user: signedIn ? { id: "user-1" } : null } }) }, rpc }),
 }));
 
-const { sealMonth, sendMonthReport } = await import("./actions");
+const { approveReopen, reopenMonth, sealMonth, sendMonthReport } = await import("./actions");
 const { revalidatePath } = await import("next/cache");
 
 const PERIOD = "11111111-1111-4111-8111-111111111111";
@@ -66,6 +66,47 @@ describe("sealMonth", () => {
   });
 });
 
+describe("reopenMonth and approveReopen", () => {
+  const REQUEST = "33333333-3333-4333-8333-333333333333";
+  beforeEach(() => { answer = { data: { period_id: PERIOD, status: "reopened" }, error: null }; });
+
+  it("calls reopen_period with the trimmed reason and says if the accountant must approve first", async () => {
+    expect(await reopenMonth({ periodId: PERIOD, reason: "  Mungon një faturë " })).toEqual({ ok: true, status: "reopened" });
+    expect(rpc).toHaveBeenCalledExactlyOnceWith("reopen_period", { p_period_id: PERIOD, p_reason: "Mungon një faturë" });
+    expect(revalidatePath).toHaveBeenCalledWith("/month");
+    answer = { data: { period_id: PERIOD, status: "requested" }, error: null };
+    expect(await reopenMonth(input)).toEqual({ ok: true, status: "requested" });
+  });
+
+  it("calls approve_period_reopen with the request", async () => {
+    expect(await approveReopen(REQUEST)).toEqual({ ok: true, status: "reopened" });
+    expect(rpc).toHaveBeenCalledExactlyOnceWith("approve_period_reopen", { p_request_id: REQUEST });
+  });
+
+  it("refuses a missing reason, bad input and a signed-out user before calling the database", async () => {
+    expect(await reopenMonth({ periodId: PERIOD, reason: " " })).toEqual({ ok: false, code: "KX016" });
+    expect(await reopenMonth({ periodId: "october", reason: "ok" })).toEqual({ ok: false, code: "invalid" });
+    for (const bad of [null, "r1", { id: REQUEST }]) expect(await approveReopen(bad)).toEqual({ ok: false, code: "invalid" });
+    signedIn = false;
+    expect(await reopenMonth(input)).toEqual({ ok: false, code: "signedOut" });
+    expect(await approveReopen(REQUEST)).toEqual({ ok: false, code: "signedOut" });
+    expect(rpc).not.toHaveBeenCalled();
+  });
+
+  it("passes on the database's codes, and nothing else from its error", async () => {
+    for (const code of ["KX006", "KX008", "KX010", "KX016", "KX022", "KX025"]) {
+      answer = { data: null, error: { message: code } };
+      expect(await reopenMonth(input)).toEqual({ ok: false, code });
+      expect(await approveReopen(REQUEST)).toEqual({ ok: false, code });
+    }
+    for (const bad of [{ data: null, error: { message: "permission denied for table periods" } }, { data: null, error: null }, new Error("network down")]) {
+      answer = bad;
+      expect(await reopenMonth(input)).toEqual({ ok: false, code: "failed" });
+    }
+    expect(revalidatePath).not.toHaveBeenCalled();
+  });
+});
+
 describe("sendMonthReport", () => {
   const REPORT = "22222222-2222-4222-8222-222222222222";
   beforeEach(() => { answer = { data: REPORT, error: null }; });
@@ -105,7 +146,7 @@ describe("sendMonthReport", () => {
   });
 
   it("passes on the database's codes, and nothing else from its error", async () => {
-    for (const code of ["KX006", "KX007", "KX010", "KX022"]) {
+    for (const code of ["KX006", "KX007", "KX010", "KX022", "KX023"]) {
       answer = { data: null, error: { message: code } };
       expect(await sendMonthReport(PERIOD, "ok")).toEqual({ ok: false, code });
     }

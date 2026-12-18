@@ -11,7 +11,9 @@ vi.mock("@/components/shell/server", () => ({ readMode: async () => mode }));
 vi.mock("@/components/shell/i18n", async () => import("../shell/i18n"));
 vi.mock("@/components/business/i18n", () => ({ serverT: async () => ({ lang: "sq", t: (key: string) => key }) }));
 vi.mock("@/components/business/parts", () => ({
-  PageHeader: ({ title, lede }: { title: string; lede?: string }) => <header><h1>{title}</h1>{lede && <p>{lede}</p>}</header>,
+  PageHeader: ({ title, lede, children }: { title: string; lede?: string; children?: React.ReactNode }) =>
+    <header><h1>{title}</h1>{lede && <p>{lede}</p>}{children}</header>,
+  LinkButton: ({ href, children }: { href: string; children: React.ReactNode }) => <a href={href}>{children}</a>,
 }));
 vi.mock("@/components/ui", async () => import("../ui"));
 vi.mock("@/components/shell/open-client", async () => import("../shell/open-client"));
@@ -107,7 +109,9 @@ describe("RealClientList", () => {
     // #271 review: hairline rows, not cards; no filled button per client (soft, the open one ghost).
     expect(html).toContain("divide-y");
     expect(html).not.toContain("sm:grid-cols-2");
-    expect(html).not.toContain(buttonClass("primary"));
+    expect(html).toContain("/clients/new");
+    expect(html).toContain(sq["firm.real.setup"]);
+    expect(html.slice(html.indexOf("<ul"))).not.toContain(buttonClass("primary"));
     expect(html).toContain(buttonClass("soft"));
   });
 });

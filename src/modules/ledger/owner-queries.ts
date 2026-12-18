@@ -3,6 +3,7 @@ import { readRows } from "../../lib/supabase/read";
 import { periodKey } from "../periods/calendar";
 import type { PeriodContext } from "../periods/queries";
 import type { CompanyContext } from "../tenancy/queries";
+import { getAccountCard } from "./account-card";
 
 type Draft = { id: string; entry_date: string; description: string; grp: string | null; question: string | null };
 type Debit = { debit: string };
@@ -31,30 +32,9 @@ export async function getOwnerTrend({ db, company, period, periods }: PeriodCont
   return [...totals.values()].map((total) => ({ ...total, profit: total.income - total.expenses }));
 }
 
-export async function getOwnerAccountCard({ db, company, period }: PeriodContext, account: { id: string; opening: bigint }) {
-  type CardRow = Movement & {
-    id: string; line_no: number;
-    journal_entries: { seq: string; entry_date: string; entry_no: string; description: string };
-  };
-  const rows = await readRows<CardRow>((from, to) => db.from("journal_lines")
-    .select("id,line_no,debit::text,credit::text,journal_entries!inner(seq::text,entry_date,entry_no,description)")
-    .eq("company_id", company.id).eq("account_id", account.id).eq("journal_entries.period_id", period.id)
-    .order("entry_id").order("line_no").range(from, to)
-    .overrideTypes<CardRow[], { merge: false }>());
-  rows.sort((a, b) => {
-    const date = a.journal_entries.entry_date.localeCompare(b.journal_entries.entry_date);
-    if (date) return date;
-    const sequence = BigInt(a.journal_entries.seq) - BigInt(b.journal_entries.seq);
-    return sequence === zero ? a.line_no - b.line_no : sequence < zero ? -1 : 1;
-  });
-  let running = account.opening;
-  return rows.map(({ id, journal_entries, debit, credit }) => {
-    const debitCents = toCents(debit);
-    const creditCents = toCents(credit);
-    running += debitCents - creditCents;
-    const { entry_date, entry_no, description } = journal_entries;
-    return { id, entry_date, entry_no, description, debit: debitCents, credit: creditCents, running };
-  });
+/** The CEO's account card: the same read as the accountant's card and Libri i madh. */
+export function getOwnerAccountCard(context: PeriodContext, account: { id: string; opening: bigint }) {
+  return getAccountCard(context, account);
 }
 
 export async function getOwnerDrafts({ db, company }: CompanyContext) {

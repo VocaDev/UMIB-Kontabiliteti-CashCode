@@ -56,10 +56,10 @@ describe("sign-in limit", () => {
 });
 
 describe("sign-up and reset limits", () => {
-  it("refuses the sixth sign-up from one address in ten minutes", async () => {
+  it("lets a class of 30 sign up from one address in ten minutes, and refuses the next one", async () => {
     const submit = (i: number) => signUp({}, form({ fullName: "Test User", email: `u${i}@example.com`, password: "a-long-enough-pass-1", accountType: "business" }));
-    for (let i = 0; i < 5; i++) expect((await submit(i)).error).not.toBe("auth.err.rateLimited");
-    expect((await submit(6)).error).toBe("auth.err.rateLimited");
+    for (let i = 0; i < 30; i++) expect((await submit(i)).error).not.toBe("auth.err.rateLimited");
+    expect((await submit(30)).error).toBe("auth.err.rateLimited");
   });
 
   it("refuses the fourth reset mail for one email", async () => {
