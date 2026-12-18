@@ -338,7 +338,7 @@ html:has(.kontix-site) { background: #fff; color-scheme: light; }
   .kontix-site .site-time-copy h2 { font-size: clamp(2rem, 2.9vw, 2.5rem); }
   .site-facts { grid-template-columns: repeat(3, auto); justify-content: center; gap: 16px 52px; }
   .site-copy .site-facts { grid-template-columns: 1fr; justify-content: start; gap: 14px; }
-  .site-footer-main { grid-template-columns: 1.8fr 1fr 1fr; }
+  .site-footer-main { grid-template-columns: 1.5fr 1fr 1fr 1fr; }
   .site-match { display: block; aspect-ratio: 1240 / 600; margin-bottom: 40px; }
   .site-match-paper { position: absolute; left: 0; top: 0; width: 55.7%; }
   .site-match-paper + .site-match-paper { left: auto; right: 0; top: 0; width: 35.5%; }
@@ -426,3 +426,66 @@ html:has(.kontix-site) { background: #fff; color-scheme: light; }
 @keyframes site-focus { from { opacity: 0; transform: scale(1.14); } }
 @keyframes site-flash { 30% { opacity: .85; } }
 @keyframes site-draw { from { stroke-dashoffset: 1; } to { stroke-dashoffset: 0; } }
+
+/* Public legal pages use the shared site shell and restrained outlined draft note. */
+.site-legal-main {
+  width: min(calc(100% - 2 * var(--site-gutter)), 780px);
+  margin-inline: auto;
+  padding-block: clamp(40px, 7vw, 88px);
+}
+.site-legal-draft {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin: 0 0 24px;
+  padding-block: 9px;
+  border-block: 1px solid var(--rule-2);
+  color: var(--ink-2);
+  font-size: 14px;
+  line-height: 1.4;
+}
+.site-legal-draft::before {
+  width: 9px;
+  height: 9px;
+  flex: none;
+  border: 1px solid currentColor;
+  border-radius: 50%;
+  content: "";
+}
+.kontix-site .site-legal-main h1 {
+  margin: 0;
+  max-width: 18ch;
+  font-size: clamp(2rem, 7vw, 3.5rem);
+  line-height: 1.1;
+}
+.site-legal-intro {
+  max-width: 68ch;
+  margin-top: 20px;
+  color: var(--ink-2);
+  font-size: clamp(17px, 1.5vw, 19px);
+}
+.site-legal-section {
+  margin-top: clamp(28px, 4vw, 42px);
+  padding-top: 20px;
+  border-top: 1px solid var(--rule-2);
+}
+.kontix-site .site-legal-section h2 {
+  font-size: clamp(20px, 2.1vw, 26px);
+  line-height: 1.2;
+  letter-spacing: -.02em;
+}
+.site-legal-section p,
+.site-legal-list {
+  max-width: 70ch;
+  margin-top: 12px;
+  color: var(--ink-2);
+}
+.site-legal-list {
+  padding-left: 1.3rem;
+  list-style: disc;
+}
+.site-legal-list li + li { margin-top: 7px; }
+@media (width < 600px) {
+  .site-legal-main { padding-block: 36px 56px; }
+  .site-legal-section { padding-top: 16px; }
+}

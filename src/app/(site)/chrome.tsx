@@ -64,6 +64,11 @@ export function SiteFooter({ t }: { t: SiteT }) {
             <p id="site-footer-page">{t("site.footer.page")}</p>
             <NavigationLinks t={t} />
           </nav>
+          <nav className="site-footer-links" aria-labelledby="site-footer-legal">
+            <p id="site-footer-legal">{t("site.legal.footerNavigation")}</p>
+            <Link href="/privatesia">{t("site.legal.privacy")}</Link>
+            <Link href="/kushtet">{t("site.legal.terms")}</Link>
+          </nav>
           <nav className="site-footer-links" aria-labelledby="site-footer-account">
             <p id="site-footer-account">{t("site.footer.account")}</p>
             <Link href={SIGN_IN_PATH}>{t("site.nav.signIn")}</Link>
