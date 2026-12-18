@@ -50,6 +50,11 @@ describe("contentSecurityPolicy", () => {
     expect(policy).toContain("default-src 'self'");
   });
 
+  it("upgrades insecure requests only when enforced, because report-only logs a warning about it", () => {
+    expect(contentSecurityPolicy({ CSP_MODE: "enforce" })).toContain("upgrade-insecure-requests");
+    expect(contentSecurityPolicy({})).not.toContain("upgrade-insecure-requests");
+  });
+
   it("does not open the tracker when error tracking is off", () => {
     expect(contentSecurityPolicy({ NEXT_PUBLIC_SUPABASE_URL: "https://abc.supabase.co", NEXT_PUBLIC_SENTRY_DSN: "" })).not.toMatch(/sentry/);
   });

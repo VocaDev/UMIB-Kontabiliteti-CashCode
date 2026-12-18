@@ -94,6 +94,21 @@ def test_a_chart_of_accounts_goes_to_the_chart_parser() -> None:
     assert result.kind == "chart_of_accounts" and result.rows[0].fields["code"] == "1000"
 
 
+def test_opening_balances_go_to_the_opening_parser() -> None:
+    repo, store = Repo("opening_balances"), Store(fixture("opening_balances.csv"))
+    process_import(CHART_JOB, repo, store)
+    (_, result), = repo.done
+    assert result.kind == "opening_balances" and result.summary["balanced"] is True
+    assert [r.fields["code"] for r in result.rows] == ["2610", "2410", "4010", "3010"]
+    assert store.downloaded == ["imports/c1/b1"] and repo.failed == []
+
+
+def test_an_opening_batch_is_not_read_by_a_bank_job() -> None:
+    repo, store = Repo("opening_balances"), Store(fixture("opening_balances.csv"))
+    process_import(BANK_JOB, repo, store)
+    assert repo.failed == [("job-1", "batch_missing", False)] and repo.done == [] and store.downloaded == []
+
+
 @pytest.mark.parametrize("data, code", [
     (b"", "empty_file"),
     (b"code,name_sq,name_en,type\n=1+1,a,b,asset\n", "formula_refused"),

@@ -106,6 +106,7 @@ describe("parseDraftId", () => {
 describe("error codes", () => {
   it("takes the code from the database message and hides anything else", () => {
     expect(fromDbError({ message: "KX010" })).toBe("KX010");
+    expect(fromDbError({ message: "KX029" })).toBe("KX029");
     expect(fromDbError({ message: "KX006: not allowed" })).toBe("KX006");
     expect(fromDbError({ message: "KX999" })).toBe("failed");
     expect(fromDbError({ message: 'relation "entry_drafts" does not exist' })).toBe("failed");

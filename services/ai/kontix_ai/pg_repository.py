@@ -170,7 +170,9 @@ class PgRepository:
     # ---- exports (#125) --------------------------------------------------------------
     @_read
     def export_data(self, job: Job) -> dict[str, Any]:
-        (data,), = self._run("select public.export_pdf_data(%s)", (job.id,))
+        # The VAT books (#353) have a function of their own.
+        source = "vat_book_pdf_data" if job.export_kind in ("vat_sales", "vat_purchases") else "export_pdf_data"
+        (data,), = self._run(f"select public.{source}(%s)", (job.id,))
         return json.loads(data) if isinstance(data, str) else data
 
     @_read
@@ -208,6 +210,10 @@ class PgRepository:
         if not company:
             raise LookupError("company_missing")
         vat_registered, safe_limit, own_business = company[0]
+        # A worker deployed before the grant on companies.nui (#214) still reads documents, without the own-NUI rule.
+        nui = None
+        if self._run("select has_column_privilege('public.companies', 'nui', 'select')")[0][0]:
+            nui = self._run("select nui from public.companies where id = %(company)s", p)[0][0]
         categories = [
             Category(
                 str(cid), label, str(acc_id), acc_code,
@@ -245,6 +251,7 @@ class PgRepository:
             categories=categories,
             posting_accounts=posting,
             input_vat_codes=input_codes,
+            nui=nui,
         )
 
     @_read
@@ -256,15 +263,17 @@ class PgRepository:
             (company_id, nui),
         )
         info = SupplierInfo(str(rows[0][0])) if rows else None
-        # supplier_rules arrives with step 4; until that table exists a supplier is never "confirmed".
+        # A worker deployed before the supplier_rules migration (#356) still reads documents: nothing is "confirmed" yet.
         if info and self._run("select to_regclass('public.supplier_rules') is not null")[0][0]:
             rule = self._run(
-                """select account_id, vat_code_id from public.supplier_rules
-                   where company_id = %s and partner_id = %s and confirmed_count >= 1""",
+                """select r.account_id, a.name_sq, r.category_id, r.vat_code_id from public.supplier_rules r
+                   join public.accounts a on a.id = r.account_id and a.company_id = r.company_id
+                   where r.company_id = %s and r.partner_id = %s and a.is_active""",
                 (company_id, info.partner_id),
             )
             if rule:
-                info = SupplierInfo(info.partner_id, _str(rule[0][0]), _str(rule[0][1]))
+                account_id, account_name, category_id, vat_code_id = rule[0]
+                info = SupplierInfo(info.partner_id, str(account_id), account_name, _str(category_id), _str(vat_code_id))
         return info
 
     @_read

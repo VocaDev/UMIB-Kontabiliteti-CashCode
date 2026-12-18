@@ -45,7 +45,6 @@ export const SECTIONS = {
   salaries: { label: "nav.salaries", icon: "salary" }, // bpay
   equipment: { label: "nav.equipment", icon: "equipment" }, // bassets
   "vat-special-cases": { label: "nav.vatSpecialCases", icon: "vat" }, // bvatx
-  mistakes: { label: "nav.mistakes", icon: "undo" }, // bfix
   deadlines: { label: "nav.deadlines", icon: "deadline" }, // bdl
   "year-end": { label: "nav.yearEnd", icon: "yearEnd" }, // byear
   summary: { label: "nav.summary", icon: "summary" }, // own
@@ -98,7 +97,7 @@ export const MENUS: Record<Mode, MenuGroup[]> = {
         "sales",
         { page: "expenses", sub: ["salaries", "equipment"] },
         "business-bank",
-        { page: "month", sub: ["vat-special-cases", "mistakes", "deadlines", "year-end"] },
+        { page: "month", sub: ["vat-special-cases", "deadlines", "year-end"] },
         "business-reports",
         "accountant",
       ],
