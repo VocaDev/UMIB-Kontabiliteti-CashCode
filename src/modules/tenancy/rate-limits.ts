@@ -7,7 +7,8 @@ import { createLimiter } from "../../lib/rate-limit";
 // is not locked out by one person's typos.
 const signInFailuresPerEmail = createLimiter({ max: 5, windowMs: 60_000 });
 const signInFailuresPerClient = createLimiter({ max: 20, windowMs: 60_000 });
-const signUpPerClient = createLimiter({ max: 5, windowMs: 10 * 60_000 });
+// A class or an office signing up together shares one address (#351), so this one is higher too.
+const signUpPerClient = createLimiter({ max: 30, windowMs: 10 * 60_000 });
 const resetPerClient = createLimiter({ max: 5, windowMs: 10 * 60_000 });
 const resetPerEmail = createLimiter({ max: 3, windowMs: 10 * 60_000 });
 
@@ -40,5 +41,19 @@ export const resetGuard = {
     const byClient = resetPerClient.hit(client);
     const byEmail = resetPerEmail.hit(emailKey(email));
     return !byClient || !byEmail;
+  },
+};
+
+// Each invitation can send an email to an address the inviter types (#227), so the emails are limited
+// per inviter and per address. Over the limit the invitation is still made; only the email is skipped,
+// and the screen shows the link to copy.
+const inviteEmailsPerUser = createLimiter({ max: 10, windowMs: 60 * 60_000 });
+const inviteEmailsPerEmail = createLimiter({ max: 3, windowMs: 60 * 60_000 });
+
+export const inviteGuard = {
+  allowed: (userId: string, email: string) => {
+    const byUser = inviteEmailsPerUser.hit(userId);
+    const byEmail = inviteEmailsPerEmail.hit(emailKey(email));
+    return byUser && byEmail;
   },
 };

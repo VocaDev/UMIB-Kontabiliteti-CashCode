@@ -11,7 +11,7 @@ import { filingErrorCode, parseFiling, type FilingErrorCode } from "./return";
 export type FilingResult = { ok: true } | { ok: false; code: FilingErrorCode };
 
 // The pages that show the month's VAT.
-const PAGES = ["/month", "/business-summary"];
+const PAGES = ["/month", "/vat", "/periods", "/business-summary"];
 
 export async function fileVatReturn(input: unknown): Promise<FilingResult> {
   const parsed = parseFiling(input);

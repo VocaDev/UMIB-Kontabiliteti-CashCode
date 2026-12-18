@@ -6,7 +6,10 @@ import { periodKey } from "../periods/calendar";
 import { resolveCompany, type CompanyContext } from "../tenancy/queries";
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
-export type PdfJob = { id: string; status: "queued" | "running" | "done" | "failed"; export_kind: "reports" | "invoice"; target_id: string };
+/** What a PDF can be of. The target is a posted invoice for "invoice", and the month for the others (#353 added the VAT books). */
+export const PDF_KINDS = ["reports", "invoice", "vat_sales", "vat_purchases"] as const;
+export type PdfKind = (typeof PDF_KINDS)[number];
+export type PdfJob = { id: string; status: "queued" | "running" | "done" | "failed"; export_kind: PdfKind; target_id: string };
 
 /** The export job of the open company, read as the user (RLS), or null for anything else. */
 export async function getPdfJob({ db, company }: Pick<CompanyContext, "db" | "company">, jobId: string): Promise<PdfJob | null> {
@@ -17,11 +20,13 @@ export async function getPdfJob({ db, company }: Pick<CompanyContext, "db" | "co
   return data as PdfJob | null;
 }
 
-/** "raportet-2026-10.pdf" or "fatura-SH-2026-0001.pdf". */
+const MONTH_FILES = { reports: "raportet", vat_sales: "libri-i-shitjeve", vat_purchases: "libri-i-blerjeve" } as const;
+
+/** "raportet-2026-10.pdf", "libri-i-shitjeve-2026-10.pdf" or "fatura-SH-2026-0001.pdf". */
 async function fileName({ db, company }: Pick<CompanyContext, "db" | "company">, job: PdfJob): Promise<string> {
-  if (job.export_kind === "reports") {
+  if (job.export_kind !== "invoice") {
     const { data } = await db.from("periods").select("year,month").eq("id", job.target_id).eq("company_id", company.id).maybeSingle();
-    return `raportet${data ? `-${periodKey(data)}` : ""}.pdf`;
+    return `${MONTH_FILES[job.export_kind]}${data ? `-${periodKey(data)}` : ""}.pdf`;
   }
   const { data } = await db.from("invoices").select("number").eq("id", job.target_id).eq("company_id", company.id).maybeSingle();
   return `fatura${data ? `-${data.number}` : ""}.pdf`.replace(/[^A-Za-z0-9._-]/g, "-");
