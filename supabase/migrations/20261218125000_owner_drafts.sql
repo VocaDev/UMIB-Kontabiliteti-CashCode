@@ -10,8 +10,12 @@
 -- The rule is the role, not the screen: the database doesn't know the app's mode. In the CEO's screens the
 -- drafts stay read-only; they are answered on Përmbledhja and Dokumentet of the own-business mode.
 --
+-- A changed AI draft is no longer "safe" (#374 review): save_draft sets its group to 'decide'. The AI said
+-- "safe" about what it read, not about what a person wrote over it, so approve_drafts refuses it (KX014) and
+-- it is approved only on its own, with post_draft.
+--
 -- The three functions are restated whole, as the last migration of each has them. Only the role checks
--- marked #214 are new. create or replace keeps the owner and the rights of each.
+-- and the group marked #214 are new. create or replace keeps the owner and the rights of each.
 
 -- save_draft, from 20261118100200_draft_functions.sql
 create or replace function public.save_draft(p_draft jsonb)
@@ -68,7 +72,9 @@ begin
         document_id = nullif(p_draft ->> 'document_id', '')::uuid,
         partner_id  = nullif(p_draft ->> 'partner_id', '')::uuid,
         category_id = nullif(p_draft ->> 'category_id', '')::uuid,
-        changed     = v_old.changed or v_old.source = 'ai'
+        changed     = v_old.changed or v_old.source = 'ai',
+        -- A changed "safe" draft needs a person's look before it is approved with others (#214)
+        grp         = case when v_old.grp = 'safe' then 'decide' else v_old.grp end
     where id = v_id;
     delete from public.entry_draft_lines where draft_id = v_id;
   end if;
