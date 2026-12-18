@@ -793,6 +793,7 @@
   "ledger.error.KX012": "An account's code can't change once it has posted lines.",
   "ledger.error.KX013": "This month's VAT return is filed. Lines with VAT can't be added.",
   "ledger.error.KX029": "A reversal can't be reversed. If the amount has to come back, post a new entry.",
+  "ledger.error.KX030": "A year's closing entry can't be reversed. The closed year stays as it is.",
   "ledger.error.signedOut": "Sign in again to continue.",
   "ledger.error.invalid": "The details are missing or not valid.",
   "ledger.error.vat": "The VAT doesn't match the rate for this date.",

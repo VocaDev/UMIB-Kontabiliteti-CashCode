@@ -16,6 +16,12 @@ describe("stornoState", () => {
     expect(stornoState({ source: "reversal", reversedBy: null }, "admin")).toBe("isReversal");
     expect(stornoState({ source: "reversal", reversedBy: null }, "owner")).toBe("isReversal");
   });
+
+  it("offers nothing on a year's closing entry, for any role", () => {
+    expect(stornoState({ source: "closing", reversedBy: null }, "admin")).toBe("isClosing");
+    expect(stornoState({ source: "closing", reversedBy: null }, "accountant")).toBe("isClosing");
+    expect(stornoState({ source: "closing", reversedBy: null }, "owner")).toBe("isClosing");
+  });
 });
 
 describe("linkReversals", () => {

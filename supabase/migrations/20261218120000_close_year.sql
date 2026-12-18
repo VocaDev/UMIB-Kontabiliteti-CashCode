@@ -16,6 +16,9 @@
 --     counts as not posted, as in fixed_assets.sql.
 --   * seal_period refuses December (KX026): only close_year seals it, with the closing entry in it. The seal
 --     itself is now seal_month, which only the ledger functions may call.
+--   * reverse_entry refuses the closing entry (KX030), and so does correct_entry, which goes through it.
+--     Reversed in January, it would move the year's result into the next year and leave the closed year
+--     with no way back: 3400 empty again, and close_year answering KX010.
 --
 -- Where the closing entry goes. A sealed month takes no entry (KX004, and its month hash would no longer
 -- match), so the close needs January to November sealed and December open but ready to seal (its close
@@ -470,6 +473,50 @@ begin
 
   return jsonb_build_object('company_id', p_company_id, 'year', p_year, 'closing_entry_id', v_entry,
     'result', v_result::numeric(18,2)::text, 'opening_balances', v_opening);
+end;
+$$;
+
+-- ---------------------------------------------------------------------------
+-- reverse_entry: the same as in 20261218110000_more_limits.sql, plus the KX030 check. A year's closing
+-- entry is never reversed. The owner (ledger_owner) and the rights stay.
+-- ---------------------------------------------------------------------------
+create or replace function public.reverse_entry(p_entry_id uuid, p_entry_date date, p_reason text default null)
+returns uuid
+language plpgsql
+security definer
+set search_path = ''
+as $$
+declare
+  v_entry record;
+  v_lines jsonb;
+begin
+  select e.company_id, e.entry_no, e.document_id, e.reversal_of, e.source into v_entry
+  from public.journal_entries e
+  where e.id = p_entry_id;
+  -- An unknown entry and an entry of another company look the same to the caller
+  if v_entry.company_id is null
+     or coalesce(public.company_role(v_entry.company_id), '') not in ('admin', 'accountant') then
+    raise exception 'KX006';
+  end if;
+  if v_entry.reversal_of is not null then
+    raise exception 'KX029';
+  end if;
+  if v_entry.source = 'closing' then
+    raise exception 'KX030';
+  end if;
+
+  select jsonb_agg(jsonb_build_object(
+      'account_id', l.account_id, 'partner_id', l.partner_id,
+      'debit', l.credit::text, 'credit', l.debit::text, 'description', l.description,
+      'vat_code_id', l.vat_code_id, 'vat_role', l.vat_role) order by l.line_no)
+  into v_lines
+  from public.journal_lines l
+  where l.entry_id = p_entry_id;
+
+  return public.ledger_post_entry(
+    v_entry.company_id, p_entry_date,
+    'Stornim i ' || v_entry.entry_no || coalesce(': ' || nullif(btrim(p_reason), ''), ''),
+    v_lines, 'reversal', null, p_entry_id, v_entry.document_id);
 end;
 $$;
 

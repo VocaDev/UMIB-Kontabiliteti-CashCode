@@ -793,6 +793,7 @@
   "ledger.error.KX012": "Kodi i llogarisë nuk ndryshon pasi ajo ka rreshta të postuar.",
   "ledger.error.KX013": "TVSH-ja e këtij muaji është dorëzuar. Nuk mund të shtohen rreshta me TVSH.",
   "ledger.error.KX029": "Një stornim nuk stornohet. Nëse shuma duhet të kthehet, bëni një regjistrim të ri.",
+  "ledger.error.KX030": "Regjistrimi i mbylljes së vitit nuk stornohet. Viti i mbyllur mbetet siç është.",
   "ledger.error.signedOut": "Hyni përsëri për të vazhduar.",
   "ledger.error.invalid": "Të dhënat nuk janë të plota ose nuk janë të sakta.",
   "ledger.error.vat": "TVSH-ja nuk përputhet me normën për këtë datë.",
