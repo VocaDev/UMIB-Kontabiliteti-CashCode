@@ -152,17 +152,17 @@ function ClientDrafts({ client, problems, onApprove }: {
           {groups.safe.map((draft) => isBulkSafe(draft)
             ? <SafeRow key={draft.id} draft={draft} problem={problems.get(draft.id)} onApprove={onApprove} />
             // A warning, or a check that couldn't run: the full card, read and answered one by one.
-            : <DraftCardView key={draft.id} draft={draft} canPost>{draft.checkFailed && <CheckFailed />}</DraftCardView>)}
+            : <DraftCardView key={draft.id} draft={draft} canPost changeLink={false}>{draft.checkFailed && <CheckFailed />}</DraftCardView>)}
         </Group>
       )}
       {groups.decide.length > 0 && (
         <Group title={t("approve.group.decide")}>
-          {groups.decide.map((draft) => <DraftCardView key={draft.id} draft={draft} canPost />)}
+          {groups.decide.map((draft) => <DraftCardView key={draft.id} draft={draft} canPost changeLink={false} />)}
         </Group>
       )}
       {groups.ask_owner.length > 0 && (
         <Group title={t("approve.group.askOwner")}>
-          {groups.ask_owner.map((draft) => <DraftCardView key={draft.id} draft={draft} canPost />)}
+          {groups.ask_owner.map((draft) => <DraftCardView key={draft.id} draft={draft} canPost changeLink={false} />)}
         </Group>
       )}
     </section>

@@ -75,7 +75,7 @@ export function moneyLabels(t: T) {
 }
 
 /** Radio buttons drawn as big touch targets, phone first. */
-function Choices<V extends string>({
+export function Choices<V extends string>({
   legend,
   value,
   options,
