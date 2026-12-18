@@ -5,18 +5,19 @@ import { HeaderScrollState, SiteControls } from "./controls";
 import { SiteMenu } from "./menu";
 import type { SiteT } from "./messages";
 
-// The header, the phone menu and the footer all read this one list. An entry is a part of the
-// home page ("/#siguria") or a page of its own.
-const navigation = [
+const sections = [
   ["/#si-funksionon", "site.nav.story"],
-  ["/#per-kontabiliste", "site.nav.accountants"],
-  ["/#per-biznese", "site.nav.owners"],
   ["/#siguria", "site.nav.security"],
   ["/#pyetje", "site.nav.faq"],
 ] as const;
+const products = [
+  ["/per-kontabiliste", "site.nav.accountants"],
+  ["/per-biznese", "site.nav.owners"],
+  ["/cmimet", "site.nav.pricing"],
+] as const;
 
 function NavigationLinks({ t }: { t: SiteT }) {
-  return navigation.map(([href, key]) => <Link key={href} href={href}>{t(key)}</Link>);
+  return [sections[0], ...products, sections[2]].map(([href, key]) => <Link key={href} href={href}>{t(key)}</Link>);
 }
 
 export function SiteHeader({ t }: { t: SiteT }) {
@@ -62,7 +63,11 @@ export function SiteFooter({ t }: { t: SiteT }) {
           </div>
           <nav className="site-footer-links" aria-labelledby="site-footer-page">
             <p id="site-footer-page">{t("site.footer.page")}</p>
-            <NavigationLinks t={t} />
+            {sections.map(([href, key]) => <Link key={href} href={href}>{t(key)}</Link>)}
+          </nav>
+          <nav className="site-footer-links" aria-labelledby="site-footer-product">
+            <p id="site-footer-product">{t("site.footer.product")}</p>
+            {products.map(([href, key]) => <Link key={href} href={href}>{t(key)}</Link>)}
           </nav>
           <nav className="site-footer-links" aria-labelledby="site-footer-legal">
             <p id="site-footer-legal">{t("site.legal.footerNavigation")}</p>
