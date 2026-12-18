@@ -111,3 +111,4 @@ Append new decisions at the bottom. Never delete old ones.
 - **2026-11-11:** Hash format `v2`: each journal line's VAT code and VAT role are part of its hash. Decided before the first posting, so only one format exists (`notes/architecture.md` section 7).
 - **2026-11-11:** The AI worker uses Claude through the Anthropic API. The test set is made-up documents only; before real documents with personal data, the processing moves to an EU region (Law 06/L-082, to confirm).
 - **2026-11-11:** The four migrations of #69 are applied to the cloud project `kontix`. The spec, architecture and database notes are updated from the plan and #73 (#77).
+- **2026-12-15:** The page "Kam gabuar" is dropped (#220). Storno in Regjistrimet already cancels a wrong entry, and the correct one is entered again. `correct_entry` stays in the database, unused by the screens.

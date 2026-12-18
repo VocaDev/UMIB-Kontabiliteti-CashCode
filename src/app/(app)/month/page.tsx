@@ -3,6 +3,7 @@ import { MonthScreen } from "@/components/business/month";
 
 export const generateMetadata = () => pageMetadata("nav.month");
 
-export default function MonthPage() {
-  return <MonthScreen />;
+export default async function MonthPage({ searchParams }: PageProps<"/month">) {
+  const { pdf } = await searchParams;
+  return <MonthScreen pdf={typeof pdf === "string" ? pdf : undefined} />;
 }

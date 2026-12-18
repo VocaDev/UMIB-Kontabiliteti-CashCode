@@ -6,7 +6,8 @@ import { getOwnerAccountCard } from "../ledger/owner-queries";
 import { getChart, getJournal } from "../ledger/queries";
 import { periodKey } from "../periods/calendar";
 import { resolveBusinessPeriod, type PeriodContext } from "../periods/queries";
-import { balanceSheetRows, incomeStatementRows, journalRows, trialBalanceRows, vatBookRows } from "./books";
+import { getGeneralLedger } from "../reports/general-ledger";
+import { balanceSheetRows, generalLedgerRows, incomeStatementRows, journalRows, trialBalanceRows, vatBookRows } from "./books";
 import { amount, atkDate, csvResponse, downloadResponse, text, toCsv } from "./csv";
 import { getVatBook } from "./queries";
 import { toXlsx } from "./xlsx";
@@ -81,6 +82,20 @@ export function exportTrialBalance(request: Request) {
     rows: trialBalanceRows(await getChart(context), i18n.lang, labels(i18n)),
     fileName: i18n.t("export.file.trialBalance"), moneyFrom: 2,
   }));
+}
+
+/** Libri i madh of one month: every account with movements, its lines and balances (#353). */
+export function exportGeneralLedger(request: Request) {
+  return exportFile(request, async (context, i18n) => {
+    const book = await getGeneralLedger(context);
+    // An entry was posted while the book was read. A second try gives the new month.
+    if (!book) return new Response(null, { status: 409 });
+    const { t, lang } = i18n;
+    return {
+      rows: generalLedgerRows(book, lang, { ...labels(i18n), partner: t("export.partner"), running: t("ceo.reports.running") }),
+      fileName: t("export.file.generalLedger"), moneyFrom: 6,
+    };
+  });
 }
 
 export function exportAccountCard(request: Request) {

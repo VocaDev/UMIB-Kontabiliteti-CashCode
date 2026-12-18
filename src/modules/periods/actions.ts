@@ -5,13 +5,13 @@
 // Relative imports, so vitest can load this file (it has no "@/" alias).
 import { revalidatePath } from "next/cache";
 import { createClient } from "../../lib/supabase/server";
-import { reportErrorCode, sealErrorCode, type ReportErrorCode, type SealErrorCode } from "./errors";
-import { parseMonthReport, parseSeal } from "./schema";
+import { reopenErrorCode, reportErrorCode, sealErrorCode, type ReopenErrorCode, type ReportErrorCode, type SealErrorCode } from "./errors";
+import { parseMonthReport, isRequestId, parseSeal } from "./schema";
 
 export type SealResult = { ok: true } | { ok: false; code: SealErrorCode };
 
 // The pages that show whether a month is sealed.
-const PAGES = ["/month", "/business-summary", "/journal", "/expenses"];
+const PAGES = ["/month", "/periods", "/vat", "/business-summary", "/journal", "/expenses"];
 
 export async function sealMonth(input: unknown): Promise<SealResult> {
   const parsed = parseSeal(input);
@@ -30,6 +30,40 @@ export async function sealMonth(input: unknown): Promise<SealResult> {
     console.error("seal month failed", error instanceof Error ? error.name : "unknown");
     return { ok: false, code: "failed" };
   }
+}
+
+export type ReopenResult = { ok: true; status: "reopened" | "requested" } | { ok: false; code: ReopenErrorCode };
+
+async function callReopen(name: "reopen_period" | "approve_period_reopen", args: Record<string, string>): Promise<ReopenResult> {
+  try {
+    const supabase = await createClient();
+    const { data: auth } = await supabase.auth.getUser();
+    if (!auth.user) return { ok: false, code: "signedOut" };
+
+    const { data, error } = await supabase.rpc(name, args);
+    if (error) return { ok: false, code: reopenErrorCode(error) };
+    const status = (data as { status?: unknown } | null)?.status;
+    if (status !== "reopened" && status !== "requested") return { ok: false, code: "failed" };
+    PAGES.forEach((path) => revalidatePath(path));
+    return { ok: true, status };
+  } catch (error) {
+    // Only the error's name reaches the log, never the reason.
+    console.error("reopen month failed", error instanceof Error ? error.name : "unknown");
+    return { ok: false, code: "failed" };
+  }
+}
+
+// "Rihap muajin" (#352), for the admin. "requested": the accountant who sealed the month must approve first.
+export async function reopenMonth(input: unknown): Promise<ReopenResult> {
+  const parsed = parseSeal(input);
+  if (!parsed.ok) return parsed;
+  return callReopen("reopen_period", { p_period_id: parsed.data.periodId, p_reason: parsed.data.reason });
+}
+
+// The accountant who sealed the month approves the admin's request, and the month opens.
+export async function approveReopen(requestId: unknown): Promise<ReopenResult> {
+  if (!isRequestId(requestId)) return { ok: false, code: "invalid" };
+  return callReopen("approve_period_reopen", { p_request_id: requestId });
 }
 
 export type SendReportResult = { ok: true; reportId: string } | { ok: false; code: ReportErrorCode };

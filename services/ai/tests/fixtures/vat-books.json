@@ -1,0 +1,21 @@
+{
+  "vat_sales": {
+    "rows": [
+      { "entry_date": "2026-10-05", "document_no": "SH-2026-0001", "partner_name": "Klienti Alfa", "partner_nui": "810000001", "partner_vat_number": "330000001", "c12": "1234567.89", "k1": "222222.22", "c30": "222222.22" },
+      { "entry_date": "2026-10-06", "document_no": "SH-2026-0002", "partner_name": "Klienti Beta", "partner_nui": null, "partner_vat_number": null, "c14": "50.00", "k2": "4.00", "c30": "4.00" },
+      { "entry_date": "2026-10-07", "document_no": "RK-2026-0003", "partner_name": null, "partner_nui": null, "partner_vat_number": null, "c11": "200.05", "c30": "0" },
+      { "entry_date": "2026-10-20", "document_no": "RK-2026-0006", "partner_name": "Klienti Alfa", "partner_nui": "810000001", "partner_vat_number": "330000001", "c12": "-100.10", "k1": "-18.02", "c30": "-18.02" }
+    ],
+    "codes": ["810000001", "", "3", "810000001"],
+    "totals": { "c11": "200.05", "c12": "1234467.79", "k1": "222204.20", "c14": "50.00", "k2": "4.00", "c30": "222208.20" }
+  },
+  "vat_purchases": {
+    "rows": [
+      { "entry_date": "2026-10-07", "document_no": "F-88/2026", "partner_name": "Furnitori Beta", "partner_nui": "810000002", "partner_vat_number": null, "c43": "100.10", "k1": "18.02", "c67": "18.02" },
+      { "entry_date": "2026-10-08", "document_no": "RK-2026-0004", "partner_name": "Shërbime nga jashtë", "partner_nui": null, "partner_vat_number": null, "c65": "100.00", "k1": "18.00", "c67": "18.00" },
+      { "entry_date": "2026-10-09", "document_no": "IM-5", "partner_name": null, "partner_nui": null, "partner_vat_number": null, "c31": "10.00", "c35": "500.00", "c37": "20.00", "c45": "12.50", "k1": "90.00", "k2": "2.60", "c67": "92.60" }
+    ],
+    "codes": ["810000002", "11", "8"],
+    "totals": { "c31": "10.00", "c35": "500.00", "c43": "100.10", "c65": "100.00", "k1": "126.02", "c37": "20.00", "c45": "12.50", "k2": "2.60", "c67": "128.62" }
+  }
+}
