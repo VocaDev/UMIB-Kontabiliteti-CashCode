@@ -11,6 +11,7 @@ import { getPostingAccounts } from "../../modules/ledger/queries";
 import { periodEnd } from "../../modules/periods/calendar";
 import { getMonthReports, getMonthStrip } from "../../modules/periods/owner-queries";
 import { getReports } from "../../modules/reports/queries";
+import { BankQuestionRows } from "../business/bank-questions";
 import { PeriodPage } from "../business/data-page";
 import { formatDate, monthName, type T } from "../business/i18n";
 import { Eur, List, Note, PageHeader, Row, Section, Tile, Tiles } from "../business/parts";
@@ -78,6 +79,16 @@ export function OwnerSummaryScreen({ chartMetric }: { chartMetric?: string } = {
     };
     return <>
       <PageHeader title={t("nav.summary")} lede={t("ceo.summary.lede", { company: company.name, month })} />
+      {questionCount > 0 && <div className="mb-10"><Section title={t(questionCount === 1 ? "ceo.questions.one" : "ceo.questions.title", { count: questionCount })}>
+        <List>
+          <BankQuestionRows questions={bankQuestions} companyId={company.id} t={t} />
+          {ownerDrafts.map((draft) => <Row key={`draft-${draft.id}`}>
+            <p className="font-medium wrap-anywhere">{draft.question || draft.description}</p>
+            <p className="text-sm text-ink-2">{formatDate(draft.entry_date)}</p>
+          </Row>)}
+        </List>
+        {ownerDrafts.length > 0 && <p className="mt-3 text-sm text-ink-2">{t("ceo.questions.readOnly")}</p>}
+      </Section></div>}
       <div>
         {!chart.hasMovements && <p className="mb-3 text-sm text-ink-2">{t("data.noBalances")}</p>}
         <Tiles>
@@ -97,21 +108,6 @@ export function OwnerSummaryScreen({ chartMetric }: { chartMetric?: string } = {
       </Section>
       <Note tone={period.status === "open" ? "warn" : "info"}>{t(`ceo.period.${period.status}`)}</Note>
       {checkedLabel && <p className="mt-2 text-sm text-ink-2">{checkedLabel.charAt(0).toLocaleUpperCase(lang) + checkedLabel.slice(1)}</p>}
-      {questionCount > 0 && <Section title={t(questionCount === 1 ? "ceo.questions.one" : "ceo.questions.title", { count: questionCount })}>
-        <p className="mb-3 text-sm text-ink-2">{t("ceo.questions.readOnly")}</p>
-        <List>
-          {bankQuestions.map((line) => <Row key={`bank-${line.id}`} aside={<Eur value={line.amount} />}>
-            <p className="font-medium wrap-anywhere">{line.counterparty || line.reference || t("ceo.questions.bankLine")}</p>
-            <p className="text-sm text-ink-2 wrap-anywhere">
-              {formatDate(line.booking_date)}{line.counterparty && line.reference && <> · {line.reference}</>}
-            </p>
-          </Row>)}
-          {ownerDrafts.map((draft) => <Row key={`draft-${draft.id}`}>
-            <p className="font-medium wrap-anywhere">{draft.question || draft.description}</p>
-            <p className="text-sm text-ink-2">{formatDate(draft.entry_date)}</p>
-          </Row>)}
-        </List>
-      </Section>}
       <TrendChart points={trend} selected={chartMetric} t={t} />
       {vatReturn && <Note>
         {t(filedCredit ? "ceo.vatFiledCredit" : vatReturn.amount === BigInt(0) ? "ceo.vatFiledZero" : "ceo.vatFiled", {

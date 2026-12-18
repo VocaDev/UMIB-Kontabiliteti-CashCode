@@ -7,15 +7,17 @@ No database and no Storage.
 from __future__ import annotations
 
 import io
+import json
 from dataclasses import replace
 from decimal import Decimal
+from pathlib import Path
 from typing import Any
 
 import pypdf
 import pytest
 
 from kontix_ai.config import Settings
-from kontix_ai.exports import date_sq, invoice_pdf, money, number, process_export, reports_pdf
+from kontix_ai.exports import VAT_BOOKS, date_sq, invoice_pdf, money, number, process_export, reports_pdf, vat_book_pdf
 from kontix_ai.jobs import run_pass
 from kontix_ai.pdf import Document, encode
 from kontix_ai.repository import MAX_ATTEMPTS, Job
@@ -145,6 +147,68 @@ def test_long_text_wraps_whole_and_the_amounts_stay_on_the_first_line() -> None:
     assert "…" not in text and all(word in text for word in name.split())
 
 
+# The rows of both books and the total of each column. src/modules/exports/books.test.ts sums the Excel
+# file of the same rows, so the PDF's totals are the Excel books' totals.
+BOOKS = json.loads((Path(__file__).parent / "fixtures" / "vat-books.json").read_text(encoding="utf-8"))
+BOOK_TITLES = {"vat_sales": "Libri i shitjeve, tetor 2026", "vat_purchases": "Libri i blerjeve, tetor 2026"}
+
+
+def book(kind: str, rows: list[dict[str, Any]] | None = None) -> dict[str, Any]:
+    return {"kind": kind, "company": COMPANY, "year": 2026, "month": 10, "rows": BOOKS[kind]["rows"] if rows is None else rows}
+
+
+def label(column: str) -> str:
+    return column.upper() if column[0] == "k" else column[1:]
+
+
+@pytest.mark.parametrize("kind", ["vat_sales", "vat_purchases"])
+def test_a_vat_book_has_a_row_per_document_and_the_excel_books_totals(kind: str) -> None:
+    pdf = vat_book_pdf(book(kind))
+    box = pypdf.PdfReader(io.BytesIO(pdf)).pages[0].mediabox
+    assert (box.width, box.height) == (842, 595)
+    text = text_of(pdf)
+    assert BOOK_TITLES[kind] in text and "Furra A (Sh.p.k.)" in text and "Nr. TVSH 330000000" in text
+    lines = [line.split() for line in text.splitlines() if line.strip()]
+    totals = BOOKS[kind]["totals"]
+    shown = [c for c in VAT_BOOKS[kind][1] if c in totals]  # ATK's order, the empty columns left out
+    head = next(i for i, words in enumerate(lines) if words[0] == "Data")
+    last = next(i for i, words in enumerate(lines) if words[0] == "Gjithsej")
+    span = -(-len(shown) // 6)  # six amounts on a line
+    printed = lines[head][-len(shown[:6]):] + [word for words in lines[head + 1:head + span] for word in words]
+    assert printed == [label(c) for c in shown]
+    amounts = " ".join(word for words in lines[last:last + span] for word in words).removeprefix("Gjithsej ")
+    assert amounts == " ".join(money(Decimal(totals[c])) for c in shown)
+    for row, code in zip(BOOKS[kind]["rows"], BOOKS[kind]["codes"]):
+        at = next(words for words in lines if row["document_no"] in words)
+        assert at[0] == date_sq(row["entry_date"]) and (not code or code in at)
+
+
+def test_the_vat_book_of_an_empty_month_says_so_and_totals_zero() -> None:
+    text = text_of(vat_book_pdf(book("vat_sales", [])))
+    assert "Nuk ka asnjë dokument me TVSH në këtë muaj." in text
+    total = next(line for line in text.splitlines() if line.strip().startswith("Gjithsej"))
+    assert total.split() == ["Gjithsej", "0,00"]
+
+
+def test_a_long_vat_book_repeats_its_header_and_prints_every_document() -> None:
+    row = dict(BOOKS["vat_sales"]["rows"][0], partner_name="Ndërmarrja për Prodhim, Tregti dhe Shërbime Çlirimi Sh.p.k. Mitrovicë")
+    rows = [dict(row, document_no=f"SH-2026-{i:04d}") for i in range(1, 121)]
+    reader = pypdf.PdfReader(io.BytesIO(vat_book_pdf(book("vat_sales", rows))))
+    pages = [page.extract_text(extraction_mode="layout") for page in reader.pages]
+    assert len(pages) >= 3 and all("Nr. i faturës" in page for page in pages)
+    whole = "\n".join(pages)
+    assert all(whole.count(r["document_no"]) == 1 for r in rows)
+    assert money(Decimal("1234567.89") * 120) in whole
+
+
+def test_every_column_of_a_vat_book_can_be_printed() -> None:
+    columns = VAT_BOOKS["vat_purchases"][1]
+    row = dict(BOOKS["vat_purchases"]["rows"][0], **{c: f"{i + 1}.01" for i, c in enumerate(columns)})
+    words = text_of(vat_book_pdf(book("vat_purchases", [row]))).split()
+    assert all(label(c) in words for c in columns)
+    assert all(words.count(f"{i + 1},01") == 2 for i in range(len(columns)))  # its row and the total
+
+
 class Repo:
     def __init__(self, data: dict[str, Any] | Exception) -> None:
         self.data, self.done, self.failed = data, [], []
@@ -201,6 +265,14 @@ def test_a_failure_is_a_code_and_only_passing_ones_are_retried(data: Any, store:
     repo = Repo(data)
     process_export(replace(JOB, attempts=MAX_ATTEMPTS), repo, store)
     assert repo.failed == [("job-1", code, False)]  # the last attempt fails for good
+
+
+@pytest.mark.parametrize("kind", ["vat_sales", "vat_purchases"])
+def test_a_vat_book_job_saves_its_pdf(kind: str) -> None:
+    repo, store = Repo(book(kind)), Store()
+    process_export(replace(JOB, export_kind=kind), repo, store)
+    assert repo.done == ["job-1"] and store.saved["exports/company-1/job-1"][0].startswith(b"%PDF")
+    assert BOOK_TITLES[kind] in text_of(store.saved["exports/company-1/job-1"][0])
 
 
 def test_the_loop_sends_an_export_job_to_the_export_and_spends_no_ai_read() -> None:

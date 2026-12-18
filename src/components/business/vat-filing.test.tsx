@@ -6,6 +6,7 @@ import { I18nProvider } from "../shell/i18n";
 import { VatFiling } from "./vat-filing";
 
 vi.mock("next/navigation", () => ({ useRouter: () => ({ refresh: () => {} }) }));
+vi.mock("../../modules/partners/actions", () => ({ saveSupplierNui: vi.fn() }));
 vi.mock("../../modules/vat/actions", () => ({ fileVatReturn: vi.fn() }));
 vi.mock("@/messages/sq.json", async () => ({ default: (await import("../../messages/sq.json")).default }));
 vi.mock("@/messages/en.json", async () => ({ default: (await import("../../messages/en.json")).default }));
@@ -25,8 +26,20 @@ const draw = (over: Record<string, unknown> = {}, canFile = true) => renderToSta
 it("stops at step 1 with the supplier to fix, and offers no next step", () => {
   const html = draw({ ready: false, problems: [{ problem: "missing_supplier_nui", entry_id: "e1", entry_date: "2026-10-15", document_no: "RK-2026-0003", partner_name: "Furnitori pa NUI" }] });
   expect(html).toContain("Furnitori pa NUI nuk ka NUI (RK-2026-0003, 15.10.2026).");
-  expect(html).toContain('href="/partners"');
+  expect(html).toContain("Shto NUI");
+  expect(html).not.toContain('href="/partners"');
   expect(html).not.toContain("I shkarkova");
+});
+
+it("asks for a supplier's NUI once, however many documents it has, and not from the owner (#236)", () => {
+  const problem = (entry_id: string, partner_name: string) => ({ problem: "missing_supplier_nui", entry_id, entry_date: "2026-10-15", document_no: entry_id, partner_name });
+  const problems = [problem("F-1", "Furnitori X"), problem("F-2", "Furnitori X"), problem("F-3", "Furnitori Y")];
+  const html = draw({ ready: false, problems });
+  expect(html.match(/name="nui"/g)).toHaveLength(2);
+  expect(html).toContain("Furnitori X nuk ka NUI (F-2, 15.10.2026).");
+  const owner = draw({ ready: false, problems }, false);
+  expect(owner).not.toContain('name="nui"');
+  expect(owner).toContain('href="/partners"');
 });
 
 it("says the month hasn't ended, and doesn't move on", () => {

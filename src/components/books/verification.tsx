@@ -1,15 +1,21 @@
+import type { ReactNode } from "react";
 import { CompanyPage } from "@/components/business/data-page";
 import { formatDate, serverT } from "@/components/business/i18n";
 import { Disclosure, Note, PageHeader, Section } from "@/components/business/parts";
 import { Button } from "@/components/ui";
 import { getHashChain } from "@/lib/demo";
 import { getVerification } from "@/modules/audit";
+import { VerifyNowButton } from "../ceo/verify-now";
+import { LastCheck } from "./last-check";
+import { checkedCount, runTime } from "./chain-check";
 
 const short = (hash: string) => `${hash.slice(0, 10)}…${hash.slice(-10)}`;
 
 export function VerificationScreen() {
-  return <CompanyPage titleKey="nav.verification" render={async (context, { t }) => {
-    return <VerificationView {...await getVerification(context)} t={t} />;
+  return <CompanyPage titleKey="nav.verification" render={async (context, { lang, t }) => {
+    const { chain, result } = await getVerification(context);
+    return <VerificationView chain={chain} t={t}
+      check={<LastCheck run={runTime(lang)} checked={checkedCount(chain, result)} result={result} />} />;
   }} />;
 }
 
@@ -23,14 +29,14 @@ export async function DemoVerificationScreen({ companyId }: { companyId: string 
 
 type VerificationData = Awaited<ReturnType<typeof getVerification>>;
 
-function VerificationView({ chain, result, t }: Pick<Awaited<ReturnType<typeof serverT>>, "t"> & {
-  chain: (VerificationData["chain"][number] & { text?: string })[]; result?: VerificationData["result"];
+function VerificationView({ chain, check, t }: Pick<Awaited<ReturnType<typeof serverT>>, "t"> & {
+  chain: (VerificationData["chain"][number] & { text?: string })[]; check?: ReactNode;
 }) {
     const head = chain.at(-1)?.hash;
     return (
       <>
         <PageHeader title={t("nav.verification")} lede={t("books.verify.lede")}>
-          {result ? <form action="/verification"><Button type="submit" variant="primary">{t("books.verify.now")}</Button></form>
+          {check ? <VerifyNowButton />
             : <Button variant="primary" disabledReason={t("books.verify.reason")}>{t("books.verify.now")}</Button>}
         </PageHeader>
         <dl className="grid gap-3 sm:grid-cols-2">
@@ -43,15 +49,9 @@ function VerificationView({ chain, result, t }: Pick<Awaited<ReturnType<typeof s
             <dd className="mt-1 font-mono text-sm break-all">{head ?? "–"}</dd>
           </div>
         </dl>
-        {!result ? <Note>{t("books.verify.demo")}</Note> : result.status === "error" ? (
-          <p role="alert" className="mt-4 text-bad">{t("data.verifyError")}</p>
-        ) : result.status === "broken" ? (
-          <Note tone="warn">{t("data.verifyBroken", { seq: result.seq })}</Note>
-        ) : (
-          result.status === "valid" && <Note>{t("data.verifyValid")}</Note>
-        )}
-        <Section title={t("books.verify.chain")} count={chain.length}>
-          {chain.length > 0 ? <ol className="divide-y divide-rule rounded-(--r-lg) border border-rule">
+        {check ?? <Note>{t("books.verify.demo")}</Note>}
+        {chain.length > 0 && <Section title={t("books.verify.chain")} count={chain.length}>
+          <ol className="divide-y divide-rule rounded-(--r-lg) border border-rule">
             {chain.map((link) => (
               <li key={link.seq} className="min-w-0 p-4">
                 <span className="block font-medium">{link.seq}. {link.entry_no} · {formatDate(link.entry_date)}</span>
@@ -60,8 +60,8 @@ function VerificationView({ chain, result, t }: Pick<Awaited<ReturnType<typeof s
                 {link.text && <Disclosure label={t("books.verify.data")}><pre className="font-mono text-xs break-all whitespace-pre-wrap">{link.text}</pre></Disclosure>}
               </li>
             ))}
-          </ol> : <p className="text-ink-2">{t("data.verifyEmpty")}</p>}
-        </Section>
+          </ol>
+        </Section>}
       </>
   );
 }
