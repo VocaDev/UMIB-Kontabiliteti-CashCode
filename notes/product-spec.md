@@ -191,7 +191,7 @@ What an owner must be able to do alone, without an accountant (improvement plan 
 | 1 | Daily sales from the cash register | Photographs the Z report | The AI reads the totals by VAT rate and by cash or card, and drafts one entry per day. A day can't be booked twice |
 | 2 | Salaries (simple) | Types each person's gross pay | Works out the tax and pension contributions, posts the month's salary entry, and adds the payments to the deadlines. The rates come from ATK: to confirm |
 | 3 | Big purchases: depreciation (simple, #81) | Answers "A do ta përdorni këtë për vite?" | Records the asset and spreads its cost over its useful life, straight-line, one entry a month. Useful lives: to confirm |
-| 4 | "Kam gabuar" (I made a mistake) | Picks the entry and says what is wrong | The AI explains it, then posts a reversing entry and the correct one together. Nothing is ever edited |
+| 4 | Fixing a mistake | Presses Storno on the entry in Regjistrimet, then enters the correct one | Posts a reversing entry. Nothing is ever edited. The separate page "Kam gabuar" was dropped on 15 Dec 2026 |
 | 5 | The harder VAT cases | Answers plain questions ("A erdhi kjo nga jashtë Kosovës?") | Reverse charge on services bought abroad, import VAT from the customs document, and the quarterly sales and purchase books for companies that aren't VAT-registered |
 | 6 | Year end (#82) | Counts the stock and types its value | Closes the year (the result goes to retained earnings), opens the next one, and prepares **the five annual statements** of the law (art. 14.3): balance sheet, income statement, cash flow statement, statement of changes in equity, and notes, each with last year's figures. The books must be closed by the end of the business year (art. 20.1) |
 | 7 | Deadlines | Nothing | A calendar of every filing the company must make, by VAT status, from `notes/kosovo-rules.md`. It includes 30 April for the annual statements |
@@ -337,7 +337,6 @@ Related pages sit under their main item. In the pinned sidebar and phone drawer,
   - Banka (`/business-bank`)
   - Muaji (`/month`)
     - TVSH: raste të veçanta (`/vat-special-cases`)
-    - Kam gabuar (`/mistakes`)
     - Afatet (`/deadlines`)
     - Viti (`/year-end`)
   - Raportet (`/business-reports`)
@@ -456,7 +455,7 @@ Import the statement. The AI matches what it can, and the rest become questions 
 **Muaji (the month).** Tier 1, Prototype: Yes.
 The close checklist in plain words, the automatic checks, the VAT steps with explanations (if VAT-registered; they stop while NUIs are missing), the month's salaries and depreciation, and **Mbyll muajin**, which unlocks when the checklist is done.
 
-**Pagat (salaries), Pajisjet (equipment), Afatet (deadlines), Viti (year end), "Kam gabuar".** Tier 1, Prototype: Yes. The owner's jobs 2, 3, 7, 6 and 4 in section 3.
+**Pagat (salaries), Pajisjet (equipment), Afatet (deadlines), Viti (year end).** Tier 1, Prototype: Yes. The owner's jobs 2, 3, 7 and 6 in section 3.
 
 **Raportet (reports).** Tier 1, Prototype: Yes.
 A plain profit and loss ("Të ardhurat, Shpenzimet, Fitimi") and a plain balance ("Çka kam, Çka kam borxh"), with **Shpjego** on every number. The official statements are one click away for the accountant or ATK.
@@ -501,7 +500,7 @@ This sidebar group lets the owner see the journal, chart of accounts and books v
 | Excel/CSV import, Excel/CSV/PDF export | 1 | Part |
 | Audit trail | 1 | Yes |
 | Deadline bar with the weekend rule | 1 | Yes |
-| The owner's eight jobs: Z report, simple salaries, simple depreciation (#81), "Kam gabuar", harder VAT cases, year end, deadlines, "Pse?" (section 3) | 1 | Yes |
+| The owner's eight jobs: Z report, simple salaries, simple depreciation (#81), fixing a mistake with Storno, harder VAT cases, year end, deadlines, "Pse?" (section 3) | 1 | Yes |
 | The five annual statements of the law, with last year's figures, in one yearly PDF (#82) | 1 | Part |
 | Partner page: invoices, payments and open balance | 1 | No |
 | General ledger report with running balances | 1 | No |

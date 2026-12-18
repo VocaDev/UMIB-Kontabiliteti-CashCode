@@ -18,7 +18,7 @@ export default async function TermsPage() {
   return (
     <>
       <SiteHeader t={t} />
-      <main className="site-legal-main" id="site-main">
+      <main className="site-legal-main" id="site-main" tabIndex={-1}>
         <p className="site-legal-draft">{t("site.legal.draft")}</p>
         <h1>{t("site.legal.terms.title")}</h1>
         <p className="site-legal-intro">{t("site.legal.terms.intro")}</p>

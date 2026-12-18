@@ -5,7 +5,9 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 import en from "../../messages/en.json";
 import sq from "../../messages/sq.json";
 import type { Checklist, MonthClose } from "../../modules/periods/close";
-import { SEAL_ERROR_KEYS } from "../../modules/periods/errors";
+import type { EntryWarnings } from "../../modules/periods/entry-checks";
+import { REOPEN_ERROR_KEYS, SEAL_ERROR_KEYS } from "../../modules/periods/errors";
+import type { ReopenState } from "../../modules/periods/reopen";
 import { I18nProvider } from "../shell/i18n";
 import { translate, type Lang, type MessageKey, type MessageVars } from "../shell/messages";
 import { MonthScreen } from "./month";
@@ -13,13 +15,20 @@ import { MonthScreen } from "./month";
 // The screen hands its render function to PeriodPage, which reads the session. Here we call it with our own data.
 let render: (context: unknown, i18n: unknown) => Promise<ReactNode>;
 let close: MonthClose;
+let warnings: EntryWarnings;
+let reopen: ReopenState;
 let ledgerPurchases = 0;
 const zero = vi.hoisted(() => BigInt(0));
+// The PDF buttons of the VAT books (#353) have their own tests; this one is about the seal.
+vi.mock("./pdf-export", () => ({ PdfButton: () => null, PdfStatus: () => null }));
 vi.mock("./data-page", () => ({ PeriodPage: (props: { render: typeof render }) => { render = props.render; return null; } }));
 vi.mock("./i18n", () => ({ formatDate: (date: string) => date, monthName: () => "tetor 2026" }));
 vi.mock("next/navigation", () => ({ useRouter: () => ({ refresh: () => {} }) }));
-vi.mock("../../modules/periods/actions", () => ({ sealMonth: vi.fn() }));
+vi.mock("../../modules/periods/actions", () => ({ sealMonth: vi.fn(), reopenMonth: vi.fn(), approveReopen: vi.fn() }));
 vi.mock("@/modules/periods/close", () => ({ getMonthClose: async () => close }));
+vi.mock("@/modules/periods/entry-checks", () => ({ getEntryWarnings: async () => warnings }));
+vi.mock("@/modules/periods/reopen", () => ({ getReopenState: async () => reopen }));
+vi.mock("@/modules/tenancy/queries", () => ({ getBusinessSession: async () => ({ user: { id: "user-1" } }) }));
 vi.mock("@/modules/invoices/queries", () => ({ getVatDue: async () => ({ amount: zero, dueDate: "2026-11-20" }), getInvoices: async () => [] }));
 vi.mock("@/modules/ledger/opening-queries", () => ({ getActiveOpening: async () => ({ id: "opening" }) }));
 // The VAT return of #182 has its own tests (vat-filing.test.tsx); here the steps stay as text.
@@ -45,7 +54,10 @@ async function screen(role: "admin" | "accountant" | "owner" = "admin", lang: La
 }
 const button = (html: string, label: string) => html.match(new RegExp(`<button[^>]*>${label}</button>`))?.[0];
 
-beforeEach(() => { close = { status: "open", checklist: checklist() }; ledgerPurchases = 0; });
+beforeEach(() => {
+  close = { status: "open", checklist: checklist() }; ledgerPurchases = 0;
+  warnings = { afterHours: [], round: [] }; reopen = { kind: "hidden" };
+});
 
 describe("Muaji, an open month", () => {
   it("shows the checklist with the trial balance and offers the seal with a confirm dialog and a required reason", async () => {
@@ -63,7 +75,7 @@ describe("Muaji, an open month", () => {
   });
 
   it("asks for a reason that isn't blank (B42)", async () => {
-    const { reasonMissing } = await import("./seal-month");
+    const { reasonMissing } = await import("./reason-dialog");
     expect(reasonMissing(null)).toBe(true);
     expect(reasonMissing("   ")).toBe(true);
     expect(reasonMissing("TVSH-ja u dorëzua")).toBe(false);
@@ -139,6 +151,23 @@ describe("Muaji, an open month", () => {
     expect(html).not.toContain("<dialog");
   });
 
+  it("warns about entries outside working hours and round amounts, links each, and never blocks the seal (#352)", async () => {
+    let html = await screen();
+    expect(html).toContain(sq["period.warn.afterHours.none"]);
+    expect(html).toContain("Nga 1 000,00 € e lart, kur totali është shumëfish i 500,00 €.");
+    expect(html).not.toContain(sq["period.warn.help"]);
+    warnings = { afterHours: Array.from({ length: 7 }, (_, i) => ({ id: `n${i}`, entryNo: `RK-2026-000${i}` })),
+      round: [{ id: "r1", entryNo: "RK-2026-0009", amount: "2000.00" }] };
+    html = await screen();
+    expect(html).toContain("Regjistrime të postuara jashtë orarit të punës: 7");
+    expect(html).toContain("Orari: nga e hëna deri të shtunën, ora 7:00–20:00.");
+    expect(html.match(/href="\/journal#entry-n\d"/g)).toHaveLength(5);
+    expect(html).toContain("dhe 2 të tjera te Regjistrimet");
+    expect(html).toMatch(/href="\/journal#entry-r1"[^>]*>RK-2026-0009 \(2 000,00 €\)/);
+    expect(html).toContain(sq["period.warn.help"]);
+    expect(button(html, sq["period.seal.button"])).not.toContain("disabled=");
+  });
+
   it("speaks English too", async () => {
     const html = await screen("admin", "en");
     expect(button(html, "Seal the month")).toBeTruthy();
@@ -157,12 +186,52 @@ describe("Muaji, a sealed month", () => {
     expect(html).toContain(sq["period.sealed.tag"]);
     expect(button(html, sq["period.seal.button"])).toBeUndefined();
     expect(html).not.toContain(sq["business.month.checklist"]);
+    expect(html).not.toContain(sq["period.reopen.button"]);
+    expect(html).not.toContain(sq["period.warn.afterHours.none"]);
+  });
+
+  describe("reopening it (#352)", () => {
+    const label = sq["period.reopen.button"];
+    beforeEach(() => { close = { status: "sealed", sealedAt: "2026-11-29T23:30:00+00:00", reason: "TVSH u dorëzua", monthHash: null }; });
+
+    it("offers the admin a dialog with a required reason, and says when the accountant must approve", async () => {
+      reopen = { kind: "admin", needsApproval: false, laterSealed: null };
+      let html = await screen();
+      expect(button(html, label)).not.toContain("disabled=");
+      expect(html).toContain("Rihap tetor 2026");
+      expect(html.match(/<input[^>]*name="reason"[^>]*>/)?.[0]).toContain('required=""');
+      expect(button(html, sq["period.reopen.confirm"])).toBeTruthy();
+      expect(html).not.toContain(sq["period.reopen.needsApproval"]);
+      reopen = { ...reopen, needsApproval: true };
+      html = await screen();
+      expect(html).toContain(sq["period.reopen.needsApproval"]);
+      expect(button(html, sq["period.reopen.request"])).toBeTruthy();
+    });
+
+    it("disables it and says which month opens first when a later one is sealed", async () => {
+      reopen = { kind: "admin", needsApproval: false, laterSealed: { id: "p11", year: 2026, month: 11, status: "sealed" } };
+      const html = await screen();
+      expect(button(html, label)).toContain('disabled=""');
+      expect(html).toContain("Rihapet vetëm muaji i fundit i vulosur: tetor 2026.");
+      expect(html).not.toContain("<dialog");
+    });
+
+    it("shows the admin that the request waits, and the accountant the approval", async () => {
+      reopen = { kind: "waiting", reason: "Mungon një faturë" };
+      let html = await screen();
+      expect(html).toContain("pret miratimin e kontabilistit");
+      expect(button(html, label)).toBeUndefined();
+      reopen = { kind: "approve", requestId: "r1", reason: "Mungon një faturë" };
+      html = await screen("accountant");
+      expect(html).toContain("Arsyeja: Mungon një faturë");
+      expect(button(html, sq["period.reopen.approve"])).toBeTruthy();
+    });
   });
 });
 
 describe("the texts", () => {
-  it("have a message in both languages for every error of the seal, and for KX016 and KX017", () => {
-    for (const key of [...Object.values(SEAL_ERROR_KEYS), "errors.KX016", "errors.KX017"]) {
+  it("have a message in both languages for every error of the seal and the reopen, and for KX016 and KX017", () => {
+    for (const key of [...Object.values(SEAL_ERROR_KEYS), ...Object.values(REOPEN_ERROR_KEYS), "errors.KX016", "errors.KX017"]) {
       for (const messages of [sq, en] as Record<string, string>[]) expect(messages[key], key).toBeTruthy();
     }
   });

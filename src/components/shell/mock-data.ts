@@ -21,9 +21,6 @@ export const CLIENTS: Client[] = [
 // The one company of a client's CEO.
 export const COMPANY = CLIENTS[0];
 
-// What the platform admin sees in the top bar.
-export const PLATFORM = { userCount: 38, companyCount: 64 };
-
 export const USERS: Record<Mode, { name: string; initials: string; role: MessageKey }> = {
   firm: { name: "Genti Voca", initials: "GV", role: "user.freelance" },
   business: { name: "Besnik Krasniqi", initials: "BK", role: "user.businessOwner" },
