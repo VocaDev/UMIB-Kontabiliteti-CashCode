@@ -22,21 +22,20 @@ test("the product pages are linked from the public header and footer", async ({ 
   }
 });
 
-test("the accountant and business sign-up links keep their selected mode", async ({ page }) => {
-  await page.goto("/per-biznese");
-
-  for (const mode of ["business", "accountant"]) {
-    const link = page.locator(`main a[href="/regjistrohu?mode=${mode}"]`).last();
-    await expect(link).toBeVisible();
-    await link.click();
-    await expect(page).toHaveURL(new RegExp(`/regjistrohu\\?mode=${mode}$`));
-    await page.goto("/per-biznese");
-  }
-});
+for (const path of productPages) {
+  test(`${path} preselects both sign-up modes`, async ({ page }) => {
+    for (const mode of ["business", "accountant"]) {
+      await page.goto(path);
+      await page.locator(`main a[href="/regjistrohu?mode=${mode}"]`).click();
+      await expect(page).toHaveURL(`/regjistrohu?mode=${mode}`);
+      await expect(page.locator('form input[type="hidden"][name="accountType"]')).toHaveValue(mode);
+    }
+  });
+}
 
 test("the pricing page language switch changes its content", async ({ page }) => {
   await page.goto("/cmimet");
-await page.getByRole("banner").getByRole("button", { name: "EN" }).click();
+  await page.getByRole("banner").getByRole("button", { name: "EN" }).click();
   await expect(page.locator("main h1")).toHaveText("One plan. Closed beta.");
 });
 
