@@ -102,6 +102,7 @@ class Account:
     opening: Decimal
     debit: Decimal
     credit: Decimal
+    closed: Decimal = ZERO  # debit - credit of the year's closing entry, part of debit and credit
 
     @property
     def closing(self) -> Decimal:
@@ -120,7 +121,8 @@ def reports_pdf(data: dict[str, Any]) -> bytes:
     year, month = int(data["year"]), int(data["month"])
     period = f"{MONTHS[month - 1]} {year}"
     last_day = f"{calendar.monthrange(year, month)[1]:02d}.{month:02d}.{year}"
-    accounts = [Account(a["code"], a["name"], a["type"], Decimal(a["opening"]), Decimal(a["debit"]), Decimal(a["credit"]))
+    accounts = [Account(a["code"], a["name"], a["type"], Decimal(a["opening"]), Decimal(a["debit"]), Decimal(a["credit"]),
+                        Decimal(a.get("closed", "0")))
                 for a in data["accounts"]]
     doc = Document(f"Raportet {period}")
     page = Page(doc)
@@ -136,9 +138,10 @@ def reports_pdf(data: dict[str, Any]) -> bytes:
         return total
 
     page.heading(f"Pasqyra e të ardhurave, {period}", 11)
-    revenue = group("revenue", lambda a: a.credit - a.debit)
+    # Without the closing entry: it isn't activity of December. The balance sheet and the trial balance keep it.
+    revenue = group("revenue", lambda a: a.credit - a.debit + a.closed)
     page.row("Të ardhurat gjithsej", [money(revenue)], bold=True)
-    expenses = group("expense", lambda a: a.debit - a.credit)
+    expenses = group("expense", lambda a: a.debit - a.credit - a.closed)
     page.row("Shpenzimet gjithsej", [money(expenses)], bold=True)
     page.rule()
     page.row("Fitimi (humbja) i muajit", [money(revenue - expenses)], bold=True)

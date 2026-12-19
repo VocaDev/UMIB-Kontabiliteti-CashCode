@@ -2,7 +2,7 @@
 -- Run with: npx supabase test db
 begin;
 create extension if not exists pgtap with schema extensions;
-select plan(51);
+select plan(55);
 
 -- Fixture. A is the admin of Furra (2025, not VAT-registered), C its accountant. B is the admin of Market
 -- (2025, VAT-registered, with an employee and a fixed asset) and of Studio (2025, nothing posted).
@@ -156,6 +156,28 @@ select is(public.close_year(current_setting('test.market')::uuid, 2025) ->> 'res
    join public.journal_entries e on e.id = l.entry_id join public.accounts a on a.id = l.account_id
    where e.company_id = current_setting('test.market')::uuid and e.source <> 'closing' and a.type in ('revenue', 'expense')),
   'Market closes with a loss: sales less two months of payroll and depreciation');
+
+-- ---- The PDF of a closed December: the closing entry isn't December's activity ----
+select set_config('test.market_nov', pg_temp.month('test.market', 11)::text, true);
+select set_config('test.dec_job', public.request_export_pdf(current_setting('test.market')::uuid, 'reports', current_setting('test.market_dec')::uuid)::text, true);
+select set_config('test.nov_job', public.request_export_pdf(current_setting('test.market')::uuid, 'reports', current_setting('test.market_nov')::uuid)::text, true);
+reset role;
+update public.jobs set status = 'running' where id in (current_setting('test.dec_job')::uuid, current_setting('test.nov_job')::uuid);
+create temp table december_pdf as
+select a ->> 'code' as code, a ->> 'type' as type, (a ->> 'opening')::numeric as opening, (a ->> 'debit')::numeric as debit,
+       (a ->> 'credit')::numeric as credit, (a ->> 'closed')::numeric as closed
+from jsonb_array_elements(public.export_pdf_data(current_setting('test.dec_job')::uuid) -> 'accounts') a;
+select is((select string_agg(code || ' ' || (debit - credit - closed)::numeric(18,2), ', ' order by code)
+           from december_pdf where type in ('revenue', 'expense')),
+  '6100 800.00, 6110 40.00, 6300 30.00, 7020 0.00',
+  'Without the closing entry, December has its own payroll and depreciation, and none of February''s sale');
+select is((select count(*)::int from december_pdf where type in ('revenue', 'expense') and opening + debit - credit <> 0), 0,
+  'With it, every revenue and expense account ends the year at zero');
+select is((select array[sum(debit - credit), sum(closed)] from december_pdf), array[0, 0]::numeric[],
+  'The month and the closing entry are both balanced');
+select is((select count(*)::int from jsonb_array_elements(public.export_pdf_data(current_setting('test.nov_job')::uuid) -> 'accounts') a
+           where (a ->> 'closed')::numeric <> 0), 0, 'November has no closing entry');
+set local role authenticated;
 
 -- ---- Studio: December sealed by hand, before this rule ----
 select pg_temp.seal_to('test.studio', 2025, 11);

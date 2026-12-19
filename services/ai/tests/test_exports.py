@@ -105,6 +105,19 @@ def test_the_trial_balance_adds_up() -> None:
     assert total.split()[1:] == ["0,00", "148,00", "148,00", "0,00"]
 
 
+def test_december_s_income_leaves_the_closing_entry_out() -> None:
+    # 120 000 of revenue in the year, 10 000 of it in December; the closing entry moved it all to 3400.
+    december = dict(REPORTS, month=12, accounts=[
+        {"code": "2610", "name": "Banka", "type": "asset", "opening": "110000.00", "debit": "10000.00", "credit": "0", "closed": "0"},
+        {"code": "3400", "name": "Fitimi i mbajtur", "type": "equity", "opening": "0", "debit": "0.00", "credit": "120000.00", "closed": "-120000.00"},
+        {"code": "7010", "name": "Shitja", "type": "revenue", "opening": "-110000.00", "debit": "120000.00", "credit": "10000.00", "closed": "120000.00"},
+    ])
+    lines = [" ".join(line.split()) for line in text_of(reports_pdf(december)).splitlines()]
+    assert "7010 Shitja 10 000,00" in lines and "Fitimi (humbja) i muajit 10 000,00" in lines
+    assert "Fitimi i pambyllur në kapital 0,00" in lines and "Kapitali gjithsej 120 000,00" in lines
+    assert "7010 Shitja -110 000,00 120 000,00 10 000,00 0,00" in lines  # the trial balance keeps it
+
+
 def test_a_long_report_goes_on_to_a_second_page() -> None:
     many = dict(REPORTS, accounts=[dict(REPORTS["accounts"][0], code=f"{2000 + i}") for i in range(80)])
     assert len(pypdf.PdfReader(io.BytesIO(reports_pdf(many))).pages) >= 2
