@@ -25,6 +25,8 @@ export type DraftRow = {
   unbalanced_reason?: string | null;
   /** The VAT summary the AI read (ai_fields.fields.totals_by_rate), to count its rates. */
   rates?: unknown;
+  /** The bill's lines the AI read (ai_fields.fields.line_items): their rates count too. */
+  line_items?: unknown;
   grp: DraftGroup;
   partner: { name: string } | null;
   lines: {
@@ -40,7 +42,7 @@ export type DraftRow = {
 /** The columns of a draft card, for every read of drafts (Dokumentet, Për miratim). */
 export const DRAFT_SELECT =
   "id, company_id, document_id, entry_date, description, question, changed, reason, unbalanced_reason, grp, " +
-  "rates:ai_fields->fields->totals_by_rate, partner:partners(name), " +
+  "rates:ai_fields->fields->totals_by_rate, line_items:ai_fields->fields->line_items, partner:partners(name), " +
   "lines:entry_draft_lines(line_no, debit::text, credit::text, confidence::text, account:accounts(code, name_sq, name_en), vat:vat_codes(code))";
 
 /** What draft_check returns for a draft (20261208100000_draft_replies.sql). */
@@ -93,7 +95,7 @@ export function toCard(d: DraftRow, check: DraftCheck = { warnings: [], lastEntr
     confidence: sure.length ? Math.round(Math.min(...sure) * 100) : null,
     grp: d.grp,
     hasLines: d.lines.length > 0,
-    canChange: isChangeable(d.unbalanced_reason, d.lines.map((l) => l.vat?.code ?? null), d.rates),
+    canChange: isChangeable(d.unbalanced_reason, d.lines.map((l) => l.vat?.code ?? null), d.rates, d.line_items),
     lines: [...d.lines]
       .sort((a, b) => (a.line_no ?? 0) - (b.line_no ?? 0))
       .map((l) => ({

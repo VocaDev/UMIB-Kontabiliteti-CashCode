@@ -51,6 +51,24 @@ describe("isChangeable", () => {
   });
 });
 
+describe("the rates on the bill's lines", () => {
+  const closed = (lineItems: unknown, totals: unknown = []) => !isChangeable("totals_mismatch", [], totals, lineItems);
+  it("close the form when there are two, with no VAT summary or with one that shows only one", () => {
+    const both = [{ vat_rate: "18" }, { vat_rate: "18" }, { vat_rate: "8" }];
+    for (const totals of [[], null, undefined, [{ vat_rate: "18" }]]) expect(closed(both, totals)).toBe(true);
+    expect(closed([{ vat_rate: "8" }], [{ vat_rate: "18" }])).toBe(true);
+    // 0 counts, as in the VAT summary: the form would put 18% on the part without VAT.
+    expect(closed([{ vat_rate: "18" }, { vat_rate: "0" }])).toBe(true);
+    expect(closed([{ vat_rate: 18 }, { vat_rate: 0 }])).toBe(true);
+  });
+  it("leave it open when they are one rate, however it is written, or not shown", () => {
+    expect(closed([{ vat_rate: "18" }, { vat_rate: "18.00" }, { vat_rate: 18 }, { vat_rate: " 18 " }], [{ vat_rate: "18.0" }])).toBe(false);
+    expect(closed([{ vat_rate: "0" }, { vat_rate: "0.00" }, { vat_rate: 0 }])).toBe(false);
+    expect(closed([{ vat_rate: "18" }, { vat_rate: null }, { vat_rate: "" }, {}, null, "8"])).toBe(false);
+    for (const none of [[], null, undefined, "not a list", {}]) expect(closed(none)).toBe(false);
+  });
+});
+
 describe("toDraftToChange", () => {
   it("starts from what the AI read: the total with VAT, the rate, the category and that it is still owed", () => {
     expect(toDraftToChange(bill, accounts)).toEqual({
@@ -66,9 +84,11 @@ describe("toDraftToChange", () => {
     expect(unread("59.9")).toMatchObject({ amount: "59.90", vatCodeId: null, paidBy: null, supplier: "Druri Plus 12" });
     for (const bad of [null, "-5.00", "0.00", "1e5", 59.9]) expect(unread(bad)?.amount).toBeNull();
   });
-  it("gives nothing for a bill with two rates in its VAT summary and no lines", () => {
+  it("gives nothing for a bill with two rates in its VAT summary or on its printed lines", () => {
     const totals_by_rate = [{ vat_rate: "18", gross: "118.00" }, { vat_rate: "8", gross: "54.00" }];
     expect(toDraftToChange({ ...bill, unbalanced_reason: "totals_mismatch", lines: [], ai_fields: { fields: { total_gross: "172.00", totals_by_rate } } }, accounts)).toBeNull();
+    const line_items = totals_by_rate;
+    expect(toDraftToChange({ ...bill, unbalanced_reason: "totals_mismatch", lines: [], ai_fields: { fields: { total_gross: "172.00", totals_by_rate: [], line_items } } }, accounts)).toBeNull();
   });
 });
 
@@ -103,6 +123,8 @@ describe("changeDraft", () => {
     row = { unbalanced_reason: "z_report_not_supported" };
     expect(await changeDraft(answer)).toEqual({ ok: false, code: "invalid" });
     row = { unbalanced_reason: "totals_mismatch", rates: [{ vat_rate: "18" }, { vat_rate: "8" }] };
+    expect(await changeDraft(answer)).toEqual({ ok: false, code: "invalid" });
+    row = { unbalanced_reason: "totals_mismatch", rates: [], line_items: [{ vat_rate: "18" }, { vat_rate: "8" }] };
     expect(await changeDraft(answer)).toEqual({ ok: false, code: "invalid" });
     expect(await changeDraft({ ...answer, draftId: null })).toEqual({ ok: false, code: "invalid" });
     expect(await changeDraft(null)).toEqual({ ok: false, code: "invalid" });

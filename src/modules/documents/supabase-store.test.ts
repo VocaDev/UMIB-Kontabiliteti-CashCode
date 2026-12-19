@@ -98,12 +98,15 @@ describe("toCard", () => {
     expect(toCard({ ...draftRow, lines: [], unbalanced_reason: "z_report_not_supported" } as never).canChange).toBe(false);
     // Two rates in the VAT summary the AI read: the plain form would lose one.
     expect(toCard({ ...draftRow, lines: [], unbalanced_reason: "totals_mismatch", rates: [{ vat_rate: "18" }, { vat_rate: "8" }] } as never).canChange).toBe(false);
+    // The same two rates on the bill's lines, when it has no summary.
+    expect(toCard({ ...draftRow, lines: [], unbalanced_reason: "totals_mismatch", rates: [], line_items: [{ vat_rate: "18" }, { vat_rate: "8" }] } as never).canChange).toBe(false);
   });
 
   it("reads why the AI left no lines and the rates it read, for Dokumentet and Për miratim alike", () => {
     // The fields are optional in DraftRow, so only this test notices if the select loses them.
     expect(DRAFT_SELECT).toContain("unbalanced_reason");
     expect(DRAFT_SELECT).toContain("rates:ai_fields->fields->totals_by_rate");
+    expect(DRAFT_SELECT).toContain("line_items:ai_fields->fields->line_items");
   });
 });
 

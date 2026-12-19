@@ -12,21 +12,26 @@ import type { CompanyContext } from "../tenancy/queries";
  */
 const FIXABLE = ["amounts_missing", "totals_mismatch", "unknown_vat_rate"];
 
-/** The rates of the VAT summary the AI read (ai_fields.fields.totals_by_rate), e.g. ["18", "8"]. */
-export function readRates(totalsByRate: unknown): string[] {
-  if (!Array.isArray(totalsByRate)) return [];
-  const rates = totalsByRate.map((t) => (t && typeof t === "object" ? String((t as { vat_rate?: unknown }).vat_rate ?? "").trim() : ""));
+/**
+ * The different rates the AI read, e.g. ["18", "8"], in the VAT summary (ai_fields.fields.totals_by_rate) and on
+ * the bill's lines (ai_fields.fields.line_items) together: many bills have no summary. "18", "18.00" and 18 are
+ * one rate. 0 is a rate; a line that shows none (null) isn't.
+ */
+export function readRates(...lists: unknown[]): string[] {
+  const rates = lists.flatMap((list) => (Array.isArray(list) ? list : []))
+    .map((t) => (t && typeof t === "object" ? String((t as { vat_rate?: unknown }).vat_rate ?? "").trim() : ""))
+    .map((rate) => (/^\d+(\.\d+)?$/.test(rate) ? String(Number(rate)) : rate));
   return [...new Set(rates.filter(Boolean))];
 }
 
 /**
  * The plain form has one category and one VAT rate. A bill with two rates would lose one of them.
- * The rates are counted on the lines and on the VAT summary the AI read: a bill whose totals didn't match
- * has no lines, but its summary still shows two rates.
+ * The rates are counted on the draft's lines and on what the AI read: a bill whose totals didn't match has no
+ * draft lines, but its VAT summary or its printed lines still show two rates.
  */
-export function isChangeable(unbalancedReason: string | null | undefined, vatCodes: (string | null)[], totalsByRate?: unknown): boolean {
+export function isChangeable(unbalancedReason: string | null | undefined, vatCodes: (string | null)[], totalsByRate?: unknown, lineItems?: unknown): boolean {
   if (unbalancedReason && !FIXABLE.includes(unbalancedReason)) return false;
-  return new Set(vatCodes.filter((c) => c !== null)).size <= 1 && readRates(totalsByRate).length <= 1;
+  return new Set(vatCodes.filter((c) => c !== null)).size <= 1 && readRates(totalsByRate, lineItems).length <= 1;
 }
 
 export type DraftToChange = {
@@ -46,7 +51,7 @@ type Row = {
   entry_date: string;
   category_id: string | null;
   unbalanced_reason: string | null;
-  ai_fields: { fields?: { supplier_name?: unknown; total_gross?: unknown; totals_by_rate?: unknown } } | null;
+  ai_fields: { fields?: { supplier_name?: unknown; total_gross?: unknown; totals_by_rate?: unknown; line_items?: unknown } } | null;
   partner: { name: string } | null;
   lines: { account_id: string; debit: string; credit: string; vat_code_id: string | null }[];
 };
@@ -59,7 +64,8 @@ function readTotal(value: unknown): string | null {
 }
 
 export function toDraftToChange(row: Row, accounts: ReadonlyMap<string, string>): DraftToChange | null {
-  if (!isChangeable(row.unbalanced_reason, row.lines.map((l) => l.vat_code_id), row.ai_fields?.fields?.totals_by_rate)) return null;
+  const read = row.ai_fields?.fields;
+  if (!isChangeable(row.unbalanced_reason, row.lines.map((l) => l.vat_code_id), read?.totals_by_rate, read?.line_items)) return null;
   // The side that was paid, or is owed: cash, bank or the suppliers' account.
   const settled = row.lines.find((l) => toCents(l.credit) > BigInt(0))?.account_id;
   const purposes: [string, PaidBy][] = [["cash", "cash"], ["bank", "bank"], ["payables", "unpaid"]];
