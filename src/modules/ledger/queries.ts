@@ -2,6 +2,7 @@ import { cache } from "react";
 import { fromCents, sumCents, toCents } from "../../lib/money";
 import { readRows } from "../../lib/supabase/read";
 import type { CompanyContext } from "../tenancy/queries";
+import type { AccountingPeriod } from "../periods/calendar";
 import type { PeriodContext } from "../periods/queries";
 import type { AccountBalance, AccountType, AmountLine } from "./figures";
 import { linkReversals, type Reversal } from "./storno";
@@ -9,8 +10,29 @@ import { linkReversals, type Reversal } from "./storno";
 const zero = BigInt(0);
 type BalanceRow = { account_id: string; period_id: string; debit: string; credit: string };
 
-export async function getChart({ db, company, period, periods }: PeriodContext) {
-  const [accounts, movements] = await Promise.all([
+type ClosingLine = { account_id: string; debit: string; credit: string; accounts: { type: AccountType }; journal_entries: { period_id: string } };
+
+/**
+ * What the years' closing entries moved, per line, debit − credit. They are in account_balances like every
+ * entry, but they aren't activity of December: the income figures leave them out, as the annual statements do.
+ * close_year posts on 31 December only, so without a December there is nothing to read.
+ */
+export async function getClosingLines({ db, company }: CompanyContext, periods: AccountingPeriod[]) {
+  const decembers = periods.filter(({ month }) => month === 12).map(({ id }) => id);
+  if (!decembers.length) return [];
+  const lines = await readRows<ClosingLine>((from, to) => db.from("journal_lines")
+    .select("account_id,debit::text,credit::text,accounts!inner(type),journal_entries!inner(period_id)")
+    .eq("company_id", company.id).eq("journal_entries.source", "closing").in("journal_entries.period_id", decembers)
+    .order("id").range(from, to).overrideTypes<ClosingLine[], { merge: false }>());
+  return lines.map((line) => ({
+    accountId: line.account_id, type: line.accounts.type, periodId: line.journal_entries.period_id,
+    amount: toCents(line.debit) - toCents(line.credit),
+  }));
+}
+
+export async function getChart(context: PeriodContext) {
+  const { db, company, period, periods } = context;
+  const [accounts, movements, closingLines] = await Promise.all([
     readRows<{ id: string; code: string; name_sq: string; name_en: string | null; type: AccountType }>((from, to) =>
       db.from("accounts").select("id,code,name_sq,name_en,type").eq("company_id", company.id).order("code").range(from, to)),
     readRows<BalanceRow>((from, to) => db.from("account_balances")
@@ -18,7 +40,9 @@ export async function getChart({ db, company, period, periods }: PeriodContext) 
       .eq("company_id", company.id)
       .or(`year.lt.${period.year},and(year.eq.${period.year},month.lte.${period.month})`, { referencedTable: "periods" })
       .order("account_id").order("period_id").range(from, to)),
+    getClosingLines(context, [period]),
   ]);
+  const closed = new Map(closingLines.map((line) => [line.accountId, line.amount]));
   const periodIds = new Set(periods.filter((row) => row.year < period.year || (row.year === period.year && row.month <= period.month)).map((row) => row.id));
   const totals = new Map<string, Pick<AccountBalance, "opening" | "debit" | "credit">>();
   for (const line of movements) {
@@ -36,12 +60,12 @@ export async function getChart({ db, company, period, periods }: PeriodContext) 
   }
   return {
     hasMovements: totals.size > 0,
-    balances: accounts.map((account) => {
+    balances: accounts.map((account): AccountBalance & { id: string } => {
       const { opening, debit, credit } = totals.get(account.id) ?? { opening: zero, debit: zero, credit: zero };
       return {
         id: account.id, code: account.code, type: account.type,
         nameSq: account.name_sq, nameEn: account.name_en ?? account.name_sq,
-        opening, debit, credit, closing: opening + debit - credit,
+        opening, debit, credit, closing: opening + debit - credit, closed: closed.get(account.id) ?? zero,
       };
     }),
   };

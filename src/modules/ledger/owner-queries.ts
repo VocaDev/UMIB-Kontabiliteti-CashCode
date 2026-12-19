@@ -4,30 +4,38 @@ import { periodKey } from "../periods/calendar";
 import type { PeriodContext } from "../periods/queries";
 import type { CompanyContext } from "../tenancy/queries";
 import { getAccountCard } from "./account-card";
+import { getClosingLines } from "./queries";
 
 type Draft = { id: string; entry_date: string; description: string; grp: string | null; question: string | null };
 type Debit = { debit: string };
 type Movement = Debit & { credit: string };
 const zero = BigInt(0);
 
-export async function getOwnerTrend({ db, company, period, periods }: PeriodContext) {
+export async function getOwnerTrend(context: PeriodContext) {
+  const { db, company, period, periods } = context;
   const selected = periods.filter((row) => periodKey(row) <= periodKey(period))
     .sort((a, b) => periodKey(a).localeCompare(periodKey(b))).slice(-6);
   if (!selected.length) return [];
 
   type TrendRow = Movement & { period_id: string; accounts: { type: "revenue" | "expense" } };
-  const rows = await readRows<TrendRow>((from, to) => db.from("account_balances")
-    .select("period_id,debit::text,credit::text,accounts!inner(type)")
-    .eq("company_id", company.id).in("period_id", selected.map(({ id }) => id))
-    .in("accounts.type", ["revenue", "expense"]).order("period_id").order("account_id").range(from, to)
-    .overrideTypes<TrendRow[], { merge: false }>());
+  const [rows, closingLines] = await Promise.all([
+    readRows<TrendRow>((from, to) => db.from("account_balances")
+      .select("period_id,debit::text,credit::text,accounts!inner(type)")
+      .eq("company_id", company.id).in("period_id", selected.map(({ id }) => id))
+      .in("accounts.type", ["revenue", "expense"]).order("period_id").order("account_id").range(from, to)
+      .overrideTypes<TrendRow[], { merge: false }>()),
+    getClosingLines(context, selected),
+  ]);
   const totals = new Map(selected.map((period) => [period.id, { period, income: zero, expenses: zero }]));
-  for (const row of rows) {
-    const total = totals.get(row.period_id);
+  const movements = [
+    ...rows.map((row) => ({ periodId: row.period_id, type: row.accounts.type, amount: toCents(row.debit) - toCents(row.credit) })),
+    ...closingLines.map((line) => ({ ...line, amount: -line.amount })),
+  ];
+  for (const { periodId, type, amount } of movements) {
+    const total = totals.get(periodId);
     if (!total) continue;
-    const movement = toCents(row.debit) - toCents(row.credit);
-    if (row.accounts.type === "revenue") total.income -= movement;
-    else if (row.accounts.type === "expense") total.expenses += movement;
+    if (type === "revenue") total.income -= amount;
+    else if (type === "expense") total.expenses += amount;
   }
   return [...totals.values()].map((total) => ({ ...total, profit: total.income - total.expenses }));
 }
