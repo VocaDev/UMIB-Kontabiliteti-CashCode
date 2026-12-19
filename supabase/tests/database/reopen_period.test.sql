@@ -201,12 +201,12 @@ savepoint before_close;
 select public.ledger_post_entry(current_setting('test.furra')::uuid, '2025-12-31', 'Mbyllja e vitit 2025', jsonb_build_array(
   jsonb_build_object('account_id', pg_temp.account('7010'), 'debit', '257.00'),
   jsonb_build_object('account_id', pg_temp.account('3400'), 'credit', '257.00')), 'closing', gen_random_uuid());
-select public.seal_period(pg_temp.month_id(12), 'Mbyllja e vitit 2025');
+select public.seal_month(pg_temp.month_id(12), 'Mbyllja e vitit 2025');
 set local role authenticated;
 select throws_ok($$select public.reopen_period(pg_temp.month_id(12), 'Gabim')$$, 'P0001', 'KX025', 'December with the closing entry of its year: KX025');
 reset role;
 rollback to savepoint before_close;
-select public.seal_period(pg_temp.month_id(12), 'Dhjetori');
+select public.seal_month(pg_temp.month_id(12), 'Dhjetori');
 savepoint sealed_december;
 insert into public.audit_log (company_id, user_id, action, entity, data)
 values (current_setting('test.furra')::uuid, '35200000-0000-0000-0000-00000000000a', 'close_year', 'fiscal_years', '{"year": 2025}');
