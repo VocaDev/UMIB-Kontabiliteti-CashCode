@@ -2,7 +2,7 @@
 -- Run with: npx supabase test db
 begin;
 create extension if not exists pgtap with schema extensions;
-select plan(36);
+select plan(39);
 
 -- Fixture, as the migration owner. A is admin of Furra, O its owner (CEO), B is admin of Market.
 insert into auth.users (id, email) values
@@ -154,9 +154,10 @@ grant kontix_worker to current_user with set true;  -- rolled back with the test
 grant usage on schema extensions to kontix_worker;  -- for the pgTAP functions, rolled back too
 set local role kontix_worker;
 
--- s1: safe and balanced, from a document; s2: safe but unbalanced; n1: a new supplier; k1: Market's
+-- s1: safe and balanced, from a document; s2: safe but unbalanced; s3: safe, changed before the approval; n1: a new supplier; k1: Market's
 select pg_temp.ai_draft('s1', 'aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa', 'a0000000-0000-0000-0000-0000000000a1', 'd0000000-0000-0000-0000-000000000001');
 select pg_temp.ai_draft('s2', 'aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa', 'a0000000-0000-0000-0000-0000000000a1', null);
+select pg_temp.ai_draft('s3', 'aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa', 'a0000000-0000-0000-0000-0000000000a1', null);
 select pg_temp.ai_draft('n1', 'aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa', 'a0000000-0000-0000-0000-0000000000a2', null);
 select pg_temp.ai_draft('k1', 'bbbbbbbb-bbbb-bbbb-bbbb-bbbbbbbbbbbb', null, null);
 
@@ -165,7 +166,7 @@ select i.id, 'aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa', x.n, (x.l ->> 'account_id')
   (x.l ->> 'debit')::numeric, case when i.name = 's2' and x.n = 3 then 50 else (x.l ->> 'credit')::numeric end,
   (x.l ->> 'vat_code_id')::uuid, x.l ->> 'vat_role'
 from ids i, buy, jsonb_array_elements(buy.lines) with ordinality as x(l, n)
-where i.name in ('s1', 's2', 'n1');
+where i.name in ('s1', 's2', 's3', 'n1');
 
 insert into public.ai_decisions (company_id, draft_id, model_version, fields, confidence, grp, reason)
 select 'aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa', id, 'test-model', '{"total_gross": "100.00"}', '{}', 'safe', 'Në rregull'
@@ -173,8 +174,8 @@ from ids where name = 's1';
 
 select is(
   (select string_agg(i.name || '=' || d.grp, ',' order by i.name) from ids i join public.entry_drafts d on d.id = i.id
-   where i.name in ('s1', 's2', 'n1')),
-  'n1=decide,s1=safe,s2=safe', 'The known supplier''s drafts stay safe, the new supplier''s is decide');
+   where i.name in ('s1', 's2', 's3', 'n1')),
+  'n1=decide,s1=safe,s2=safe,s3=safe', 'The known supplier''s drafts stay safe, the new supplier''s is decide');
 select throws_ok($$select public.post_draft((select id from ids where name = 's1'))$$, '42501', null,
   'The worker can''t call post_draft');
 reset role;
@@ -187,6 +188,11 @@ select is(
       or has_function_privilege('anon', f.signature, 'execute')
       or has_function_privilege('service_role', f.signature, 'execute')),
   0, 'Neither the worker, nor anon, nor the service role can call the draft functions');
+-- Two sessions at once can't be played here, so the lock itself is read from the function (#214)
+select ok(
+  (select position('for update' in p.prosrc) between 1 and position('select d.company_id, d.grp' in p.prosrc)
+   from pg_proc p where p.oid = 'public.approve_drafts(uuid[])'::regprocedure),
+  'approve_drafts locks the drafts before it reads their group');
 
 -- ---------------------------------------------------------------------------
 -- A approves in bulk; "Ndrysho" on an AI draft
@@ -194,16 +200,22 @@ select is(
 set local role authenticated;
 select set_config('request.jwt.claims', '{"sub":"11111111-1111-1111-1111-111111111111"}', true);
 
+-- The page still lists s3 as safe when it is changed (#214)
+select lives_ok(
+  $$select public.save_draft(pg_temp.draft((select lines from buy), (select id from ids where name = 's3')))$$,
+  'A safe draft is changed before the approval');
 select is(
   (select string_agg(i.name || '=' || r.code, ',' order by i.name)
-   from public.approve_drafts((select array_agg(id) from ids where name in ('s1', 's2', 'n1', 'k1', 's1'))) r
+   from public.approve_drafts((select array_agg(id) from ids where name in ('s1', 's2', 's3', 'n1', 'k1', 's1'))) r
    join ids i on i.id = r.draft_id),
-  'k1=KX006,n1=KX014,s2=KX001',
+  'k1=KX006,n1=KX014,s2=KX001,s3=KX014',
   'approve_drafts posts the good draft and returns each failed one with its code');
 select is((select status from public.entry_drafts where id = (select id from ids where name = 's1')), 'posted',
   'One bad draft didn''t block the safe one');
 select is((select count(*)::int from public.entry_drafts where id in (select id from ids where name in ('s2', 'n1')) and status = 'draft'), 2,
   'The failed drafts are still drafts');
+select is((select status || ' ' || grp from public.entry_drafts where id = (select id from ids where name = 's3')), 'draft decide',
+  'The changed one isn''t posted: it waits for a decision');
 select is(
   (select e.source || ' ' || (e.document_id = 'd0000000-0000-0000-0000-000000000001')
    from public.journal_entries e where e.source_id = (select id from ids where name = 's1')),
