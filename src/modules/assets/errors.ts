@@ -1,7 +1,7 @@
 // The error codes of the Pajisjet actions (#216), each with a message in sq.json and en.json.
 export const ASSET_ERROR_CODES = [
   "signedOut", "invalid", "notAllowed", "notFound", "wrongAccount", "locked", "alreadyPosted", "sealed", "nothingToPost",
-  "failed",
+  "failed", "saleInvalid", "saleAccount", "saleSealed", "alreadyDisposed", "postEarlier", "postedLater",
 ] as const;
 export type AssetErrorCode = (typeof ASSET_ERROR_CODES)[number];
 
@@ -19,6 +19,17 @@ const POST_CODES: Record<string, AssetErrorCode> = {
 export function fromPostError(error: { message?: string } | null | undefined): AssetErrorCode {
   const found = kxCode(error);
   return (found && POST_CODES[found]) || "failed";
+}
+
+// dispose_asset's codes (#233). KX005 is a date in a month the company doesn't have.
+const DISPOSE_CODES: Record<string, AssetErrorCode> = {
+  KX003: "saleAccount", KX004: "saleSealed", KX005: "saleInvalid", KX006: "notAllowed", KX007: "saleInvalid",
+  KX010: "alreadyDisposed", KX027: "postEarlier", KX028: "postedLater",
+};
+
+export function fromDisposeError(error: { message?: string } | null | undefined): AssetErrorCode {
+  const found = kxCode(error);
+  return (found && DISPOSE_CODES[found]) || "failed";
 }
 
 /**

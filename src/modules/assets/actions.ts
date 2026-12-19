@@ -8,8 +8,8 @@
 import { revalidatePath } from "next/cache";
 import { createClient } from "../../lib/supabase/server";
 import type { ActionResult } from "../ledger";
-import { fromPostError, fromWriteError, type AssetErrorCode } from "./errors";
-import { parseAssetChange, parseNewAsset, parsePeriodId, type AssetInput } from "./schema";
+import { fromDisposeError, fromPostError, fromWriteError, type AssetErrorCode } from "./errors";
+import { parseAssetChange, parseDisposal, parseNewAsset, parsePeriodId, type AssetInput } from "./schema";
 
 const PAGE = "/equipment";
 
@@ -56,6 +56,21 @@ export async function updateAsset(input: unknown): Promise<Result<null>> {
     if (!data || data.length === 0) return { ok: false, code: "notFound" };
     revalidatePath(PAGE);
     return { ok: true, data: null };
+  });
+}
+
+/** Sells or scraps an asset, once: one entry through the ledger (dispose_asset, #233). */
+export async function disposeAsset(input: unknown): Promise<Result<{ id: string }>> {
+  return asUser(async (db) => {
+    const parsed = parseDisposal(input);
+    if (!parsed.ok) return parsed;
+    const { assetId, date, proceeds, accountId } = parsed.data;
+    const { data, error } = await db.rpc("dispose_asset", {
+      p_asset_id: assetId, p_date: date, p_proceeds: proceeds, p_account_id: accountId,
+    });
+    if (error || typeof data !== "string") return { ok: false, code: fromDisposeError(error) };
+    revalidatePath(PAGE);
+    return { ok: true, data: { id: data } };
   });
 }
 
