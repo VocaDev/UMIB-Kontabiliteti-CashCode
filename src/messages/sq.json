@@ -1783,5 +1783,11 @@
   "admin.ai.calls": "Thirrje",
   "admin.ai.reached": "U arrit kufiri prej {limit}",
   "admin.ai.within": "Brenda kufirit prej {limit}",
-  "admin.ai.none": "Asnjë thirrje e AI-së në {month}."
+  "admin.ai.none": "Asnjë thirrje e AI-së në {month}.",
+  "templates.chartDownload": "Modeli i planit kontabël",
+  "templates.openingDownload": "Modeli i bilanceve fillestare",
+  "templates.bankDownload": "Modeli i ekstraktit bankar",
+  "templates.chartHelp": "Një rresht për çdo llogari: kodi, emri shqip, emri anglisht dhe lloji i llogarisë.",
+  "templates.openingHelp": "Shënoni kodin e llogarisë dhe shumën vetëm në debi ose vetëm në kredi. Për të arkëtueshmet dhe të pagueshmet, shtoni NUI-n 9-shifror të partnerit.",
+  "templates.bankHelp": "Importoni datën e transaksionit, përshkrimin, shumën me shenjë, gjendjen pas transaksionit dhe referencën bankare."
 }
