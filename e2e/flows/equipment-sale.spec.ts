@@ -1,4 +1,5 @@
 // Pajisjet (#233): a car with its own accumulated depreciation, sold, then the sale reversed and the car scrapped.
+import { APP_URL } from "../environment";
 import { expect, test } from "../fixtures";
 
 test("an asset is sold with its gain, and a reversed sale brings it back", async ({ page, kontix }) => {
@@ -41,4 +42,51 @@ test("an asset is sold with its gain, and a reversed sale brings it back", async
   await page.goto("/equipment");
   await dispose("0", "Humbje: 6 000,00 €");
   await expect(page.getByText(/Nxjerrë nga përdorimi më .+, humbje 6.000,00 €/)).toBeVisible();
+});
+
+// #378 review: a month before the sale shows the asset as held, with its cost in the total, and no way to change it.
+test("a month before the sale shows the asset as held, and it can't be changed there", async ({ page, context, kontix }) => {
+  const [year, month] = new Intl.DateTimeFormat("en-CA", { timeZone: "Europe/Belgrade" }).format(new Date()).split("-");
+  test.skip(month === "01", "the sale needs a month after January, and a new company has no earlier year");
+  await kontix.signUp("E2E Shitja më vonë");
+  await kontix.createCompany({ name: "E2E Shitja më vonë SH.P.K.", nui: "811000378", vatRegistered: false });
+  const dialog = page.getByRole("dialog");
+  const at = (m: string) => context.addCookies([{ name: "kontix-business-period", value: `${year}-${m}`, url: APP_URL }]);
+  const postMonth = async () => {
+    await page.getByRole("button", { name: /^Regjistro amortizimin/ }).click();
+    await dialog.getByRole("button", { name: "Regjistro", exact: true }).click();
+    await expect(page.getByText(/Amortizimi i .+ u regjistrua në libra\./)).toBeVisible();
+  };
+
+  // Bought last December: 1 200.00 over 5 years, 20.00 a month from January.
+  await at("01");
+  await page.goto("/equipment");
+  await page.getByRole("button", { name: "Shto pajisje" }).click();
+  await dialog.getByLabel("Emri").fill("Furra elektrike");
+  await dialog.getByLabel("Data e blerjes").fill(`${Number(year) - 1}-12-10`);
+  await dialog.getByLabel("Kostoja pa TVSH").fill("1200,00");
+  await dialog.getByLabel("Kostoja pa TVSH").press("Tab");
+  await dialog.getByRole("button", { name: "Ruaj" }).click();
+  await expect(dialog).toBeHidden();
+  await postMonth();
+
+  // Sold in February.
+  await at("02");
+  await page.goto("/equipment");
+  await postMonth();
+  await page.getByRole("button", { name: "Shit ose nxirr nga përdorimi Furra elektrike" }).click();
+  await dialog.getByLabel("Çmimi i shitjes pa TVSH").fill("1160,00");
+  await dialog.getByLabel("Çmimi i shitjes pa TVSH").press("Tab");
+  await dialog.getByRole("button", { name: "Regjistro", exact: true }).click();
+  await expect(dialog).toBeHidden();
+  await expect(page.getByText(/Shitur më \d\d\.02\./)).toBeVisible();
+
+  // January: held, its cost in the total, and neither Ndrysho nor Shit.
+  await at("01");
+  await page.goto("/equipment");
+  await expect(page.getByText("Furra elektrike").first()).toBeVisible();
+  await expect(page.getByText(/Shitur më/)).toHaveCount(0);
+  await expect(page.getByRole("row").filter({ hasText: "Gjithsej" })).toContainText("1 200,00".replace(" ", "\u00a0"));
+  await expect(page.getByRole("button", { name: "Ndrysho Furra elektrike" })).toHaveCount(0);
+  await expect(page.getByRole("button", { name: "Shit ose nxirr nga përdorimi Furra elektrike" })).toHaveCount(0);
 });

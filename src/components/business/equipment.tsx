@@ -105,9 +105,10 @@ export function EquipmentScreen() {
                     <td className={cell(4)}><Money value={toCents(a.thisMonth)} /></td>
                     <td className={cell(5)}><Money value={a.disposal ? null : toCents(a.left)} /></td>
                     {canWrite && <td className="py-1 pl-2"><div className="flex flex-wrap justify-end gap-1">
-                      {!a.disposal && <EditAsset asset={a} accounts={accounts} />}
-                      {!a.disposal && month.status === "open" && a.purchaseDate.slice(0, 7) <= yyyymm
-                        && <DisposeAsset asset={a} accounts={accounts} month={yyyymm} />}
+                      {!a.disposedOn && <EditAsset asset={a} accounts={accounts} />}
+                      {!a.disposedOn && month.status === "open" && a.purchaseDate.slice(0, 7) <= yyyymm
+                        && <DisposeAsset asset={a} accounts={accounts} month={yyyymm}
+                          vatRegistered={company.vat_registered} />}
                     </div></td>}
                   </tr>
                 ))}</tbody>

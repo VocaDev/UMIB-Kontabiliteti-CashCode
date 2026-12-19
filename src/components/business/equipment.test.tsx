@@ -43,7 +43,7 @@ const PERIOD = "11111111-1111-4111-8111-111111111111";
 const asset = (assetId: string, name: string, purchaseDate: string, cost: string, years: number, monthly: string, thisMonth: string,
   accumulated: string, left: string, firstMonth: string, lastMonth: string, expense = "x6300"): AssetMonth => ({
   assetId, name, purchaseDate, cost, years, monthly, firstMonth, lastMonth, thisMonth, accumulated, left,
-  assetAccountId: "x1200", accumulatedAccountId: "x1290", expenseAccountId: expense, bookValue: left, disposal: null,
+  assetAccountId: "x1200", accumulatedAccountId: "x1290", expenseAccountId: expense, bookValue: left, disposal: null, disposedOn: null,
 });
 const ASSETS = [
   asset("a1", "Furra me dru", "2023-03-01", "18000.00", 10, "150.00", "150.00", "6900.00", "11100.00", "2023-04", "2033-03"),
@@ -55,8 +55,8 @@ const decMonth = (over: Partial<DepreciationMonth> = {}): DepreciationMonth => (
   periodId: PERIOD, year: 2026, month: 12, status: "open", runId: null, entryId: null, assets: ASSETS, total: "197.77", ...over,
 });
 
-async function screen(role: "admin" | "accountant" | "owner" = "admin", lang: Lang = "sq") {
-  const context = { db: {}, company: { id: "company-a" }, role, period: { id: PERIOD, year: 2026, month: 12, status: month?.status ?? "open" }, periods: [] };
+async function screen(role: "admin" | "accountant" | "owner" = "admin", lang: Lang = "sq", vatRegistered = false) {
+  const context = { db: {}, company: { id: "company-a", vat_registered: vatRegistered }, role, period: { id: PERIOD, year: 2026, month: 12, status: month?.status ?? "open" }, periods: [] };
   renderToStaticMarkup(EquipmentScreen());
   const body = await render(context, { lang, t: (key: MessageKey, vars?: MessageVars) => translate(lang, key, vars) });
   return renderToStaticMarkup(<I18nProvider initialLang={lang}>{body}</I18nProvider>);
@@ -173,7 +173,8 @@ describe("Pajisjet, an asset sold or scrapped (#233)", () => {
   });
 
   it("shows what left this month with its result, out of the cost and of what is left", async () => {
-    const gone = (i: number, proceeds: string, result: string) => ({ ...ASSETS[i], disposal: { date: "2026-12-31", proceeds, result } });
+    const gone = (i: number, proceeds: string, result: string) =>
+      ({ ...ASSETS[i], disposal: { date: "2026-12-31", proceeds, result }, disposedOn: "2026-12-31" });
     month = decMonth({ assets: [gone(0, "0.00", "-11100.00"), gone(1, "28.05", "0.00"), gone(2, "1300.00", "140.00"), ASSETS[3]], runId: "r", entryId: "e" });
     const html = await screen();
     const page = text(html);
@@ -184,6 +185,25 @@ describe("Pajisjet, an asset sold or scrapped (#233)", () => {
     expect(html).not.toContain(SELL("Laptop"));
     expect(html).not.toContain("Ndrysho Laptop");
     expect(text(await screen("admin", "en"))).toContain(`Sold on 31.12.2026 for ${fm("1300.00")} €, gain 140,00 €`);
+  });
+
+  it("an asset sold in a later month is held on this one: its cost counts, but it can't be changed or sold again", async () => {
+    month = decMonth({ assets: [{ ...ASSETS[1], disposedOn: "2027-01-15" }, ASSETS[3]] });
+    const html = await screen();
+    const page = text(html);
+    expect(page).not.toContain("Shitur më");
+    expect(page).toContain(`Gjithsej ${fm("1600.00")}`);
+    expect(html).not.toContain(SELL("Laptop"));
+    expect(html).not.toContain("Ndrysho Laptop");
+    expect(html).toContain("Ndrysho Printer");
+  });
+
+  it("tells a VAT-registered company to sell through an invoice and scrap the asset here", async () => {
+    month = decMonth({ assets: [ASSETS[2]] });
+    const note = "Lëshoni faturën te Shitjet, te &quot;Çka shite?&quot; me Të ardhura të tjera (7090), pastaj nxirreni pajisjen këtu me çmim 0.";
+    expect(text(await screen("admin", "sq", true))).toContain(note);
+    expect(text(await screen("admin", "sq", false))).not.toContain("7090");
+    expect(text(await screen("admin", "en", true))).toContain("choosing Other income (7090) under &quot;What did you sell?&quot;");
   });
 
   it("the dialog sends the asset, the date, the price and the account", () => {

@@ -13,6 +13,8 @@ export type AssetMonth = {
   bookValue: string;
   /** Sold or scrapped in this month (#233): the price without VAT (0.00 is scrapped) and the gain, or a negative loss. */
   disposal: { date: string; proceeds: string; result: string } | null;
+  /** The day it was sold or scrapped, in this month or a later one: it can't be changed or sold again. */
+  disposedOn: string | null;
 };
 /** The month's depreciation. A month whose entry was reversed counts as not posted: runId and entryId are null again. */
 export type DepreciationMonth = {
@@ -44,6 +46,8 @@ export async function getDepreciationMonth(db: Db, periodId: string): Promise<De
     throw new Error(`depreciation_preview failed (${error.code ?? "unknown"})`);
   }
   const m = data as RawMonth;
+  // depreciation_preview gives the sale for the months before it too. On those months the asset was still held.
+  const thisMonth = `${m.year}-${String(m.month).padStart(2, "0")}`;
   return {
     periodId: m.period_id, year: m.year, month: m.month, status: m.status, runId: m.run_id, entryId: m.entry_id,
     total: m.total,
@@ -52,7 +56,9 @@ export async function getDepreciationMonth(db: Db, periodId: string): Promise<De
       firstMonth: a.first_month, lastMonth: a.last_month, thisMonth: a.this_month, accumulated: a.accumulated, left: a.left,
       assetAccountId: a.asset_account_id, accumulatedAccountId: a.accumulated_account_id, expenseAccountId: a.expense_account_id,
       bookValue: a.book_value,
-      disposal: a.disposed_on ? { date: a.disposed_on, proceeds: a.proceeds ?? "0.00", result: a.result ?? "0.00" } : null,
+      disposal: a.disposed_on?.slice(0, 7) === thisMonth
+        ? { date: a.disposed_on, proceeds: a.proceeds ?? "0.00", result: a.result ?? "0.00" } : null,
+      disposedOn: a.disposed_on ?? null,
     })),
   };
 }

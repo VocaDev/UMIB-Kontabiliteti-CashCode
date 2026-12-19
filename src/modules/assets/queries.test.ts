@@ -33,14 +33,20 @@ describe("getDepreciationMonth", () => {
       periodId: P, year: 2026, month: 12, status: "open", runId: null, entryId: null, total: "20.00",
       assets: [{ assetId: "a1", name: "Mikser", purchaseDate: "2026-10-19", cost: "1200.00", years: 5, monthly: "20.00",
         firstMonth: "2026-11", lastMonth: "2031-10", thisMonth: "20.00", accumulated: "40.00", left: "1160.00",
-        assetAccountId: "x1200", accumulatedAccountId: "x1290", expenseAccountId: "x6300", bookValue: "1180.00", disposal: null }],
+        assetAccountId: "x1200", accumulatedAccountId: "x1290", expenseAccountId: "x6300", bookValue: "1180.00", disposal: null, disposedOn: null }],
     });
     expect(one.calls).toEqual([["rpc", "depreciation_preview", { p_period_id: P }]]);
   });
 
   it("reads a sale with its price and its result", async () => {
-    const one = db({ assets: [{ asset_id: "a1", disposed_on: "2026-12-31", proceeds: "0.00", result: "-960.00" }] });
-    expect((await getDepreciationMonth(one.client, P))?.assets[0].disposal).toEqual({ date: "2026-12-31", proceeds: "0.00", result: "-960.00" });
+    const one = db({ year: 2026, month: 12, assets: [{ asset_id: "a1", disposed_on: "2026-12-31", proceeds: "0.00", result: "-960.00" }] });
+    expect((await getDepreciationMonth(one.client, P))?.assets[0]).toMatchObject({
+      disposal: { date: "2026-12-31", proceeds: "0.00", result: "-960.00" }, disposedOn: "2026-12-31" });
+  });
+
+  it("on a month before the sale the asset is still held, but marked as sold later", async () => {
+    const one = db({ year: 2026, month: 10, assets: [{ asset_id: "a1", disposed_on: "2026-12-31", proceeds: "500.00", result: "10.00" }] });
+    expect((await getDepreciationMonth(one.client, P))?.assets[0]).toMatchObject({ disposal: null, disposedOn: "2026-12-31" });
   });
 
   it("returns null for another company's month, and throws with the code only otherwise", async () => {
