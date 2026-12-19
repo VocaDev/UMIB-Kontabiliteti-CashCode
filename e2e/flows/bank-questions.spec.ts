@@ -1,7 +1,7 @@
 import { randomBytes } from "node:crypto";
 import type { Page } from "@playwright/test";
 import { createClient } from "@supabase/supabase-js";
-import { API_URL, ROLE_EMAILS } from "../environment";
+import { API_URL, kosovoToday, ROLE_EMAILS } from "../environment";
 import { expect, test } from "../fixtures";
 
 // #355: the accountant asks the client about a bank line, the CEO answers on Përmbledhja, and the
@@ -24,7 +24,7 @@ async function addBankLine(text: string) {
     expect(added.error).toBeNull();
   }
   const line = await db.rpc("add_bank_line", {
-    p_bank_account_id: (await bank()).data!.id, p_date: new Date().toISOString().slice(0, 10), p_amount: -7.31, p_text: text,
+    p_bank_account_id: (await bank()).data!.id, p_date: kosovoToday(), p_amount: -7.31, p_text: text,
   });
   expect(line.error).toBeNull();
 }

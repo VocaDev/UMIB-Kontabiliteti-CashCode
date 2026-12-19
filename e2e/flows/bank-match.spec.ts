@@ -1,4 +1,5 @@
 import { randomBytes } from "node:crypto";
+import { kosovoToday } from "../environment";
 import { expect, test } from "../fixtures";
 import { bankBookCents, finishImport, statementCsv, type StatementLine } from "../worker";
 
@@ -7,7 +8,7 @@ import { bankBookCents, finishImport, statementCsv, type StatementLine } from ".
 // e2e/worker.ts, as CI starts no Python service; the rest goes through the screens as the company admin.
 test("S6 · import a statement, accept the safe match, and the difference is 0", async ({ page, kontix }) => {
   await kontix.signIn("companyAdmin");
-  const today = new Date().toISOString().slice(0, 10);
+  const today = kosovoToday();
 
   // An open invoice with a total no other flow uses, so its match is the line's only one.
   await page.goto("/sales/issue");
