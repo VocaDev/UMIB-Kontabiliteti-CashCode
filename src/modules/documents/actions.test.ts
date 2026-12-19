@@ -23,7 +23,7 @@ vi.mock("../../lib/supabase/server", () => ({
 }));
 vi.mock("./store", () => ({ store }));
 
-const { approveDraft, confirmUpload, fulfilDocumentRequest, rejectDraftReply, requestUpload } = await import("./actions");
+const { approveDraft, askOwner, confirmUpload, fulfilDocumentRequest, rejectDraftReply, requestUpload } = await import("./actions");
 const { revalidatePath } = await import("next/cache");
 const { after } = await import("next/server");
 const { wakeWorker } = await import("../ai/wake");
@@ -124,5 +124,33 @@ describe("documents actions", () => {
     store.postDraft.mockRejectedValueOnce(new Error("connection lost"));
     vi.spyOn(console, "error").mockImplementation(() => {});
     expect(await approveDraft({ companyId: C, id: DRAFT })).toEqual({ ok: false, code: "failed" });
+  });
+});
+
+describe("askOwner (Pyet pronarin, #181)", () => {
+  it("sends the trimmed question as a document request of kind other", async () => {
+    rpc.mockResolvedValueOnce({ error: null });
+    expect(await askOwner({ companyId: C, note: "  Çka është kjo pagesë?  " })).toEqual({ ok: true, data: null });
+    expect(rpc).toHaveBeenCalledWith("request_document", { p_company_id: C, p_kind: "other", p_note: "Çka është kjo pagesë?" });
+    expect(revalidatePath).toHaveBeenCalledWith("/approve");
+  });
+
+  it("refuses an empty or too long question, or a bad client id, without calling the database", async () => {
+    for (const input of [{ companyId: C, note: "   " }, { companyId: C, note: "x".repeat(501) }, { companyId: "x", note: "Pyetje" }]) {
+      expect(await askOwner(input)).toEqual({ ok: false, code: "invalid" });
+    }
+    expect(rpc).not.toHaveBeenCalled();
+  });
+
+  it("an owner or another company's user gets notAllowed (KX006), anything else failed", async () => {
+    rpc.mockResolvedValueOnce({ error: { code: "P0001", message: "KX006" } });
+    expect(await askOwner({ companyId: C, note: "Pyetje" })).toEqual({ ok: false, code: "notAllowed" });
+    rpc.mockResolvedValueOnce({ error: { code: "22023", message: "note too long" } });
+    expect(await askOwner({ companyId: C, note: "Pyetje" })).toEqual({ ok: false, code: "failed" });
+  });
+
+  it("too many questions in an hour (KX023) is its own answer", async () => {
+    rpc.mockResolvedValueOnce({ error: { code: "P0001", message: "KX023" } });
+    expect(await askOwner({ companyId: C, note: "Pyetje" })).toEqual({ ok: false, code: "tooMany" });
   });
 });

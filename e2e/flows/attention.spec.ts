@@ -1,29 +1,7 @@
 import { randomBytes } from "node:crypto";
 import { kosovoToday } from "../environment";
 import { expect, test } from "../fixtures";
-import { finishDocument } from "../worker";
-
-/** A one-page PDF, different on every run, as the same file twice in one company is refused. */
-function smallPdf(text: string) {
-  const stream = `BT /F1 12 Tf 40 760 Td (${text}) Tj ET`;
-  const objects = [
-    "<< /Type /Catalog /Pages 2 0 R >>",
-    "<< /Type /Pages /Kids [3 0 R] /Count 1 >>",
-    "<< /Type /Page /Parent 2 0 R /MediaBox [0 0 595 842] /Contents 4 0 R /Resources << /Font << /F1 5 0 R >> >> >>",
-    `<< /Length ${stream.length} >>\nstream\n${stream}\nendstream`,
-    "<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica >>",
-  ];
-  let body = "%PDF-1.4\n";
-  const offsets = objects.map((object, i) => {
-    const at = body.length;
-    body += `${i + 1} 0 obj\n${object}\nendobj\n`;
-    return at;
-  });
-  const xref = body.length;
-  body += `xref\n0 ${objects.length + 1}\n0000000000 65535 f \n${offsets.map((o) => `${String(o).padStart(10, "0")} 00000 n \n`).join("")}`;
-  body += `trailer\n<< /Size ${objects.length + 1} /Root 1 0 R >>\nstartxref\n${xref}\n%%EOF\n`;
-  return Buffer.from(body, "latin1");
-}
+import { finishDocument, smallPdf } from "../worker";
 
 // S5, the F5 step of #218: a document photographed from Përmbledhja waits there as a question with
 // Po / Ndrysho / Pse?, and "Po" removes it. Only the AI job's work (the draft) is done by e2e/worker.ts,

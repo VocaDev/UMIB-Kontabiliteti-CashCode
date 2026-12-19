@@ -46,3 +46,15 @@ export function notPostedKey(code: string) {
  */
 export const pickClient = (options: { id: string }[], clientId: string | undefined) =>
   options.some((client) => client.id === clientId) ? clientId : undefined;
+
+const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+
+/**
+ * A link on Për miratim that keeps the client filter: the list, or one draft opened from it, so
+ * "Kthehu te Për miratim" comes back to the same client and never to every client's list. A client
+ * value that isn't an id is dropped.
+ */
+export function approveHref(clientId?: string, draftId?: string) {
+  const path = draftId ? `/approve/${draftId}` : "/approve";
+  return clientId && UUID.test(clientId) ? `${path}?client=${clientId}` : path;
+}
