@@ -13,6 +13,9 @@ export type Checklist = {
   /** The month has VAT lines in a VAT-registered company, so its return must be filed first. */
   vatRequired: boolean; vatFiled: boolean;
   bankOk: boolean; bankIssues: BankIssue[];
+  /** The month had an employee, or an asset wears out in it, so that entry must be posted first (#229). */
+  payrollRequired: boolean; payrollPosted: boolean;
+  depreciationRequired: boolean; depreciationPosted: boolean;
   ready: boolean;
 };
 
@@ -27,6 +30,9 @@ function toChecklist(data: unknown): Checklist {
     if (typeof row[name] !== type) throw new Error(`period_checklist: ${name} is missing`);
     return row[name] as T;
   };
+  // The live database gets its migrations twice a week, so for a few days it doesn't send these four. Nothing is
+  // asked then. "ready" comes from the same database, so the screen never opens a seal the database refuses.
+  const added = (name: string) => row[name] !== undefined && read<boolean>(name, "boolean");
   if (!Array.isArray(row.bank_issues)) throw new Error("period_checklist: bank_issues is missing");
   const bankIssues = row.bank_issues.map((issue: Record<string, unknown> | null) => {
     if (typeof issue?.bank_name !== "string" || typeof issue.difference !== "string") {
@@ -41,6 +47,8 @@ function toChecklist(data: unknown): Checklist {
     chainOk: read<boolean>("chain_ok", "boolean"),
     vatRequired: read<boolean>("vat_required", "boolean"), vatFiled: read<boolean>("vat_filed", "boolean"),
     bankOk: read<boolean>("bank_ok", "boolean"), bankIssues,
+    payrollRequired: added("payroll_required"), payrollPosted: added("payroll_posted"),
+    depreciationRequired: added("depreciation_required"), depreciationPosted: added("depreciation_posted"),
     ready: read<boolean>("ready", "boolean"),
   };
 }

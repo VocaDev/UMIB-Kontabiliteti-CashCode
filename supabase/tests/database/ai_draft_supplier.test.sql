@@ -1,6 +1,7 @@
 -- Kontix #214, part 1: an approved AI document puts its supplier on the entry. post_draft finds the
 -- partner by NUI, then by exact name, or creates it, and puts it on every line; Shpenzimet's partner
--- balances then show the bill. Only the company's own partners are used, and the owner can't approve.
+-- balances then show the bill. Only the company's own partners are used, and another company can't approve.
+-- The owner's own "Po" is in owner_drafts.test.sql.
 -- Run with: npx supabase test db
 begin;
 create extension if not exists pgtap with schema extensions;
@@ -72,9 +73,9 @@ select ok(has_column_privilege('ledger_owner', 'public.partners', 'name', 'inser
   'The ledger may add a partner and widen its kind, nothing more');
 
 set local role authenticated;
--- The owner (CEO) and B can't approve A's bill
+-- The owner approves only what the AI read, and B nothing of Furra
 select set_config('request.jwt.claims', '{"sub":"6a000000-0000-0000-0000-00000000000d"}', true);
-select throws_ok($$select public.post_draft(current_setting('test.new')::uuid)$$, 'P0001', 'KX006', 'The owner can''t approve an AI bill: KX006');
+select throws_ok($$select public.post_draft(current_setting('test.manual')::uuid)$$, 'P0001', 'KX006', 'The owner can''t post a manual draft: KX006');
 select set_config('request.jwt.claims', '{"sub":"6a000000-0000-0000-0000-00000000000b"}', true);
 select throws_ok($$select public.post_draft(current_setting('test.new')::uuid)$$, 'P0001', 'KX006', 'B can''t approve A''s bill: KX006');
 

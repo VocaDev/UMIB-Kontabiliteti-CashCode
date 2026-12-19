@@ -1,4 +1,5 @@
 import { randomBytes } from "node:crypto";
+import { kosovoToday } from "../environment";
 import { expect, test } from "../fixtures";
 import { finishDocument } from "../worker";
 
@@ -32,7 +33,7 @@ test("S5 · a waiting draft shows on Përmbledhja with Po / Ndrysho / Pse?, and 
   const run = randomBytes(4).toString("hex");
   const documentNo = `E2E-S5-${run}`;
   const fileName = `fatura-${run}.pdf`;
-  const today = new Date().toISOString().slice(0, 10);
+  const today = kosovoToday();
 
   await page.goto("/business-summary");
   // Through the button, as a person would: the picker opens only once the page is ready for the file.
