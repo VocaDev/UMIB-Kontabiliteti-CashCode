@@ -38,7 +38,7 @@ export async function ApproveDraftScreen({ draftId, clientId }: { draftId: strin
         </section>
         <section aria-label={t("approve.open.draft")} className="min-w-0">
           <ul className="divide-y divide-rule rounded-(--r-lg) border border-rule">
-            <DraftCardView draft={draft} canPost primary>{draft.checkFailed && <CheckFailed />}</DraftCardView>
+            <DraftCardView draft={draft} canPost primary changeLink={false}>{draft.checkFailed && <CheckFailed />}</DraftCardView>
           </ul>
           <AskOwner companyId={client.id} question={question} />
         </section>
