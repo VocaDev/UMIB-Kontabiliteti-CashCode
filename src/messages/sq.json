@@ -264,6 +264,7 @@
   "approve.error.KX014": "nuk është më në grupin e sigurt. Hapeni dhe vendosni vetë.",
   "approve.error.rejected": "u refuzua ndërkohë me „Jo”.",
   "approve.error.failed": "ndodhi një gabim. Provoni përsëri.",
+  "approve.changed": "Ky draft u ndryshua me dorë pasi e përgatiti AI-ja. Kontrolloni shumën para se ta miratoni.",
   "approve.open": "Hap",
   "approve.open.back": "Kthehu te Për miratim",
   "approve.open.lede": "{client} · dokumenti majtas, drafti djathtas.",

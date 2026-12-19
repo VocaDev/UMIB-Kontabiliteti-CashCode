@@ -194,6 +194,7 @@ export function RefreshWhileReading({ reading }: { reading: boolean }) {
  * "Jo" rejects it, for every member. The warnings come first, never as a block; "Ndrysho" shows
  * the lines that would be recorded, and leads to the form that corrects them. `primary` fills "Po": only one filled button per page (#218).
  * `changeLink` false hides that link: the form opens drafts of the open company only, and Për miratim lists other clients' too.
+ * There a changed draft also has its own text: who changed it isn't saved, so it doesn't say "you".
  */
 export function DraftCardView({ draft, canPost, primary = false, changeLink = true, children }: {
   draft: DraftCard; canPost: boolean; primary?: boolean; changeLink?: boolean;
@@ -223,7 +224,7 @@ export function DraftCardView({ draft, canPost, primary = false, changeLink = tr
       {t(draft.hasLines ? "business.documents.change.link" : "business.documents.change.fill")}
     </Link>
   );
-  const title = draft.changed ? t("business.documents.draft.changed") : (draft.question ?? draft.partnerName);
+  const title = draft.changed ? t(changeLink ? "business.documents.draft.changed" : "approve.changed") : (draft.question ?? draft.partnerName);
 
   return (
     <li className="p-4">

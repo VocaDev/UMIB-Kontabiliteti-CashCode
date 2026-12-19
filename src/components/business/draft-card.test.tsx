@@ -84,6 +84,16 @@ describe("the AI draft card", () => {
     expect(card(true, "sq", { hasLines: false, lines: [], canChange: false })).not.toContain(link);
   });
 
+  it("tells the accountant on Për miratim that a draft was changed, without saying who did it", () => {
+    expect(card(true, "sq", { changed: true })).toContain("E ndryshuat. Shtypni «Po» për ta regjistruar.");
+    const sq = card(true, "sq", { changed: true }, false, false);
+    expect(sq).toContain("Ky draft u ndryshua me dorë pasi e përgatiti AI-ja. Kontrolloni shumën para se ta miratoni.");
+    expect(sq).not.toContain("E ndryshuat");
+    const en = card(true, "en", { changed: true }, false, false);
+    expect(en).toContain("This draft was changed by hand after the AI prepared it. Check the amount before you approve it.");
+    expect(en).not.toContain("You changed it");
+  });
+
   it("has no link to the form on Për miratim, which lists other clients' drafts too", () => {
     const link = 'href="/business-documents/d1"';
     expect(card(true, "sq", {}, false, false)).not.toContain(link);

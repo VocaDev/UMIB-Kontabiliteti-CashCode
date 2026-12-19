@@ -264,6 +264,7 @@
   "approve.error.KX014": "it isn't in the safe group any more. Open it and decide yourself.",
   "approve.error.rejected": "it was rejected meanwhile with “No”.",
   "approve.error.failed": "something went wrong. Try again.",
+  "approve.changed": "This draft was changed by hand after the AI prepared it. Check the amount before you approve it.",
   "approve.open": "Open",
   "approve.open.back": "Back to To approve",
   "approve.open.lede": "{client} · the document on the left, the draft on the right.",
