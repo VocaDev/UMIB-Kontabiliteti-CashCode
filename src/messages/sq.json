@@ -853,6 +853,7 @@
   "assets.sellLabel": "Shit ose nxirr nga përdorimi {name}",
   "assets.sell.title": "Shit ose nxirr nga përdorimi: {name}",
   "assets.sell.explain": "Kontix e heq pajisjen nga librat me një regjistrim. Nga muaji tjetër ajo nuk ka më amortizim. Një gabim korrigjohet me stornim.",
+  "assets.sell.vat": "Kompania është e regjistruar për TVSH, ndaj shitja ka TVSH. Lëshoni faturën te Shitjet, te \"Çka shite?\" me Të ardhura të tjera (7090), pastaj nxirreni pajisjen këtu me çmim 0.",
   "assets.sell.date": "Data",
   "assets.sell.proceeds": "Çmimi i shitjes pa TVSH",
   "assets.sell.proceedsHint": "Shkruani 0 nëse nuk e shitët, por e nxorët nga përdorimi.",

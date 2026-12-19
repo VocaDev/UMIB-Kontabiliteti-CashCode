@@ -160,7 +160,9 @@ export const disposalInput = (data: FormData) => ({
   assetId: data.get("assetId"), date: data.get("date"), proceeds: data.get("proceeds"), accountId: data.get("accountId"),
 });
 
-function DisposalFields({ asset, accounts, month }: { asset: AssetMonth; accounts: AssetAccount[]; month: string }) {
+function DisposalFields({ asset, accounts, month, vatRegistered }: {
+  asset: AssetMonth; accounts: AssetAccount[]; month: string; vatRegistered: boolean;
+}) {
   const { t, lang } = useI18n();
   const days = new Date(Date.UTC(Number(month.slice(0, 4)), Number(month.slice(5, 7)), 0)).getUTCDate();
   const lastDay = `${month}-${days}`;
@@ -173,6 +175,8 @@ function DisposalFields({ asset, accounts, month }: { asset: AssetMonth; account
   return (
     <>
       <p className="text-sm text-ink-2">{t("assets.sell.explain")}</p>
+      {/* dispose_asset posts no VAT: a VAT-registered company sells through an invoice, and scraps the asset here. */}
+      {vatRegistered && <p className="text-sm text-ink">{t("assets.sell.vat")}</p>}
       <TextField name="date" type="date" required min={asset.purchaseDate > `${month}-01` ? asset.purchaseDate : `${month}-01`}
         max={lastDay} value={date} onChange={(e) => setDate(e.target.value)} label={t("assets.sell.date")} />
       <MoneyField label={t("assets.sell.proceeds")} hint={t("assets.sell.proceedsHint")} value={proceeds} onChange={setProceeds} labels={{
@@ -200,7 +204,7 @@ const outcome = (result: bigint) => (result > ZERO ? "gain" : result < ZERO ? "l
 const absolute = (result: bigint) => formatMoney(fromCents(result < ZERO ? -result : result));
 
 /** "Shit ose nxirr nga përdorimi" (#233): one entry through dispose_asset. month is YYYY-MM, the month on screen. */
-export function DisposeAsset(props: { asset: AssetMonth; accounts: AssetAccount[]; month: string }) {
+export function DisposeAsset(props: { asset: AssetMonth; accounts: AssetAccount[]; month: string; vatRegistered: boolean }) {
   const t = useT();
   const name = props.asset.name;
   return (

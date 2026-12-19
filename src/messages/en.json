@@ -853,6 +853,7 @@
   "assets.sellLabel": "Sell or scrap {name}",
   "assets.sell.title": "Sell or scrap: {name}",
   "assets.sell.explain": "Kontix takes the asset off the books with one entry. From next month it has no depreciation. A mistake is corrected with a reversal.",
+  "assets.sell.vat": "The company is VAT-registered, so the sale carries VAT. Issue the invoice in Sales, choosing Other income (7090) under \"What did you sell?\", then dispose of the asset here with price 0.",
   "assets.sell.date": "Date",
   "assets.sell.proceeds": "Sale price without VAT",
   "assets.sell.proceedsHint": "Write 0 if you didn't sell it but stopped using it.",
