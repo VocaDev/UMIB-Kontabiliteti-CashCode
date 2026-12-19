@@ -90,7 +90,7 @@ describe("journal entries", () => {
     expect(await getJournalEntries(DEMO_COMPANY_ID, SEP)).toEqual([]);
     expect(await getJournalEntries("UNKNOWN", OCT)).toEqual([]);
     expect(await getAccounts("UNKNOWN")).toEqual([]);
-    expect(await getAccounts(DEMO_COMPANY_ID)).toHaveLength(45);
+    expect(await getAccounts(DEMO_COMPANY_ID)).toHaveLength(46);
   });
 });
 

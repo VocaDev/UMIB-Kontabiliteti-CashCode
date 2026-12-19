@@ -70,7 +70,7 @@ select is((select count(*)::int from public.periods where company_id = current_s
         + (select count(*)::int from public.accounts where company_id = current_setting('test.dardania')::uuid)
         + (select count(*)::int from public.chain_heads
            where company_id in (current_setting('test.arberia')::uuid, current_setting('test.dardania')::uuid)),
-  12 + 45 + 2, 'They come from create_company: 12 months of 2026, the chart and a chain head');
+  12 + 46 + 2, 'They come from create_company: 12 months of 2026, the chart and a chain head');
 select is(
   (select string_agg(split_part(u.email, '@', 1) || '=' || m.role, ',' order by lower(u.email))
    from public.company_members m join auth.users u on u.id = m.user_id
