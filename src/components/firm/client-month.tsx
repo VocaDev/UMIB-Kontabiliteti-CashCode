@@ -53,7 +53,7 @@ export function ClientPeriodsScreen() {
     return (
       <>
         <PageHeader title={t("nav.periods")} lede={t("firm.periods.lede")}>
-          {close.status === "open" && <SealMonth periodId={period.id} month={month} ready={close.checklist.ready} canSeal={role !== "owner"} />}
+          {close.status === "open" && <SealMonth periodId={period.id} month={month} ready={close.checklist.ready} canSeal={role !== "owner"} december={period.month === 12} />}
         </PageHeader>
 
         {close.status === "open" ? <>

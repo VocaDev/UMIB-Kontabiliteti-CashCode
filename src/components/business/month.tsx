@@ -31,7 +31,7 @@ export function MonthScreen({ pdf }: { pdf?: string } = {}) {
     return (
       <>
         <PageHeader title={t("nav.month")} lede={t("business.month.lede", { month })}>
-          {close.status === "open" && <SealMonth periodId={period.id} month={month} ready={close.checklist.ready} canSeal={context.role !== "owner"} />}
+          {close.status === "open" && <SealMonth periodId={period.id} month={month} ready={close.checklist.ready} canSeal={context.role !== "owner"} december={period.month === 12} />}
         </PageHeader>
         <PdfStatus context={context} jobId={pdf} back="/month" t={t} />
         <Note>{t(period.status === "open" ? "business.monthOpen" : "data.periodSealed", { month })}</Note>
