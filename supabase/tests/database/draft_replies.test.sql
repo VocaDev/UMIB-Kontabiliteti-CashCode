@@ -133,7 +133,7 @@ select is((select count(*)::int from public.audit_log where action = 'reject' an
              and user_id = '7a000000-0000-0000-0000-00000000000d'), 1, 'with the owner in the audit log');
 select is(pg_temp.codes('test.k1'), 'no_nui', 'A rejected draft is no longer a duplicate of the other');
 select throws_ok($$select public.reject_draft(current_setting('test.k2')::uuid)$$, 'P0001', 'KX010', 'A second "Jo": KX010');
-select throws_ok($$select public.post_draft(current_setting('test.k1')::uuid)$$, 'P0001', 'KX006', 'The owner still can''t say "Po": KX006');
+select lives_ok($$select public.post_draft(current_setting('test.k1')::uuid)$$, 'The owner says "Po" to the other one (owner_drafts.test.sql)');
 
 -- ---- A reversed entry no longer counts ----
 select set_config('request.jwt.claims', '{"sub":"7a000000-0000-0000-0000-00000000000a"}', true);
