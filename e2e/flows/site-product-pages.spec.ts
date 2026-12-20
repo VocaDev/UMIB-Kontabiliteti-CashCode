@@ -17,8 +17,14 @@ test("the product pages are linked from the public header and footer", async ({ 
   await page.goto("/");
 
   for (const path of productPages) {
-    await expect(page.locator(`header nav a[href="${path}"]`)).toHaveCount(1);
-    await expect(page.locator(`footer nav a[href="${path}"]`)).toHaveCount(1);
+    await expect(page.locator(`header nav a[href="${path}"]:visible`)).toHaveCount(1);
+    await expect(page.locator(`footer nav a[href="${path}"]`)).toBeVisible();
+  }
+
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.locator("header summary").click();
+  for (const path of productPages) {
+    await expect(page.locator(`header details nav a[href="${path}"]`)).toBeVisible();
   }
 });
 
