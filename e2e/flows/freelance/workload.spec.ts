@@ -50,6 +50,14 @@ test("A15 · workload counts update after A8 and A9, and client books open", asy
     const row = page.getByRole("listitem").filter({ hasText: "300123456" });
     await expect(row).toHaveCount(1);
     expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(390);
+    const search = page.getByRole("main").getByRole("searchbox");
+    await search.fill("no-such-client-a15");
+    await expect(page.getByText("Klientë të shfaqur: 0.", { exact: true })).toBeVisible();
+    await expect(row).toHaveCount(0);
+    await search.fill("300123456");
+    await expect(page.getByText("Klientë të shfaqur: 1.", { exact: true })).toBeVisible();
+    await expect(row).toHaveCount(1);
+    await search.clear();
     const drafts = await metric(row, "Draftet për miratim");
     const { data: draftId, error } = await db.rpc("save_draft", {
       p_draft: { company_id: companyId, entry_date: new Date().toISOString().slice(0, 10), description: note, lines: [] },

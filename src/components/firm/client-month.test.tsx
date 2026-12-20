@@ -30,8 +30,8 @@ vi.mock("@/modules/periods/calendar", () => import("../../modules/periods/calend
 vi.mock("@/messages/sq.json", async () => ({ default: (await import("../../messages/sq.json")).default }));
 vi.mock("@/messages/en.json", async () => ({ default: (await import("../../messages/en.json")).default }));
 
-async function screen(Screen: () => ReactNode, role: "admin" | "owner" = "admin") {
-  const october = { id: "p10", year: 2026, month: 10, status: close.status };
+async function screen(Screen: () => ReactNode, role: "admin" | "owner" = "admin", month = 10) {
+  const october = { id: "p10", year: 2026, month, status: close.status };
   const context = { db: {}, company: { id: "company-a", vat_registered: true }, role, period: october,
     periods: [october, { id: "p9", year: 2026, month: 9, status: "open" }, { id: "p12", year: 2025, month: 12, status: "sealed" }] };
   renderToStaticMarkup(Screen());
@@ -43,17 +43,24 @@ beforeEach(() => {
   reports = [];
   vat = null;
   close = { status: "open", checklist: { earlierOpen: 1, openDrafts: 1, draftInvoices: 1, debit: "0.00", credit: "0.00", trialBalanceOk: true,
-    chainOk: true, vatRequired: true, vatFiled: false, bankOk: false, bankIssues: [{ bankName: "TEB", difference: "1.00" }], ready: false } };
+    chainOk: true, vatRequired: true, vatFiled: false, payrollRequired: true, payrollPosted: false, depreciationRequired: true,
+    depreciationPosted: false, bankOk: false, bankIssues: [{ bankName: "TEB", difference: "1.00" }], ready: false } };
 });
 
 it("links every open row to its page, the VAT one to TVSH dhe librat, and offers no report before the seal", async () => {
   const html = await screen(ClientPeriodsScreen);
-  for (const href of ["/business-documents", "/sales", "/vat", "/business-bank"]) expect(html).toContain(`href="${href}"`);
+  for (const href of ["/business-documents", "/sales", "/vat", "/salaries", "/equipment", "/business-bank"]) expect(html).toContain(`href="${href}"`);
   expect(html).toContain("Shko te shtator 2026");
   expect(html).toContain(sq["period.seal.notReady"]);
   expect(html).not.toContain(sq["firm.report.button"]);
   // Only the months of the open year are listed.
   expect(html).not.toContain("dhjetor 2025");
+});
+
+it("seals December only with the year, even when its checklist is ready", async () => {
+  close = { status: "open", checklist: { ...(close as { checklist: object }).checklist, ready: true } } as never;
+  expect(await screen(ClientPeriodsScreen, "admin", 12)).toContain("Dhjetori vuloset bashkë me vitin");
+  expect(await screen(ClientPeriodsScreen, "admin", 11)).not.toContain("Dhjetori vuloset bashkë me vitin");
 });
 
 it("offers the report after the seal, once, and not to the owner", async () => {

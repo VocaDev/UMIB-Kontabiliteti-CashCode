@@ -6,8 +6,8 @@ import type { DraftCard, DraftGroup } from "./types";
 // A real Supabase client over a scripted fetch, standing in for the database and its row security.
 vi.mock("../../lib/supabase/server", () => ({ createClient: vi.fn() }));
 vi.mock("../ledger", () => ({ postDraft: vi.fn(), rejectDraft: vi.fn() }));
-const { approvalClients, getApprovalQueue, groupDrafts, safeIds } = await import("./approvals");
-const { notPostedKey, pickClient } = await import("./approval-groups");
+const { approvalClients, getApprovalDraft, getApprovalQueue, groupDrafts, safeIds } = await import("./approvals");
+const { approveHref, notPostedKey, pickClient } = await import("./approval-groups");
 
 const id = (n: number) => `00000000-0000-4000-8000-${String(n).padStart(12, "0")}`;
 const [A, B, OWNED] = [id(1), id(2), id(3)];
@@ -26,10 +26,12 @@ const db = createClient("https://test.kontix.invalid", "test-key", {
       if (u.pathname.endsWith("/rpc/draft_check")) {
         return failCheck ? Response.json({ message: "boom" }, { status: 500 }) : Response.json({ warnings: [], last_entries: [] });
       }
+      if (u.pathname.endsWith("/documents")) return Response.json([{ id: id(91), file_name: "fatura.pdf", mime_type: "application/pdf" }]);
+      const one = /^eq\.(.*)$/.exec(u.searchParams.get("id") ?? "")?.[1];
       // Row security and the filter: only the companies asked for come back.
       const asked = /^in\.\((.*)\)$/.exec(u.searchParams.get("company_id") ?? "")?.[1].split(",") ?? [];
-      return Response.json(rows.filter((r) => asked.includes(r.company_id)).map((r) => ({
-        id: r.id, company_id: r.company_id, document_id: null, entry_date: "2026-11-20", description: "Fatura", question: null,
+      return Response.json(rows.filter((r) => asked.includes(r.company_id) && (!one || r.id === one)).map((r) => ({
+        id: r.id, company_id: r.company_id, document_id: id(91), entry_date: "2026-11-20", description: "Fatura", question: null,
         changed: false, reason: "E njëjta si muajin e kaluar", grp: r.grp, partner: { name: "Metro Office Solutions" },
         lines: [{ line_no: 1, debit: r.debit ?? "59.00", credit: "0.00", confidence: "0.99", account: null, vat: null },
           { line_no: 2, debit: "0.00", credit: r.debit ?? "59.00", confidence: "0.99", account: null, vat: null }],
@@ -83,6 +85,22 @@ describe("getApprovalQueue", () => {
   });
 });
 
+describe("getApprovalDraft", () => {
+  it("opens a waiting draft of a client, with its client and document", async () => {
+    const found = await getApprovalDraft(db, members, id(21));
+    expect(found?.client.name).toBe("Hotel Bjeshka");
+    expect(found?.draft.id).toBe(id(21));
+    expect(found?.document).toEqual({ id: id(91), fileName: "fatura.pdf", mimeType: "application/pdf" });
+  });
+
+  it("gives nothing for a draft of the owner's company, or for an owner alone", async () => {
+    expect(await getApprovalDraft(db, members, id(31))).toBeNull();
+    calls = [];
+    expect(await getApprovalDraft(db, [members[2]], id(31))).toBeNull();
+    expect(calls).toEqual([]);
+  });
+});
+
 describe("when draft_check fails", () => {
   it("still shows every client's drafts, marks them unchecked, and leaves them out of bulk approval", async () => {
     failCheck = true;
@@ -112,6 +130,25 @@ describe("the client filter", () => {
   it("shows every client for an id that isn't one of the user's clients", () => {
     expect(pickClient(approvalClients(members), OWNED)).toBeUndefined();
     expect(pickClient(approvalClients(members), undefined)).toBeUndefined();
+  });
+});
+
+describe("the filter before the limit", () => {
+  it("reads only the chosen client's drafts, so the 200 count is that client's", async () => {
+    const clients = await getApprovalQueue(db, members, B);
+    expect(clients.map((c) => c.id)).toEqual([B]);
+    const read = calls.find((u) => u.pathname.endsWith("/entry_drafts"))!;
+    expect(read.searchParams.get("company_id")).toBe(`in.(${B})`);
+    expect(read.searchParams.get("limit")).toBe("200");
+  });
+});
+
+describe("approveHref", () => {
+  it("keeps the client filter on the list and on an opened draft, and drops a value that isn't an id", () => {
+    expect(approveHref(A)).toBe(`/approve?client=${A}`);
+    expect(approveHref(A, id(21))).toBe(`/approve/${id(21)}?client=${A}`);
+    expect(approveHref(undefined, id(21))).toBe(`/approve/${id(21)}`);
+    expect(approveHref("x&y")).toBe("/approve");
   });
 });
 

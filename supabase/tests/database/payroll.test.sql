@@ -2,7 +2,7 @@
 -- Run with: npx supabase test db
 begin;
 create extension if not exists pgtap with schema extensions;
-select plan(33);
+select plan(41);
 
 -- Fixture. A is admin of Furra, C its accountant, O its owner; B is admin of Market.
 insert into auth.users (id, email) values
@@ -104,6 +104,26 @@ select is(public.payroll_preview(current_setting('test.dec')::uuid) ->> 'run_id'
 select throws_ok($$update public.payroll_lines set net = 1 where run_id = current_setting('test.run')::uuid$$, '42501', null,
   'Nobody changes a posted line');
 select ok(not has_table_privilege('authenticated', 'public.payroll_runs', 'insert'), 'nor writes a run directly');
+
+-- ---- A reversed payroll opens the month again ----
+-- Arta's gross was typed wrong: 900.00, changed above after the month was posted.
+savepoint posted;
+select pg_temp.as_user('0c');
+select public.reverse_entry((select entry_id from public.payroll_runs where id = current_setting('test.run')::uuid), '2026-12-31', 'Paga e gabuar');
+select is((select (x ->> 'run_id') is null and (x ->> 'entry_id') is null from public.payroll_preview(current_setting('test.dec')::uuid) x), true,
+  'After the Storno, December counts as not posted');
+select is((select string_agg(p ->> 'name' || ':' || (p ->> 'gross'), ',') from jsonb_array_elements(public.payroll_preview(current_setting('test.dec')::uuid) -> 'employees') p),
+  'Arta:900.00,Blerta:450.00', 'and shows what would be posted now');
+select lives_ok($$select set_config('test.run2', public.post_payroll(current_setting('test.dec')::uuid)::text, true)$$, 'so it is posted again');
+select is(public.payroll_preview(current_setting('test.dec')::uuid) ->> 'run_id', current_setting('test.run2'), 'The month shows the new run');
+select is((select sum(l.debit - l.credit) from public.journal_lines l join public.accounts a on a.id = l.account_id
+           join public.journal_entries e on e.id = l.entry_id
+           where e.company_id = current_setting('test.furra')::uuid and a.code = '6100'), 1350.00::numeric, 'The books have the gross once: 1350.00');
+select throws_ok($$select public.post_payroll(current_setting('test.dec')::uuid)$$, 'P0001', 'KX010', 'A third run: KX010');
+select is((select count(*)::int from public.payroll_runs), 2, 'The reversed run stays in the history');
+select is((select string_agg(distinct l.gross::text, ',' order by l.gross::text) from public.payroll_lines l where l.run_id = current_setting('test.run')::uuid),
+  '450.00,800.00', 'with its lines as they were');
+rollback to savepoint posted;
 
 -- ---- A sealed month ----
 reset role;

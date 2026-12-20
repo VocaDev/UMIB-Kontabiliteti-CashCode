@@ -9,12 +9,15 @@ import { useT } from "../shell/i18n";
 import { Button } from "../ui";
 import { ReasonDialog } from "./reason-dialog";
 
-export function SealMonth({ periodId, month, ready, canSeal }: {
+export function SealMonth({ periodId, month, ready, canSeal, december }: {
   periodId: string; month: string; ready: boolean; canSeal: boolean;
+  /** December is sealed only by the year close, with the closing entry in it (KX026). */
+  december: boolean;
 }) {
   const t = useT();
-  if (!canSeal || !ready) {
-    return <Button variant="primary" disabledReason={t(canSeal ? "period.seal.notReady" : "period.seal.noRole")}>{t("period.seal.button")}</Button>;
+  const blocked = !canSeal ? "period.seal.noRole" : december ? SEAL_ERROR_KEYS.KX026 : !ready ? "period.seal.notReady" : null;
+  if (blocked) {
+    return <Button variant="primary" disabledReason={t(blocked)}>{t("period.seal.button")}</Button>;
   }
   return (
     <ReasonDialog variant="primary" button={t("period.seal.button")} title={t("period.seal.title", { month })}

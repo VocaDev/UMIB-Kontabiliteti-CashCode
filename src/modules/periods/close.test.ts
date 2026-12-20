@@ -9,7 +9,8 @@ const checklist = { period_id: "october", year: 2026, month: 10, status: "open",
   draft_invoices: 0, debit: "1180.00", credit: "1180.00", trial_balance_ok: true, chain_ok: true,
   vat_required: true, vat_filed: false, bank_ok: false,
   bank_issues: [{ bank_account_id: "b1", bank_name: "ProCredit", statement_balance: "1118.00", books_balance: "950.00",
-    unreconciled: "118.00", difference: "50.00" }], ready: false };
+    unreconciled: "118.00", difference: "50.00" }],
+  payroll_required: true, payroll_posted: true, depreciation_required: true, depreciation_posted: false, ready: false };
 
 const client = (fetch: typeof globalThis.fetch) => createClient("https://test.kontix.invalid", "test-key", { global: { fetch } });
 
@@ -22,13 +23,21 @@ it("reads the checklist of an open month from period_checklist", async () => {
   expect(await getMonthClose({ db: client(fetch), company, period: open })).toEqual({ status: "open",
     checklist: { earlierOpen: 0, openDrafts: 2, draftInvoices: 0, debit: "1180.00", credit: "1180.00",
       trialBalanceOk: true, chainOk: true, vatRequired: true, vatFiled: false,
-      bankOk: false, bankIssues: [{ bankName: "ProCredit", difference: "50.00" }], ready: false } });
+      bankOk: false, bankIssues: [{ bankName: "ProCredit", difference: "50.00" }],
+      payrollRequired: true, payrollPosted: true, depreciationRequired: true, depreciationPosted: false, ready: false } });
+});
+
+it("asks for no payroll and no depreciation when the database doesn't send them yet", async () => {
+  const before = { ...checklist, payroll_required: undefined, payroll_posted: undefined, depreciation_required: undefined, depreciation_posted: undefined };
+  expect(await getMonthClose({ db: client(vi.fn(async () => Response.json(before))), company, period: open })).toMatchObject({
+    checklist: { payrollRequired: false, payrollPosted: false, depreciationRequired: false, depreciationPosted: false, ready: false } });
 });
 
 it("refuses an answer that doesn't have the contract's shape, so the screen never says ready by mistake", async () => {
   for (const bad of [null, [], { ...checklist, ready: "true" }, { ...checklist, open_drafts: undefined }, { ...checklist, debit: 1180 },
     { ...checklist, vat_filed: undefined }, { ...checklist, bank_ok: "false" }, { ...checklist, bank_issues: undefined },
-    { ...checklist, bank_issues: [{ bank_name: "ProCredit" }] }, { ...checklist, bank_issues: [null] }]) {
+    { ...checklist, bank_issues: [{ bank_name: "ProCredit" }] }, { ...checklist, bank_issues: [null] },
+    { ...checklist, payroll_required: "true" }, { ...checklist, depreciation_posted: null }]) {
     await expect(getMonthClose({ db: client(vi.fn(async () => Response.json(bad))), company, period: open })).rejects.toThrow();
   }
 });

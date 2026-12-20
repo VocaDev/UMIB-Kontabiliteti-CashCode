@@ -185,7 +185,7 @@ export async function rejectDraft(input: unknown): Promise<ActionResult<null>> {
 
 /**
  * Storno: a reversing entry for a posted entry, dated in an open month, with a required reason.
- * The database checks the role (KX006), the month (KX004, KX005) "reversed once" (KX010) and that it isn't a reversal itself (KX029).
+ * The database checks the role (KX006), the month (KX004, KX005) "reversed once" (KX010) that it isn't a reversal itself (KX029) and isn't a closing entry (KX030).
  */
 export async function reverseEntry(input: unknown): Promise<ActionResult<{ entryId: string }>> {
   const parsed = parseReversal(input);

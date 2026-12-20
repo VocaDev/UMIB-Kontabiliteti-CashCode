@@ -7,16 +7,18 @@
 import { useRouter } from "next/navigation";
 import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { DraftCardView } from "@/components/business/documents-client";
-import { Disclosure, PageHeader } from "@/components/business/parts";
+import { Disclosure, LinkButton, PageHeader } from "@/components/business/parts";
 import { useI18n } from "@/components/shell/i18n";
 import { Button, SelectField, StatusTag, formatDate } from "@/components/ui";
 import { formatMoney } from "@/lib/money";
-import { groupDrafts, isBulkSafe, notPostedKey, safeIds, type ApprovalClient } from "@/modules/documents/approval-groups";
+import { approveHref, groupDrafts, isBulkSafe, notPostedKey, safeIds, type ApprovalClient } from "@/modules/documents/approval-groups";
 import type { DraftCard } from "@/modules/documents";
+import { askOwner } from "@/modules/documents/actions";
+import { MAX_QUESTION } from "@/modules/documents/schema";
 import { approveDrafts } from "@/modules/ledger";
 import { UNDO_MS, undoable } from "./undo";
 
-type Outcome = { posted: number; notPosted: number } | { failed: true } | { unknown: true };
+type Outcome = { posted: number; notPosted: number; rejected: number } | { failed: true } | { unknown: true };
 type ClientOption = { id: string; name: string };
 
 export function ApproveQueue({ clients, options, selected }: { clients: ApprovalClient[]; options: ClientOption[]; selected?: string }) {
@@ -49,9 +51,11 @@ export function ApproveQueue({ clients, options, selected }: { clients: Approval
         return;
       }
       // approveDrafts revalidates /approve, so the list read again comes with the answer.
-      show(result.data.notPosted.map((row) => row.draftId));
-      setProblems(new Map(result.data.notPosted.map((row) => [row.draftId, row.code])));
-      setOutcome({ posted: result.data.posted, notPosted: result.data.notPosted.length });
+      // A draft rejected meanwhile is gone from the list: it isn't "left in the list" and isn't shown again.
+      const left = result.data.notPosted.filter((row) => row.code !== "rejected");
+      show(left.map((row) => row.draftId));
+      setProblems(new Map(left.map((row) => [row.draftId, row.code])));
+      setOutcome({ posted: result.data.posted, notPosted: left.length, rejected: result.data.notPosted.length - left.length });
     };
     queue.current = undoable<string>((ids) => void send(ids));
     // Leaving the page before the 5 seconds end sends nothing: the drafts are still here next time.
@@ -97,7 +101,7 @@ export function ApproveQueue({ clients, options, selected }: { clients: Approval
           label={t("approve.client")}
           className="max-w-sm"
           value={selected ?? ""}
-          onChange={(e) => router.push(e.target.value ? `/approve?client=${e.target.value}` : "/approve")}
+          onChange={(e) => router.push(approveHref(e.target.value || undefined))}
           options={[{ value: "", label: t("approve.allClients") }, ...options.map((client) => ({ value: client.id, label: client.name }))]}
         />
       )}
@@ -115,6 +119,7 @@ export function ApproveQueue({ clients, options, selected }: { clients: Approval
           <span>
             {t("approve.posted", { count: outcome.posted })}
             {outcome.notPosted > 0 && ` ${t("approve.notPosted", { count: outcome.notPosted })}`}
+            {outcome.rejected > 0 && ` ${t("approve.rejectedMeanwhile", { count: outcome.rejected })}`}
           </span>
         )}
       </p>
@@ -124,13 +129,13 @@ export function ApproveQueue({ clients, options, selected }: { clients: Approval
           {selectedName ? t("approve.emptyClient", { client: selectedName }) : t(clients.length ? "approve.allDone" : "approve.empty")}
         </p>
       )}
-      {shown.map((client) => <ClientDrafts key={client.id} client={client} problems={problems} onApprove={approve} />)}
+      {shown.map((client) => <ClientDrafts key={client.id} client={client} filter={selected} problems={problems} onApprove={approve} />)}
     </>
   );
 }
 
-function ClientDrafts({ client, problems, onApprove }: {
-  client: ApprovalClient; problems: ReadonlyMap<string, string>; onApprove: (ids: string[]) => void;
+function ClientDrafts({ client, filter, problems, onApprove }: {
+  client: ApprovalClient; filter?: string; problems: ReadonlyMap<string, string>; onApprove: (ids: string[]) => void;
 }) {
   const { t } = useI18n();
   const groups = groupDrafts(client.drafts);
@@ -150,19 +155,22 @@ function ClientDrafts({ client, problems, onApprove }: {
       {groups.safe.length > 0 && (
         <Group title={t("approve.group.safe")}>
           {groups.safe.map((draft) => isBulkSafe(draft)
-            ? <SafeRow key={draft.id} draft={draft} problem={problems.get(draft.id)} onApprove={onApprove} />
+            ? <SafeRow key={draft.id} draft={draft} filter={filter} problem={problems.get(draft.id)} onApprove={onApprove} />
             // A warning, or a check that couldn't run: the full card, read and answered one by one.
-            : <DraftCardView key={draft.id} draft={draft} canPost>{draft.checkFailed && <CheckFailed />}</DraftCardView>)}
+            : <DraftCardView key={draft.id} draft={draft} canPost><OpenLink id={draft.id} filter={filter} />
+              {draft.checkFailed && <CheckFailed />}<NotPosted code={problems.get(draft.id)} /></DraftCardView>)}
         </Group>
       )}
       {groups.decide.length > 0 && (
         <Group title={t("approve.group.decide")}>
-          {groups.decide.map((draft) => <DraftCardView key={draft.id} draft={draft} canPost />)}
+          {groups.decide.map((draft) => <DraftCardView key={draft.id} draft={draft} canPost>
+            <OpenLink id={draft.id} filter={filter} /><NotPosted code={problems.get(draft.id)} /></DraftCardView>)}
         </Group>
       )}
       {groups.ask_owner.length > 0 && (
         <Group title={t("approve.group.askOwner")}>
-          {groups.ask_owner.map((draft) => <DraftCardView key={draft.id} draft={draft} canPost />)}
+          {groups.ask_owner.map((draft) => <DraftCardView key={draft.id} draft={draft} canPost>
+            <OpenLink id={draft.id} filter={filter} /><NotPosted code={problems.get(draft.id)} /></DraftCardView>)}
         </Group>
       )}
     </section>
@@ -179,7 +187,9 @@ function Group({ title, children }: { title: string; children: ReactNode }) {
 }
 
 /** A safe draft: the AI's proposal, the amount, "Pse?" and "Mirato" (with the same 5 seconds to undo). */
-function SafeRow({ draft, problem, onApprove }: { draft: DraftCard; problem?: string; onApprove: (ids: string[]) => void }) {
+function SafeRow({ draft, filter, problem, onApprove }: {
+  draft: DraftCard; filter?: string; problem?: string; onApprove: (ids: string[]) => void;
+}) {
   const { t } = useI18n();
   return (
     <li className="flex flex-wrap items-start justify-between gap-x-4 gap-y-2 px-4 py-3.5">
@@ -190,20 +200,71 @@ function SafeRow({ draft, problem, onApprove }: { draft: DraftCard; problem?: st
           <span>{formatDate(draft.entryDate)}</span>
           <StatusTag tone="ok">{t("approve.tag.safe")}</StatusTag>
         </p>
-        {problem && <p role="alert" className="mt-1 text-sm text-bad">{t("approve.notPostedBecause", { reason: t(notPostedKey(problem)) })}</p>}
+        {problem && <p className="mt-1"><NotPosted code={problem} /></p>}
         <Disclosure label={t("business.why")}>
           {draft.reason || t("approve.noReason")}
           {draft.confidence !== null && <span className="mt-1 block">{t("business.why.score", { value: draft.confidence })}</span>}
         </Disclosure>
       </div>
-      <Button onClick={() => onApprove([draft.id])} disabledReason={draft.hasLines ? undefined : t("business.documents.draft.noLines")} disabled={!draft.hasLines}>
-        {t("approve.one")}
-      </Button>
+      <div className="flex flex-wrap gap-2">
+        <OpenLink id={draft.id} filter={filter} />
+        <Button onClick={() => onApprove([draft.id])} disabledReason={draft.hasLines ? undefined : t("business.documents.draft.noLines")} disabled={!draft.hasLines}>
+          {t("approve.one")}
+        </Button>
+      </div>
     </li>
   );
 }
 
-function CheckFailed() {
+/** "Hap": the document and the draft side by side. */
+function OpenLink({ id, filter }: { id: string; filter?: string }) {
+  const { t } = useI18n();
+  return <LinkButton href={approveHref(filter, id)}>{t("approve.open")}</LinkButton>;
+}
+
+type AskState = "closed" | "open" | "sending" | "sent" | "notAllowed" | "tooMany" | "failed";
+
+/**
+ * "Pyet pronarin": a question to the client's owner, sent as a document request (#228). The owner
+ * sees it on the CEO's home and answers with a document; the draft keeps waiting here.
+ */
+export function AskOwner({ companyId, question }: { companyId: string; question: string }) {
+  const { t } = useI18n();
+  const [state, setState] = useState<AskState>("closed");
+  const [note, setNote] = useState(question);
+  const send = async () => {
+    setState("sending");
+    const result = await askOwner({ companyId, note }).catch(() => null);
+    setState(result?.ok ? "sent" : result && !result.ok && (result.code === "notAllowed" || result.code === "tooMany") ? result.code : "failed");
+  };
+  if (state === "closed") return <Button className="mt-4" onClick={() => setState("open")}>{t("approve.ask")}</Button>;
+  if (state === "sent") return <p role="status" className="mt-4 text-sm text-ink-2">{t("approve.ask.sent")}</p>;
+  return (
+    <div className="mt-4">
+      <label htmlFor="ask-owner" className="text-sm font-medium">{t("approve.ask.label")}</label>
+      <textarea id="ask-owner" value={note} maxLength={MAX_QUESTION} rows={3} onChange={(e) => setNote(e.target.value)}
+        className="mt-1 block w-full rounded-(--r) border border-rule bg-bg p-2 text-sm" />
+      <div className="mt-2 flex flex-wrap gap-2">
+        <Button disabled={state === "sending" || !note.trim()} onClick={() => void send()}>
+          {state === "sending" ? t("approve.ask.sending") : t("approve.ask.send")}
+        </Button>
+        <Button onClick={() => setState("closed")}>{t("approve.ask.cancel")}</Button>
+      </div>
+      {(state === "failed" || state === "notAllowed" || state === "tooMany") && (
+        <p role="alert" className="mt-2 text-sm text-bad">{t(`approve.ask.${state}`)}</p>
+      )}
+    </div>
+  );
+}
+
+export function CheckFailed() {
   const { t } = useI18n();
   return <span className="text-sm text-warn">{t("approve.checkFailed")}</span>;
+}
+
+/** Why the last approval left this draft out, on its own row or card (KX014 moves it to "Kërkojnë vendimin tuaj"). */
+function NotPosted({ code }: { code?: string }) {
+  const { t } = useI18n();
+  if (!code) return null;
+  return <span role="alert" className="text-sm text-bad">{t("approve.notPostedBecause", { reason: t(notPostedKey(code)) })}</span>;
 }

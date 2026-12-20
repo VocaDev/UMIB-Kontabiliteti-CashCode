@@ -7,7 +7,8 @@ import { ApproveQueue } from "./approve-client";
 
 export async function ApproveScreen({ clientId }: { clientId?: string }) {
   const context = await resolveCompany().catch(() => null);
-  const clients = context?.status === "ready" ? await getApprovalQueue(context.db, context.memberships) : [];
   const options = context?.status === "ready" ? approvalClients(context.memberships) : [];
-  return <ApproveQueue clients={clients} options={options} selected={pickClient(options, clientId)} />;
+  const selected = pickClient(options, clientId);
+  const clients = context?.status === "ready" ? await getApprovalQueue(context.db, context.memberships, selected) : [];
+  return <ApproveQueue clients={clients} options={options} selected={selected} />;
 }

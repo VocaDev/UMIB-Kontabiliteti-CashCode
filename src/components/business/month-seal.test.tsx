@@ -42,11 +42,12 @@ vi.mock("@/messages/en.json", async () => ({ default: (await import("../../messa
 
 const checklist = (over: Partial<Checklist> = {}): Checklist => ({ earlierOpen: 0, openDrafts: 0, draftInvoices: 0,
   debit: "1180.00", credit: "1180.00", trialBalanceOk: true, chainOk: true,
-  vatRequired: false, vatFiled: false, bankOk: true, bankIssues: [], ready: true, ...over });
+  vatRequired: false, vatFiled: false, bankOk: true, bankIssues: [],
+  payrollRequired: false, payrollPosted: false, depreciationRequired: false, depreciationPosted: false, ready: true, ...over });
 
-async function screen(role: "admin" | "accountant" | "owner" = "admin", lang: Lang = "sq") {
+async function screen(role: "admin" | "accountant" | "owner" = "admin", lang: Lang = "sq", month = 10) {
   const context = { db: {}, company: { id: "company-a", vat_registered: true }, role,
-    period: { id: "11111111-1111-4111-8111-111111111111", year: 2026, month: 10, status: close.status },
+    period: { id: "11111111-1111-4111-8111-111111111111", year: 2026, month, status: close.status },
     periods: [{ id: "p9", year: 2026, month: 9, status: "open" }, { id: "p8", year: 2026, month: 8, status: "open" }] };
   renderToStaticMarkup(MonthScreen());
   const body = await render(context, { lang, t: (key: MessageKey, vars?: MessageVars) => translate(lang, key, vars) });
@@ -118,6 +119,31 @@ describe("Muaji, an open month", () => {
     const periods = [month(2026, 3), month(2026, 1, "sealed"), month(2025, 12), month(2026, 2), month(2026, 11)];
     expect(firstOpenBefore(periods, month(2026, 10))?.id).toBe("2025-12");
     expect(firstOpenBefore(periods, month(2025, 12))).toBeUndefined();
+  });
+
+  it("asks for the payroll and the depreciation only of a month that has them, each with its page", async () => {
+    const none = await screen();
+    for (const key of ["payroll", "depreciation"] as const) for (const state of ["done", "open"] as const) expect(none).not.toContain(sq[`period.close.${key}.${state}`]);
+    close = { status: "open", checklist: checklist({ payrollRequired: true, depreciationRequired: true, depreciationPosted: true, ready: false }) };
+    const html = await screen();
+    expect(html).toContain(sq["period.close.payroll.open"]);
+    expect(html).toContain('href="/salaries"');
+    expect(html).toContain(sq["period.close.depreciation.done"]);
+    expect(html).not.toContain('href="/equipment"');
+    close = { status: "open", checklist: checklist({ payrollRequired: true, payrollPosted: true, depreciationRequired: true, ready: false }) };
+    const en_ = await screen("accountant", "en");
+    expect(en_).toContain("The month&#x27;s payroll is posted");
+    expect(en_).toContain("The month&#x27;s depreciation isn&#x27;t posted yet.");
+    expect(en_).toContain('href="/equipment"');
+  });
+
+  it("leaves December to the year close, even when its list is ready", async () => {
+    const html = await screen("admin", "sq", 12);
+    expect(button(html, sq["period.seal.button"])).toContain('disabled=""');
+    expect(html).toContain("Dhjetori vuloset bashkë me vitin");
+    expect(html).not.toContain("<dialog");
+    expect(await screen("owner", "sq", 12)).toContain(sq["period.seal.noRole"]);
+    expect(await screen("admin", "sq", 11)).toContain("<dialog");
   });
 
   it("asks for the VAT return of a month with VAT lines, and names a bank that doesn't add up", async () => {

@@ -30,10 +30,11 @@
   - `immutability.test.sql`: posted entries, posted invoices and the audit log never change, and the rules below hold for every table (18 tests).
   - `profiles.test.sql`: every new user gets a profile with safe defaults, and the user's metadata can never make him platform admin (12 tests).
   - `ledger.test.sql`: `post_entry` and every error it raises, the hash format v2 rebuilt by hand, amounts such as `NaN`, `Infinity` and `1e20` rejected, no double posting, a user can't post a fake reversal or an invoice entry, Storno, "Kam gabuar" that nothing can block, entry numbers that restart each year, `verify_chain` finding one changed cent, and that nothing writes the journal except the ledger functions, for any role (63 tests). Two postings at the very same moment can't be tested with one connection; the lock on the chain head (`SELECT … FOR UPDATE`) is what keeps their numbers without gaps.
-  - `companies.test.sql`: `create_company` makes a working company (the caller as admin, 12 open months, the 45 accounts of the chart, the categories, the posting accounts, the chain head) that can post at once; who may change categories and posting accounts; company B sees nothing of A's (42 tests).
+  - `companies.test.sql`: `create_company` makes a working company (the caller as admin, 12 open months, the 46 accounts of the chart, the categories, the posting accounts, the chain head) that can post at once; who may change categories and posting accounts; company B sees nothing of A's (42 tests).
   - `documents.test.sql`: the private bucket and its limits, `add_document` (type and size from the stored object, the same file twice rejected, a missing file rejected), the Storage policies per company, what the worker may change in jobs and documents, and the daily AI limit (31 tests).
   - `drafts.test.sql`: every "never safe" case, run as the real `kontix_worker` role; what the worker may not do; the decision log is append-only and a posted draft frozen; company B sees none of A's drafts, lines or decisions (31 tests).
   - `draft_functions.test.sql`: `save_draft`, `post_draft` (kept, frozen, a second post is `KX010`, also through the ledger's unique index), `reject_draft`, `approve_drafts` (one bad draft doesn't block the others), the roles, and that the worker can't call any of them (36 tests).
+  - `owner_drafts.test.sql`: the owner says "Po" to an AI bill and changes one before it, the admin pays it and 4010 of that supplier is 0; the owner can't post or change a manual or opening draft, write a new one, post without a draft, reverse or pay (`KX006`), and neither can another company's owner; a changed "safe" draft goes to `decide`, so `approve_drafts` refuses it (`KX014`) (39 tests).
   - `invoices.test.sql`: `post_invoice` recomputes the lines (VAT per rate, rounded per line), numbers sales `SH-2026-0001`, `0002`… with no gap after a refused post and from `0001` again in a new year, posts receivable / revenue / VAT (or payable / expense / VAT) with the partner on every line, refuses a second post (`KX010`), freezes the invoice, and refuses other companies, the owner, an invoice without lines or a line without an account; a company that isn't VAT-registered can't post a VAT rate (`KX007`); a draft sale can't take or be renamed into the `SH-` series (37 tests). Two posts at the very same moment can't be tested with one connection; the invoice row lock and the counter row keep their numbers without gaps.
   - `payments.test.sql`: `record_payment` in part (50.00, then 68.00 of 118.00, open 0.00) and for a supplier, with the right lines and the partner on both; the same request twice (`KX010`), more than is open, a fully paid or a draft invoice, zero, negative, `NaN`, three decimals, no request id, an unknown method or a date before the invoice (`KX007`), a sealed month (`KX004`); a Storno of a payment opens the bill again so it can be paid once more, and a Storno of the invoice refuses payments (`KX007`) and drops it from the open amounts; other companies and the owner refused; company B sees none of A's open amounts; payments are append-only (36 tests).
   - `imports.test.sql`: a person starts and cancels an import (not the owner, not another company); the import job, as the real `kontix_worker` role, writes rows only while reading and can't confirm or mark a batch confirmed; `confirm_import` moves a statement's lines and its balances, posts nothing, and refuses a second confirm or the same file (`KX010`), lines that don't add up, a bad row or an unread batch (`KX015`); a chart import adds new codes and never renames one; `add_bank_line` and its refusals; the `imports` bucket per company (43 tests).
@@ -70,8 +71,13 @@
 | `KX018` | `accept_invitation`: the link isn't valid. The invitation is unknown, expired, already used or revoked (#227) |
 | `KX019` | `invite_user`: the company already has 20 open invitations (#227) |
 | `KX022` | `send_month_report`: the month isn't closed yet. Only a sealed month's report goes to the client's CEO (#298) |
-| `KX025` | `reopen_period`: the month is in a closed year, so it can't be reopened (#352). `KX024` is reserved for `close_year` (#229) |
+| `KX024` | `close_year`: the year isn't ready to close. `year_close_check` lists why: VAT, depreciation or payroll of an open month, December's close checklist, a missing month, or account 3400 (#229) |
+| `KX025` | `reopen_period`: the month is in a closed year, so it can't be reopened (#352) |
+| `KX026` | `seal_period`: December is sealed only by `close_year`, with the closing entry in it (#229) |
+| `KX027` | `dispose_asset`: an earlier open month has no depreciation posted for this asset. Post it first (#233) |
+| `KX028` | `dispose_asset`: a month after the date has depreciation posted for this asset. Reverse it first, or use a later date (#233) |
 | `KX029` | `reverse_entry`, `correct_entry`: the entry is itself a reversal. Reversing it would bring the original back while every "was it reversed?" check still says yes (#231) |
+| `KX030` | `reverse_entry`, `correct_entry`: the entry is a year's closing entry. Reversing it would move the year's result into the next year and leave the closed year with no way back (#229) |
 
 `KX010` (already posted) from `architecture.md` is used for posted invoices. **To do (Genti):** add `KX011` and `KX012` to `architecture.md`, section 13.
 
@@ -404,7 +410,7 @@ erDiagram
 
 - **`create_company(name, nui, business_kind, vat_registered, vat_number, year)`** makes a working company in one transaction: the company, the caller as `admin`, the chain head, the 12 open months of the year (the current year if none is given), the chart of accounts, the categories and the posting accounts, copied from the templates, and one `create_company` row in the audit log. It writes nothing in the journal; the opening balances are an `opening` entry posted later. Without a signed-in user it raises `KX006`.
 - It is owned by the migration owner, not by `ledger_owner`, because it writes `companies`, `company_members` and `accounts`, where `ledger_owner` has no rights.
-- **The templates are in the migration**, not in `seed.sql`, because `seed.sql` never reaches the cloud project and `create_company` needs them there. `account_templates` is the 45 accounts of `data/seed/chart-of-accounts.csv` (#72). The 17 categories and their usual VAT code are a first proposal, to confirm with an accountant: electricity and water at 8%, bank charges without VAT, equipment and vehicles as investment purchases.
+- **The templates are in the migration**, not in `seed.sql`, because `seed.sql` never reaches the cloud project and `create_company` needs them there. `account_templates` is the 46 accounts of `data/seed/chart-of-accounts.csv` (#72, and 1291 since #233). The 17 categories and their usual VAT code are a first proposal, to confirm with an accountant: electricity and water at 8%, bank charges without VAT, equipment and vehicles as investment purchases.
 - **One template for every kind of business**, for now. `business_kind` is stored on the company, so templates per kind can come later without changing `create_company`'s callers.
 - **Posting accounts** say which account each kind of posting uses: `receivables` 2410, `payables` 4010, `vat_output` 4720, `vat_input` 4710, `bank` 2610, `cash` 2650, `retained_earnings` 3400, `current_year_result` 3500. `post_invoice`, the bank and year end read them. Only the admin changes them, and only to an account of the same company.
 - **Categories:** members read them, the admin and the accountant add and edit them, nobody deletes them (an unused one is switched off with `is_active`). The AI worker reads them to make drafts. A category has a usual **VAT code** (`vat_codes`), not a VAT rate as in the sketch: the code also says the ATK box, and it is what a journal line carries.
@@ -551,6 +557,23 @@ Two views, both `security_invoker`, so a reader sees only the companies RLS lets
 - **A line that waits is open.** Everything that reads `bank_lines.status` tests it against `reconciled` only: `reconcile_bank_line`, `suggest_bank_matches`, `bank_reconciliation`, `period_checklist`, `firm_workload`. The accountant may match it without the answer; its question then stays unanswered in the history and leaves the client's list.
 - Both write an audit row on the line with the question's id, not its text.
 
+## 14. Closing the year (`20261218120000_close_year.sql`, #229)
+
+- **`close_year(company_id, year)`**, the admin only, in one transaction: one closing entry on 31 December (every revenue and expense account to zero, the result to 3400), the seal of December with that entry in its month hash, one row in `fiscal_years`, and the next year's twelve months. A second close is refused (`KX010`).
+- **`fiscal_years`**: append-only, one row per closed year, with the result and the closing balances of the balance sheet accounts. **No opening entry is posted in the next year**: the balances in `account_balances` already carry over, so an entry would count them twice.
+- **The closing entry is never reversed** (`KX030`): `reverse_entry` and `correct_entry` refuse it, and the journal shows no Storno button on it. Reversed in January, it would move the year's result into the next year and leave the closed year with no way back.
+- **December**: `seal_period` refuses it (`KX026`), because a sealed month takes no closing entry. The seal itself is `seal_month`, which only the ledger functions call. A December sealed before this rule is reopened first (`reopen_period`).
+- **The month's close checklist asks for two more things**: the payroll of a month with an employee and the depreciation of a month with an asset are posted. A run whose entry was reversed counts as not posted.
+- **`year_close_check(company_id, year)`** returns `ready`, `blockers` and `warnings`. Missing VAT, payroll or depreciation blocks only in an open month. In a month that is already sealed (an asset registered late) it is a warning, because the month takes no entry any more.
+
+## 15. Selling or scrapping an asset (`20261218130000_asset_disposal.sql`, #233)
+
+- **`dispose_asset(asset_id, date, proceeds, account_id)`**, admin and accountant, once per asset: one entry through `ledger_post_entry` (source `depreciation`) that takes the cost and the accumulated depreciation off the books and books the gain to 7090 or the loss to 6840. `proceeds` is without VAT, and 0 for a scrapped asset. The money goes to 2430 "Të arkëtueshme të tjera" unless the caller names another receivable, bank or cash account. No VAT line is posted.
+- **The accumulated depreciation** is the posted months, plus the schedule for the months the opening balances carry. Earlier open months must be posted first (`KX027`), later ones must not be (`KX028`). The month of the sale counts only if it was posted before the sale. A month that was sealed before the asset was registered isn't in the books, so it doesn't count either. `depreciation_preview` returns the same number as `book_value`, next to `left`, which is the plan.
+- **`asset_disposals`**: append-only. A reversed disposal doesn't count, so Storno brings the asset back, as with a depreciation run. While a disposal counts, only the asset's name changes.
+- **After the disposal** the asset is off `depreciation_preview` from the next month, and the close checklist doesn't wait for it.
+- **1291 "Amortizimi i akumuluar i automjeteve"** is new in the chart, also for the companies that exist, so vehicles don't share 1290 with the equipment.
+
 ## Functions
 
 **Built in #52**
@@ -582,8 +605,8 @@ Two views, both `security_invoker`, so a reader sees only the companies RLS lets
 | Function | Does | Who may call it |
 |---|---|---|
 | `add_document(company_id, document_id, file_name, file_sha256)` | Upload step 2: the document and its job, from the stored object (section 6) | admin, accountant, owner |
-| `save_draft(draft jsonb)` | Writes a new `manual` or `opening` draft, or replaces a draft's fields and lines while it is a draft. A changed AI draft keeps `source = 'ai'` and gets `changed = true`. Returns the draft id | admin, accountant |
-| `post_draft(draft_id)` | Posts the saved lines through `ledger_post_entry` with `source_id` = the draft id, keeps and freezes the draft, appends the approval to `ai_decisions`, marks the document `done`. Returns the entry id | admin, accountant |
+| `save_draft(draft jsonb)` | Writes a new `manual` or `opening` draft, or replaces a draft's fields and lines while it is a draft. A changed AI draft keeps `source = 'ai'`, gets `changed = true`, and a `safe` one becomes `decide` (#214). Returns the draft id | admin, accountant; owner only to change an AI draft (#214) |
+| `post_draft(draft_id)` | Posts the saved lines through `ledger_post_entry` with `source_id` = the draft id, keeps and freezes the draft, appends the approval to `ai_decisions`, marks the document `done`. Returns the entry id | admin, accountant; owner only for an AI draft (#214) |
 | `reject_draft(draft_id)` | `draft` becomes `rejected`, the document too; one audit row | admin, accountant |
 | `approve_drafts(draft_ids)` | Bulk approval of `safe` drafts, each in its own sub-transaction. Returns only the failed ones: `(draft_id, code)` | admin, accountant |
 
@@ -610,7 +633,7 @@ Two views, both `security_invoker`, so a reader sees only the companies RLS lets
 |---|---|---|
 | `invite_user(company_id, email, role)` | Stores an invitation for `owner` or `accountant` | admin |
 | `accept_invitation(token)` | Adds the membership | the invited user |
-| `post_draft(draft_id)` | Posts one approved draft and **keeps it** (`status = 'posted'`, `entry_id`). The owner's **Po** in own-business mode | admin, accountant |
+| `post_draft(draft_id)` | Posts one approved draft and **keeps it** (`status = 'posted'`, `entry_id`). The owner's **Po** in own-business mode | admin, accountant; owner for an AI draft |
 | `approve_drafts(draft_ids)` | Bulk approval of `safe` drafts. Each draft posts in its own sub-transaction; the failed ones come back with their error code | admin, accountant |
 | `reconcile_bank_line(line_id, matches)` | Matches a bank line, posts the payment if needed | admin, accountant |
 | `ask_about_line(bank_line_id, question)` | Asks the client about an open bank line (section 13, built in #355) | admin, accountant |
@@ -618,8 +641,10 @@ Two views, both `security_invoker`, so a reader sees only the companies RLS lets
 | `period_checklist(period_id)` | The close checklist and the automatic checks | everyone in the company |
 | `seal_period(period_id, reason)` | Seals a month, stores the checkpoint hash and the month hash | admin, accountant (spec section 2) |
 | `reopen_period(period_id, reason)` | Reopens the latest sealed month. If an invited accountant sealed it and is still a member, he must approve (`period_reopen_requests`); if he has left, the admin reopens with a reason | admin |
+| `dispose_asset(asset_id, date, proceeds, account_id)` | Sells or scraps an asset, once (section 15, built in #233) | admin, accountant |
 | `post_depreciation(period_id)`, `post_payroll(period_id)` | The month's depreciation (#81) and salaries, through `ledger_post_entry`, once per month | admin, accountant |
-| `close_year(year)` | All 12 months sealed, posts the closing entry, opens the next year with its opening balances (#82) | admin, accountant |
+| `year_close_check(company_id, year)` | What still blocks the year's close, and the gaps of sealed months as warnings | everyone in the company |
+| `close_year(company_id, year)` | With January to November sealed and December ready: posts the closing entry, seals December, opens the next year's months (#82, #229) | admin |
 
 ## Answers to the open points of the sketch
 

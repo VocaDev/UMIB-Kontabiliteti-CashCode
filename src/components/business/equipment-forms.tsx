@@ -6,8 +6,8 @@
 // Relative imports, so vitest can load this file (it has no "@/" alias).
 import { useRouter } from "next/navigation";
 import { useId, useRef, useState, useTransition, type FormEvent, type ReactNode } from "react";
-import { formatMoney, toCents } from "../../lib/money";
-import { addAsset, postDepreciation, updateAsset } from "../../modules/assets/actions";
+import { formatMoney, fromCents, toCents } from "../../lib/money";
+import { addAsset, disposeAsset, postDepreciation, updateAsset } from "../../modules/assets/actions";
 import { depreciationPlan } from "../../modules/assets/calc";
 import { assetErrorKey, type AssetErrorCode } from "../../modules/assets/errors";
 import type { AssetAccount, AssetMonth } from "../../modules/assets/queries";
@@ -84,7 +84,15 @@ function AssetFields({ asset, accounts, firstDay }: { asset?: AssetMonth; accoun
   }
   const options = (type: AssetAccount["type"]) => accounts.filter((a) => a.type === type)
     .map((a) => ({ value: a.id, label: `${a.code} ${lang === "sq" ? a.nameSq : a.nameEn}` }));
-  const byCode = (code: string) => accounts.find((a) => a.code === code)?.id;
+  const byCode = (code: string) => accounts.find((a) => a.code === code)?.id ?? "";
+  const [assetAccount, setAssetAccount] = useState(asset?.assetAccountId ?? byCode("1200"));
+  const [accumulated, setAccumulated] = useState(asset?.accumulatedAccountId ?? byCode("1290"));
+  // Vehicles (1210) have their own accumulated depreciation, 1291 (#233). An account the person chose stays.
+  function chooseAsset(id: string) {
+    setAssetAccount(id);
+    const [from, to] = id === byCode("1210") ? ["1290", "1291"] : ["1291", "1290"];
+    if (accumulated === byCode(from) && byCode(to)) setAccumulated(byCode(to));
+  }
   return (
     <>
       <TextField name="name" required maxLength={200} autoComplete="off" defaultValue={asset?.name} label={t("assets.form.name")} />
@@ -106,9 +114,9 @@ function AssetFields({ asset, accounts, firstDay }: { asset?: AssetMonth; accoun
         </p>
       )}
       <SelectField name="assetAccountId" label={t("assets.form.asset")} options={options("asset")}
-        defaultValue={asset?.assetAccountId ?? byCode("1200")} />
+        value={assetAccount} onChange={(e) => chooseAsset(e.target.value)} />
       <SelectField name="accumulatedAccountId" label={t("assets.form.accumulated")} options={options("asset")}
-        defaultValue={asset?.accumulatedAccountId ?? byCode("1290")} />
+        value={accumulated} onChange={(e) => setAccumulated(e.target.value)} />
       <SelectField name="expenseAccountId" label={t("assets.form.expense")} options={options("expense")}
         defaultValue={asset?.expenseAccountId ?? byCode("6300")} />
     </>
@@ -143,6 +151,67 @@ export function EditAsset({ asset, accounts }: { asset: AssetMonth; accounts: As
       run={(data) => updateAsset(assetChangeInput(data))}>
       <input type="hidden" name="id" value={asset.assetId} />
       <AssetFields asset={asset} accounts={accounts} firstDay={asset.purchaseDate} />
+    </FormDialog>
+  );
+}
+
+/** What the sale dialog sends to disposeAsset. */
+export const disposalInput = (data: FormData) => ({
+  assetId: data.get("assetId"), date: data.get("date"), proceeds: data.get("proceeds"), accountId: data.get("accountId"),
+});
+
+function DisposalFields({ asset, accounts, month, vatRegistered }: {
+  asset: AssetMonth; accounts: AssetAccount[]; month: string; vatRegistered: boolean;
+}) {
+  const { t, lang } = useI18n();
+  const days = new Date(Date.UTC(Number(month.slice(0, 4)), Number(month.slice(5, 7)), 0)).getUTCDate();
+  const lastDay = `${month}-${days}`;
+  const [date, setDate] = useState(lastDay);
+  const [proceeds, setProceeds] = useState<string | null>(null);
+  // The book value is of the month on screen; for a date in another month only the database knows.
+  const left = date.startsWith(month) ? toCents(asset.bookValue) : null;
+  const result = left === null || proceeds === null ? null : toCents(proceeds) - left;
+  const money = accounts.filter((a) => a.type === "money");
+  return (
+    <>
+      <p className="text-sm text-ink-2">{t("assets.sell.explain")}</p>
+      {/* dispose_asset posts no VAT: a VAT-registered company sells through an invoice, and scraps the asset here. */}
+      {vatRegistered && <p className="text-sm text-ink">{t("assets.sell.vat")}</p>}
+      <TextField name="date" type="date" required min={asset.purchaseDate > `${month}-01` ? asset.purchaseDate : `${month}-01`}
+        max={lastDay} value={date} onChange={(e) => setDate(e.target.value)} label={t("assets.sell.date")} />
+      <MoneyField label={t("assets.sell.proceeds")} hint={t("assets.sell.proceedsHint")} value={proceeds} onChange={setProceeds} labels={{
+        invalid: t("opening.money.invalid"),
+        question: (value) => t("opening.money.question", { amount: value }),
+        yes: t("opening.money.yes"),
+        no: t("opening.money.no"),
+      }} />
+      <input type="hidden" name="proceeds" value={proceeds ?? ""} />
+      <SelectField name="accountId" label={t("assets.sell.account")} hint={t("assets.sell.accountHint")}
+        options={money.map((a) => ({ value: a.id, label: `${a.code} ${lang === "sq" ? a.nameSq : a.nameEn}` }))}
+        defaultValue={money.find((a) => a.code === "2430")?.id} />
+      {left !== null && (
+        <p className="text-sm text-ink-2" aria-live="polite">
+          {t("assets.sell.left", { left: formatMoney(left) })}
+          {result !== null && <span className="block font-medium text-ink">{t(`assets.sell.${outcome(result)}`, { amount: absolute(result) })}</span>}
+        </p>
+      )}
+    </>
+  );
+}
+
+const ZERO = BigInt(0);
+const outcome = (result: bigint) => (result > ZERO ? "gain" : result < ZERO ? "loss" : "even");
+const absolute = (result: bigint) => formatMoney(fromCents(result < ZERO ? -result : result));
+
+/** "Shit ose nxirr nga përdorimi" (#233): one entry through dispose_asset. month is YYYY-MM, the month on screen. */
+export function DisposeAsset(props: { asset: AssetMonth; accounts: AssetAccount[]; month: string; vatRegistered: boolean }) {
+  const t = useT();
+  const name = props.asset.name;
+  return (
+    <FormDialog trigger={t("assets.sell")} ariaLabel={t("assets.sellLabel", { name })} title={t("assets.sell.title", { name })}
+      confirm={t("assets.sell.confirm")} run={(data) => disposeAsset(disposalInput(data))}>
+      <input type="hidden" name="assetId" value={props.asset.assetId} />
+      <DisposalFields {...props} />
     </FormDialog>
   );
 }
