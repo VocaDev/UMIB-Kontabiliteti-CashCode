@@ -1853,7 +1853,7 @@
   "io.hub.companyUnavailable": "Hapni Import dhe eksport nga pamja Biznesi im.",
   "io.opening.balanceHelp": "Shtoni rreshtat balancues të debitit ose kreditit para importimit.",
   "io.opening.row": "Rreshti",
-  "io.rowError.unknown_opening_account": "kjo llogari e bilancit nuk njihet.",
+  "io.rowError.unknown_opening_account": "kjo llogari e bilancit nuk njihet ose nuk lejon regjistrime.",
   "io.rowError.unknown_opening_partner": "NUI i partnerit nuk njihet.",
   "io.rowError.unbalanced_opening": "debitë dhe kreditë duhet të jenë të barabarta."
 }

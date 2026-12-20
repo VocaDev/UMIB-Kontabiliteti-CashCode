@@ -58,7 +58,7 @@ export function createSupabaseStore({ client = createClient } = {}): ImportStore
       const preview = fromParserOutput(rows, batch.summary ?? {});
       if (batch.kind === "opening_balances" && batch.status === "ready" && preview.rows.length) {
         const [accounts, partners] = await Promise.all([
-          readRows<{ code: string; type: string }>((from, to) => db.from("accounts").select("code,type").eq("company_id", companyId).order("id").range(from, to)),
+          readRows<{ code: string; type: string }>((from, to) => db.from("accounts").select("code,type").eq("company_id", companyId).eq("is_active", true).eq("is_postable", true).order("id").range(from, to)),
           readRows<{ nui: string | null }>((from, to) => db.from("partners").select("nui").eq("company_id", companyId).order("id").range(from, to)),
         ]);
         preview.errors.push(...openingErrors(preview.rows,

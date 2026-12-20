@@ -1853,7 +1853,7 @@
   "io.hub.companyUnavailable": "Open Import and export from your own-business workspace.",
   "io.opening.balanceHelp": "Add the balancing debit or credit rows before importing.",
   "io.opening.row": "Line",
-  "io.rowError.unknown_opening_account": "this balance-sheet account is unknown.",
+  "io.rowError.unknown_opening_account": "this balance-sheet account is unknown or cannot receive postings.",
   "io.rowError.unknown_opening_partner": "this partner NUI is unknown.",
   "io.rowError.unbalanced_opening": "total debit must equal total credit."
 }
