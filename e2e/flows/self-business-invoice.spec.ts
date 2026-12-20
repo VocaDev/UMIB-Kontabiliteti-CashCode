@@ -43,7 +43,7 @@ test("S3 · partners, single 18% invoice, two payments and refusal of overpaymen
   await page.getByLabel("Emri", { exact: true }).fill("Dublikatë");
   await page.getByLabel("NUI (opsional)").fill("811000003");
   await page.getByRole("button", { name: "Ruaj partnerin" }).click();
-  await expect(page.getByRole("alert")).toContainText("Ky NUI përdoret tashmë");
+  await expect(page.getByRole("region", { name: "Shto partner" }).getByRole("alert")).toContainText("Ky NUI përdoret tashmë");
   await page.getByLabel("Emri", { exact: true }).fill("E2E pa NUI");
   await page.getByLabel("NUI (opsional)").fill("");
   await page.getByRole("button", { name: "Ruaj partnerin" }).click();
