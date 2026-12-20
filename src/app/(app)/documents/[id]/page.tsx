@@ -24,7 +24,7 @@ export default async function InboxDocumentPage({ params, searchParams }: PagePr
     <Section title={t("firm.inbox.drafts")}>
       {drafts.length ? <List>{drafts.map((draft) => <Row key={draft.id} aside={formatDate(draft.entry_date)}>
         <p className="wrap-anywhere">{draft.description}</p>
-        {draft.status === "draft" && <a className="text-link underline" href={"/approve/" + draft.id}>{t("firm.inbox.details")}</a>
+        {draft.status === "draft" && <a className="text-link underline" href={"/approve/" + draft.id}>{t("firm.inbox.details")}</a>}
       </Row>)}</List> : <p className="text-ink-2">{t("business.documents.none")}</p>}
     </Section>
   </>;
