@@ -76,10 +76,12 @@ export function auditPresentation(row: AuditRow, names: ReadonlyMap<string, stri
     : row.action === "post" && row.data.source === "ai" ? "approve" : row.action;
   const action = Object.hasOwn(AUDIT_ACTIONS, recorded) ? t(AUDIT_ACTIONS[recorded as keyof typeof AUDIT_ACTIONS]) : recorded;
   const person = row.actor === "user" ? (row.user_id && names.get(row.user_id)) || t("audit.unknown") : t(`audit.${row.actor}`);
+  const kind = (["invoice", "receipt", "bank_statement", "other"] as const).find((value) => value === row.data.kind);
+  const kindLabel = kind ? t(`ceo.requests.${kind}`) : row.data.kind;
   const details = row.data.entry_no ?? (row.data.year && row.data.month
     ? `${String(row.data.month).padStart(2, "0")}.${row.data.year}` : "");
   let entryId: string | null = null;
   if (row.entity === "journal_entries" && isAuditId(row.entity_id)) entryId = row.entity_id;
   if (row.action === "reconcile" && isAuditId(row.data.entry_id ?? null)) entryId = row.data.entry_id!;
-  return { action, person, description: [details, row.data.email, row.data.kind, typeof row.data.month === "string" ? row.data.month : null, row.data.reason].filter(Boolean).join(" · ") || action, entryId };
+  return { action, person, description: [details, row.data.email, kindLabel, typeof row.data.month === "string" ? row.data.month : null, row.data.reason].filter(Boolean).join(" · ") || action, entryId };
 }

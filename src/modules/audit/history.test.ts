@@ -39,7 +39,7 @@ describe("audit history", () => {
 
   it("recognizes approval posts and new request actions from the database", () => {
     expect(auditPresentation({ ...row, data: { source: "ai", entry_no: "RK-2026-0002" } }, new Map(), t).action).toBe("audit.approve");
-    expect(auditPresentation({ ...row, action: "request_document", data: { kind: "bank_statement", month: "2026-11-01" } }, new Map(), t)).toMatchObject({ action: "audit.request", description: "bank_statement · 2026-11-01" });
+    expect(auditPresentation({ ...row, action: "request_document", data: { kind: "bank_statement", month: "2026-11-01" } }, new Map(), t)).toMatchObject({ action: "audit.request", description: "ceo.requests.bank_statement · 2026-11-01" });
   });
 
   it("preserves filter order and quotes Albanian text and formula-like values in CSV", () => {

@@ -96,14 +96,12 @@ async function renderAuditPage({ searchParams }: PageProps<"/audit-trail">) {
             <tbody>{rows.map((row) => {
               const item = auditPresentation(row, names, t);
               const period = row.entity === "periods" ? row.entity_id : null;
-              const target = item.entryId ? `entry/${item.entryId}` : period ? `period/${period}` : null;
+              const target = item.entryId ? `entry/${item.entryId}` : period ? `period/${period}` : `event/${row.id}`;
               return <tr key={row.id} className="border-b border-rule align-top">
                 <td className="p-3"><time dateTime={row.at}>{time.format(new Date(row.at))}</time></td>
                 <td className="p-3 wrap-anywhere">{item.person}</td>
                 <td className="p-3 wrap-anywhere">{item.action}</td>
-                <td className="p-3 wrap-anywhere">{target
-                  ? <Link className="text-link underline" href={`/audit-trail/${target}?${detailQuery}`}>{item.description}</Link>
-                  : item.description}</td>
+                <td className="p-3 wrap-anywhere"><Link className="text-link underline" href={`/audit-trail/${target}?${detailQuery}`}>{item.description}</Link></td>
               </tr>;
             })}</tbody>
           </table>

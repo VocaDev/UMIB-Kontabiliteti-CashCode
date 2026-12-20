@@ -3,16 +3,35 @@ import { JournalView } from "@/components/books/journal";
 import { formatDate, monthName, serverT } from "@/components/business/i18n";
 import { LinkButton, PageHeader } from "@/components/business/parts";
 import { resolveAuditCompany } from "@/modules/audit/context";
-import { isAuditId } from "@/modules/audit/history";
+import { auditPresentation, isAuditId, type AuditRow } from "@/modules/audit/history";
+import { auditActorNames } from "@/modules/audit/history-queries";
 import { getJournal } from "@/modules/ledger/queries";
 import type { AccountingPeriod } from "@/modules/periods/calendar";
 
 export default async function AuditDetail({ params, searchParams }: PageProps<"/audit-trail/[entity]/[id]">) {
   const [{ entity, id }, { company }, i18n] = await Promise.all([params, searchParams, serverT()]);
-  if ((entity !== "entry" && entity !== "period") || !isAuditId(id) || typeof company !== "string") notFound();
+  if (typeof company !== "string" || !["entry","period","event"].includes(entity)) notFound();
+  if (entity === "event" ? !/^[1-9]\d{0,18}$/.test(id) || BigInt(id) > BigInt("9223372036854775807") : !isAuditId(id)) notFound();
   const result = await resolveAuditCompany(company);
   if (result.status !== "ready" || !result.context) notFound();
   const context = result.context;
+  const { t } = i18n;
+  const back = <LinkButton href={`/audit-trail?company=${company}`}>{t("nav.auditTrail")}</LinkButton>;
+  // Invitation records cannot be read directly. The audit row itself is the authorized historical record.
+  if (entity === "event") {
+    const { data, error } = await context.db.from("audit_log")
+      .select("id::text,at,user_id,actor,action,entity,entity_id,data")
+      .eq("company_id",company).eq("id",id).maybeSingle<AuditRow>();
+    if (error) throw error;
+    if (!data) notFound();
+    const item = auditPresentation(data, await auditActorNames(context,[data]),t);
+    const time = new Intl.DateTimeFormat(i18n.lang,{timeZone:"Europe/Belgrade",dateStyle:"short",timeStyle:"short"});
+    return <><PageHeader title={item.action} lede={context.company.name}>{back}</PageHeader>
+      <dl className="grid gap-2"><dt>{t("audit.time")}</dt><dd>{time.format(new Date(data.at))}</dd>
+        <dt>{t("audit.person")}</dt><dd>{item.person}</dd>
+        <dt>{t("export.description")}</dt><dd className="wrap-anywhere">{item.description}</dd></dl>
+    </>;
+  }
   let periodId = id;
   if (entity === "entry") {
     const { data, error } = await context.db.from("journal_entries").select("period_id")
@@ -25,8 +44,6 @@ export default async function AuditDetail({ params, searchParams }: PageProps<"/
     .eq("company_id", company).eq("id", periodId).maybeSingle<AccountingPeriod & { sealed_at: string | null }>();
   if (error) throw error;
   if (!period) notFound();
-  const { t } = i18n;
-  const back = <LinkButton href={`/audit-trail?company=${company}`}>{t("nav.auditTrail")}</LinkButton>;
   if (entity === "period") return (
     <>
       <PageHeader title={monthName(t, period)} lede={context.company.name}>{back}</PageHeader>
