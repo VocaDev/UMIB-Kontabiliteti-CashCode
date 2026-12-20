@@ -22,6 +22,28 @@ test("home page share metadata uses the brand mark, not a demo screenshot", asyn
   await expect(page.locator('meta[property="og:title"]')).toHaveAttribute("content", /Kontix/);
 });
 
+test("SQ and EN share endpoints return 1200x630 PNG images", async ({ request }) => {
+  for (const lang of ["sq", "en"]) {
+    const response = await request.get(`/share/${lang}/site.meta.title.png`);
+    expect(response.ok(), `${lang} OG image response`).toBeTruthy();
+    expect(response.headers()["content-type"]).toMatch(/^image\/png(?:;|$)/i);
+
+    const png = await response.body();
+    expect([...png.subarray(0, 8)]).toEqual([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]);
+    expect(png.readUInt32BE(16)).toBe(1200);
+    expect(png.readUInt32BE(20)).toBe(630);
+  }
+});
+
+test("maintenance is noindex and contact/maintenance landmarks have tabindex -1", async ({ page }) => {
+  await page.goto("/maintenance");
+  await expect(page.locator('meta[name="robots"]')).toHaveAttribute("content", /noindex/i);
+  await expect(page.locator("main#site-main")).toHaveAttribute("tabindex", "-1");
+
+  await page.goto("/kontakt");
+  await expect(page.locator("main#site-main")).toHaveAttribute("tabindex", "-1");
+});
+
 test("the public footer, sitemap and missing site pages work on mobile", async ({ page, request }) => {
   await page.setViewportSize({ width: 390, height: 844 });
   const response = await page.goto("/kontakt/missing");
