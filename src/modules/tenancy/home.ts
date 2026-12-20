@@ -11,7 +11,8 @@ export function homeForAccountType(accountType: unknown): string {
   return `/${HOME[modeForAccountType(accountType)]}`;
 }
 
-export function landingForMemberships(accountType: unknown, memberships: readonly { role: unknown }[] | null) {
+export function landingForMemberships(accountType: unknown, memberships: readonly { role: unknown }[] | null, platformAdmin = false) {
+  if (platformAdmin && memberships?.length === 0) return { mode: "admin" as const, path: homePathFor("admin") };
   const mode = memberships?.length && memberships.every(({ role }) => role === "owner")
     ? "owner"
     : modeForAccountType(accountType);

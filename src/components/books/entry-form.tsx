@@ -10,7 +10,8 @@ import { useEffect, useRef, useState, useTransition } from "react";
 import { dateMessages } from "../ledger/draft-form";
 import { useT } from "../shell/i18n";
 import { Button, DateField, MoneyField, SelectField, TextField, checkPostingDate, formatDate, formatMoney, isPostingAllowed, type MoneyFieldLabels, type PostingDateCheck } from "../ui";
-import { errorMessageKey, type LedgerErrorCode } from "../../modules/ledger/errors";
+import { SaveError, saveError } from "../ledger/save-error";
+import type { LedgerErrorCode } from "../../modules/ledger/errors";
 import { entryTotals, saveAndPostEntry, toDraft, type EntryActions, type EntryLine } from "./entry-lines";
 
 export type EntryFormAccount = { id: string; label: string };
@@ -93,7 +94,7 @@ export function EntryForm({ companyId, accounts, today, openMonths, sealedMonths
         router.refresh();
         return;
       }
-      setCode(result.code);
+      setCode(await saveError(result.code));
     });
   }
 
@@ -160,14 +161,19 @@ export function EntryForm({ companyId, accounts, today, openMonths, sealedMonths
         </div>
         <div>
           <dt className="text-xs text-ink-2">{t("ledger.form.difference")}</dt>
-          <dd className={`font-medium tabular-nums ${difference === ZERO ? "text-ok" : "text-bad"}`}>
+          <dd className={`grid font-medium tabular-nums ${difference === ZERO ? "text-ok" : "text-bad"}`}>
             {formatMoney(difference)}
-            {difference !== ZERO ? ` · ${t("ledger.form.unbalanced")}` : debit > ZERO ? ` · ${t("ledger.form.balanced")}` : ""}
+            <span className="grid">
+              <span aria-hidden="true" className="invisible col-start-1 row-start-1">{t("ledger.form.unbalanced")}</span>
+              <span className="col-start-1 row-start-1">
+                {difference !== ZERO ? t("ledger.form.unbalanced") : debit > ZERO ? t("ledger.form.balanced") : ""}
+              </span>
+            </span>
           </dd>
         </div>
       </dl>
 
-      {code && <p role="alert" className="rounded-(--r) bg-bad-bg px-3 py-2 text-sm text-bad">{t(errorMessageKey(code))}</p>}
+      {code && <p role="alert" className="rounded-(--r) bg-bad-bg px-3 py-2 text-sm text-bad"><SaveError code={code} /></p>}
 
       <div className="flex flex-wrap items-center gap-3">
         {/* One click posts once: the button is off while it posts, and a kept draft id makes a retry KX010. */}

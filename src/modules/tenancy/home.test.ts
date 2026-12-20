@@ -78,6 +78,12 @@ it("lets only #109 read-only pages show their own sign-in message", () => {
 });
 
 describe("landingForMemberships", () => {
+  it("routes only a verified platform admin without memberships to Users", () => {
+    expect(landingForMemberships("business", [], true)).toEqual({ mode: "admin", path: "/users" });
+    expect(landingForMemberships("business", [{ role: "owner" }], true).mode).toBe("owner");
+    expect(landingForMemberships("business", null, true).mode).toBe("business");
+  });
+
   it.each(["accountant", "business"] as const)("opens CEO mode for owner-only memberships (%s)", (accountType) => {
     expect(landingForMemberships(accountType, [{ role: "owner" }, { role: "owner" }]))
       .toEqual({ mode: "owner", path: "/summary" });
