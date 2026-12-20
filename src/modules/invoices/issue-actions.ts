@@ -7,7 +7,7 @@
 // Relative imports, so vitest can load this file (it has no "@/" alias).
 import { revalidatePath } from "next/cache";
 import { fromCents, toCents } from "../../lib/money";
-import { createClient } from "../../lib/supabase/server";
+import { resolveCompany } from "../tenancy/queries";
 import { fromDbError, type LedgerErrorCode } from "../ledger/errors";
 import { issueTotals, parseIssue, type IssueErrorCode } from "./issue";
 
@@ -17,7 +17,7 @@ export type IssueResult =
 
 type RateRow = { id: string; code: string; rate: string; valid_from: string; valid_to: string | null };
 
-const PAGES = ["/sales", "/journal", "/business-summary", "/business-reports", "/month"];
+const PAGES = ["/invoices", "/sales", "/journal", "/business-summary", "/business-reports", "/month"];
 
 export async function issueInvoice(input: unknown): Promise<IssueResult> {
   const parsed = parseIssue(input);
@@ -25,9 +25,10 @@ export async function issueInvoice(input: unknown): Promise<IssueResult> {
   const inv = parsed.data;
 
   try {
-    const db = await createClient();
-    const { data: user } = await db.auth.getUser();
-    if (!user.user) return { ok: false, code: "signedOut" };
+    const context = await resolveCompany();
+    if (context.status === "signedOut") return { ok: false, code: "signedOut" };
+    if (context.status !== "ready" || context.company.id !== inv.companyId || context.role === "owner") return { ok: false, code: "KX006" };
+    const db = context.db;
 
     const [customer, category, company, rateRows] = await Promise.all([
       db.from("partners").select("id").eq("company_id", inv.companyId).eq("id", inv.customerId).in("kind", ["customer", "both"]).maybeSingle(),
