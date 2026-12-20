@@ -37,6 +37,6 @@ test("settings persist, posting locks NUI and VAT, and year-end reads actual sta
   await expect(page.getByRole("heading",{name:"Settings",exact:true})).toBeVisible();
   await page.reload();
   await expect(page.getByLabel("Your name")).toHaveValue("E2E Emri i ri");
-  await expect(page.getByLabel("Language")).toHaveValue("en");
+  await expect(page.getByRole("combobox", { name: "Language" })).toHaveValue("en");
 });
 
