@@ -1,4 +1,4 @@
-import { notFound } from "next/navigation";
+import { redirect } from "next/navigation";
 import { CompanyPage } from "@/components/business/data-page";
 import { pageMetadata } from "@/components/business/i18n";
 import { PageHeader } from "@/components/business/parts";
@@ -11,7 +11,7 @@ export const generateMetadata = () => pageMetadata("ledger.plain.titleCash");
 // "Para në dorë" (#118): cash in or out of the till, with the same plain form. Only ?kind=cash exists for now.
 // Posting is for admins and accountants (post_draft), so the owner role sees no form.
 export default async function NewBankEntryPage({ searchParams }: { searchParams: Promise<{ kind?: string }> }) {
-  if ((await searchParams).kind !== "cash") notFound();
+  if ((await searchParams).kind !== "cash") redirect("/business-bank/import");
   return <CompanyPage titleKey="ledger.plain.titleCash" render={async (context, { t }) => (
     <>
       <PageHeader title={t("ledger.plain.titleCash")} lede={t("ledger.plain.ledeCash")} />

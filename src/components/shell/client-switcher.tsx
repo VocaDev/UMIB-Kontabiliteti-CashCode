@@ -3,7 +3,6 @@
 import { useRouter } from "next/navigation";
 import { useState } from "react";
 import type { PlatformCounts } from "@/modules/admin";
-import { CompanySwitcher } from "./company-switcher";
 import { usePopover } from "./hooks";
 import { useT } from "./i18n";
 import { Icon } from "./icons";
@@ -25,7 +24,7 @@ type Props = {
 };
 
 // Shows which company is open, so nobody posts to the wrong client.
-export function ClientSwitcher({ mode, client, firmLevel, readOnly, companies, clients = [], platformCounts, onChange }: Props) {
+export function ClientSwitcher({ mode, client, firmLevel, readOnly, clients = [], platformCounts, onChange }: Props) {
   const t = useT();
   const router = useRouter();
   const { open, toggle, close, buttonRef, panelRef } = usePopover<HTMLDivElement>();
@@ -57,19 +56,10 @@ export function ClientSwitcher({ mode, client, firmLevel, readOnly, companies, c
     </>
   );
 
-  if (usesCompany && companies && companies.length > 1) {
-    return (
-      <CompanySwitcher companies={companies} currentId={client.id}>
-        {current}
-        {viewOnly && <span className="shell-read-only">{t("shell.readOnly")}</span>}
-      </CompanySwitcher>
-    );
-  }
-
   if (mode !== "firm") {
     return (
       <div className="shell-context">
-        {current}
+        <span className="shell-context-name">{client.name}</span>
         {viewOnly && <span className="shell-read-only">{t("shell.readOnly")}</span>}
       </div>
     );

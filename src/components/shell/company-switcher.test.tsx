@@ -41,19 +41,18 @@ function render(list: { id: string; name: string }[], readOnly = false, mode: "b
 }
 
 describe("company switcher in the top bar", () => {
-  it("is a themed button that opens a listbox, not a native select", () => {
+  it("shows only the selected company name in own-business mode", () => {
     const html = render(companies);
     expect(html).not.toContain("<select");
-    expect(html).toContain('aria-haspopup="listbox"');
-    expect(html).toContain('aria-expanded="false"');
-    expect(html).toContain("shell-chevron");
+    expect(html).not.toMatch(/aria-haspopup|shell-chevron|811234567/);
+    expect(html).toContain("Arberia Tech Sh.p.k.");
   });
 
-  it("keeps the view-only tag inside the button, so screen readers hear it too", () => {
-    const button = /<button[^>]*aria-haspopup="listbox"[^>]*>([\s\S]*?)<\/button>/.exec(render(companies, true));
-    expect(button?.[0]).not.toContain("aria-label=");
-    expect(button?.[1]).toContain("Arberia Tech Sh.p.k.");
-    expect(button?.[1]).toContain("View only");
+  it("shows the read-only state without a company switcher", () => {
+    const html=render(companies,true);
+    expect(html).not.toContain("aria-haspopup");
+    expect(html).toContain("Arberia Tech Sh.p.k.");
+    expect(html).toContain("View only");
   });
 
   it("shows a single company without a dropdown", () => {
@@ -64,7 +63,8 @@ describe("company switcher in the top bar", () => {
 
   it("shows the real company and a view-only tag in CEO mode regardless of the member's role", () => {
     const html = render(companies, false, "owner");
-    for (const label of ["Arberia Tech Sh.p.k.", "811234567", "#1f3a70", "View only", 'aria-haspopup="listbox"']) {
+    expect(html).not.toContain("aria-haspopup");
+    for (const label of ["Arberia Tech Sh.p.k.", "View only"]) {
       expect(html).toContain(label);
     }
   });

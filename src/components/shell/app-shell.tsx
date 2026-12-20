@@ -10,7 +10,7 @@ import { OpenClientContext } from "./open-client";
 import { ModeSwitcher } from "./mode-switcher";
 import { HOME, type Mode } from "./nav-config";
 import { CLIENT_COOKIE, MODE_COOKIE, THEME_KEY, readStorage, toggleSidebar, writeCookie } from "./preferences";
-import { Sidebar } from "./sidebar";
+import { Sidebar, type ShellUser } from "./sidebar";
 import { TopBar } from "./top-bar";
 import "./shell.css";
 
@@ -24,7 +24,7 @@ type BusinessContext = {
   periods: AccountingPeriod[];
 };
 
-export function AppShell({ initialMode, initialClientId, business, firmClients = [], firmPeriods = null, platformAdmin = false, platformCounts = null, children }: {
+export function AppShell({ initialMode, initialClientId, business, firmClients = [], firmPeriods = null, platformAdmin = false, platformCounts = null, user = null, children }: {
   initialMode: Mode; initialClientId: string; business: BusinessContext | null;
   /** The freelance accountant's real clients (#226); empty: the sample clients. */
   firmClients?: Client[];
@@ -33,10 +33,12 @@ export function AppShell({ initialMode, initialClientId, business, firmClients =
   /** From the database, never the mode cookie (#243): only then "Shiko si" offers the admin mode. */
   platformAdmin?: boolean;
   platformCounts?: PlatformCounts | null;
+  user?: ShellUser | null;
   children: ReactNode;
 }) {
   const router = useRouter();
-  const [mode, setMode] = useState(initialMode);
+  const [previewMode, setMode] = useState(initialMode);
+  const mode = platformAdmin ? previewMode : initialMode;
   const [clientId, setClientId] = useState(initialClientId);
   const [drawerOpen, setDrawerOpen] = useState(false);
   const menuButtonRef = useRef<HTMLButtonElement>(null);
@@ -116,7 +118,7 @@ export function AppShell({ initialMode, initialClientId, business, firmClients =
   return (
     <OpenClientContext value={openClient}>
     <div className="shell">
-      <Sidebar mode={mode} client={client} open={drawerOpen} onNavigate={() => setDrawerOpen(false)} />
+      <Sidebar user={user} mode={mode} client={client} open={drawerOpen} onNavigate={() => setDrawerOpen(false)} />
       {drawerOpen && <div className="shell-scrim" onClick={closeDrawer} aria-hidden="true" />}
       <div className="shell-main" inert={drawerOpen}>
         <TopBar
@@ -132,7 +134,7 @@ export function AppShell({ initialMode, initialClientId, business, firmClients =
           menuButtonRef={menuButtonRef}
         />
         <main className="shell-page">{children}</main>
-        <ModeSwitcher mode={mode} platformAdmin={platformAdmin} onChange={changeMode} />
+        {platformAdmin && <ModeSwitcher mode={mode} platformAdmin={platformAdmin} onChange={changeMode} />}
       </div>
     </div>
     </OpenClientContext>

@@ -6,7 +6,8 @@ import { Fragment, useEffect, useLayoutEffect, useRef, useState, type MouseEvent
 import { useIsWide, useSidebar } from "./hooks";
 import { useT } from "./i18n";
 import { Icon, LogoMark, type IconName } from "./icons";
-import { BADGES, USERS, type Client } from "./mock-data";
+import type { MessageKey } from "./messages";
+import { BADGES, type Client } from "./mock-data";
 import {
   HAS_SETTINGS,
   MENUS,
@@ -23,7 +24,10 @@ import {
 } from "./nav-config";
 import { toggleSidebar } from "./preferences";
 
+export type ShellUser = { name: string; initials: string; role: MessageKey };
+
 type Props = {
+  user?: ShellUser | null;
   mode: Mode;
   client: Client;
   open: boolean;
@@ -32,7 +36,7 @@ type Props = {
 
 const subId = (href: Section) => `shell-sub-${href}`;
 
-export function Sidebar({ mode, client, open, onNavigate }: Props) {
+export function Sidebar({ mode, client, open, onNavigate, user = null }: Props) {
   const t = useT();
   const pathname = usePathname();
   const section = sectionFromPath(pathname);
@@ -206,7 +210,7 @@ export function Sidebar({ mode, client, open, onNavigate }: Props) {
         })}
       </nav>
 
-      <UserButton mode={mode} collapsed={collapsed} onNavigate={onNavigate} />
+      <UserButton user={user} mode={mode} collapsed={collapsed} onNavigate={onNavigate} />
     </aside>
   );
 }
@@ -245,10 +249,10 @@ function MenuLink({ href, label, icon, badge, current, within = false, collapsed
 }
 
 // The signed-in user. In firm and business mode it opens Cilësimet, which has no menu item.
-function UserButton({ mode, collapsed, onNavigate }: { mode: Mode; collapsed: boolean; onNavigate: () => void }) {
+function UserButton({ mode, collapsed, onNavigate, user }: { mode: Mode; collapsed: boolean; onNavigate: () => void; user: ShellUser | null }) {
   const t = useT();
   const pathname = usePathname();
-  const user = USERS[mode];
+  if (!user) return null;
   const content = (
     <>
       <span className="shell-avatar" aria-hidden="true">

@@ -1,9 +1,8 @@
 import type { Metadata } from "next";
-import { notFound } from "next/navigation";
+import { notFound, redirect } from "next/navigation";
 import { translate } from "@/components/shell/messages";
-import { SECTIONS, isSection } from "@/components/shell/nav-config";
-import { PlaceholderPage } from "@/components/shell/placeholder-page";
-import { readLang } from "@/components/shell/server";
+import { HOME, SECTIONS, isSection } from "@/components/shell/nav-config";
+import { readLang, readMode } from "@/components/shell/server";
 
 // One route for every menu item until its real page exists. A real page added
 // later, such as (app)/journal/page.tsx, takes over its URL automatically.
@@ -17,5 +16,5 @@ export async function generateMetadata({ params }: PageProps<"/[section]">): Pro
 export default async function SectionPage({ params }: PageProps<"/[section]">) {
   const { section } = await params;
   if (!isSection(section)) notFound();
-  return <PlaceholderPage titleKey={SECTIONS[section].label} />;
+  redirect("/"+HOME[await readMode()]);
 }
