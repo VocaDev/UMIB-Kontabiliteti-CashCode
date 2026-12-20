@@ -27,7 +27,7 @@ test("A10 · the accountant creates, collects and isolates a client's invoice", 
   await page.getByLabel("Emri", { exact: true }).fill("A10 Dublikatë");
   await page.getByLabel("NUI (opsional)").fill("811000306");
   await page.getByRole("button", { name: "Ruaj partnerin" }).click();
-  await expect(page.getByRole("alert")).toContainText("Ky NUI përdoret tashmë");
+  await expect(page.getByRole("region", { name: "Shto partner" }).getByRole("alert")).toContainText("Ky NUI përdoret tashmë");
   await page.goto("/invoices");
   await page.getByRole("link", { name: "Faturë e re" }).click();
   await page.getByLabel("Klienti").selectOption({ label: "A10 Klient" });
