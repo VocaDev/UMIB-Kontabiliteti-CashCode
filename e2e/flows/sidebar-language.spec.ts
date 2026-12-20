@@ -20,7 +20,9 @@ test("rail hover preserves row position, keyboard holds flyout, and language ref
   await button.focus();
   await button.press("Enter");
   await expect(flyout).toBeVisible();
-  await page.getByRole("heading", { name: "Përmbledhja", exact: true }).focus();
+  const language = page.getByRole("button", { name: "Ndrysho gjuhën (SQ)" });
+  await language.focus();
+  await expect(language).toBeFocused();
   await expect(flyout).toBeVisible();
   await page.keyboard.press("Escape");
   await expect(flyout).toBeHidden();
