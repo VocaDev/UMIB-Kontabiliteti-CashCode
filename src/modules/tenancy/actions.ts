@@ -199,7 +199,8 @@ export async function resendEmail(kind: "signup" | "reset", rawEmail: string, ra
 }
 
 export async function signOut() {
-  const supabase = await createClient();
+  // Signing out works from a tab that shows another company than the one open now (#386).
+  const supabase = await createClient({ anyTab: true });
   await supabase.auth.signOut();
   redirect(SIGN_IN_PATH);
 }

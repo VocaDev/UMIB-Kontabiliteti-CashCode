@@ -5,6 +5,7 @@ import { useCallback, useEffect, useRef, useState, type ReactNode } from "react"
 import { flushSync } from "react-dom";
 import type { PlatformCounts } from "@/modules/admin";
 import type { AccountingPeriod } from "@/modules/periods/calendar";
+import { OtherTabNotice, useFrameGuard } from "./frame-guard";
 import { CLIENTS, COMPANY, type Client } from "./mock-data";
 import { OpenClientContext } from "./open-client";
 import { ModeSwitcher } from "./mode-switcher";
@@ -53,6 +54,16 @@ export function AppShell({ initialMode, initialClientId, business, firmClients =
   const firmList = firmClients.length ? firmClients : CLIENTS;
   const client =
     mode === "firm" ? (firmList.find((c) => c.id === clientId) ?? firmList[0] ?? COMPANY) : usesCompany ? ownBusiness : COMPANY;
+
+  // A reload after another tab opened another company (#386) brings new props: the frame follows them.
+  const [shownProps, setShownProps] = useState({ initialMode, initialClientId });
+  if (shownProps.initialMode !== initialMode || shownProps.initialClientId !== initialClientId) {
+    setShownProps({ initialMode, initialClientId });
+    setMode(initialMode);
+    setClientId(initialClientId);
+  }
+  const realCompany = mode === "firm" ? (firmClients.length ? client.id : null) : usesCompany ? business?.company.id ?? null : null;
+  const guard = useFrameGuard({ mode, companyId: realCompany });
 
   useEffect(() => {
     // Until the user picks a theme, follow the OS setting, also when it changes.
@@ -131,7 +142,10 @@ export function AppShell({ initialMode, initialClientId, business, firmClients =
           onOpenMenu={() => setDrawerOpen(true)}
           menuButtonRef={menuButtonRef}
         />
-        <main className="shell-page">{children}</main>
+        <main className="shell-page">
+          {guard.refused && <OtherTabNotice onReload={guard.reload} />}
+          {children}
+        </main>
         <ModeSwitcher mode={mode} platformAdmin={platformAdmin} onChange={changeMode} />
       </div>
     </div>
