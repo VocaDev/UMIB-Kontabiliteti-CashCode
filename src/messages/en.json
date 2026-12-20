@@ -1820,5 +1820,24 @@
   "templates.bankDownload": "Bank statement template",
   "templates.chartHelp": "One row per account: code, Albanian name, English name and account type.",
   "templates.openingHelp": "Enter the account code and either a debit or a credit. For receivables and payables, include the partner’s 9-digit NUI.",
-  "templates.bankHelp": "Import the transaction date, description, signed amount, balance after the transaction and bank reference."
+  "templates.bankHelp": "Import the transaction date, description, signed amount, balance after the transaction and bank reference.",
+
+  "ztill.cash": "Cash reported",
+  "ztill.card": "Card reported",
+  "ztill.standard": "Standard VAT gross",
+  "ztill.reduced": "Reduced VAT gross",
+  "ztill.zero": "Zero-rated gross",
+  "ztill.exempt": "Exempt gross",
+  "ztill.none": "Sales gross without VAT",
+  "ztill.preview": "Entry preview",
+  "ztill.net": "Net sales",
+  "ztill.vat": "Output VAT",
+  "ztill.unbalanced": "Cash and card must equal the gross sales total.",
+  "ztill.duplicate": "A Z report has already been posted for this day.",
+  "ztill.done": "Z report posted.",
+  "ztill.post": "Post Z report",
+  "ztill.days": "Posted days",
+  "ztill.empty": "No posted Z reports.",
+  "ztill.counted": "Counted cash (temporary comparison)",
+  "ztill.difference": "Difference"
 }

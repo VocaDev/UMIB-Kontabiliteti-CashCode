@@ -1820,5 +1820,24 @@
   "templates.bankDownload": "Modeli i ekstraktit bankar",
   "templates.chartHelp": "Një rresht për çdo llogari: kodi, emri shqip, emri anglisht dhe lloji i llogarisë.",
   "templates.openingHelp": "Shënoni kodin e llogarisë dhe shumën vetëm në debi ose vetëm në kredi. Për të arkëtueshmet dhe të pagueshmet, shtoni NUI-n 9-shifror të partnerit.",
-  "templates.bankHelp": "Importoni datën e transaksionit, përshkrimin, shumën me shenjë, gjendjen pas transaksionit dhe referencën bankare."
+  "templates.bankHelp": "Importoni datën e transaksionit, përshkrimin, shumën me shenjë, gjendjen pas transaksionit dhe referencën bankare.",
+
+  "ztill.cash": "Para të gatshme sipas raportit",
+  "ztill.card": "Kartela sipas raportit",
+  "ztill.standard": "Shitje bruto me TVSH standarde",
+  "ztill.reduced": "Shitje bruto me TVSH të reduktuar",
+  "ztill.zero": "Shitje bruto me normë zero",
+  "ztill.exempt": "Shitje bruto të liruara",
+  "ztill.none": "Shitje bruto pa TVSH",
+  "ztill.preview": "Pamja e regjistrimit",
+  "ztill.net": "Shitje neto",
+  "ztill.vat": "TVSH në dalje",
+  "ztill.unbalanced": "Paraja e gatshme dhe kartelat duhet të barazohen me shitjet bruto.",
+  "ztill.duplicate": "Raporti Z është regjistruar tashmë për këtë ditë.",
+  "ztill.done": "Raporti Z u regjistrua.",
+  "ztill.post": "Regjistro raportin Z",
+  "ztill.days": "Ditët e regjistruara",
+  "ztill.empty": "Nuk ka raporte Z të regjistruara.",
+  "ztill.counted": "Paraja e numëruar (krahasim i përkohshëm)",
+  "ztill.difference": "Diferenca"
 }
