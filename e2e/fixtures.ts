@@ -62,8 +62,13 @@ async function signIn(page: Page, role: Role) {
   await expect(page).not.toHaveURL(/\/kycu(?:\?|$)/);
   if (role === "platformAdmin") {
     await page.goto("/clients");
-    await page.getByRole("button", { name: /Shiko si/ }).click();
-    await page.getByText("Admin i platformës", { exact: true }).click();
+    const option = page.getByRole("dialog").getByRole("button", { name: "Admin i platformës", exact: true });
+    // A server-rendered switcher can be visible before hydration. Wait for a real dialog.
+    await expect(async () => {
+      if (!await option.isVisible()) await page.getByRole("button", { name: /Shiko si/ }).click();
+      await expect(option).toBeVisible({ timeout: 1000 });
+    }).toPass({ timeout: 10_000 });
+    await option.click();
     await expect(page).toHaveURL(/\/users$/);
   }
 }
