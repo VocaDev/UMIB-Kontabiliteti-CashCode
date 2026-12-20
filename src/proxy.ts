@@ -1,6 +1,12 @@
 import type { NextRequest } from "next/server";
-import { SIGNED_OUT_ONLY, SIGN_IN_PATH, homePathFor, isPublicPath } from "@/modules/tenancy";
-import { BUSINESS_RETURN_TO_HEADER, isBusinessReadPath } from "@/modules/tenancy/home";
+import {
+  BUSINESS_RETURN_TO_HEADER,
+  homePathFor,
+  isBusinessReadPath,
+  isPublicPath,
+  SIGNED_OUT_ONLY,
+  SIGN_IN_PATH,
+} from "@/modules/tenancy/home";
 import { MODE_COOKIE } from "@/components/shell/preferences";
 import { redirectKeepingSession, updateSession } from "@/lib/supabase/proxy";
 
