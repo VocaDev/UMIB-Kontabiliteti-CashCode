@@ -2,7 +2,8 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { AuthSessionMissingError, createClient as clientForApi } from "@supabase/supabase-js";
 import { createClient } from "../../lib/supabase/server";
 import { cookies } from "next/headers";
-import { getFirmWorkload, resolveCompany, type CompanyContext } from "./queries";
+import { resolveCompany, type CompanyContext } from "./index";
+import { getFirmWorkload } from "./queries";
 
 vi.mock("next/headers", () => ({ cookies: vi.fn() }));
 // These tests are about own business; freelance selection is in pick.test.ts.

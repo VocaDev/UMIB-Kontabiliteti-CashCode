@@ -31,3 +31,4 @@ export {
   type FieldError,
   type FieldErrors,
 } from "./schema";
+export { resolveCompany, type CompanyContext } from "./queries";
