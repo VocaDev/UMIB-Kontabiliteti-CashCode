@@ -338,7 +338,7 @@ html:has(.kontix-site) { background: #fff; color-scheme: light; }
   .kontix-site .site-time-copy h2 { font-size: clamp(2rem, 2.9vw, 2.5rem); }
   .site-facts { grid-template-columns: repeat(3, auto); justify-content: center; gap: 16px 52px; }
   .site-copy .site-facts { grid-template-columns: 1fr; justify-content: start; gap: 14px; }
-  .site-footer-main { grid-template-columns: 1.5fr 1fr 1fr 1fr; }
+  .site-footer-main { grid-template-columns: 1.5fr repeat(4, minmax(0, 1fr)); }
   .site-match { display: block; aspect-ratio: 1240 / 600; margin-bottom: 40px; }
   .site-match-paper { position: absolute; left: 0; top: 0; width: 55.7%; }
   .site-match-paper + .site-match-paper { left: auto; right: 0; top: 0; width: 35.5%; }
