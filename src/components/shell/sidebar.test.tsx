@@ -3,7 +3,7 @@ import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it, vi } from "vitest";
 import { I18nProvider } from "./i18n";
 import type { Lang } from "./messages";
-import { CLIENTS } from "./mock-data";
+import { CLIENTS, BADGES } from "./mock-data";
 import type { Mode } from "./nav-config";
 import { Sidebar } from "./sidebar";
 
@@ -27,7 +27,7 @@ function render(mode: Mode, pathname: string, lang: Lang = "sq") {
   url.pathname = pathname;
   return renderToStaticMarkup(
     <I18nProvider initialLang={lang}>
-      <Sidebar user={{name:"Test User",initials:"TU",role:"people.role.admin"}} mode={mode} client={CLIENTS[0]} open={false} onNavigate={() => {}} />
+      <Sidebar badges={BADGES[mode]} user={{name:"Test User",initials:"TU",role:"people.role.admin"}} mode={mode} client={CLIENTS[0]} open={false} onNavigate={() => {}} />
     </I18nProvider>,
   );
 }
