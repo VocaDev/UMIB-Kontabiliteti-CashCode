@@ -9,7 +9,7 @@ import { resolveCompany } from "@/modules/tenancy/queries";
 import type { T } from "./i18n";
 import { Section } from "./parts";
 
-export async function BackupSection({ jobId, t }: { jobId?: string; t: T }) {
+export async function BackupSection({ jobId, t, back = "/accountant" }: { jobId?: string; t: T; back?: "/accountant" | "/import-export" }) {
   let context: Awaited<ReturnType<typeof resolveCompany>>;
   let job: Awaited<ReturnType<typeof getBackupJob>> = null;
   try {
@@ -36,6 +36,8 @@ export async function BackupSection({ jobId, t }: { jobId?: string; t: T }) {
       <p className="text-ink-2">{t("backup.help")}</p>
       {admin ? (
         <form action={requestBackup} className="mt-4">
+          <input type="hidden" name="back" value={back} />
+          <input type="hidden" name="company" value={context.company.id} />
           <button type="submit" className={buttonClass("soft")}>{t("backup.make")}</button>
         </form>
       ) : <p className="mt-4 text-sm text-ink-2">{t("backup.adminOnly")}</p>}
@@ -44,7 +46,7 @@ export async function BackupSection({ jobId, t }: { jobId?: string; t: T }) {
           {t(text[status])}{" "}
           {status === "done" && <a href={`/api/export/backup/${job!.id}`} className="font-medium text-link underline">{t("backup.download")}</a>}
           {(status === "queued" || status === "running") && (
-            <a href={`/accountant?backup=${job!.id}`} className="font-medium text-link underline">{t("export.pdf.refresh")}</a>
+            <a href={`${back}?backup=${job!.id}`} className="font-medium text-link underline">{t("export.pdf.refresh")}</a>
           )}
         </p>
       )}

@@ -99,6 +99,7 @@ export const MENUS: Record<Mode, MenuGroup[]> = {
         "business-bank",
         { page: "month", sub: ["vat-special-cases", "deadlines", "year-end"] },
         "business-reports",
+        "import-export",
         "accountant",
       ],
     },
