@@ -1820,5 +1820,23 @@
   "templates.bankDownload": "Modeli i ekstraktit bankar",
   "templates.chartHelp": "Një rresht për çdo llogari: kodi, emri shqip, emri anglisht dhe lloji i llogarisë.",
   "templates.openingHelp": "Shënoni kodin e llogarisë dhe shumën vetëm në debi ose vetëm në kredi. Për të arkëtueshmet dhe të pagueshmet, shtoni NUI-n 9-shifror të partnerit.",
-  "templates.bankHelp": "Importoni datën e transaksionit, përshkrimin, shumën me shenjë, gjendjen pas transaksionit dhe referencën bankare."
+  "templates.bankHelp": "Importoni datën e transaksionit, përshkrimin, shumën me shenjë, gjendjen pas transaksionit dhe referencën bankare.",
+
+  "firm.inbox.all": "Të gjitha",
+  "firm.inbox.waiting": "Pret miratimin",
+  "firm.inbox.details": "Shiko draftin ose regjistrimin",
+  "firm.inbox.drafts": "Draftet",
+  "firm.requests.title": "Kërko dokument",
+  "firm.requests.kind": "Lloji i dokumentit",
+  "firm.requests.month": "Muaji",
+  "firm.requests.due": "Afati",
+  "firm.requests.note": "Shënim",
+  "firm.requests.ok": "Kërkesa u përditësua.",
+  "firm.requests.invalid": "Kontrolloni vlerat e shkruara.",
+  "firm.requests.forbidden": "Kërkesa nuk i përket klientit të hapur.",
+  "firm.requests.closed": "Kërkesa është mbyllur.",
+  "firm.requests.tooMany": "Është arritur kufiri i kërkesave. Provoni më vonë.",
+  "firm.requests.failed": "Kërkesa nuk mund të përditësohej.",
+  "firm.requests.remind": "Kujto",
+  "firm.requests.cancel": "Anulo"
 }

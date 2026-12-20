@@ -1820,5 +1820,23 @@
   "templates.bankDownload": "Bank statement template",
   "templates.chartHelp": "One row per account: code, Albanian name, English name and account type.",
   "templates.openingHelp": "Enter the account code and either a debit or a credit. For receivables and payables, include the partner’s 9-digit NUI.",
-  "templates.bankHelp": "Import the transaction date, description, signed amount, balance after the transaction and bank reference."
+  "templates.bankHelp": "Import the transaction date, description, signed amount, balance after the transaction and bank reference.",
+
+  "firm.inbox.all": "All",
+  "firm.inbox.waiting": "Waiting for approval",
+  "firm.inbox.details": "View draft or entry",
+  "firm.inbox.drafts": "Drafts",
+  "firm.requests.title": "Request document",
+  "firm.requests.kind": "Document kind",
+  "firm.requests.month": "Month",
+  "firm.requests.due": "Due date",
+  "firm.requests.note": "Note",
+  "firm.requests.ok": "Request updated.",
+  "firm.requests.invalid": "Check the entered values.",
+  "firm.requests.forbidden": "This request is outside your open client.",
+  "firm.requests.closed": "The request is already closed.",
+  "firm.requests.tooMany": "Request limit reached. Try again later.",
+  "firm.requests.failed": "The request could not be updated.",
+  "firm.requests.remind": "Remind",
+  "firm.requests.cancel": "Cancel"
 }
