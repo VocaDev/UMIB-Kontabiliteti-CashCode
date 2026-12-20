@@ -432,6 +432,13 @@
   "client.none": "Asnjë klient nuk përputhet me kërkimin.",
   "platform.count": "{users} përdorues, {companies} kompani",
 
+  "search.pages": "Faqet",
+  "search.clients": "Klientët",
+  "search.invoices": "Faturat",
+  "search.accounts": "Llogaritë",
+  "search.partners": "Partnerët",
+  "search.empty": "Nuk u gjet asgjë.",
+  "search.error": "Kërkimi nuk u krye. Provoni përsëri.",
   "search.label": "Kërko",
   "search.placeholder": "Kërko klient, faturë, konto ose komandë",
   "search.open": "Hap kërkimin",

@@ -1089,3 +1089,20 @@ html[data-theme="dark"] .shell-moon {
     transition: none !important;
   }
 }
+
+@media (min-width: 821px) { .shell-search { position: relative; } }
+.shell-results {
+  position: absolute;
+  inset: calc(100% + 8px) 0 auto;
+  z-index: 20;
+  max-height: min(55dvh, 28rem);
+  overflow: auto;
+  background: var(--bg);
+  color: var(--ink);
+  border: 1px solid var(--rule);
+  border-radius: var(--r);
+  box-shadow: 0 8px 24px rgb(0 0 0 / 12%);
+}
+.shell-results [role="option"] { padding: 10px 14px; overflow-wrap: anywhere; cursor: pointer; }
+.shell-results [role="option"]:hover, .shell-results [aria-selected="true"] { background: var(--hover); }
+.shell-results [aria-selected="true"] { box-shadow: inset 3px 0 var(--link); }

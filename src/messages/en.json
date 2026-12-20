@@ -432,6 +432,13 @@
   "client.none": "No client matches the search.",
   "platform.count": "{users} users, {companies} companies",
 
+  "search.pages": "Pages",
+  "search.clients": "Clients",
+  "search.invoices": "Invoices",
+  "search.accounts": "Accounts",
+  "search.partners": "Partners",
+  "search.empty": "No results found.",
+  "search.error": "Search failed. Try again.",
   "search.label": "Search",
   "search.placeholder": "Search clients, invoices, accounts or commands",
   "search.open": "Open search",

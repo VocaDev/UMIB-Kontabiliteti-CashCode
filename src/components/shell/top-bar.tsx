@@ -3,7 +3,8 @@
 import type { PlatformCounts } from "@/modules/admin";
 import type { AccountingPeriod } from "@/modules/periods/calendar";
 import { usePathname } from "next/navigation";
-import { useEffect, useRef, useState, type RefObject } from "react";
+import { SearchBox } from "./search-box";
+import type { RefObject } from "react";
 import { ClientSwitcher } from "./client-switcher";
 import { useTheme } from "./hooks";
 import { useI18n, useT } from "./i18n";
@@ -49,7 +50,7 @@ export function TopBar({ mode, business, client, clients, firmPeriods, platformC
       <div className="shell-context-row">
         <ClientSwitcher mode={mode} client={client} firmLevel={firmLevel} readOnly={business?.role === "owner"} companies={business?.companies} clients={clients} platformCounts={platformCounts} onChange={onClientChange} />
       </div>
-      <SearchBox />
+      <SearchBox key={mode + client.id} mode={mode} />
       <div className="shell-tools">
         {/* The platform admin can't see anyone's books, so there is no period to pick. */}
         {mode === "business" || mode === "owner"
@@ -62,66 +63,6 @@ export function TopBar({ mode, business, client, clients, firmPeriods, platformC
         <SignOutButton />
       </div>
     </header>
-  );
-}
-
-// UI only for now: searching comes with the backend. Ctrl K focuses it. On narrow
-// screens it is a button that opens the field as a row under the top bar.
-function SearchBox() {
-  const t = useT();
-  const [open, setOpen] = useState(false);
-  const inputRef = useRef<HTMLInputElement>(null);
-  const toggleRef = useRef<HTMLButtonElement>(null);
-
-  useEffect(() => {
-    if (open) inputRef.current?.focus();
-  }, [open]);
-
-  useEffect(() => {
-    const onKeyDown = (event: KeyboardEvent) => {
-      if ((event.ctrlKey || event.metaKey) && event.key.toLowerCase() === "k") {
-        event.preventDefault();
-        setOpen(true);
-        inputRef.current?.focus();
-      }
-    };
-    document.addEventListener("keydown", onKeyDown);
-    return () => document.removeEventListener("keydown", onKeyDown);
-  }, []);
-
-  return (
-    <>
-      <form role="search" className={`shell-search ${open ? "shell-search-open" : ""}`} onSubmit={(event) => event.preventDefault()}>
-        <Icon name="search" />
-        <input
-          ref={inputRef}
-          id="shell-search"
-          type="search"
-          className="shell-search-input"
-          placeholder={t("search.placeholder")}
-          aria-label={t("search.label")}
-          onKeyDown={(event) => {
-            if (event.key === "Escape" && open) {
-              event.preventDefault();
-              setOpen(false);
-              if (toggleRef.current?.offsetParent) toggleRef.current.focus();
-            }
-          }}
-        />
-        <kbd className="shell-kbd">{t("search.shortcut")}</kbd>
-      </form>
-      <button
-        ref={toggleRef}
-        type="button"
-        className="shell-tool shell-search-toggle"
-        aria-label={t("search.open")}
-        aria-controls="shell-search"
-        aria-expanded={open}
-        onClick={() => setOpen(!open)}
-      >
-        <Icon name="search" />
-      </button>
-    </>
   );
 }
 
