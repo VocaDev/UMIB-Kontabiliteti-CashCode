@@ -1851,5 +1851,12 @@
   "audit.upload": "Uploaded document",
   "audit.reject": "Rejected draft",
   "audit.addBankLine": "Added bank line",
-  "audit.fileVat": "Filed VAT return"
+  "audit.fileVat": "Filed VAT return",
+  "audit.request": "Requested document",
+  "audit.fulfil": "Fulfilled request",
+  "audit.cancelRequest": "Cancelled request",
+  "audit.remind": "Reminded client",
+  "audit.acceptInvite": "Accepted invitation",
+  "audit.revokeInvite": "Revoked invitation",
+  "audit.exportLimit": "Export contains more than 5,000 records. Narrow the date range or filters and try again."
 }

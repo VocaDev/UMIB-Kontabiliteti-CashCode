@@ -2,6 +2,7 @@ import type { MessageKey } from "../../components/shell/messages";
 import type { T } from "../../components/business/i18n";
 
 export const HISTORY_PAGE_SIZE = 50;
+export const HISTORY_EXPORT_LIMIT = 5000;
 const UUID = /^[0-9a-f]{8}-(?:[0-9a-f]{4}-){3}[0-9a-f]{12}$/i;
 export const isAuditId = (value: string | null): value is string => !!value && UUID.test(value);
 
@@ -12,10 +13,13 @@ export const AUDIT_ACTIONS = {
   export_pdf: "audit.export", export_backup: "audit.export", queue_import: "audit.queueImport",
   create_company: "audit.createCompany", open_year: "audit.openYear", upload: "audit.upload",
   reject: "audit.reject", add_bank_line: "audit.addBankLine", file_vat: "audit.fileVat",
+  request_document: "audit.request", fulfil_request: "audit.fulfil", cancel_request: "audit.cancelRequest",
+  remind_request: "audit.remind", accept: "audit.acceptInvite", revoke: "audit.revokeInvite",
 } as const satisfies Record<string, MessageKey>;
 
 export const filterActions = ["post", "approve", "reverse", "seal", "reopen", "reconcile", "invite",
-  "import", "export", "queue_import", "create_company", "open_year", "upload", "reject", "add_bank_line", "file_vat"] as const;
+  "import", "export", "queue_import", "create_company", "open_year", "upload", "reject", "add_bank_line", "file_vat",
+  "request_document", "fulfil_request", "cancel_request", "remind_request", "accept", "revoke"] as const;
 type FilterAction = typeof filterActions[number];
 type Cursor = { at: string; id: string };
 export type AuditFilters = {
@@ -25,7 +29,7 @@ export type AuditFilters = {
 export type AuditRow = {
   id: string; at: string; user_id: string | null; actor: "user" | "ai" | "system";
   action: string; entity: string | null; entity_id: string | null;
-  data: { entry_no?: string; source?: string; entry_id?: string; reason?: string; year?: number; month?: number };
+  data: { entry_no?: string; source?: string; entry_id?: string; reason?: string; year?: number; month?: number | string; kind?: string; due_date?: string; email?: string };
 };
 
 function day(value: string | null) {
@@ -68,7 +72,8 @@ export function readAuditCursor(value: string | null): Cursor | null {
 export const auditCursor = ({ at, id }: Cursor) => `${at}~${id}`;
 
 export function auditPresentation(row: AuditRow, names: ReadonlyMap<string, string>, t: T) {
-  const recorded = row.action === "post" && row.data.source === "reversal" ? "reverse" : row.action;
+  const recorded = row.action === "post" && row.data.source === "reversal" ? "reverse"
+    : row.action === "post" && row.data.source === "ai" ? "approve" : row.action;
   const action = Object.hasOwn(AUDIT_ACTIONS, recorded) ? t(AUDIT_ACTIONS[recorded as keyof typeof AUDIT_ACTIONS]) : recorded;
   const person = row.actor === "user" ? (row.user_id && names.get(row.user_id)) || t("audit.unknown") : t(`audit.${row.actor}`);
   const details = row.data.entry_no ?? (row.data.year && row.data.month
@@ -76,5 +81,5 @@ export function auditPresentation(row: AuditRow, names: ReadonlyMap<string, stri
   let entryId: string | null = null;
   if (row.entity === "journal_entries" && isAuditId(row.entity_id)) entryId = row.entity_id;
   if (row.action === "reconcile" && isAuditId(row.data.entry_id ?? null)) entryId = row.data.entry_id!;
-  return { action, person, description: [details, row.data.reason].filter(Boolean).join(" · ") || action, entryId };
+  return { action, person, description: [details, row.data.email, row.data.kind, typeof row.data.month === "string" ? row.data.month : null, row.data.reason].filter(Boolean).join(" · ") || action, entryId };
 }

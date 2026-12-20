@@ -11,7 +11,7 @@ export async function resolveAuditCompany(requested: string | null) {
   const choices = mode === "firm" ? owned.memberships.filter(({ role }) => role !== "owner") : [];
   const preferred = (await cookies()).get(CLIENT_COOKIE)?.value;
   const picked = mode === "business" ? (requested && requested !== owned.company.id ? null : owned)
-    : choices.find(({ company }) => company.id === (requested ?? preferred));
+    : choices.find(({ company }) => company.id === (requested ?? preferred ?? owned.company.id));
   if (requested && !picked) return { status: "forbidden" } as const;
   const context = picked ? { db: owned.db, company: picked.company, role: picked.role } : null;
   return { status: "ready", mode, context, choices } as const;

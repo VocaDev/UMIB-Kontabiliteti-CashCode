@@ -1851,5 +1851,12 @@
   "audit.upload": "Ngarkoi dokumentin",
   "audit.reject": "Refuzoi draftin",
   "audit.addBankLine": "Shtoi rresht bankar",
-  "audit.fileVat": "Dorëzoi deklaratën e TVSH-së"
+  "audit.fileVat": "Dorëzoi deklaratën e TVSH-së",
+  "audit.request": "Kërkoi dokument",
+  "audit.fulfil": "Përmbushi kërkesën",
+  "audit.cancelRequest": "Anuloi kërkesën",
+  "audit.remind": "Kujtoi klientin",
+  "audit.acceptInvite": "Pranoi ftesën",
+  "audit.revokeInvite": "Anuloi ftesën",
+  "audit.exportLimit": "Eksporti ka mbi 5 000 regjistrime. Ngushtoni intervalin e datave ose filtrat dhe provoni përsëri."
 }

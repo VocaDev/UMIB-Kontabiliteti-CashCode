@@ -37,6 +37,11 @@ describe("audit history", () => {
       .toMatchObject({ person: "audit.ai", action: "audit.approve", entryId: null });
   });
 
+  it("recognizes approval posts and new request actions from the database", () => {
+    expect(auditPresentation({ ...row, data: { source: "ai", entry_no: "RK-2026-0002" } }, new Map(), t).action).toBe("audit.approve");
+    expect(auditPresentation({ ...row, action: "request_document", data: { kind: "bank_statement", month: "2026-11-01" } }, new Map(), t)).toMatchObject({ action: "audit.request", description: "bank_statement · 2026-11-01" });
+  });
+
   it("preserves filter order and quotes Albanian text and formula-like values in CSV", () => {
     const row2 = { ...row, action: "seal", data: { reason: 'Muaji, "i mbyllur"' } };
     const csv = auditCsv([row, row2], new Map([[id, "  =Çlirim"]]), t);

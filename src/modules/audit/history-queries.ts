@@ -14,7 +14,8 @@ export async function readAuditRows(
   if (filters.from) query = query.gte("at", auditMidnight(filters.from));
   if (filters.to) query = query.lt("at", auditMidnight(filters.to, true));
   if (filters.action === "reverse") query = query.or("action.eq.reverse,and(action.eq.post,data->>source.eq.reversal)");
-  else if (filters.action === "post") query = query.eq("action", "post").or("data->>source.is.null,data->>source.neq.reversal");
+  else if (filters.action === "approve") query = query.or("action.eq.approve,and(action.eq.post,data->>source.eq.ai)");
+  else if (filters.action === "post") query = query.eq("action", "post").or("data->>source.is.null,and(data->>source.neq.reversal,data->>source.neq.ai)");
   else if (filters.action === "export") query = query.in("action", ["export", "export_pdf", "export_backup"]);
   else if (filters.action) query = query.eq("action", filters.action);
   if (cursor) query = query.or(`at.lt.${cursor.at},and(at.eq.${cursor.at},id.lt.${cursor.id})`);

@@ -1,6 +1,6 @@
 import { serverT } from "@/components/business/i18n";
 import { resolveAuditCompany } from "@/modules/audit/context";
-import { readAuditFilters, type AuditRow } from "@/modules/audit/history";
+import { HISTORY_EXPORT_LIMIT, readAuditFilters, type AuditRow } from "@/modules/audit/history";
 import { auditCsv } from "@/modules/audit/history-csv";
 import { auditActorNames, readAuditRows } from "@/modules/audit/history-queries";
 import { csvResponse } from "@/modules/exports/csv";
@@ -19,8 +19,12 @@ export async function GET(request: Request) {
     let cursor: AuditRow | null = null;
     const batchSize = 500;
     for (;;) {
-      const page = await readAuditRows(context, filters, cursor, batchSize);
+      const page = await readAuditRows(context, filters, cursor, Math.min(batchSize, HISTORY_EXPORT_LIMIT + 1 - rows.length));
       rows.push(...page);
+      if (rows.length > HISTORY_EXPORT_LIMIT) {
+        const { t } = await serverT();
+        return new Response(t("audit.exportLimit"), { status: 413 });
+      }
       if (page.length < batchSize) break;
       cursor = page.at(-1)!;
     }
