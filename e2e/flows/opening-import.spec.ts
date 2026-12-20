@@ -10,7 +10,7 @@ test("opening-balances import previews invalid and valid rows, cancels, then pos
   const period=kosovoToday().slice(0,4)+"-01";
   const url="/api/export/journal?period="+period;
   async function preview(fileName:string,code:string,amount:string){
-    const csv="code,debit,credit,partner_nui\n"+code+","+amount+",,\n3100,,"+amount+",\n";
+    const csv="code,debit,credit,partner_nui\n"+code+","+amount+",,\n3010,,"+amount+",\n";
     await page.goto("/import-export/opening-balances");
     await page.locator('input[type="file"]').setInputFiles({name:fileName,mimeType:"text/csv",buffer:Buffer.from(csv)});
     await page.getByRole("button",{name:"Lexo skedarin"}).click();
