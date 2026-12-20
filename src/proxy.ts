@@ -1,4 +1,4 @@
-import type { NextRequest } from "next/server";
+import { NextResponse, type NextRequest } from "next/server";
 import { SIGNED_OUT_ONLY, SIGN_IN_PATH, homePathFor, isPublicPath } from "@/modules/tenancy";
 import { BUSINESS_RETURN_TO_HEADER, isBusinessReadPath } from "@/modules/tenancy/home";
 import { MODE_COOKIE } from "@/components/shell/preferences";
@@ -11,6 +11,11 @@ import { redirectKeepingSession, updateSession } from "@/lib/supabase/proxy";
 // This only decides redirects. The data is protected by Row Level Security.
 export async function proxy(request: NextRequest) {
   const { pathname, search } = request.nextUrl;
+  // Missing subpages of the public site belong to the website's 404, never to a sign-in flow.
+  if (/^\/(per-kontabiliste|per-biznese|cmimet|kontakt|privatesia|kushtet|maintenance)\//.test(pathname)) {
+    return NextResponse.rewrite(new URL("/404", request.url), { status: 404 });
+  }
+  if (pathname === "/404" || pathname === "/sitemap.xml") return NextResponse.next();
   const businessRead = isBusinessReadPath(pathname);
   if (businessRead) request.headers.set(BUSINESS_RETURN_TO_HEADER, `${pathname}${search}`);
   const { response, signedIn } = await updateSession(request);

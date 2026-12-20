@@ -93,8 +93,8 @@ async function ProductScreenshots({ t, content }: { t: SiteT; content: ProductCo
                   {"shot" in feature
                     ? <AppShot name={feature.shot} lang={lang} alt={t(`site.shot.${feature.shot}`)} />
                     : phone
-                    ? <ProductImage name={feature.screenshot} alt={t(feature.alt)} sizes={sizes} />
-                    : <ProductFrame name={feature.screenshot} alt={t(feature.alt)} sizes={sizes} />}
+                    ? <ProductImage name={feature.screenshot} alt={t(feature.alt)} sizes={sizes} fetchPriority={index === 0 ? "high" : undefined} />
+                    : <ProductFrame name={feature.screenshot} alt={t(feature.alt)} sizes={sizes} fetchPriority={index === 0 ? "high" : undefined} />}
                 </figure>
               </section>
             );

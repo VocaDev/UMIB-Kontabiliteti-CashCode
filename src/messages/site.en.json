@@ -250,5 +250,21 @@
   "site.accountants.ceo.title": "What can the client’s CEO see?",
   "site.accountants.ceo.text": "The CEO has read-only access to their own company’s books. They can send documents and respond to your requests.",
   "site.accountants.pageTitle": "From first draft to month close",
-  "site.product.note": "All screens use sample data."
+  "site.product.note": "All screens use sample data.",
+  "site.contact.meta.title": "Contact Kontix",
+  "site.contact.meta.description": "Contact the Kontix team or request a demo.",
+  "site.contact.title": "Contact Kontix",
+  "site.contact.lead": "Get in touch with the Kontix team about access or a demo.",
+  "site.contact.email": "Support email",
+  "site.contact.demo": "Request a demo",
+  "site.contact.email.subject": "Kontix: request a demo",
+  "site.contact.email.body": "Hello, I would like to request a demo of Kontix.\n\nName:\nBusiness / role:\n",
+  "site.maintenance.meta.title": "Kontix maintenance",
+  "site.maintenance.meta.description": "Kontix is temporarily unavailable for maintenance.",
+  "site.maintenance.title": "We'll be back soon",
+  "site.maintenance.body": "Kontix is temporarily unavailable while we carry out maintenance. Please try again later.",
+  "site.maintenance.home": "Return to the home page",
+  "site.missing.title": "We couldn’t find that page",
+  "site.missing.body": "Check the address or head back to the home page.",
+  "site.footer.help": "Help"
 }

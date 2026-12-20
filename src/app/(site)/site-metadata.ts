@@ -12,11 +12,13 @@ export async function siteMetadata(titleKey: SiteKey, descriptionKey: SiteKey): 
     metadataBase: new URL("https://kontix.onrender.com"),
     title,
     description,
+    robots: titleKey === "site.maintenance.meta.title" ? { index: false } : undefined,
     openGraph: {
       title,
       description,
       type: "website",
       locale: lang === "sq" ? "sq_AL" : "en_US",
+      images: [{ url: `/share/${lang}/${titleKey}.png`, width: 1200, height: 630, alt: title }],
     },
   };
 }

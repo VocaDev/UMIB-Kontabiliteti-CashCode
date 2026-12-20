@@ -250,5 +250,21 @@
   "site.accountants.ceo.title": "Çfarë sheh drejtori i klientit?",
   "site.accountants.ceo.text": "Drejtori i sheh librat e kompanisë së vet vetëm për lexim. Mund të dërgojë dokumente dhe t’u përgjigjet kërkesave tuaja.",
   "site.accountants.pageTitle": "Nga drafti te mbyllja e muajit",
-  "site.product.note": "Pamjet përdorin vetëm të dhëna shembull."
+  "site.product.note": "Pamjet përdorin vetëm të dhëna shembull.",
+  "site.contact.meta.title": "Kontakti me Kontix",
+  "site.contact.meta.description": "Kontaktoni ekipin e Kontix ose kërkoni demonstrim.",
+  "site.contact.title": "Kontakti me Kontix",
+  "site.contact.lead": "Kontaktoni ekipin e Kontix për qasje ose demonstrim.",
+  "site.contact.email": "Emaili i mbështetjes",
+  "site.contact.demo": "Kërko demo",
+  "site.contact.email.subject": "Kontix: kërkesë për demo",
+  "site.contact.email.body": "Përshëndetje, dëshiroj të kërkoj demonstrim të Kontix.\n\nEmri:\nBiznesi / roli:\n",
+  "site.maintenance.meta.title": "Mirëmbajtja e Kontix",
+  "site.maintenance.meta.description": "Kontix është përkohësisht jashtë përdorimit për mirëmbajtje.",
+  "site.maintenance.title": "Kthehemi së shpejti",
+  "site.maintenance.body": "Kontix është përkohësisht jashtë përdorimit për mirëmbajtje. Ju lutemi provoni përsëri më vonë.",
+  "site.maintenance.home": "Kthehu në faqen kryesore",
+  "site.missing.title": "Nuk e gjetëm këtë faqe",
+  "site.missing.body": "Kontrolloni adresën ose kthehuni në faqen kryesore.",
+  "site.footer.help": "Ndihmë"
 }
