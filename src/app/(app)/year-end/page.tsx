@@ -18,7 +18,7 @@ export default function YearEndPage(){
       </Row>)}</List></Section>
       {([{title:t("ceo.reports.income"),rows:data.income},{title:t("ceo.reports.balance"),rows:data.balance}]).map(sheet=>
         <Section title={sheet.title} key={sheet.title}><List>{sheet.rows.map((row,i)=><Row key={row.kind+row.code+i} aside={<div className="text-right"><Eur value={toCents(row.amount)}/><p className="text-xs text-ink-2">{data.year-1}: <Eur value={toCents(row.prior_amount)}/></p></div>}>
-          {row.code} · {lang==="sq"?row.name_sq:row.name_en??row.name_sq}
+          {row.code ? `${row.code} · ` : ""}{row.kind === "result" ? t("export.statement.profit") : lang==="sq"?row.name_sq:row.name_en??row.name_sq}
         </Row>)}</List></Section>)}
     </>;
   }}/>;

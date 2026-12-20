@@ -1,11 +1,11 @@
 import type { PeriodContext } from "../periods/queries";
 import { firstOpenMonth } from "../periods/filing-deadlines";
 
-type StatementRow={kind:string;code:string|null;name_sq:string;name_en:string|null;amount:string;prior_amount:string};
+type StatementRow={kind:string;code:string|null;name_sq:string|null;name_en:string|null;amount:string;prior_amount:string};
 type Gap={kind:string;month?:number};
 function statementRows(value: unknown): StatementRow[] {
   if (!Array.isArray(value) || value.some((row) => !row || typeof row.kind !== "string" ||
-      typeof row.name_sq !== "string" || typeof row.amount !== "string" || typeof row.prior_amount !== "string")) {
+      (typeof row.name_sq !== "string" && !(row.kind === "result" && row.name_sq === null)) || typeof row.amount !== "string" || typeof row.prior_amount !== "string")) {
     throw new Error("Invalid annual statement response");
   }
   return value as StatementRow[];
