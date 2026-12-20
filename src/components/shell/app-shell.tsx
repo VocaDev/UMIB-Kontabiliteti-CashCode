@@ -6,10 +6,11 @@ import { flushSync } from "react-dom";
 import type { PlatformCounts } from "@/modules/admin";
 import type { AccountingPeriod } from "@/modules/periods/calendar";
 import { CLIENTS, COMPANY, type Client } from "./mock-data";
+import { ShortcutList } from "./shortcut-list";
 import { OpenClientContext } from "./open-client";
 import { ModeSwitcher } from "./mode-switcher";
 import { HOME, type Mode } from "./nav-config";
-import { CLIENT_COOKIE, MODE_COOKIE, THEME_KEY, readStorage, toggleSidebar, writeCookie } from "./preferences";
+import { CLIENT_COOKIE, MODE_COOKIE, THEME_KEY, readStorage, writeCookie } from "./preferences";
 import { Sidebar } from "./sidebar";
 import { TopBar } from "./top-bar";
 import "./shell.css";
@@ -65,20 +66,11 @@ export function AppShell({ initialMode, initialClientId, business, firmClients =
     const closeDrawerWhenWide = () => {
       if (wide.matches) setDrawerOpen(false);
     };
-    const onKeyDown = (event: KeyboardEvent) => {
-      if ((event.ctrlKey || event.metaKey) && event.key === "\\") {
-        event.preventDefault();
-        toggleSidebar();
-      }
-    };
-
     dark.addEventListener("change", followOs);
     wide.addEventListener("change", closeDrawerWhenWide);
-    document.addEventListener("keydown", onKeyDown);
     return () => {
       dark.removeEventListener("change", followOs);
       wide.removeEventListener("change", closeDrawerWhenWide);
-      document.removeEventListener("keydown", onKeyDown);
     };
   }, []);
 
@@ -116,6 +108,7 @@ export function AppShell({ initialMode, initialClientId, business, firmClients =
   return (
     <OpenClientContext value={openClient}>
     <div className="shell">
+      <ShortcutList mode={mode} drawerOpen={drawerOpen} />
       <Sidebar mode={mode} client={client} open={drawerOpen} onNavigate={() => setDrawerOpen(false)} />
       {drawerOpen && <div className="shell-scrim" onClick={closeDrawer} aria-hidden="true" />}
       <div className="shell-main" inert={drawerOpen}>
