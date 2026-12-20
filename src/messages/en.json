@@ -1820,5 +1820,10 @@
   "templates.bankDownload": "Bank statement template",
   "templates.chartHelp": "One row per account: code, Albanian name, English name and account type.",
   "templates.openingHelp": "Enter the account code and either a debit or a credit. For receivables and payables, include the partner’s 9-digit NUI.",
-  "templates.bankHelp": "Import the transaction date, description, signed amount, balance after the transaction and bank reference."
+  "templates.bankHelp": "Import the transaction date, description, signed amount, balance after the transaction and bank reference.",
+
+  "ledger.plain.blocked.zeroAmount": "Enter an amount above zero.",
+  "ledger.plain.blocked.rangeAmount": "The amount exceeds the maximum supported value.",
+  "business.bills.amount": "Amount to pay",
+  "business.bills.error.tooMuch": "The amount is greater than what remains unpaid."
 }

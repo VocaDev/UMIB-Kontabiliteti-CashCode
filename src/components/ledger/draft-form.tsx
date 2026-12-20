@@ -6,7 +6,7 @@
 // The form only shows and checks; it saves and posts through the actions it gets as props
 // (savePlainDraft and postDraft of @/modules/ledger).
 import Link from "next/link";
-import { useId, useState, useTransition, type ReactNode } from "react";
+import { useEffect, useId, useState, useTransition, type ReactNode } from "react";
 import { useI18n } from "../shell/i18n";
 import type { MessageKey } from "../shell/messages";
 import {
@@ -172,6 +172,14 @@ function PlainForm({
   // One per form: a retry after a failed post puts the lines on the same draft invoice (B11).
   const [requestId] = useState(() => crypto.randomUUID());
   const [done, setDone] = useState<string | null>(null);
+  const [edited, setEdited] = useState(false);
+  const dirty = !done && (edited || !!categoryId || !!partnerId || amount !== null || !!billNumber);
+  useEffect(() => {
+    if (!dirty) return;
+    const warn = (event: BeforeUnloadEvent) => { event.preventDefault(); event.returnValue = ""; };
+    window.addEventListener("beforeunload", warn);
+    return () => window.removeEventListener("beforeunload", warn);
+  }, [dirty]);
   // The draft saved by an earlier click whose post failed.
   const [draftId, setDraftId] = useState<string | null>(null);
 
@@ -267,9 +275,10 @@ function PlainForm({
   return (
     <form
       className="flex flex-col gap-6"
+      onChangeCapture={() => setEdited(true)}
       onSubmit={(e) => {
         e.preventDefault();
-        if (check.ok && !busy) record();
+        if (!problem && !busy) record();
       }}
     >
       {mode === "cash" && (
