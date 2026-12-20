@@ -8,5 +8,6 @@ export function generateMetadata() {
 }
 
 export default async function HomePage() {
-  return <SiteHome t={siteT(await readLang())} />;
+  const lang = await readLang();
+  return <SiteHome t={siteT(lang)} lang={lang} />;
 }

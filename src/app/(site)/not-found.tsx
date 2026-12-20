@@ -9,7 +9,7 @@ export default async function SiteNotFound() {
     <>
       <SiteHeader t={t} />
       <main className="site-legal-main" id="site-main" tabIndex={-1}>
-        <p className="site-product-eyebrow">404</p>
+        <p>404</p>
         <h1>{t("site.missing.title")}</h1>
         <p className="site-legal-intro">{t("site.missing.body")}</p>
         <Link className="site-pricing-access" href="/">{t("site.maintenance.home")}</Link>

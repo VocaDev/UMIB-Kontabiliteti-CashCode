@@ -1,6 +1,8 @@
 import { SiteFooter, SiteHeader } from "./chrome";
 import { SUPPORT_EMAIL } from "./contact";
-import type { Screenshot } from "./data";
+import { readLang } from "@/components/shell/server";
+import { AppShot } from "./shot";
+import type { Screenshot, Shot } from "./data";
 import { ModeLinks } from "./hero";
 import { ProductImage, ProductFrame } from "./product-image";
 import type { SiteKey, SiteT } from "./messages";
@@ -8,9 +10,7 @@ import type { SiteKey, SiteT } from "./messages";
 type ProductFeature = {
   title: SiteKey;
   text: SiteKey;
-  screenshot: Screenshot;
-  alt: SiteKey;
-};
+} & ({ shot: Shot } | { screenshot: Screenshot; alt: SiteKey });
 
 type ProductContent = {
   eyebrow: SiteKey;
@@ -21,27 +21,12 @@ type ProductContent = {
 
 const accountants: ProductContent = {
   eyebrow: "site.accountants.eyebrow",
-  title: "site.accountants.title",
+  title: "site.accountants.pageTitle",
   lead: "site.accountants.lead",
   features: [
-    {
-      title: "site.accountants.journal.title",
-      text: "site.accountants.journal.text",
-      screenshot: "desk-journal",
-      alt: "site.image.desk-journal",
-    },
-    {
-      title: "site.accountants.reports.title",
-      text: "site.accountants.reports.text",
-      screenshot: "desk-reports",
-      alt: "site.image.desk-reports",
-    },
-    {
-      title: "site.accountants.month.title",
-      text: "site.accountants.month.text",
-      screenshot: "desk-month-sealed",
-      alt: "site.image.desk-month-sealed",
-    },
+    { title: "site.accountants.queue.title", text: "site.accountants.queue.text", shot: "approve" },
+    { title: "site.accountants.ceo.title", text: "site.accountants.ceo.text", shot: "ceo" },
+    { title: "site.accountants.month.title", text: "site.accountants.month.text", shot: "month" },
   ],
 };
 
@@ -65,8 +50,7 @@ const businesses: ProductContent = {
     {
       title: "site.businesses.month.title",
       text: "site.businesses.month.text",
-      screenshot: "desk-crop-summary",
-      alt: "site.image.desk-crop-summary",
+      shot: "summary",
     },
     {
       title: "site.businesses.accountant.title",
@@ -77,7 +61,8 @@ const businesses: ProductContent = {
   ],
 };
 
-function ProductScreenshots({ t, content }: { t: SiteT; content: ProductContent }) {
+async function ProductScreenshots({ t, content }: { t: SiteT; content: ProductContent }) {
+  const lang = await readLang();
   return (
     <>
       <SiteHeader t={t} />
@@ -91,7 +76,7 @@ function ProductScreenshots({ t, content }: { t: SiteT; content: ProductContent 
         </section>
         <div className="site-wrap site-product-features">
           {content.features.map((feature, index) => {
-            const phone = feature.screenshot.startsWith("phone-");
+            const phone = "screenshot" in feature && feature.screenshot.startsWith("phone-");
             const sizes = phone
               ? "(min-width: 1024px) 270px, (min-width: 640px) 40vw, 72vw"
               : "(min-width: 1024px) 58vw, 92vw";
@@ -105,18 +90,18 @@ function ProductScreenshots({ t, content }: { t: SiteT; content: ProductContent 
                   <p>{t(feature.text)}</p>
                 </div>
                 <figure className={phone ? "site-phone site-product-phone" : undefined}>
-                  {phone
-                    ? <ProductImage name={feature.screenshot} alt={t(feature.alt)} sizes={sizes}
-                      fetchPriority={index === 0 ? "high" : undefined} />
-                    : <ProductFrame name={feature.screenshot} alt={t(feature.alt)} sizes={sizes}
-                      fetchPriority={index === 0 ? "high" : undefined} />}
+                  {"shot" in feature
+                    ? <AppShot name={feature.shot} lang={lang} alt={t(`site.shot.${feature.shot}`)} />
+                    : phone
+                    ? <ProductImage name={feature.screenshot} alt={t(feature.alt)} sizes={sizes} fetchPriority={index === 0 ? "high" : undefined} />
+                    : <ProductFrame name={feature.screenshot} alt={t(feature.alt)} sizes={sizes} fetchPriority={index === 0 ? "high" : undefined} />}
                 </figure>
               </section>
             );
           })}
           {content === accountants && (
             <div className="grid gap-8 py-10 sm:grid-cols-2">
-              {(["queue", "requests", "ceo", "vat"] as const).map((key) => (
+              {(["journal", "requests", "reports", "vat"] as const).map((key) => (
                 <section key={key} className="site-product-copy">
                   <h2>{t(`site.accountants.${key}.title`)}</h2>
                   <p>{t(`site.accountants.${key}.text`)}</p>
@@ -124,9 +109,9 @@ function ProductScreenshots({ t, content }: { t: SiteT; content: ProductContent 
               ))}
             </div>
           )}
-          <p className="site-caption site-product-note">{t("site.gallery.note")}</p>
+          <p className="site-caption site-product-note">{t("site.product.note")}</p>
         </div>
-        <section className="site-product-cta site-navy" aria-labelledby="site-product-cta-title">
+        <section className="site-product-cta site-start" aria-labelledby="site-product-cta-title">
           <div className="site-wrap">
             <h2 id="site-product-cta-title">{t("site.product.cta.title")}</h2>
             <p>{t("site.product.cta.text")}</p>
@@ -202,7 +187,7 @@ export function PricingProductPage({ t }: { t: SiteT }) {
             </section>
           </div>
         </div>
-        <section className="site-product-cta site-navy" aria-labelledby="site-product-cta-title">
+        <section className="site-product-cta site-start" aria-labelledby="site-product-cta-title">
           <div className="site-wrap">
             <h2 id="site-product-cta-title">{t("site.product.cta.title")}</h2>
             <p>{t("site.product.cta.text")}</p>

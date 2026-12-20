@@ -14,17 +14,21 @@ create temp view kx_relations as
          (select count(*) from pg_catalog.pg_policy p where p.polrelid = c.oid) as policies
   from pg_catalog.pg_class c join pg_catalog.pg_namespace n on n.oid = c.relnamespace
   where n.nspname = 'public' and c.relkind in ('r', 'p', 'v', 'm');
+-- Any right on the table, or on one of its columns: some grants name columns (import_batches, bank_lines).
+create function pg_temp.may_touch(p_role text, p_table oid) returns boolean language sql as $$
+  select has_table_privilege(p_role, p_table, 'select, insert, update, delete, truncate, references, trigger')
+      or has_any_column_privilege(p_role, p_table, 'select, insert, update, references');
+$$;
 
 select is((select string_agg(relname, ', ' order by relname) from kx_relations
            where relkind in ('r', 'p') and not relrowsecurity),
   null, 'Every table in public has row security');
 select is((select string_agg(relname, ', ' order by relname) from kx_relations
            where relkind in ('r', 'p') and policies = 0
-             and (has_table_privilege('authenticated', oid, 'select, insert, update, delete')
-                  or has_table_privilege('anon', oid, 'select, insert, update, delete'))),
+             and (pg_temp.may_touch('authenticated', oid) or pg_temp.may_touch('anon', oid))),
   null, 'Every table a client role may touch has a policy (a table with no rights and no policy stays closed)');
 select is((select string_agg(relname, ', ' order by relname) from kx_relations
-           where has_table_privilege('anon', oid, 'select, insert, update, delete, truncate, references, trigger')),
+           where pg_temp.may_touch('anon', oid)),
   null, 'anon has no right on any table or view in public');
 select is((select string_agg(relname, ', ' order by relname) from kx_relations
            where relkind = 'v' and not coalesce(reloptions @> array['security_invoker=true'], false)),

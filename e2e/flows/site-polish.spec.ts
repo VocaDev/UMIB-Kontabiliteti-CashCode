@@ -21,3 +21,18 @@ test("home page share metadata uses the brand mark, not a demo screenshot", asyn
   await expect(page.locator('meta[property="og:image"]')).toHaveAttribute("content", /\/share\/sq\/site\.meta\.title\.png$/);
   await expect(page.locator('meta[property="og:title"]')).toHaveAttribute("content", /Kontix/);
 });
+
+test("the public footer, sitemap and missing site pages work on mobile", async ({ page, request }) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  const response = await page.goto("/kontakt/missing");
+  expect(response?.status()).toBe(404);
+  await expect(page.getByRole("heading", { name: "Nuk e gjetëm këtë faqe" })).toBeVisible();
+  expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(390);
+  await expect(page.locator('footer a[href="/kontakt"]')).toBeVisible();
+  const sitemap = await request.get("/sitemap.xml");
+  expect(sitemap.ok()).toBeTruthy();
+  const xml = await sitemap.text();
+  for (const path of ["/", "/per-kontabiliste", "/per-biznese", "/cmimet", "/kontakt", "/privatesia", "/kushtet"]) {
+    expect(xml).toContain("https://kontix.onrender.com" + path + "</loc>");
+  }
+});

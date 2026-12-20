@@ -2,28 +2,44 @@ import Link from "next/link";
 import { SIGN_IN_PATH, SIGN_UP_PATH } from "@/modules/tenancy/home";
 import { SiteBrand } from "./brand";
 import { HeaderScrollState, SiteControls } from "./controls";
+import { SiteMenu } from "./menu";
 import type { SiteT } from "./messages";
 
-const navigation = [
+const sections = [
+  ["/#si-funksionon", "site.nav.story"],
+  ["/#siguria", "site.nav.security"],
+  ["/#pyetje", "site.nav.faq"],
+] as const;
+const products = [
   ["/per-kontabiliste", "site.nav.accountants"],
-  ["/per-biznese", "site.nav.businesses"],
+  ["/per-biznese", "site.nav.owners"],
   ["/cmimet", "site.nav.pricing"],
 ] as const;
+
+function NavigationLinks({ t }: { t: SiteT }) {
+  return [sections[0], ...products, sections[2]].map(([href, key]) => <Link key={href} href={href}>{t(key)}</Link>);
+}
 
 export function SiteHeader({ t }: { t: SiteT }) {
   return (
     <>
       <a className="site-skip" href="#site-main">{t("site.skip")}</a>
-      <header className="site-header site-navy">
+      <header className="site-header">
         <HeaderScrollState />
         <div className="site-wrap site-header-inner">
           <SiteBrand label={t("site.brand")} place="header" />
-          <nav className="site-header-nav" aria-label={t("site.nav.label")}>
-            {navigation.map(([href, key]) => <Link key={href} href={href}>{t(key)}</Link>)}
-          </nav>
+          <nav className="site-header-nav" aria-label={t("site.nav.label")}><NavigationLinks t={t} /></nav>
           <div className="site-header-actions">
-            <SiteControls header />
+            <SiteControls />
             <Link className="site-sign-in" href={SIGN_IN_PATH}>{t("site.nav.signIn")}</Link>
+            <Link className="site-button site-button-small" href={SIGN_UP_PATH}>{t("site.nav.signUp")}</Link>
+            <SiteMenu label={t("site.nav.menu")}>
+              <nav aria-label={t("site.nav.menu")}>
+                <NavigationLinks t={t} />
+                <Link href={SIGN_IN_PATH}>{t("site.nav.signIn")}</Link>
+              </nav>
+              <SiteControls />
+            </SiteMenu>
           </div>
         </div>
       </header>
@@ -32,16 +48,7 @@ export function SiteHeader({ t }: { t: SiteT }) {
 }
 
 const credits = [
-  {
-    photo: "site.credits.hands", license: "site.credits.hands.license",
-    source: "https://commons.wikimedia.org/wiki/File:Baker_woman%27s_hands_kneading_bread_dough.jpg",
-    terms: "https://creativecommons.org/licenses/by/2.0/",
-  },
-  {
-    photo: "site.credits.city", license: "site.credits.city.license",
-    source: "https://commons.wikimedia.org/wiki/File:Mitrovica_by_Kushtrim_Hoti.jpg",
-    terms: "https://creativecommons.org/publicdomain/zero/1.0/",
-  },
+  ["site.credits.freelancer", "Samsung Memory", "https://unsplash.com/photos/ouf1Fp143XU"],
 ] as const;
 
 export function SiteFooter({ t }: { t: SiteT }) {
@@ -56,13 +63,11 @@ export function SiteFooter({ t }: { t: SiteT }) {
           </div>
           <nav className="site-footer-links" aria-labelledby="site-footer-page">
             <p id="site-footer-page">{t("site.footer.page")}</p>
-            <Link href="/#si-funksionon">{t("site.nav.story")}</Link>
-            <Link href="/#siguria">{t("site.nav.security")}</Link>
-            <Link href="/#pyetje">{t("site.nav.faq")}</Link>
+            {sections.map(([href, key]) => <Link key={href} href={href}>{t(key)}</Link>)}
           </nav>
           <nav className="site-footer-links" aria-labelledby="site-footer-product">
             <p id="site-footer-product">{t("site.footer.product")}</p>
-            {navigation.map(([href, key]) => <Link key={href} href={href}>{t(key)}</Link>)}
+            {products.map(([href, key]) => <Link key={href} href={href}>{t(key)}</Link>)}
           </nav>
           <nav className="site-footer-links" aria-labelledby="site-footer-legal">
             <p id="site-footer-legal">{t("site.legal.footerNavigation")}</p>
@@ -77,19 +82,12 @@ export function SiteFooter({ t }: { t: SiteT }) {
             <Link href={SIGN_UP_PATH}>{t("site.nav.signUp")}</Link>
           </nav>
         </div>
-        <div className="site-credits">
-          <p>{t("site.credits.label")}</p>
-          <ul role="list">
-            {credits.map(({ photo, license, source, terms }) => {
-              const name = t(license);
-              const [before, after] = t(photo).split(name);
-              return (
-                <li key={source}><a href={source}>{before.trimEnd().replace(/,$/, "")}</a>,{" "}
-                  <a href={terms}>{name}</a>{after}</li>
-              );
-            })}
-          </ul>
-        </div>
+        <p className="site-credits">
+          {t("site.credits.label")}{" "}
+          {credits.map(([key, author, href], index) => (
+            <span key={key}>{index > 0 && ", "}<a href={href}>{t(key)}</a> ({author})</span>
+          ))}. {t("site.credits.people")}
+        </p>
       </div>
     </footer>
   );

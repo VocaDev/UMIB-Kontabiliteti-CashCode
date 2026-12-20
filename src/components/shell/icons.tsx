@@ -41,7 +41,6 @@ const PATHS = {
     </>
   ),
   equipment: <path d="M3 8l9-5 9 5v8l-9 5-9-5zM3 8l9 5 9-5M12 13v8" />,
-  undo: <path d="M9 14L4 9l5-5M4 9h11a5 5 0 010 10h-3" />,
   deadline: (
     <>
       <circle cx="12" cy="13" r="8" />
