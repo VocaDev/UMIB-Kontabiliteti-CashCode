@@ -4,6 +4,7 @@ import { getMonthReports } from "../../modules/periods/owner-queries";
 import { getReports } from "../../modules/reports/queries";
 import { PeriodPage } from "../business/data-page";
 import { ExportLink } from "../business/export-link";
+import { GeneralLedger } from "../business/general-ledger";
 import { formatDate, monthName } from "../business/i18n";
 import { AccountLines, Disclosure, Eur, List, PageHeader, Row, Section, Tile, Tiles } from "../business/parts";
 import { PdfButton } from "../business/pdf-export";
@@ -12,7 +13,7 @@ import { MonthReports } from "./month-reports";
 import { OwnerPdfStatus } from "./pdf-status";
 import { TabNav } from "./tab-nav";
 
-const tabs = ["income", "balance", "trial", "card", "sent"] as const;
+const tabs = ["income", "balance", "trial", "ledger", "card", "sent"] as const;
 type Tab = (typeof tabs)[number];
 
 export function OwnerReportsScreen({ tab, accountCode, pdf }: { tab?: string; accountCode?: string; pdf?: string } = {}) {
@@ -65,6 +66,7 @@ export function OwnerReportsScreen({ tab, accountCode, pdf }: { tab?: string; ac
       {status}
       {navigation}
       {selected === "trial" && <TrialBalance {...{ context, chart, lang, t }} accountHref={(code) => href("card", code)} />}
+      {selected === "ledger" && <GeneralLedger {...{ context, chart, lang, t }} entryLinks="verification" />}
       {selected === "card" && await AccountCard({ context, chart, lang, t, accountCode, pdf })}
       {statement && <>
         <Tiles>

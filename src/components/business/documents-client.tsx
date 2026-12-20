@@ -1,12 +1,14 @@
 "use client";
 
-// The interactive parts of Dokumentet: the upload, the AI draft cards, and the refresh while
-// the AI reads. Texts come from the translation files; the data from the documents module.
+// The interactive parts of Dokumentet and Përmbledhja: the upload, the AI draft cards, and the
+// refresh while the AI reads. Texts come from the translation files; the data from the documents module.
 import { useRouter } from "next/navigation";
-import { useState, useTransition } from "react";
+import { useEffect, useRef, useState, useTransition, type ReactNode } from "react";
 import { useI18n, useT } from "@/components/shell/i18n";
 import type { MessageKey } from "@/components/shell/messages";
-import { Button, PhotoUpload, formatDate, SNIFF_BYTES, sha256Hex, sniffUploadType } from "@/components/ui";
+import {
+  Button, PhotoUpload, formatDate, SNIFF_BYTES, checkUploadFile, sha256Hex, sniffUploadType, type UploadProblem,
+} from "@/components/ui";
 import { formatMoney } from "@/lib/money";
 import { createClient } from "@/lib/supabase/client";
 import { approveDraft, confirmUpload, fulfilDocumentRequest, rejectDraftReply, requestUpload } from "@/modules/documents/actions";
@@ -16,7 +18,14 @@ import { historyText, warningText } from "./draft-text";
 import { Disclosure } from "./parts";
 
 type T = ReturnType<typeof useT>;
-const OWN_CODES: readonly string[] = ["signedOut", "invalid", "notFound", "fileType", "fileSize", "fileEmpty", "duplicate", "failed"] satisfies DocumentsErrorCode[];
+export const REFRESH_EVERY_MS = 3000;
+export const REFRESH_FOR_MS = 120_000;
+const PROBLEM_KEY: Record<UploadProblem, MessageKey> = {
+  type: "business.documents.error.fileType",
+  size: "business.documents.error.fileSize",
+  empty: "business.documents.error.fileEmpty",
+};
+const OWN_CODES: readonly string[] = ["signedOut", "invalid", "notFound", "fileType", "fileSize", "fileEmpty", "duplicate", "tooMany", "failed"] satisfies DocumentsErrorCode[];
 /** The module's own codes have their texts here; the ledger's (KX…, from "Po") have theirs under ledger.error. */
 const errorText = (t: T, code: ApproveErrorCode) =>
   OWN_CODES.includes(code) ? t(`business.documents.error.${code}` as MessageKey) : t(errorMessageKey(code as LedgerErrorCode));
@@ -31,8 +40,11 @@ function ErrorLine({ code }: { code: ApproveErrorCode | null }) {
   );
 }
 
-export function DocumentUpload({ companyId, requestId }: { companyId: string; requestId?: string }) {
-  const t = useT();
+/**
+ * The upload of one file, shared by Dokumentet and "Fotografo faturën" on Përmbledhja: the file
+ * goes straight to Storage, then add_document writes the row and the read_document job.
+ */
+function useDocumentUpload(companyId: string, requestId?: string) {
   const router = useRouter();
   const [round, setRound] = useState(0);
   const [state, setState] = useState<"idle" | "sending" | "sent">("idle");
@@ -88,6 +100,13 @@ export function DocumentUpload({ companyId, requestId }: { companyId: string; re
     }
   }
 
+  return { round, state, error, uploadedId, send };
+}
+
+export function DocumentUpload({ companyId, requestId }: { companyId: string; requestId?: string }) {
+  const t = useT();
+  const { round, state, error, uploadedId, send } = useDocumentUpload(companyId, requestId);
+
   return (
     <div>
       {!uploadedId && <PhotoUpload
@@ -120,12 +139,65 @@ export function DocumentUpload({ companyId, requestId }: { companyId: string; re
 }
 
 /**
- * One AI draft that waits for an answer. "Po" posts it (admins and accountants only, as
+ * "Fotografo faturën" on Përmbledhja (#218, F5): one button that opens the camera on a phone
+ * and sends the photo the same way as Dokumentet. The card shows up in the list once the AI has read it.
+ */
+export function PhotoButton({ companyId, primary }: { companyId: string; primary: boolean }) {
+  const t = useT();
+  const picker = useRef<HTMLInputElement>(null);
+  const { round, state, error, send } = useDocumentUpload(companyId);
+  const [problem, setProblem] = useState<UploadProblem | null>(null);
+
+  function take(file: File | undefined) {
+    if (!file) return;
+    // The same checks as the drop zone on Dokumentet, before anything is sent.
+    const found = checkUploadFile(file);
+    setProblem(found);
+    if (!found) void send(file);
+  }
+
+  return (
+    <div className="flex flex-col items-end">
+      <Button variant={primary ? "primary" : "soft"} disabled={state === "sending"} onClick={() => picker.current?.click()}>
+        {state === "sending" ? t("business.documents.upload.sending") : t("business.photo")}
+      </Button>
+      {/* On a phone this opens the back camera; a computer opens its file picker. PDFs go through Dokumentet. */}
+      <input key={round} ref={picker} type="file" accept="image/*" capture="environment" hidden onChange={(e) => take(e.target.files?.[0])} />
+      <p role="status" className="mt-1 text-sm text-ink-2">{state === "sent" ? t("business.documents.upload.sent") : ""}</p>
+      {problem ? <p role="alert" className="mt-1 text-sm text-bad">{t(PROBLEM_KEY[problem])}</p> : <ErrorLine code={error === "alreadyDone" ? null : error} />}
+    </div>
+  );
+}
+
+/**
+ * While a document is being read, the page asks the server again every few seconds, so the
+ * AI's card shows up by itself. It stops when nothing is reading, or after two minutes.
+ */
+export function RefreshWhileReading({ reading }: { reading: boolean }) {
+  const router = useRouter();
+  useEffect(() => {
+    if (!reading) return;
+    const started = Date.now();
+    const timer = setInterval(() => {
+      if (Date.now() - started > REFRESH_FOR_MS) return clearInterval(timer);
+      router.refresh();
+    }, REFRESH_EVERY_MS);
+    return () => clearInterval(timer);
+  }, [reading, router]);
+  return null;
+}
+
+/**
+ * One AI draft that waits for an answer. "Po" posts it (admin, accountant and owner, as
  * post_draft). A draft without lines has nothing to post, so "Po" is disabled with the reason.
  * "Jo" rejects it, for every member. The warnings come first, never as a block; "Ndrysho" shows
- * the lines that would be recorded.
+ * the lines that would be recorded. `primary` fills "Po": only one filled button per page (#218).
  */
-export function DraftCardView({ draft, canPost }: { draft: DraftCard; canPost: boolean }) {
+export function DraftCardView({ draft, canPost, primary = false, children }: {
+  draft: DraftCard; canPost: boolean; primary?: boolean;
+  /** More actions next to Po and Jo, e.g. "Hap" on Për miratim (#181). */
+  children?: ReactNode;
+}) {
   const { t, lang } = useI18n();
   const router = useRouter();
   const [busy, startTransition] = useTransition();
@@ -200,13 +272,14 @@ export function DraftCardView({ draft, canPost }: { draft: DraftCard; canPost: b
 
       <div className="mt-3 flex flex-wrap items-center gap-2">
         {canPost && (
-          <Button variant="primary" disabled={busy} disabledReason={draft.hasLines ? undefined : t("business.documents.draft.noLines")} onClick={() => answer(approveDraft)}>
+          <Button variant={primary ? "primary" : "soft"} disabled={busy} disabledReason={draft.hasLines ? undefined : t("business.documents.draft.noLines")} onClick={() => answer(approveDraft)}>
             {busy ? t("business.documents.draft.busy") : t("business.yes")}
           </Button>
         )}
         <Button disabled={busy} onClick={() => answer(rejectDraftReply)}>
           {t("business.no")}
         </Button>
+        {children}
       </div>
       {!canPost && <p className="mt-2 text-sm text-ink-2">{t("business.documents.draft.accountantPosts")}</p>}
       <ErrorLine code={error} />

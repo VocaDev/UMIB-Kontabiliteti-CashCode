@@ -46,6 +46,8 @@ export type DraftCard = {
   warnings: DraftWarning[];
   /** draft_check: the supplier's last 3 entries, newest first, for "Pse?". */
   lastEntries: PastEntry[];
+  /** Për miratim (#181): draft_check failed, so the warnings are unknown and it never goes in a bulk approval. */
+  checkFailed?: true;
 };
 
 /** entry_draft_lines, as "Ndrysho" shows them. Amounts are decimal strings. */
@@ -87,6 +89,7 @@ export type DocumentsErrorCode =
   | "fileSize"
   | "fileEmpty"
   | "duplicate"
+  | "tooMany"
   | "failed";
 
 /** "Po" posts through the ledger's postDraft, so it returns the ledger's codes (KX010 posted, KX004/KX005 a closed month...). */
@@ -94,7 +97,7 @@ export type ApproveErrorCode = DocumentsErrorCode | LedgerErrorCode;
 
 export type ActionResult<T = null, C = DocumentsErrorCode> = { ok: true; data: T } | { ok: false; code: C };
 
-/** What the Dokumentet page needs. canPost: post_draft is for admins and accountants only. */
+/** What the Dokumentet page needs. canPost: who may say "Po" (post_draft), the owner too. */
 export type DocumentsPage = {
   documents: DocumentItem[];
   questions: DraftCard[];

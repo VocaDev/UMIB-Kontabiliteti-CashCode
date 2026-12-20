@@ -134,6 +134,7 @@ describe("addError", () => {
     expect(addError({ code: "23514" })).toEqual({ ok: false, code: "fileType" });
     expect(addError({ code: "P0002" })).toEqual({ ok: false, code: "notFound" });
     expect(addError({ code: "P0001", message: "KX006" })).toEqual({ ok: false, code: "notFound" });
+    expect(addError({ code: "P0001", message: "KX023" })).toEqual({ ok: false, code: "tooMany" });
   });
 
   it("throws on anything else, so the action answers \"failed\"", () => {
@@ -142,7 +143,7 @@ describe("addError", () => {
 });
 
 describe("the Supabase documents store", () => {
-  it("asks only for the company's open AI drafts that aren't safe, with amounts as text", async () => {
+  it("asks for the company's open AI drafts, the safe ones too, with amounts as text", async () => {
     const fake = fakeClient({ data: [draftRow], error: null });
     const cards = await createSupabaseStore({ client: fake.client }).listQuestions(C);
     expect(cards.map((c) => c.amount)).toEqual(["120.00"]);
@@ -150,7 +151,7 @@ describe("the Supabase documents store", () => {
     expect(fake.calls).toContainEqual(["eq", "company_id", C]);
     expect(fake.calls).toContainEqual(["eq", "status", "draft"]);
     expect(fake.calls).toContainEqual(["eq", "source", "ai"]);
-    expect(fake.calls).toContainEqual(["in", "grp", ["decide", "ask_owner"]]);
+    expect(fake.calls).toContainEqual(["in", "grp", ["safe", "decide", "ask_owner"]]);
     const select = fake.calls.find((c) => c[0] === "select")?.[1] as string;
     expect(select).toContain("debit::text");
     expect(select).toContain("credit::text");

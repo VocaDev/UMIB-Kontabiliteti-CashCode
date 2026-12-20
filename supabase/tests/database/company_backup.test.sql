@@ -1,10 +1,11 @@
 -- Kontix #128: the full company backup. Only the admin asks; backup_data gives the worker every company
 -- table and the chain as canonical text v2 for a running job only; the chain gives the same hashes as
--- verify_chain; the bucket "backups" is read by admins only.
+-- verify_chain; the bucket "backups" is read by admins only. Since #232 it also holds the two global VAT
+-- lists, so a restore can map the VAT ids to another database's ids by code.
 -- Run with: npx supabase test db
 begin;
 create extension if not exists pgtap with schema extensions;
-select plan(29);
+select plan(31);
 
 select ok(not has_function_privilege('anon', 'public.request_backup(uuid)', 'execute')
   and not has_function_privilege('service_role', 'public.request_backup(uuid)', 'execute')
@@ -98,10 +99,17 @@ select ok((select d -> 'tables' ?& array['accounts', 'periods', 'partners', 'jou
                                          'company_members', 'categories', 'posting_accounts', 'jobs'] from backup),
   'It holds every company table, the documents list and the audit log included');
 select is((select count(*)::int from backup, jsonb_object_keys(d -> 'tables') k), (
-  select count(*)::int + 1 from pg_class c join pg_namespace n on n.oid = c.relnamespace
+  select count(*)::int + 3 from pg_class c join pg_namespace n on n.oid = c.relnamespace
   join pg_attribute a on a.attrelid = c.oid
   where n.nspname = 'public' and c.relkind in ('r', 'p') and a.attname = 'company_id' and not a.attisdropped),
-  'One entry per table with a company_id, and the company');
+  'One entry per table with a company_id, the company and the two VAT lists');
+select is((select string_agg((v ->> 'id') || ':' || (v ->> 'code'), ',' order by v ->> 'code') from backup, jsonb_array_elements(d -> 'tables' -> 'vat_codes') v),
+  (select string_agg(id || ':' || code, ',' order by code) from public.vat_codes),
+  'It holds every VAT code with its id (#232: the restore maps the ids by code)');
+select is((select string_agg((r ->> 'id') || ':' || (r ->> 'code') || ':' || (r ->> 'valid_from'), ',' order by r ->> 'code', r ->> 'valid_from')
+           from backup, jsonb_array_elements(d -> 'tables' -> 'vat_rates') r),
+  (select string_agg(id || ':' || code || ':' || valid_from, ',' order by code, valid_from::text) from public.vat_rates),
+  'and every VAT rate with its id and the date it starts');
 select is((select jsonb_array_length(d -> 'tables' -> 'accounts') from backup),
   (select count(*)::int from public.accounts where company_id = current_setting('test.a')::uuid), 'Every account of A');
 select is((select jsonb_array_length(d -> 'tables' -> 'journal_lines') from backup), 6, 'Every journal line of A: 3 and 3 of the Storno');

@@ -15,15 +15,20 @@ from dataclasses import dataclass
 from typing import Protocol
 
 from .exports import FileUpload
-from .imports import ImportRefused, ParseResult, parse_bank_statement, parse_chart_of_accounts
+from .imports import ImportRefused, ParseResult, parse_bank_statement, parse_chart_of_accounts, parse_opening_balances
 from .repository import MAX_ATTEMPTS, Job
 
 log = logging.getLogger("kontix_ai.import_job")
 
 IMPORT_JOB_TYPES = ("import_bank", "import_excel")
-# The batch kind each job reads, and the parser for that kind.
-JOB_KINDS = {"import_bank": "bank_statement", "import_excel": "chart_of_accounts"}
-PARSERS = {"bank_statement": parse_bank_statement, "chart_of_accounts": parse_chart_of_accounts}
+# The batch kinds each job reads, and the parser for each kind. import_excel reads the chart of accounts and
+# the opening balances (#232): both are tables of account codes.
+JOB_KINDS = {"import_bank": ("bank_statement",), "import_excel": ("chart_of_accounts", "opening_balances")}
+PARSERS = {
+    "bank_statement": parse_bank_statement,
+    "chart_of_accounts": parse_chart_of_accounts,
+    "opening_balances": parse_opening_balances,
+}
 
 
 @dataclass(frozen=True)
@@ -60,7 +65,7 @@ def process_import(job: Job, repo: ImportRepository, files: FileDownload) -> Non
         repo.fail_job(job, code, retry=will_retry)
 
     batch = repo.import_batch(job)
-    if batch is None or batch.kind != JOB_KINDS.get(job.type):
+    if batch is None or batch.kind not in JOB_KINDS.get(job.type, ()):
         return fail("batch_missing", False)
     if not repo.start_import(job):
         return fail("batch_closed", False)

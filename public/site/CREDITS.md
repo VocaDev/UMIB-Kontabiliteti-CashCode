@@ -1,18 +1,24 @@
-# Images and videos on the public website
+# Images on the public website
 
-## Photos from other people
+## Photo from someone else
 
 | File | Source | Author | Licence | Changes |
 |---|---|---|---|---|
-| `img/photo-hands.webp` | https://commons.wikimedia.org/wiki/File:Baker_woman%27s_hands_kneading_bread_dough.jpg | Shixart1985 | [CC BY 2.0](https://creativecommons.org/licenses/by/2.0/) | Resized, converted to WebP, cropped by the page layout. The licence asks for credit, so the website footer shows it |
-| `img/photo-mitrovica.webp` | https://commons.wikimedia.org/wiki/File:Mitrovica_by_Kushtrim_Hoti.jpg | Kushtrim7 | [CC0 1.0](https://creativecommons.org/publicdomain/zero/1.0/) | Resized, converted to WebP, cropped by the page layout |
+| `img/photo-freelancer.webp` | https://unsplash.com/photos/ouf1Fp143XU | Samsung Memory | [Unsplash Licence](https://unsplash.com/license) | Resized, converted to WebP, cropped by the page layout |
 
-## Screenshots and videos of Kontix
+The Unsplash Licence asks for no credit; the website footer names the photographer anyway. The person in the photo has no connection with Kontix, and the footer says so.
 
-All other files in `img/` and `video/` show the real Kontix app, running on a developer's computer with made-up data. The company "Furra Dardania Sh.p.k.", its partners, numbers and amounts are invented.
+## Documents
 
-- Some screenshots are cropped to the part of the screen they show.
+`img/paper-*.webp` (an electricity bill, an invoice, a till receipt and a bank statement), `img/photo-bill-on-desk.webp` (the bill on a desk) and `img/photo-pile.webp` (the pile) were drawn for this page. The companies, the numbers, the stamp and the signatures are made up and belong to nobody.
+
+## Screenshots of Kontix
+
+All other files in `img/` show the real Kontix app, running on a developer's computer with made-up data. The companies, partners, numbers and amounts are invented.
+
+- `shot-<page>-<language>-light.webp` is the computer screen and `…-phone.webp` the phone one. Each is cropped to the part of the screen it shows.
 - The screenshots hide two temporary development controls: the mode switcher and the placeholder user name in the sidebar.
-- The videos add a drawn cursor or tap dot, so the viewer can follow what is clicked.
-- `video/approve*` and `img/phone-ai.webp` show the real AI draft cards, and the videos show a real posting. The two drafts in them were added as sample data in the shape the AI service writes them, because the developer's computer has no AI key.
-- The sales book table on the page is not an image: its four rows and totals come from the app's real CSV export of October for the same made-up company.
+- `shot-ceo-*` and `shot-dashboard-*` also hide the months strip, the reports list and the "checked" list, so the figures and the chart fit the crop.
+- The AI drafts in `shot-approve-*` and `phone-ai.webp` were added as sample data in the shape the AI service writes them, because the developer's computer has no AI key.
+- The phone and the computer around the screenshots are drawn by the page. They are not photos of a real device.
+- The AI draft card, the read fields and the entry on the page are not images. The page draws them with made-up amounts.

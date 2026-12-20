@@ -449,6 +449,24 @@ sequenceDiagram
 
 Small exports (one month to CSV or Excel) run directly in a route handler. PDFs and anything that takes more than a few seconds become a job.
 
+### Restore (#232)
+
+A company backup (the ZIP of `request_backup`, #128) can be loaded into another database, and the drill proves it. Run it on a **local** database, never on the live one: the SQL file stops at once when psql is connected over the network and not through the local socket.
+
+**Only the data comes back.** Stored files (the photos of documents, the PDFs) aren't in the ZIP, so they aren't restored: their rows are there, but opening such a file fails. Copy them from the storage bucket if they are needed.
+
+1. Start from a database with all migrations and **without this company**, for example `npx supabase db reset --no-seed` (the seed would bring back the demo companies).
+2. `python scripts/restore_backup.py backup.zip -o restore.sql`. The script first checks the ZIP itself (`chain.txt` against `chain.csv`) and writes one SQL file.
+3. `docker cp restore.sql supabase_db_<project>:/tmp/restore.sql`, then `docker exec supabase_db_<project> psql -U postgres -v ON_ERROR_STOP=1 -f /tmp/restore.sql`. One transaction: it ends with a table of checks, or with an error and nothing saved.
+
+What it does, and why:
+
+- **The ids stay as they were.** The hash of an entry covers the company id, `reversal_of` and the partner ids, so the company can't be loaded under a new id.
+- **The rows go in with triggers and foreign key checks off** (`session_replication_role = replica`, as `pg_restore` does), because posted entries, sealed months and append-only tables refuse an insert otherwise. The foreign keys are checked afterwards.
+- **VAT ids are mapped by code.** `vat_codes` and `vat_rates` get random ids in every database, so the ZIP carries both lists (since #232) and the restore swaps each old id for this database's id with the same code (and `valid_from` for a rate). A ZIP made before #232 is refused: make a new backup.
+- **Users** that the rows name and that this database doesn't have get a placeholder login (`restored-<id>@kontix.invalid`) so the links hold. They can't sign in; invite the people again.
+- **The checks:** every foreign key holds; `verify_chain` finds the chain whole; every `hash` and `prev_hash` equals `chain.csv`; `chain_heads` points at the last entry, so the next entry continues the chain; the identity of `audit_log` goes on after the restored ids; and the trial balance equals the original's to the cent in three places: the ZIP's journal lines, the restored lines and the restored `account_balances`.
+
 ## 11. Users, roles and permissions
 
 **Three things decide what a user sees and may do:**
@@ -484,7 +502,8 @@ One database function, `company_role(company_id)`, returns the user's role in a 
 |---|---|---|
 | See the books and reports | admin, accountant, owner | RLS `SELECT` policies |
 | Send documents | admin, accountant, owner | Storage and `documents` policies |
-| Create and edit drafts | admin, accountant | RLS on draft tables |
+| Create and edit drafts | admin, accountant; the owner only changes a draft the AI wrote (#214) | `save_draft`, RLS on draft tables |
+| Say **Po** to one AI draft | admin, accountant, owner (#214) | `post_draft` |
 | Approve and post, reverse, post invoices, reconcile | admin, accountant | `post_entry` and the functions above |
 | VAT filing steps | admin, accountant | `vat_returns` policies |
 | Seal a period | admin, accountant | `seal_period` |
@@ -494,6 +513,17 @@ One database function, `company_role(company_id)`, returns the user's role in a 
 | Verify the books | admin, accountant, owner | `verify_chain` |
 
 **Invitations.** `invite_user(company_id, email, role)` stores an invitation with a hashed token and an expiry of 7 days. A new user gets the Supabase invitation email (this is the only use of the secret key); an existing user gets a link to `/ftesa/{token}`. `accept_invitation(token)` checks the token and adds the `company_members` row. Both are logged.
+
+**The session cookie (#327).** Supabase keeps the session in cookies that aren't `HttpOnly`, because the client in the browser reads them: photos and import files go from the browser straight to Supabase Storage as the signed-in user (`src/lib/supabase/client.ts`). So a script running in our pages could read the session. What protects it:
+
+- React escapes all text, and the only raw HTML is our own fixed theme script (`src/app/layout.tsx`).
+- The Content-Security-Policy (`src/lib/security-headers.ts`) loads scripts only from our own address, and lets a page send requests only to us, Supabase and the error tracker. Inline scripts are still allowed (Next.js needs them), so it limits the damage and doesn't replace the escaping.
+- The cookie is `SameSite=Lax`, so a form on another site doesn't send it, and HSTS keeps the browser on https.
+- The access token expires after an hour, a refresh token works once, and RLS limits what any session can read or write.
+
+`CSP_MODE=enforce` turns the policy from "report only" to "block". The headers are fixed when the app is built, so the change needs a new build, not only a restart.
+
+**Sign-up doesn't show who has an account (#327).** A second sign-up with the same email gets the same answer and the same "check your email" screen. Supabase sends no mail to the owner in that case and has no template for it, so that mail waits for our own sender (#351).
 
 **The platform admin can't see the books.** `is_platform_admin()` appears only in the policies of `profiles`, `companies`, `company_members`, `invitations` and `jobs`. No ledger, invoice, bank or document table has a policy for it, so the database itself keeps it out. Support access to the books (tier 2) will be a time-limited row the user creates, checked by `company_role`.
 
@@ -540,6 +570,7 @@ The database raises errors with a code as the message. The server action turns t
 | `KX013` | The month's VAT return is filed: no new lines with a VAT code in that month |
 | `KX014` | The draft isn't `safe`, so it is approved only on its own (`approve_drafts`, #108) |
 | `KX015` | The import isn't ready to confirm: not read yet, a bad row, or a statement's lines don't add up to its closing balance (`confirm_import`, #122) |
+| `KX029` | A reversal can't be reversed. To bring the amount back, post a new entry (`reverse_entry`, #231) |
 
 New codes are added here first, then in the code.
 
@@ -626,3 +657,4 @@ New dependencies this needs, each to be added in its own PR: `zod` (input valida
 | 22 | `jobs` holds ids only | The platform admin sees jobs, so no document data may be in them |
 | 23 | The AI model is Claude, through the Anthropic API (11 Nov 2026) | Reads photos and PDFs well and returns strict JSON. Real documents move to an EU region before launch |
 | 24 | Every new view has `security_invoker = true`; every function has `search_path = ''` with EXECUTE revoked from `public` and `anon` | Views skip RLS by default, and functions must not be callable by signed-out users |
+| 25 | A backup is restored with its own ids, and VAT ids are mapped by code (#232) | The hash covers the company and partner ids; `vat_codes` and `vat_rates` get other ids in every database |

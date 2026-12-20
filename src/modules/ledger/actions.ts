@@ -9,15 +9,15 @@
 import { revalidatePath } from "next/cache";
 import { fromCents, toCents } from "../../lib/money";
 import { createClient } from "../../lib/supabase/server";
-import { parseBillPayment, parseUnpaidBill, splitGross } from "./bills-schema";
+import { parseBalancePayment, parseBillPayment, parseUnpaidBill, splitGross } from "./bills-schema";
 import { buildLines, checkVat, resolveVat, type PostingAccounts, type VatCodeRow, type VatRateRow } from "./build-lines";
 import { fromDbError, type ActionResult, type LedgerErrorCode } from "./errors";
-import { parseDraft, parseDraftId, parsePlainDraft, parseReversal, toDbDraft, type DraftInput } from "./schema";
+import { parseDraft, parseDraftId, parseDraftIds, parsePlainDraft, parseReversal, toDbDraft, type DraftInput } from "./schema";
 
 type Supabase = Awaited<ReturnType<typeof createClient>>;
 
 // The pages that show the books. A posted draft changes the journal, the balances and the inbox (a hand-written sale shows on Shitjet).
-const PAGES = ["/journal", "/expenses", "/sales", "/business-documents", "/business-summary", "/business-bank", "/business-reports", "/month"];
+const PAGES = ["/approve", "/journal", "/expenses", "/sales", "/business-documents", "/business-summary", "/business-bank", "/business-reports", "/month"];
 const refresh = () => PAGES.forEach((p) => revalidatePath(p));
 
 async function asUser<T, C extends string = LedgerErrorCode>(
@@ -135,6 +135,41 @@ export async function postDraft(input: unknown): Promise<ActionResult<{ entryId:
   });
 }
 
+/** A draft approve_drafts didn't post, with its code: KX014 not safe, KX006 not yours, KX004 a sealed month, "rejected"... */
+export type NotPosted = { draftId: string; code: string };
+
+/**
+ * "Mirato të sigurtat" (#181): approve_drafts posts each "safe" draft in its own sub-transaction, so one
+ * bad draft doesn't block the others, and returns only the ones it didn't post. It checks the role and
+ * the group itself (an owner gets KX006 for every draft). KX010 means the draft isn't a draft any more:
+ * posted already (a second click), or rejected meanwhile (the owner said "Jo"). Its status is read, so only
+ * a posted one counts as done; a rejected one comes back as "rejected". Nothing is ever posted twice:
+ * post_draft posts with source_id = the draft id.
+ */
+export async function approveDrafts(input: unknown): Promise<ActionResult<{ posted: number; notPosted: NotPosted[] }>> {
+  const parsed = parseDraftIds(input);
+  if (!parsed.ok) return { ok: false, code: parsed.code };
+
+  return asUser(async (supabase) => {
+    const { data, error } = await supabase.rpc("approve_drafts", { p_draft_ids: parsed.data.draftIds });
+    if (error) return { ok: false, code: fromDbError(error) };
+    const rows = (Array.isArray(data) ? data : []) as { draft_id: string; code: string }[];
+    const done = rows.filter((row) => row.code === "KX010").map((row) => row.draft_id);
+    let posted = new Set<string>();
+    if (done.length) {
+      const { data: statuses, error: readError } = await supabase.from("entry_drafts").select("id, status").in("id", done);
+      // The posts are in; only the count is unknown. "failed" makes the page say so and read the list again.
+      if (readError) throw new Error("draft status read failed");
+      posted = new Set((statuses ?? []).filter((d) => d.status === "posted").map((d) => d.id as string));
+    }
+    const notPosted = rows
+      .filter((row) => !posted.has(row.draft_id))
+      .map((row) => ({ draftId: row.draft_id, code: row.code === "KX010" ? "rejected" : row.code }));
+    refresh();
+    return { ok: true, data: { posted: parsed.data.draftIds.length - notPosted.length, notPosted } };
+  });
+}
+
 /** "Hiq": the draft stays, with status rejected, and never posts. */
 export async function rejectDraft(input: unknown): Promise<ActionResult<null>> {
   const parsed = parseDraftId(input);
@@ -150,7 +185,7 @@ export async function rejectDraft(input: unknown): Promise<ActionResult<null>> {
 
 /**
  * Storno: a reversing entry for a posted entry, dated in an open month, with a required reason.
- * The database checks the role (KX006), the month (KX004, KX005) and "reversed once" (KX010).
+ * The database checks the role (KX006), the month (KX004, KX005) "reversed once" (KX010) that it isn't a reversal itself (KX029) and isn't a closing entry (KX030).
  */
 export async function reverseEntry(input: unknown): Promise<ActionResult<{ entryId: string }>> {
   const parsed = parseReversal(input);
@@ -175,6 +210,7 @@ const BILL_VAT_CODES = ["in_18", "in_8", "in_vat_free", "in_invest_18", "in_inve
 /** Why "Paguaj" was refused, besides the ledger's codes: nothing is left to pay, or the date is before the bill. */
 export type BillPayError = "notOpen" | "beforeIssue";
 export type BillPayResult = ActionResult<{ entryId: string }, BillPayError | LedgerErrorCode>;
+export type BalancePayResult = ActionResult<{ entryId: string }, "notOpen" | LedgerErrorCode>;
 
 /** The vat_rates row that a plain VAT choice stands for on the date: { id, rate in hundredths of a percent }. */
 async function billRate(supabase: Supabase, vatCodeId: string | null, date: string) {
@@ -272,6 +308,31 @@ export async function payBill(input: unknown): Promise<BillPayResult> {
       if (code !== "KX007") return { ok: false, code };
       // record_payment refuses an amount above what is open (paid meanwhile) and a date before the bill.
       return { ok: false, code: pay.paidOn < open.data.issue_date ? "beforeIssue" : "notOpen" };
+    }
+    if (typeof data !== "string") return { ok: false, code: "failed" };
+    refresh();
+    return { ok: true, data: { entryId: data } };
+  });
+}
+
+/**
+ * "Paguaj" for what a supplier is owed that no open invoice covers (#214): a bill approved with "Po", or with
+ * partnerId null the "Pa furnitor" amount. Pays the amount the owner saw and confirmed, never more, through
+ * pay_supplier_balance, which refuses more than is owed now (KX007, read as notOpen: paid or lowered meanwhile).
+ */
+export async function paySupplierBalance(input: unknown): Promise<BalancePayResult> {
+  const parsed = parseBalancePayment(input);
+  if (!parsed.ok) return { ok: false, code: parsed.code };
+  const pay = parsed.data;
+
+  return asUser<{ entryId: string }, "notOpen">(async (supabase) => {
+    const { data, error } = await supabase.rpc("pay_supplier_balance", {
+      p_company_id: pay.companyId, p_partner_id: pay.partnerId, p_amount: pay.amount, p_paid_on: pay.paidOn,
+      p_method: pay.method, p_request_id: pay.requestId,
+    });
+    if (error) {
+      const code = fromDbError(error);
+      return { ok: false, code: code === "KX007" ? "notOpen" : code };
     }
     if (typeof data !== "string") return { ok: false, code: "failed" };
     refresh();
