@@ -1000,6 +1000,8 @@
   "firm.today.real.monthsText": "Review the earlier accounting periods.",
   "firm.today.real.monthsAction": "Open periods",
   "firm.today.real.todoNone": "No open tasks for this client.",
+  "firm.today.real.acrossClients": "Needs action across clients",
+  "firm.today.real.noFirmTasks": "No client work needs action today.",
   "firm.today.real.balances": "Current balances",
   "firm.today.real.assets": "Assets",
   "firm.today.real.liabilities": "Liabilities",

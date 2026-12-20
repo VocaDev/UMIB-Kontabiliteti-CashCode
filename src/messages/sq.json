@@ -1000,6 +1000,8 @@
   "firm.today.real.monthsText": "Shqyrtoni periudhat e mëparshme kontabël.",
   "firm.today.real.monthsAction": "Hap periudhat",
   "firm.today.real.todoNone": "Ky klient nuk ka punë të hapur.",
+  "firm.today.real.acrossClients": "Punë për t'u kryer në të gjithë klientët",
+  "firm.today.real.noFirmTasks": "Sot nuk ka punë për t'u kryer në asnjë klient.",
   "firm.today.real.balances": "Gjendjet aktuale",
   "firm.today.real.assets": "Pasuritë",
   "firm.today.real.liabilities": "Detyrimet",
