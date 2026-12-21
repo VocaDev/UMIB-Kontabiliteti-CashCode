@@ -11,6 +11,7 @@ export function ModeSwitcher({ mode, platformAdmin, onChange }: { mode: Mode; pl
   const t = useT();
   const { open, toggle, close, buttonRef, panelRef } = usePopover<HTMLDivElement>();
 
+  if (!platformAdmin) return null;
   return (
     <div className="shell-mode-switch">
       <div className="shell-pop-wrap">
@@ -28,7 +29,7 @@ export function ModeSwitcher({ mode, platformAdmin, onChange }: { mode: Mode; pl
         {open && (
           <div ref={panelRef} className="shell-pop shell-pop-up" role="dialog" aria-label={t("mode.heading")}>
             <div className="shell-pop-heading">{t("mode.heading")}</div>
-            {MODES.filter((m) => m !== "admin" || platformAdmin).map((m) => (
+            {MODES.map((m) => (
               <button
                 key={m}
                 type="button"

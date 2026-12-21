@@ -22,7 +22,7 @@ const setCookie = (page: Page, name: string, value: string) => page.context().ad
 /** The page fits a 390 px phone, and the mode switch sits below it instead of over its buttons (A30). */
 async function expectPhone(page: Page) {
   expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(390);
-  await expect(page.locator(".shell-mode-switch")).toHaveCSS("position", "static");
+  await expect(page.locator(".shell-mode-switch")).toHaveCount(0);
 }
 
 test("A12–A13 · the accountant fixes the NUI, files the VAT, seals the month and sends its report", async ({ page, kontix }) => {

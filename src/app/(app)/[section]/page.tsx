@@ -1,5 +1,5 @@
 import type { Metadata } from "next";
-import { notFound } from "next/navigation";
+import { notFound, redirect } from "next/navigation";
 import { translate } from "@/components/shell/messages";
 import { SECTIONS, isSection, menuPages } from "@/components/shell/nav-config";
 import { PlaceholderPage } from "@/components/shell/placeholder-page";

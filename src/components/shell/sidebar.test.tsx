@@ -27,7 +27,7 @@ function render(mode: Mode, pathname: string, lang: Lang = "sq") {
   url.pathname = pathname;
   return renderToStaticMarkup(
     <I18nProvider initialLang={lang}>
-      <Sidebar mode={mode} client={CLIENTS[0]} open={false} onNavigate={() => {}} />
+      <Sidebar user={{name:"Test User",initials:"TU",role:"people.role.admin"}} mode={mode} client={CLIENTS[0]} open={false} onNavigate={() => {}} />
     </I18nProvider>,
   );
 }
