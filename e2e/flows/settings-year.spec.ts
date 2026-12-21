@@ -1,0 +1,42 @@
+import { expect,test } from "../fixtures";
+
+test("settings persist, posting locks NUI and VAT, and year-end reads actual statements",async({page,kontix})=>{
+  test.slow();
+  await kontix.signUp("E2E Cilësimet");
+  await kontix.createCompany({name:"E2E Cilësimet SH.P.K.",nui:"811000221",vatRegistered:true});
+  await page.setViewportSize({width:390,height:844});
+  await page.goto("/settings");
+  const company=page.locator("section").filter({has:page.getByRole("heading",{name:"Të dhënat e kompanisë"})});
+  await company.getByLabel("Emri i kompanisë").fill("E2E Cilësimet e reja SH.P.K.");
+  await company.getByRole("button",{name:"Ruaj",exact:true}).click();
+  await expect(company.getByRole("status")).toContainText("U ruajt.");
+  await page.reload();
+  await expect(company.getByLabel("Emri i kompanisë")).toHaveValue("E2E Cilësimet e reja SH.P.K.");
+  await page.goto("/opening-balances");
+  await page.getByRole("textbox",{name:"Para në bankë",exact:true}).fill("5000,00");
+  await page.getByRole("textbox",{name:"Para në bankë",exact:true}).press("Tab");
+  await page.getByRole("textbox",{name:"Para në arkë (kesh)",exact:true}).fill("500,00");
+  await page.getByRole("textbox",{name:"Para në arkë (kesh)",exact:true}).press("Tab");
+  await page.getByRole("button",{name:"Regjistro gjendjen fillestare"}).click();
+  await expect(page.getByText(/Gjendja fillestare është regjistruar/)).toBeVisible();
+  await page.goto("/settings");
+  await expect(page.getByLabel("NUI",{exact:true})).toHaveAttribute("readonly","");
+  await expect(page.getByLabel("Regjistruar në TVSH")).toBeDisabled();
+  await page.goto("/year-end");
+  await expect(page.getByRole("heading",{name:"Lista e kontrollit të vitit"})).toBeVisible();
+  await expect(page.getByText("Të dymbëdhjetë muajt të vulosur")).toBeVisible();
+  await expect(page.getByRole("heading",{name:"Pasqyra e të ardhurave"})).toBeVisible();
+  expect(await page.evaluate(()=>document.documentElement.scrollWidth)).toBeLessThanOrEqual(390);
+  await page.goto("/deadlines");
+  await expect(page.getByText("Deklarimi i TVSH-së",{exact:true}).first()).toBeVisible();
+  await page.goto("/settings");
+  const profile=page.locator("section").filter({has:page.getByRole("heading",{name:"Profili"})});
+  await profile.getByLabel("Emri juaj").fill("E2E Emri i ri");
+  await profile.getByLabel("Gjuha").selectOption("en");
+  await profile.getByRole("button",{name:"Ruaj",exact:true}).click();
+  await expect(page.getByRole("heading",{name:"Settings",exact:true})).toBeVisible();
+  await page.reload();
+  await expect(page.getByLabel("Your name")).toHaveValue("E2E Emri i ri");
+  await expect(page.getByRole("combobox", { name: "Language" })).toHaveValue("en");
+});
+
