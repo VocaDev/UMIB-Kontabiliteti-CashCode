@@ -4,13 +4,9 @@
 // another tab has opened another company, and every server action it sends names the company it shows.
 import { usePathname, useRouter } from "next/navigation";
 import { useCallback, useEffect, useRef, useState } from "react";
-import { FRAME_HEADER, companyCookie, documentCookies, frameHeader, frameIsStale, type Frame } from "@/lib/frame-guard";
+import { FRAME_HEADER, documentCookies, frameHeader, frameIsStale, type Frame } from "@/lib/frame-guard";
 import { Button } from "@/components/ui";
 import { useT } from "./i18n";
-import { MODE_COOKIE, writeCookie } from "./preferences";
-
-const snapshot = (frame: Frame, cookie: (name: string) => string | undefined) =>
-  `${cookie(MODE_COOKIE) ?? ""}|${cookie(companyCookie(frame.mode) ?? "") ?? ""}`;
 
 function isServerAction(input: RequestInfo | URL, init?: RequestInit) {
   if (new Headers(init?.headers).has("next-action")) return true;
@@ -26,9 +22,6 @@ export function useFrameGuard(frame: Frame) {
   const [refusedIn, setRefusedIn] = useState<string | null>(null);
   const refused = refusedIn === key;
   const current = useRef(frame);
-  // The cookies this tab already reloaded for. If they still disagree after the reload, the server
-  // doesn't accept them (a company the user left, say): the frame's own company is written back.
-  const reloadedFor = useRef<string | null>(null);
 
   useEffect(() => {
     current.current = { mode: frame.mode, companyId: frame.companyId };
@@ -36,18 +29,11 @@ export function useFrameGuard(frame: Frame) {
 
   /** True while the cookies point at another company than the frame shows. */
   const stale = useCallback(() => {
-    const shown = current.current;
-    const cookie = documentCookies(document.cookie);
-    if (!frameIsStale(shown, cookie)) return false;
-    if (snapshot(shown, cookie) !== reloadedFor.current) return true;
-    writeCookie(MODE_COOKIE, shown.mode);
-    const name = companyCookie(shown.mode);
-    if (name && shown.companyId) writeCookie(name, shown.companyId);
-    return false;
+    // A refresh may still be in flight. Never overwrite another tab's selection.
+    return frameIsStale(current.current, documentCookies(document.cookie));
   }, []);
 
   const refresh = useCallback(() => {
-    reloadedFor.current = snapshot(current.current, documentCookies(document.cookie));
     router.refresh();
   }, [router]);
   const reload = () => {
