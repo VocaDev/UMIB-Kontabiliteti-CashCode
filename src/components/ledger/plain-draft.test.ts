@@ -68,10 +68,10 @@ group("checkPlainDraft", () => {
 
   it.each([
     [{ categoryId: "" }, "category"],
-    [{ amount: "0.00" }, "amount"],
+    [{ amount: "0.00" }, "zeroAmount"],
     [{ amount: "-5.00" }, "amount"],
     [{ amount: "1,5" }, "amount"],
-    [{ amount: "10000000000000000.00" }, "amount"],
+    [{ amount: "10000000000000000.00" }, "rangeAmount"],
     [{ vatCodeId: "v-out_18" }, "vat"],
     [{ vatCodeId: "v-in_invest_18" }, "vat"],
     [{ vatCodeId: null }, "vat"],

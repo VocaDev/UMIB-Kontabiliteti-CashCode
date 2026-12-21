@@ -44,7 +44,7 @@ export type FormData = {
 };
 
 /** Why the form can't be sent yet. Shown next to "Regjistro"; never sent to the server. */
-export type FormProblem = "category" | "amount" | "date" | "sealed" | "paidBy" | "vat" | "partner" | "supplier" | "customer" | "number" | "billTotal";
+export type FormProblem = "category" | "amount" | "zeroAmount" | "rangeAmount" | "date" | "sealed" | "paidBy" | "vat" | "partner" | "supplier" | "customer" | "number" | "billTotal";
 
 /**
  * The VAT choices in plain words, by category direction: 18%, 8% or none. The other codes
@@ -117,7 +117,9 @@ export function checkPlainDraft(
   } catch {
     return { ok: false, problem: "amount" };
   }
-  if (cents <= BigInt(0) || cents > MAX_CENTS) return { ok: false, problem: "amount" };
+  if (cents === BigInt(0)) return { ok: false, problem: "zeroAmount" };
+  if (cents < BigInt(0)) return { ok: false, problem: "amount" };
+  if (cents > MAX_CENTS) return { ok: false, problem: "rangeAmount" };
   // A VAT-registered company answers "A ka TVSH?" (18%, 8% or "Jo"); one that isn't sends no VAT code.
   const choices = data.vatRegistered ? vatChoices(category.direction, data.vatCodes, category) : [];
   if (input.vatCodeId === null ? choices.length > 0 : !choices.some((c) => c.id === input.vatCodeId)) {
