@@ -22,7 +22,8 @@ export async function landingFor(supabase: Supabase): Promise<string> {
   const memberships = await readRows<{ role: string }>((from, to) => supabase
     .from("company_members").select("role").eq("user_id", user.id)
     .order("company_id").range(from, to)).catch(() => null);
-  const { mode, path } = landingForMemberships(accountType, memberships);
+  const platformAdmin = memberships?.length === 0 && (await supabase.rpc("is_platform_admin")).data === true;
+  const { mode, path } = landingForMemberships(accountType, memberships, platformAdmin);
   (await cookies()).set(MODE_COOKIE, mode, {
     path: "/",
     maxAge: 60 * 60 * 24 * 365,

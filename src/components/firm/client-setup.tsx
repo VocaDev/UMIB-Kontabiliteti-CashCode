@@ -24,7 +24,7 @@ export async function ClientSetup() {
   const { t } = await serverT();
   const context = await resolveCompany().catch(() => null);
   if (context?.status !== "ready" || context.role === "owner") {
-    return <><PageHeader title={t("clientSetup.title")} /><Note tone="warn">{t("clientSetup.none")}</Note></>;
+    return <><PageHeader title={t("clientSetup.emptyTitle")} /><Note tone="warn">{t("clientSetup.none")}</Note></>;
   }
   const { db, company } = context;
   const [chart, opening, ceo] = await Promise.all([

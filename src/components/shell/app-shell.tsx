@@ -24,7 +24,7 @@ type BusinessContext = {
   periods: AccountingPeriod[];
 };
 
-export function AppShell({ initialMode, initialClientId, business, firmClients = [], firmPeriods = null, platformAdmin = false, platformCounts = null, children }: {
+export function AppShell({ initialMode, initialClientId, business, firmClients = [], firmPeriods = null, platformAdmin = false, platformCounts = null, documentBadge = null, children }: {
   initialMode: Mode; initialClientId: string; business: BusinessContext | null;
   /** The freelance accountant's real clients (#226); empty: the sample clients. */
   firmClients?: Client[];
@@ -33,6 +33,7 @@ export function AppShell({ initialMode, initialClientId, business, firmClients =
   /** From the database, never the mode cookie (#243): only then "Shiko si" offers the admin mode. */
   platformAdmin?: boolean;
   platformCounts?: PlatformCounts | null;
+  documentBadge?: number | null;
   children: ReactNode;
 }) {
   const router = useRouter();
@@ -116,7 +117,7 @@ export function AppShell({ initialMode, initialClientId, business, firmClients =
   return (
     <OpenClientContext value={openClient}>
     <div className="shell">
-      <Sidebar mode={mode} client={client} open={drawerOpen} onNavigate={() => setDrawerOpen(false)} />
+      <Sidebar documentBadge={documentBadge} mode={mode} client={client} open={drawerOpen} onNavigate={() => setDrawerOpen(false)} />
       {drawerOpen && <div className="shell-scrim" onClick={closeDrawer} aria-hidden="true" />}
       <div className="shell-main" inert={drawerOpen}>
         <TopBar

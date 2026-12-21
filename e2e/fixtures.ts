@@ -61,9 +61,6 @@ async function signIn(page: Page, role: Role) {
   await page.getByRole("button", { name: "Kyçu", exact: true }).click();
   await expect(page).not.toHaveURL(/\/kycu(?:\?|$)/);
   if (role === "platformAdmin") {
-    await page.goto("/clients");
-    await page.getByRole("button", { name: /Shiko si/ }).click();
-    await page.getByText("Admin i platformës", { exact: true }).click();
     await expect(page).toHaveURL(/\/users$/);
   }
 }
