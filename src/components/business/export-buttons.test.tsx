@@ -26,7 +26,7 @@ vi.mock("@/components/business/i18n", () => i18n);
 vi.mock("@/components/business/data-page", () => import("./data-page"));
 vi.mock("@/components/business/export-link", () => import("./export-link"));
 vi.mock("@/components/business/parts", () => import("./parts"));
-vi.mock("@/modules/invoices/queries", () => ({ getVatDue: async () => ({ amount: zero, dueDate: "2026-11-20" }), getInvoices: async () => [] }));
+vi.mock("@/modules/invoices/queries", () => ({ getVatDue: async () => ({ amount: zero, result: zero, creditBefore: zero, creditLeft: zero, waitsFor: null, dueDate: "2026-11-20" }), getInvoices: async () => [] }));
 vi.mock("@/modules/ledger/opening-queries", () => ({ getActiveOpening: async () => ({ id: "opening" }) }));
 // The VAT return of #182 has its own tests (vat-filing.test.tsx); here the steps stay as text.
 vi.mock("@/modules/vat/queries", () => ({ getVatReturn: async () => null, countLedgerPurchaseRows: async () => 0 }));

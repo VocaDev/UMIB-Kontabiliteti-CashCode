@@ -60,6 +60,7 @@ export function PostedInvoices({ invoices, empty, t, linked, pdf }: {
   );
 }
 
+/** What the month's VAT leaves to pay, after the credit of the months before (#384). */
 export function VatRow({ vat, period, t }: { vat: { amount: bigint; dueDate: string } | null; period: Period; t: T }) {
   if (!vat || vat.amount <= BigInt(0)) return null;
   return (

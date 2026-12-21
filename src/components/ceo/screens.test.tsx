@@ -131,7 +131,7 @@ beforeEach(() => {
   }));
   vi.mocked(getBookCash).mockResolvedValue(cents(10000));
   vi.mocked(getPostingAccounts).mockResolvedValue(new Map([["receivables", "ar"], ["payables", "ap"]]));
-  vi.mocked(getVatDue).mockResolvedValue({ amount: cents(1200), dueDate: "2027-02-20" });
+  vi.mocked(getVatDue).mockResolvedValue({ amount: cents(1200), result: cents(1200), creditBefore: cents(0), creditLeft: cents(0), waitsFor: null, dueDate: "2027-02-20" });
   vi.mocked(getOwnerVatReturn).mockResolvedValue(null);
   vi.mocked(getOwnerBankQuestions).mockResolvedValue([
     { id: "b", booking_date: "2027-01-20", counterparty: "Bank", reference: "BANK-1", amount: cents(-10000),
@@ -390,7 +390,7 @@ it.each([
 ] as const)("shows one %s filing note for %i cents and omits the VAT deadline", async (lang, amount, note) => {
   vi.mocked(todayInKosovo).mockReturnValue("2027-02-21");
   vi.mocked(getOwnerInvoices).mockResolvedValue([]);
-  vi.mocked(getOwnerVatReturn).mockResolvedValue({ amount: cents(amount), ref: "EDI-17" });
+  vi.mocked(getOwnerVatReturn).mockResolvedValue({ toPay: cents(Math.max(amount, 0)), creditLeft: cents(Math.max(-amount, 0)), ref: "EDI-17" });
   const selected = context("owner");
   const html = await render(OwnerSummaryScreen, selected, lang);
   expect(html.split(note)).toHaveLength(2);

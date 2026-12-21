@@ -15,6 +15,7 @@ import { BankQuestionRows } from "../business/bank-questions";
 import { PeriodPage } from "../business/data-page";
 import { formatDate, monthName, type T } from "../business/i18n";
 import { Eur, List, Note, PageHeader, Row, Section, Tile, Tiles } from "../business/parts";
+import { VatCreditNote } from "../business/vat-credit";
 import { DocumentList } from "./document-list";
 import { MonthReports, MonthStrip } from "./month-reports";
 import { checkedThrough, percentChange, TrendChart, UpcomingPayments } from "./summary-figures";
@@ -70,7 +71,7 @@ export function OwnerSummaryScreen({ chartMetric }: { chartMetric?: string } = {
     const questionCount = bankQuestions.length + ownerDrafts.length;
     const checked = checkedThrough(period, periods);
     const checkedLabel = checked ? t("ceo.period.checkedThrough", { month: monthName(t, checked) }) : "";
-    const filedCredit = vatReturn !== null && vatReturn.amount < BigInt(0);
+    const filedCredit = vatReturn !== null && vatReturn.creditLeft > BigInt(0);
     const comparison = (current: bigint, amount: bigint | null | undefined, profit = false) => {
       if (!previous || amount == null) return undefined;
       const change = percentChange(current, amount, lang, profit);
@@ -110,13 +111,14 @@ export function OwnerSummaryScreen({ chartMetric }: { chartMetric?: string } = {
       {checkedLabel && <p className="mt-2 text-sm text-ink-2">{checkedLabel.charAt(0).toLocaleUpperCase(lang) + checkedLabel.slice(1)}</p>}
       <TrendChart points={trend} selected={chartMetric} t={t} />
       {vatReturn && <Note>
-        {t(filedCredit ? "ceo.vatFiledCredit" : vatReturn.amount === BigInt(0) ? "ceo.vatFiledZero" : "ceo.vatFiled", {
-          month, amount: formatMoney(filedCredit ? -vatReturn.amount : vatReturn.amount), ref: vatReturn.ref,
+        {t(filedCredit ? "ceo.vatFiledCredit" : vatReturn.toPay === BigInt(0) ? "ceo.vatFiledZero" : "ceo.vatFiled", {
+          month, amount: formatMoney(filedCredit ? vatReturn.creditLeft : vatReturn.toPay), ref: vatReturn.ref,
         })}
       </Note>}
-      {vat && vat.amount <= BigInt(0) && <Note>
-        {t(vat.amount < BigInt(0) ? "data.vatCredit" : "data.vatZero", { amount: formatMoney(-vat.amount) })}
+      {vat && vat.amount === BigInt(0) && <Note>
+        {t(vat.creditLeft > BigInt(0) ? "data.vatCredit" : "data.vatZero", { amount: formatMoney(vat.creditLeft) })}
       </Note>}
+      {vat && <VatCreditNote vat={vat} t={t} />}
       <div className="grid gap-x-8 lg:grid-cols-2">
         <Section title={t("business.owed.title")}>
           <OpenInvoices rows={openInvoices.filter((row) => !row.draft).filter(({ kind }) => kind === "sales")}
