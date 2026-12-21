@@ -47,6 +47,12 @@ describe("requestBackup", () => {
     expect(rpc).toHaveBeenCalledWith("request_backup", { p_company_id: "company-a" });
   });
 
+  it("refuses an accountant even if the RPC would return a job", async () => {
+    vi.mocked(resolveCompany).mockResolvedValue({ status: "ready", db: { rpc }, role: "accountant", company: { id: "company-a" } } as never);
+    expect(await redirectedTo()).toBe("/accountant?backup=failed");
+    expect(rpc).not.toHaveBeenCalled();
+  });
+
   it("wakes worker after response, not before", async () => {
     await redirectedTo();
     expect(vi.mocked(after)).toHaveBeenCalledTimes(1);

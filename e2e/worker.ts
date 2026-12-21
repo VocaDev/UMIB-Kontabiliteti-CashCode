@@ -207,3 +207,33 @@ export function failDocument({ fileName, errorCode }: { fileName: string; errorC
     commit;
   `);
 }
+
+// The import_excel worker for a real uploaded opening-balances CSV. The test supplies only
+// parser-shaped fields for this small file; confirmation still runs the actual database RPC.
+export function finishOpeningImport({ companyNui, fileName, csv }: { companyNui: string; fileName: string; csv: string }) {
+  if (!/^\d{9}$/.test(companyNui)) throw new Error("Invalid local test NUI");
+  const rows = csv.trim().split(/\r?\n/).slice(1).map((line, index) => {
+    const [code, debit, credit, partner_nui] = line.split(",");
+    return { row_no: index + 2, fields: { code, debit: debit || "0.00", credit: credit || "0.00", partner_nui: partner_nui || null }, error_code: null };
+  });
+  const id = ids("Opening balances import job", ["company", "batch", "job"] as const, `
+    with c as (select id from public.companies where nui = ${text(companyNui)}),
+    b as (select b.id from public.import_batches b, c where b.company_id=c.id and b.file_name=${text(fileName)}
+          and b.status in ('uploading','reading') order by b.created_at desc limit 1)
+    select concat_ws('|', c.id, b.id, (select j.id from public.jobs j where j.company_id=c.id and j.target_id=b.id
+      and j.type='import_excel' and j.status='queued')) from c,b;
+  `);
+  const sha = createHash("sha256").update(csv, "utf8").digest("hex");
+  psql("Finishing the opening balances import job", "supabase_admin", `
+    begin;
+    set local role kontix_worker;
+    update public.import_batches set status='reading' where id='${id.batch}' and company_id='${id.company}';
+    insert into public.import_rows (batch_id,company_id,row_no,fields,error_code)
+    select '${id.batch}','${id.company}',r.row_no,r.fields,r.error_code
+    from jsonb_to_recordset(${text(JSON.stringify(rows))}::jsonb) as r(row_no int, fields jsonb, error_code text);
+    update public.import_batches set status='ready',failure_code=null,summary='{}'::jsonb,file_sha256='${sha}'
+    where id='${id.batch}' and company_id='${id.company}';
+    update public.jobs set status='done',error_code=null,updated_at=now() where id='${id.job}';
+    commit;
+  `);
+}

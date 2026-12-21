@@ -4,6 +4,7 @@
 // Relative imports, so the tests can load this file (vitest has no "@/" alias).
 import { readRows } from "../../lib/supabase/read";
 import { createClient } from "../../lib/supabase/server";
+import { openingErrors } from "./opening-validation";
 import { fromParserOutput, type ParserImportRow, type ParserSummary } from "./parser-shape";
 import type { ConfirmResult, ImportStore } from "./store";
 import type { BatchStatus, ImportKind } from "./types";
@@ -54,6 +55,16 @@ export function createSupabaseStore({ client = createClient } = {}): ImportStore
               db.from("import_rows").select("row_no, fields, error_code").eq("batch_id", batchId).eq("company_id", companyId).order("row_no").range(from, to),
             )
           : [];
+      const preview = fromParserOutput(rows, batch.summary ?? {});
+      if (batch.kind === "opening_balances" && batch.status === "ready" && preview.rows.length) {
+        const [accounts, partners] = await Promise.all([
+          readRows<{ code: string; type: string }>((from, to) => db.from("accounts").select("code,type").eq("company_id", companyId).eq("is_active", true).eq("is_postable", true).order("id").range(from, to)),
+          readRows<{ nui: string | null }>((from, to) => db.from("partners").select("nui").eq("company_id", companyId).order("id").range(from, to)),
+        ]);
+        preview.errors.push(...openingErrors(preview.rows,
+          new Set(accounts.filter((a) => a.type !== "revenue" && a.type !== "expense").map((a) => a.code)),
+          new Set(partners.flatMap((p) => p.nui ? [p.nui] : []))));
+      }
       return {
         id: batch.id,
         companyId: batch.company_id,
@@ -61,7 +72,7 @@ export function createSupabaseStore({ client = createClient } = {}): ImportStore
         fileName: batch.file_name,
         status: batch.status,
         failureCode: batch.failure_code,
-        ...fromParserOutput(rows, batch.summary ?? {}),
+        ...preview,
       };
     },
 

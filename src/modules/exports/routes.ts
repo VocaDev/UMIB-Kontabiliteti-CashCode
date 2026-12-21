@@ -33,6 +33,8 @@ async function exportFile(request: Request, build: Build): Promise<Response> {
     const context = await resolveBusinessPeriod();
     if (context.status === "signedOut") return new Response(null, { status: 401 });
     if (context.status !== "ready") return new Response(null, { status: 404 });
+    const companyId = query.get("company");
+    if (companyId !== null && companyId !== context.company.id) return new Response(null, { status: 404 });
     const asked = query.get("period");
     const period = asked === null ? context.period : context.periods.find((row) => periodKey(row) === asked);
     if (!period) return new Response(null, { status: 404 });
