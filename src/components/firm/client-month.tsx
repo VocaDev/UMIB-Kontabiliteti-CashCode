@@ -1,5 +1,5 @@
 // TVSH dhe librat and Periudhat for the open client (#236): the same components and server functions as
-// Muaji, on the company that freelance mode has open. The demo screens stay for a user with no client.
+// Muaji, on the company that freelance mode has open.
 // Relative imports, so vitest can load this file (it has no "@/" alias).
 import { PeriodPage } from "../business/data-page";
 import { GoToMonth } from "../business/go-to-month";

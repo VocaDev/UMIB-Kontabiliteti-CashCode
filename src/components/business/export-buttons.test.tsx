@@ -36,7 +36,6 @@ vi.mock("@/modules/periods/entry-checks", () => ({ getEntryWarnings: async () =>
 vi.mock("@/modules/periods/reopen", () => ({ getReopenState: async () => ({ kind: "hidden" }) }));
 vi.mock("./reopen-month", () => ({ ReopenMonth: () => null }));
 vi.mock("@/modules/tenancy/queries", () => ({ getBusinessSession: async () => null }));
-vi.mock("@/lib/demo", () => ({}));
 vi.mock("../books/storno-control", () => ({ StornoControl: () => null }));
 // The PDF button and its status (#125) read the session; here the button is only what it would ask for.
 vi.mock("./pdf-export", () => ({ PdfStatus: () => null,

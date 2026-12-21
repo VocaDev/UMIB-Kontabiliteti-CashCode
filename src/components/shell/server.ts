@@ -1,6 +1,7 @@
 import { cookies } from "next/headers";
-import { CLIENTS, COMPANY } from "./mock-data";
-import { CLIENT_COOKIE, LANG_COOKIE, MODE_COOKIE, parseLang, parseMode } from "./preferences";
+import { companyCookie } from "@/lib/frame-guard";
+import type { Mode } from "./nav-config";
+import { LANG_COOKIE, MODE_COOKIE, parseLang, parseMode } from "./preferences";
 
 // Server-side reads of the choices kept in cookies.
 export async function readLang() {
@@ -9,18 +10,14 @@ export async function readLang() {
 
 // The one place that reads the current mode. Everything else gets it from here,
 // through AppShell's props. An unknown value, such as a mode that no longer exists,
-// falls back to the default mode.
-// TODO(#66): remove after auth. The mode will come from profiles.account_type and the user's role.
+// falls back to the default mode. Signing in sets the cookie from the account and its roles.
 export async function readMode() {
   return parseMode((await cookies()).get(MODE_COOKIE)?.value);
 }
 
-// The id of the client the freelance accountant has open: a real company's id (#226), which
-// resolveCompany checks against the user's memberships, or a demo client. Anything else falls back to the
-// first demo client.
-const COMPANY_ID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
-export async function readClientId() {
-  const value = (await cookies()).get(CLIENT_COOKIE)?.value;
-  if (value && COMPANY_ID.test(value)) return value;
-  return (CLIENTS.find((client) => client.id === value) ?? COMPANY).id;
+// The company cookie of a mode as the browser sent it. It can name a company the user can't open:
+// resolveCompany checks it against the memberships, and the frame puts it right (#386).
+export async function readCompanyCookie(mode: Mode) {
+  const name = companyCookie(mode);
+  return (name && (await cookies()).get(name)?.value) || null;
 }

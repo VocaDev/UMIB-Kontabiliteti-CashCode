@@ -1,7 +1,7 @@
+import { existsSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 import en from "../../messages/en.json";
 import sq from "../../messages/sq.json";
-import { BADGES } from "./mock-data";
 import { MENUS, MODES, SECTIONS, isSection, menuBadge, menuNode, menuPages, sectionFromPath, submenuOf, type MenuItem, type Mode } from "./nav-config";
 
 // A menu as text, one line per group: "Title: Main item > page, page; Main item".
@@ -25,8 +25,8 @@ describe("the menus (#87)", () => {
   it("puts the own-business pages under their main items", () => {
     expect(outline("business", sq)).toEqual([
       "client: Përmbledhja; Dokumentet > Arka ditore (raporti Z); Shitjet; Shpenzimet > Pagat, Pajisjet; Banka; " +
-        "Muaji > TVSH: raste të veçanta, Afatet, Viti; Raportet; Import dhe eksport; Ndihmë nga kontabilisti",
-      "Pamja e kontabilistit: Regjistrimet > Plani kontabël, Kartela e llogarisë, Historia e ndryshimeve, Verifikimi i librave",
+        "Muaji > TVSH: raste të veçanta, Afatet, Viti; Raportet; Import dhe eksport; Ndihmë nga kontabilisti; " +
+        "Regjistrimet > Plani kontabël, Kartela e llogarisë, Historia e ndryshimeve, Verifikimi i librave",
     ]);
   });
 
@@ -41,7 +41,8 @@ describe("the menus (#87)", () => {
   it("has the same menus in English", () => {
     expect(outline("business", en)[0]).toBe(
       "client: Summary; Documents > Daily till (Z report); Sales; Expenses > Salaries, Equipment; Bank; " +
-        "The month > VAT: special cases, Deadlines, Year end; Reports; Import and export; Help from an accountant",
+        "The month > VAT: special cases, Deadlines, Year end; Reports; Import and export; Help from an accountant; " +
+        "Journal entries > Chart of accounts, Account card, Audit trail, Books verification",
     );
     expect(outline("firm", en)[1]).toBe(
       "client: Today's work; Journal entries > Chart of accounts, Account card, Audit trail, Books verification; Invoices > Partners; " +
@@ -139,6 +140,7 @@ describe("submenuOf", () => {
   it("goes by the first part of the URL, never by a piece of text", () => {
     expect(submenuOf("business", sectionFromPath("/month"))).toBe("month");
     expect(sectionFromPath("/sales/PAR_014")).toBe("sales");
+    expect(sectionFromPath("/opening-balances")).toBe("month");
     expect(sectionFromPath("/monthly")).toBeNull();
     expect(sectionFromPath("/journal-entries")).toBeNull();
     expect(sectionFromPath("/")).toBeNull();
@@ -174,14 +176,15 @@ describe("menuBadge", () => {
     expect(menuBadge(item("firm", "reports"), { journal: 4 }, false)).toBeNull();
   });
 
-  it("follows the badge data", () => {
-    expect(menuBadge(item("firm", "bank"), BADGES.firm, false)).toBe(5);
-    expect(menuBadge(item("firm", "bank"), { ...BADGES.firm, reconciliation: 7 }, false)).toBe(7);
-    expect(menuBadge(item("firm", "vat"), BADGES.firm, false)).toBe("today");
-    expect(menuBadge(item("business", "business-documents"), BADGES.business, false)).toBe(2);
+  it("shows a heading the badges of its pages, and \"today\" before a count", () => {
+    expect(menuBadge(item("firm", "bank"), { clients: 3, reconciliation: 5 }, false)).toBe(5);
+    expect(menuBadge(item("firm", "vat"), { vat: "today", periods: 2 }, false)).toBe("today");
+    expect(menuBadge(item("business", "business-documents"), { "daily-till": 2 }, false)).toBe(2);
   });
+});
 
-  it("does not show a count for unavailable business questions", () => {
-    expect(BADGES.business["business-summary"]).toBeUndefined();
-  });
+// The pages of the menus are folders of src/app/(app): a menu item can't lead to a page nobody built (#357).
+it("has a page for every address in the menus", () => {
+  const missing = Object.keys(SECTIONS).filter((page) => !existsSync(new URL(`../../app/(app)/${page}/page.tsx`, import.meta.url)));
+  expect(missing).toEqual([]);
 });

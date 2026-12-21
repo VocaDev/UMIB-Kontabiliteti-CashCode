@@ -4,13 +4,12 @@ import { usePopover } from "./hooks";
 import { useT } from "./i18n";
 import { MODE_LABELS, MODES, type Mode } from "./nav-config";
 
-// Temporary: switches between the four user modes so every menu can be checked.
-// TODO(#66): remove after auth. The mode will come from profiles.account_type and the user's role.
-// Only a platform admin is offered the admin mode (#243).
+// Only for the platform admin (#357): shows the app as each of the four modes, so every menu can be checked.
 export function ModeSwitcher({ mode, platformAdmin, onChange }: { mode: Mode; platformAdmin: boolean; onChange: (mode: Mode) => void }) {
   const t = useT();
   const { open, toggle, close, buttonRef, panelRef } = usePopover<HTMLDivElement>();
 
+  if (!platformAdmin) return null;
   return (
     <div className="shell-mode-switch">
       <div className="shell-pop-wrap">
@@ -28,7 +27,7 @@ export function ModeSwitcher({ mode, platformAdmin, onChange }: { mode: Mode; pl
         {open && (
           <div ref={panelRef} className="shell-pop shell-pop-up" role="dialog" aria-label={t("mode.heading")}>
             <div className="shell-pop-heading">{t("mode.heading")}</div>
-            {MODES.filter((m) => m !== "admin" || platformAdmin).map((m) => (
+            {MODES.map((m) => (
               <button
                 key={m}
                 type="button"

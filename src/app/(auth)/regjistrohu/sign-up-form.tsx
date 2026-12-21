@@ -107,7 +107,7 @@ export function SignUpForm({ mode, next }: { mode?: AccountType; next?: string }
 
   return (
     <>
-      <AuthHeading title={t("auth.signUp.title")} lede={t("auth.signUp.lede")} />
+      <AuthHeading title={t("auth.signUp.title")} />
       <form {...form} className="flex flex-col gap-5">
         {next && <input type="hidden" name="next" value={next} />}
         <ModeChoice

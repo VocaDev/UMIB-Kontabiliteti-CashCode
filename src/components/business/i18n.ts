@@ -2,7 +2,6 @@
 import type { Metadata } from "next";
 import { translate, type Lang, type MessageKey, type MessageVars } from "@/components/shell/messages";
 import { readLang } from "@/components/shell/server";
-import type { Text } from "@/lib/demo";
 import type { Period } from "@/modules/periods/calendar";
 
 export type T = (key: MessageKey, vars?: MessageVars) => string;
@@ -17,9 +16,6 @@ export async function pageMetadata(titleKey: MessageKey): Promise<Metadata> {
   const { t } = await serverT();
   return { title: t("app.pageTitle", { page: t(titleKey) }) };
 }
-
-/** Content written in both languages, such as the AI's questions. */
-export const pick = (lang: Lang, text: Text) => text[lang];
 
 /** 2026-10-31 becomes 31.10.2026 (notes/product-spec.md, section 9). */
 export function formatDate(isoDate: string): string {

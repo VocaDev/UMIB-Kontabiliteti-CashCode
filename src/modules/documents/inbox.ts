@@ -45,18 +45,6 @@ export async function getAccountantInbox() {
   return groupInbox(companies, all.map((row) => (failures.has(row.id) ? { ...row, failure: failures.get(row.id) } : row)));
 }
 
-export async function getInboxBadge() {
-  const context = await inboxContext();
-  if (!context) return 0;
-  const { db, companies } = context;
-  const counts = await Promise.all(companies.map(async ({ id }) => {
-    const { count, error } = await db.from("documents").select("id", { count: "exact", head: true }).eq("company_id", id);
-    if (error) throw error;
-    return count ?? 0;
-  }));
-  return counts.reduce((sum, count) => sum + count, 0);
-}
-
 export async function getInboxDocument(companyId: string, documentId: string) {
   const context = await inboxContext();
   const company = context?.companies.find(({ id }) => id === companyId);

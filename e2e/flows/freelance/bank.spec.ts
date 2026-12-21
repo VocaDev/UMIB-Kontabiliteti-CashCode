@@ -62,7 +62,7 @@ test("A11 · the accountant imports a client's statement and matches it, the dif
 
   // Banka dhe arka: no statement yet, then the import, with the client's first bank account.
   await page.goto("/bank");
-  await expect(page.getByText(`Librat e vërteta të ${CLIENT_A.name}`)).toBeVisible();
+  await expect(page.getByText(`Po shihni librat e ${CLIENT_A.name}`)).toBeVisible();
   await expect(page.getByText(/Ende pa ekstrakt të importuar/)).toBeVisible();
   await page.getByRole("link", { name: "Importo ekstraktin" }).click();
   await expect(page).toHaveURL(/\/bank\/import$/);
@@ -132,7 +132,7 @@ test("A11 · the accountant imports a client's statement and matches it, the dif
   await context.addCookies([{ name: "kontix-client", value: clientB, url: APP_URL }]);
   for (const path of ["/bank", "/reconciliation"]) {
     await page.goto(path);
-    await expect(page.getByText(`Librat e vërteta të ${CLIENT_B.name}`)).toBeVisible();
+    await expect(page.getByText(`Po shihni librat e ${CLIENT_B.name}`)).toBeVisible();
     await expect(page.getByText(/Ende pa ekstrakt të importuar/)).toBeVisible();
     await expect(page.getByText(`Pagesë ${number}`)).toHaveCount(0);
     await expect(page.getByText("Komision bankar A11")).toHaveCount(0);

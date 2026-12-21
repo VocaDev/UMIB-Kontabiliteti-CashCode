@@ -1,7 +1,7 @@
 import { openRealClient } from "@/components/books/shared-url";
 import { pageMetadata } from "@/components/business/i18n";
 import { OfficialStatementsScreen } from "@/components/business/official-statements";
-import { RealBooksNote } from "@/components/firm/demo-note";
+import { RealBooksNote } from "@/components/firm/real-books-note";
 import { readMode } from "@/components/shell/server";
 
 export const generateMetadata = () => pageMetadata("business.reports.official");
