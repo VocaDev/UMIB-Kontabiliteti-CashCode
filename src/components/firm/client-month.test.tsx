@@ -14,7 +14,9 @@ let reports: object[];
 let vat: object | null;
 vi.mock("../business/data-page", () => ({ PeriodPage: (props: { render: typeof render }) => { render = props.render; return null; } }));
 vi.mock("next/navigation", () => ({ useRouter: () => ({ refresh: () => {} }) }));
-vi.mock("../../modules/periods/actions", () => ({ sealMonth: vi.fn(), reopenMonth: vi.fn(), approveReopen: vi.fn(), sendMonthReport: vi.fn() }));
+vi.mock("../../modules/periods/actions", () => ({ sealMonth: vi.fn(), reopenMonth: vi.fn(), approveReopen: vi.fn(), sendMonthReport: vi.fn(), closeYear: vi.fn() }));
+vi.mock("../../modules/reports/year-close", () => ({ getYearClose: async (_: unknown, year: number) => ({ year, closed: null, ready: true,
+  items: [{ kind: "ended", state: "done" }], warnings: [], result: BigInt(70000), hasActivity: true }) }));
 vi.mock("../../modules/periods/close", () => ({ getMonthClose: async () => close }));
 vi.mock("../../modules/periods/entry-checks", async (original) => ({ ...(await original<object>()), getEntryWarnings: async () => ({ afterHours: [], round: [] }) }));
 vi.mock("../../modules/periods/owner-queries", () => ({ getMonthReports: async () => reports }));
@@ -59,8 +61,10 @@ it("links every open row to its page, the VAT one to TVSH dhe librat, and offers
 
 it("seals December only with the year, even when its checklist is ready", async () => {
   close = { status: "open", checklist: { ...(close as { checklist: object }).checklist, ready: true } } as never;
-  expect(await screen(ClientPeriodsScreen, "admin", 12)).toContain("Dhjetori vuloset bashkë me vitin");
-  expect(await screen(ClientPeriodsScreen, "admin", 11)).not.toContain("Dhjetori vuloset bashkë me vitin");
+  const december = await screen(ClientPeriodsScreen, "admin", 12);
+  expect(december).toContain(sq["year.close.button"]);
+  expect(december).not.toContain(sq["period.seal.button"]);
+  expect(await screen(ClientPeriodsScreen, "admin", 11)).toContain(sq["period.seal.button"]);
 });
 
 it("offers the report after the seal, once, and not to the owner", async () => {

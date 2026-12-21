@@ -24,8 +24,11 @@ test("settings persist, posting locks NUI and VAT, and year-end reads actual sta
   await expect(page.getByLabel("Regjistruar në TVSH")).toBeDisabled();
   await page.goto("/year-end");
   await expect(page.getByRole("heading",{name:"Lista e kontrollit të vitit"})).toBeVisible();
-  await expect(page.getByText("Të dymbëdhjetë muajt të vulosur")).toBeVisible();
-  await expect(page.getByRole("heading",{name:"Pasqyra e të ardhurave"})).toBeVisible();
+  await expect(page.getByText("Muajt nga janari deri në nëntor nuk janë të gjithë të vulosur")).toBeVisible();
+  await expect(page.getByRole("button",{name:"Mbylle vitin",exact:true})).toBeDisabled();
+  await page.getByRole("link",{name:"Bilanci i gjendjes",exact:true}).click();
+  await expect(page).toHaveURL(/\/business-reports\/official\?tab=balance$/);
+  await expect(page.getByRole("row",{name:/^Pasuritë gjithsej/})).toContainText("500,00");
   expect(await page.evaluate(()=>document.documentElement.scrollWidth)).toBeLessThanOrEqual(390);
   await page.goto("/deadlines");
   await expect(page.getByText("Deklarimi i TVSH-së",{exact:true}).first()).toBeVisible();

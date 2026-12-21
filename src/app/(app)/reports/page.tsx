@@ -18,7 +18,7 @@ export default async function ReportsPage({ searchParams }: PageProps<"/reports"
   const client = (await readMode()) === "firm" ? await openRealClient() : null;
   if (client) {
     const { pdf } = await searchParams;
-    return <><RealBooksNote company={client} /><RealReportsScreen pdf={typeof pdf === "string" ? pdf : undefined} /></>;
+    return <><RealBooksNote company={client} /><RealReportsScreen official="/reports/official" pdf={typeof pdf === "string" ? pdf : undefined} /></>;
   }
   return (
     <ForModes modes={["firm"]} titleKey="nav.reports">

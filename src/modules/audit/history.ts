@@ -11,7 +11,7 @@ export const AUDIT_ACTIONS = {
   seal: "audit.seal", reopen: "audit.reopen", reconcile: "audit.reconcile",
   invite: "audit.invite", import: "audit.import", export: "audit.export",
   export_pdf: "audit.export", export_backup: "audit.export", queue_import: "audit.queueImport",
-  create_company: "audit.createCompany", open_year: "audit.openYear", upload: "audit.upload",
+  create_company: "audit.createCompany", open_year: "audit.openYear", close_year: "audit.closeYear", upload: "audit.upload",
   reject: "audit.reject", add_bank_line: "audit.addBankLine", file_vat: "audit.fileVat",
   request_document: "audit.request", fulfil_request: "audit.fulfil", cancel_request: "audit.cancelRequest",
   remind_request: "audit.remind", accept: "audit.acceptInvite", revoke: "audit.revokeInvite",

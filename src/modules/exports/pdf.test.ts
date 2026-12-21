@@ -43,11 +43,12 @@ it("reads only an export job of the open company, and nothing for a bad id", asy
   expect(fetch).toHaveBeenCalledTimes(1);
 });
 
-it.each([["reports", "raportet"], ["vat_sales", "libri-i-shitjeve"], ["vat_purchases", "libri-i-blerjeve"]])(
-  "sends a done PDF (%s) to a 60-second signed link named after its month", async (kind, file) => {
+it.each([["reports", "raportet-2026-12"], ["vat_sales", "libri-i-shitjeve-2026-12"], ["vat_purchases", "libri-i-blerjeve-2026-12"],
+  ["annual_pack", "pasqyrat-vjetore-2026"]])(
+  "sends a done PDF (%s) to a 60-second signed link named after its month or year", async (kind, file) => {
   const { context } = ready((url, init) => {
     if (url.pathname === "/rest/v1/jobs") return Response.json({ id: JOB, status: "done", export_kind: kind, target_id: PERIOD });
-    if (url.pathname === "/rest/v1/periods") return Response.json({ year: 2026, month: 10 });
+    if (url.pathname === "/rest/v1/periods") return Response.json({ year: 2026, month: 12 });
     expect(url.pathname).toBe(`/storage/v1/object/sign/exports/company-a/${JOB}`);
     expect(JSON.parse(String(init?.body))).toEqual({ expiresIn: 60 });
     return Response.json({ signedURL: `/object/sign/exports/company-a/${JOB}?token=t` });
@@ -56,7 +57,7 @@ it.each([["reports", "raportet"], ["vat_sales", "libri-i-shitjeve"], ["vat_purch
   const response = await downloadPdf(JOB);
   expect(response.status).toBe(303);
   expect(response.headers.get("location")).toContain(`/storage/v1/object/sign/exports/company-a/${JOB}?token=t`);
-  expect(response.headers.get("location")).toContain(`download=${file}-2026-10.pdf`);
+  expect(response.headers.get("location")).toContain(`download=${file}.pdf`);
 });
 
 it("gives no link to a signed-out user, another company's job or one still being made", async () => {

@@ -240,3 +240,36 @@ export function finishOpeningImport({ companyNui, fileName, csv }: { companyNui:
     commit;
   `);
 }
+
+/**
+ * The months a business would have lived through last year, for the year-close flow (#238): last year's twelve
+ * months, a sale of 1 000.10 in March and rent of 300.05 in April (cash), and January to October sealed by
+ * the company's admin through seal_period, with all its checks. November, December and the close are left to
+ * the screens. create_company only opens this year and the next, so no screen can go back to last year.
+ */
+export function liveLastYear({ companyNui, year }: { companyNui: string; year: number }) {
+  if (!/^\d{9}$/.test(companyNui) || !Number.isInteger(year)) throw new Error("Invalid local test company or year");
+  psql("Preparing last year's months", "supabase_admin", `
+    begin;
+    do $year$
+    declare
+      v_company uuid := (select id from public.companies where nui = '${companyNui}');
+      v_admin uuid := (select user_id from public.company_members where company_id = v_company and role = 'admin');
+      v_month record;
+    begin
+      perform set_config('request.jwt.claims', json_build_object('sub', v_admin)::text, true);
+      perform public.year_open_periods(v_company, ${year});
+      perform public.post_entry(v_company, make_date(${year}, 3, 10), 'Shitje e vitit të kaluar', jsonb_build_array(
+        jsonb_build_object('account_id', (select id from public.accounts where company_id = v_company and code = '2650'), 'debit', '1000.10'),
+        jsonb_build_object('account_id', (select id from public.accounts where company_id = v_company and code = '7010'), 'credit', '1000.10')));
+      perform public.post_entry(v_company, make_date(${year}, 4, 10), 'Qiraja e vitit të kaluar', jsonb_build_array(
+        jsonb_build_object('account_id', (select id from public.accounts where company_id = v_company and code = '6020'), 'debit', '300.05'),
+        jsonb_build_object('account_id', (select id from public.accounts where company_id = v_company and code = '2650'), 'credit', '300.05')));
+      for v_month in select id from public.periods where company_id = v_company and year = ${year} and month <= 10 order by month loop
+        perform public.seal_period(v_month.id, 'Muaji u kontrollua');
+      end loop;
+    end;
+    $year$;
+    commit;
+  `);
+}

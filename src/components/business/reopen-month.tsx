@@ -21,6 +21,7 @@ export function ReopenMonth({ periodId, month, state, laterMonth }: {
 }) {
   const t = useT();
   if (state.kind === "hidden") return null;
+  if (state.kind === "yearClosed") return <p className="mt-3 text-sm text-ink-2">{t(REOPEN_ERROR_KEYS.KX025)}</p>;
   if (state.kind === "waiting") return <p className="mt-3 text-sm wrap-anywhere text-ink-2">{t("period.reopen.waiting", { reason: state.reason })}</p>;
   if (state.kind === "approve") return <ApproveReopen key={state.requestId} requestId={state.requestId} reason={state.reason} />;
   if (laterMonth) {

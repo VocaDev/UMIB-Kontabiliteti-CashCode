@@ -6,8 +6,8 @@ import { periodKey } from "../periods/calendar";
 import { resolveCompany, type CompanyContext } from "../tenancy/queries";
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
-/** What a PDF can be of. The target is a posted invoice for "invoice", and the month for the others (#353 added the VAT books). */
-export const PDF_KINDS = ["reports", "invoice", "vat_sales", "vat_purchases"] as const;
+/** What a PDF can be of. The target is a posted invoice for "invoice", the year's December for "annual_pack" (#238), and the month for the others (#353 added the VAT books). */
+export const PDF_KINDS = ["reports", "invoice", "vat_sales", "vat_purchases", "annual_pack"] as const;
 export type PdfKind = (typeof PDF_KINDS)[number];
 export type PdfJob = { id: string; status: "queued" | "running" | "done" | "failed"; export_kind: PdfKind; target_id: string };
 
@@ -20,13 +20,13 @@ export async function getPdfJob({ db, company }: Pick<CompanyContext, "db" | "co
   return data as PdfJob | null;
 }
 
-const MONTH_FILES = { reports: "raportet", vat_sales: "libri-i-shitjeve", vat_purchases: "libri-i-blerjeve" } as const;
+const MONTH_FILES = { reports: "raportet", vat_sales: "libri-i-shitjeve", vat_purchases: "libri-i-blerjeve", annual_pack: "pasqyrat-vjetore" } as const;
 
-/** "raportet-2026-10.pdf", "libri-i-shitjeve-2026-10.pdf" or "fatura-SH-2026-0001.pdf". */
+/** "raportet-2026-10.pdf", "libri-i-shitjeve-2026-10.pdf", "pasqyrat-vjetore-2026.pdf" or "fatura-SH-2026-0001.pdf". */
 async function fileName({ db, company }: Pick<CompanyContext, "db" | "company">, job: PdfJob): Promise<string> {
   if (job.export_kind !== "invoice") {
     const { data } = await db.from("periods").select("year,month").eq("id", job.target_id).eq("company_id", company.id).maybeSingle();
-    return `${MONTH_FILES[job.export_kind]}${data ? `-${periodKey(data)}` : ""}.pdf`;
+    return `${MONTH_FILES[job.export_kind]}${data ? `-${job.export_kind === "annual_pack" ? data.year : periodKey(data)}` : ""}.pdf`;
   }
   const { data } = await db.from("invoices").select("number").eq("id", job.target_id).eq("company_id", company.id).maybeSingle();
   return `fatura${data ? `-${data.number}` : ""}.pdf`.replace(/[^A-Za-z0-9._-]/g, "-");
