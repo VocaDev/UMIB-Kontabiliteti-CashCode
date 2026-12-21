@@ -14,12 +14,13 @@ export const AUDIT_ACTIONS = {
   create_company: "audit.createCompany", open_year: "audit.openYear", upload: "audit.upload",
   reject: "audit.reject", add_bank_line: "audit.addBankLine", file_vat: "audit.fileVat",
   request_document: "audit.request", fulfil_request: "audit.fulfil", cancel_request: "audit.cancelRequest",
+  answer_request: "audit.answer", retry_document: "audit.retryDocument",
   remind_request: "audit.remind", accept: "audit.acceptInvite", revoke: "audit.revokeInvite",
 } as const satisfies Record<string, MessageKey>;
 
 export const filterActions = ["post", "approve", "reverse", "seal", "reopen", "reconcile", "invite",
   "import", "export", "queue_import", "create_company", "open_year", "upload", "reject", "add_bank_line", "file_vat",
-  "request_document", "fulfil_request", "cancel_request", "remind_request", "accept", "revoke"] as const;
+  "request_document", "fulfil_request", "cancel_request", "answer_request", "retry_document", "remind_request", "accept", "revoke"] as const;
 type FilterAction = typeof filterActions[number];
 type Cursor = { at: string; id: string };
 export type AuditFilters = {

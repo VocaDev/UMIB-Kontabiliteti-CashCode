@@ -1,15 +1,21 @@
 import { cache } from "react";
 import { readRows } from "../../lib/supabase/read";
 import { resolveCompany } from "../tenancy/queries";
+import { readFailures } from "./failure";
 import type { DocumentStatus } from "./types";
 
 type InboxRow = {
   id: string; company_id: string; file_name: string; status: DocumentStatus; created_at: string;
   drafts: { id: string; entry_id: string | null }[];
+  /** The reading job's error code of a document the AI couldn't read (#389). */
+  failure?: string;
 };
 type InboxCompany = { id: string; name: string };
 
-export const inboxStatuses = ["reading", "waiting", "done", "rejected"] as const;
+/** What the inbox shows and filters by: "failed" is a rejected document the AI couldn't read. */
+export const inboxStatuses = ["failed", "reading", "waiting", "done", "rejected"] as const;
+export type InboxStatus = (typeof inboxStatuses)[number];
+export const inboxStatus = (row: { status: DocumentStatus; failure?: string }): InboxStatus => (row.failure ? "failed" : row.status);
 
 export function groupInbox(companies: InboxCompany[], rows: InboxRow[]) {
   const byCompany = new Map(companies.map((company) => [company.id, { company, documents: [] as InboxRow[] }]));
@@ -34,7 +40,9 @@ export async function getAccountantInbox() {
     .from("documents").select(inboxColumns).eq("company_id", id)
     .order("created_at", { ascending: false }).order("id").range(from, to)
     .overrideTypes<InboxRow[], { merge: false }>())));
-  return groupInbox(companies, rows.flat());
+  const all = rows.flat();
+  const failures = await readFailures(db, all);
+  return groupInbox(companies, all.map((row) => (failures.has(row.id) ? { ...row, failure: failures.get(row.id) } : row)));
 }
 
 export async function getInboxBadge() {
@@ -65,5 +73,6 @@ export async function getInboxDocument(companyId: string, documentId: string) {
   const { data: entries, error: entryError } = await db.from("journal_entries").select("id,entry_date,entry_no,description")
     .eq("company_id", company.id).eq("document_id", document.id).order("seq", { ascending: false });
   if (entryError) throw entryError;
-  return { company, document, drafts: drafts ?? [], entries: entries ?? [] };
+  const failure = (await readFailures(db, [document])).get(document.id) ?? null;
+  return { company, document, failure, drafts: drafts ?? [], entries: entries ?? [] };
 }

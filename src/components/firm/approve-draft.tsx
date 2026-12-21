@@ -8,6 +8,7 @@ import { formatMoney } from "@/lib/money";
 import { approveHref } from "@/modules/documents/approval-groups";
 import { getApprovalDraft, type ApprovalDocument } from "@/modules/documents/approvals";
 import { resolveCompany } from "@/modules/tenancy/queries";
+import { DraftNotice } from "../business/draft-notice";
 import { AskOwner, CheckFailed } from "./approve-client";
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
@@ -22,6 +23,7 @@ export async function ApproveDraftScreen({ draftId, clientId }: { draftId: strin
     return (
       <>
         <PageHeader title={t("nav.approve")}>{back}</PageHeader>
+        <DraftNotice />
         <Note>{t("approve.open.gone")}</Note>
       </>
     );
@@ -37,10 +39,11 @@ export async function ApproveDraftScreen({ draftId, clientId }: { draftId: strin
           <DocumentPane document={document} t={t} />
         </section>
         <section aria-label={t("approve.open.draft")} className="min-w-0">
+          <DraftNotice />
           <ul className="divide-y divide-rule rounded-(--r-lg) border border-rule">
             <DraftCardView draft={draft} canPost primary changeLink={false}>{draft.checkFailed && <CheckFailed />}</DraftCardView>
           </ul>
-          <AskOwner companyId={client.id} question={question} />
+          <AskOwner draftId={draft.id} question={question} waiting={draft.asked?.some((q) => q.waiting) ?? false} />
         </section>
       </div>
     </>
