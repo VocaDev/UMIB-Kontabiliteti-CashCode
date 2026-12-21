@@ -41,6 +41,23 @@ export function frameIsStale(frame: Frame, cookie: Jar): boolean {
   return Boolean(company) && company !== frame.companyId;
 }
 
+/**
+ * The cookie value to write back when the server opened another company than the cookie named, for example
+ * a company the user has left or one of the user who was signed in before. The server has already refused
+ * exactly that value, so the frame may replace it; without this every write from the tab would be refused.
+ * Null when there is nothing to put right, and when the cookie has changed since: then another tab chose.
+ */
+export function rejectedCookieFix(opened: string | null, seen: string | null, now: string | undefined): string | null {
+  return opened && seen && seen !== opened && now === seen ? opened : null;
+}
+
+/** What the frame does with a request of the app: name the company (an action), or check itself after it (a page). */
+export function requestKind(input: RequestInfo | URL, init?: RequestInit): "action" | "page" | null {
+  const has = (name: string) => new Headers(init?.headers).has(name) || (input instanceof Request && input.headers.has(name));
+  if (has("next-action")) return "action";
+  return has("rsc") && !has("next-router-prefetch") ? "page" : null;
+}
+
 /** The browser's cookies as a lookup, for frameIsStale in the frame. */
 export function documentCookies(source: string): Jar {
   const values = new Map<string, string>();

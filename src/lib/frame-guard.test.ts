@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { companyCookie, documentCookies, frameHeader, frameIsStale, parseFrameHeader } from "./frame-guard";
+import { companyCookie, documentCookies, frameHeader, frameIsStale, parseFrameHeader, rejectedCookieFix, requestKind } from "./frame-guard";
 
 const A = "11111111-1111-4111-8111-111111111111";
 const B = "22222222-2222-4222-8222-222222222222";
@@ -43,4 +43,27 @@ it("reads the browser's cookies", () => {
   expect(cookie("kontix-client")).toBe(A);
   expect(cookie("kontix-mode")).toBe("firm");
   expect(cookie("missing")).toBeUndefined();
+});
+
+describe("rejectedCookieFix", () => {
+  it("replaces a company the server refused, as after signing in as somebody else", () => {
+    expect(rejectedCookieFix(A, B, B)).toBe(A);
+  });
+
+  it("never replaces what another tab has chosen since, a good cookie or a missing one", () => {
+    expect(rejectedCookieFix(A, B, "33333333-3333-4333-8333-333333333333")).toBeNull();
+    expect(rejectedCookieFix(A, A, B)).toBeNull();
+    expect(rejectedCookieFix(A, null, undefined)).toBeNull();
+    expect(rejectedCookieFix(null, B, B)).toBeNull();
+  });
+});
+
+describe("requestKind", () => {
+  it("knows an action, a page the user opens, and everything else", () => {
+    expect(requestKind("/journal", { headers: { "next-action": "abc" } })).toBe("action");
+    expect(requestKind("/journal?_rsc=1", { headers: { rsc: "1" } })).toBe("page");
+    expect(requestKind(new Request("http://localhost/journal", { headers: { rsc: "1" } }))).toBe("page");
+    expect(requestKind("/journal?_rsc=1", { headers: { rsc: "1", "next-router-prefetch": "1" } })).toBeNull();
+    expect(requestKind("/api/health")).toBeNull();
+  });
 });

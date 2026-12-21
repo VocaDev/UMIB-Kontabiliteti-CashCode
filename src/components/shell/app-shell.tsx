@@ -5,8 +5,9 @@ import { useCallback, useEffect, useRef, useState, type ReactNode } from "react"
 import { flushSync } from "react-dom";
 import type { PlatformCounts } from "@/modules/admin";
 import type { AccountingPeriod } from "@/modules/periods/calendar";
-import { OtherTabNotice, useFrameGuard } from "./frame-guard";
-import { CLIENTS, COMPANY, type Client } from "./mock-data";
+import type { Client } from "./client";
+import { OtherTabNotice, useFrameGuard, type ServerFrame } from "./frame-guard";
+import { useRequiredPrompt } from "./required-prompt";
 import { ShortcutList } from "./shortcut-list";
 import { OpenClientContext } from "./open-client";
 import { ModeSwitcher } from "./mode-switcher";
@@ -16,7 +17,7 @@ import { Sidebar, type ShellUser } from "./sidebar";
 import { TopBar } from "./top-bar";
 import "./shell.css";
 
-// The app frame: sidebar, top bar and the page. `initialMode` comes from readMode()
+// The app frame: sidebar, top bar and the page. The mode in `server` comes from readMode()
 // in server.ts; the components below get the mode as a prop and never read it.
 type BusinessContext = {
   company: { id: string; name: string; nui: string | null; color: string | null };
@@ -26,9 +27,11 @@ type BusinessContext = {
   periods: AccountingPeriod[];
 };
 
-export function AppShell({ initialMode, initialClientId, business, firmClients = [], firmPeriods = null, platformAdmin = false, platformCounts = null, user = null, badges = {}, children }: {
-  initialMode: Mode; initialClientId: string; business: BusinessContext | null;
-  /** The freelance accountant's real clients (#226); empty: the sample clients. */
+export function AppShell({ server, business, firmClients = [], firmPeriods = null, platformAdmin = false, platformCounts = null, user = null, badges = {}, children }: {
+  /** The mode and the company the layout has just read on the server (#386). */
+  server: ServerFrame & { mode: Mode };
+  business: BusinessContext | null;
+  /** The freelance accountant's clients (#226); empty while there is none. */
   firmClients?: Client[];
   /** The open real client's months, for the period picker (#226). */
   firmPeriods?: { period: AccountingPeriod; periods: AccountingPeriod[] } | null;
@@ -40,9 +43,9 @@ export function AppShell({ initialMode, initialClientId, business, firmClients =
   children: ReactNode;
 }) {
   const router = useRouter();
-  const [previewMode, setMode] = useState(initialMode);
-  const mode = platformAdmin ? previewMode : initialMode;
-  const [clientId, setClientId] = useState(initialClientId);
+  const [previewMode, setMode] = useState(server.mode);
+  const mode = platformAdmin ? previewMode : server.mode;
+  const [clientId, setClientId] = useState(server.companyId);
   const [drawerOpen, setDrawerOpen] = useState(false);
   const menuButtonRef = useRef<HTMLButtonElement>(null);
   const usesCompany = mode === "business" || mode === "owner";
@@ -55,19 +58,19 @@ export function AppShell({ initialMode, initialClientId, business, firmClients =
     nui: business?.company.nui ?? "",
     color: business?.company.color ?? "var(--link)",
   };
-  const firmList = firmClients.length ? firmClients : CLIENTS;
-  const client =
-    mode === "firm" ? (firmList.find((c) => c.id === clientId) ?? firmList[0] ?? COMPANY) : usesCompany ? ownBusiness : COMPANY;
+  const client = mode === "firm" ? firmClients.find((c) => c.id === clientId) ?? firmClients[0] ?? null
+    : usesCompany ? ownBusiness : null;
 
-  // A reload after another tab opened another company (#386) brings new props: the frame follows them.
-  const [shownProps, setShownProps] = useState({ initialMode, initialClientId });
-  if (shownProps.initialMode !== initialMode || shownProps.initialClientId !== initialClientId) {
-    setShownProps({ initialMode, initialClientId });
-    setMode(initialMode);
-    setClientId(initialClientId);
+  // The frame follows what the server read last (#386): each render of the layout sends a new `server`, also
+  // when its company is the one it sent before, so the frame never keeps a choice the page doesn't show.
+  const [shown, setShown] = useState(server);
+  if (shown !== server) {
+    setShown(server);
+    setMode(server.mode);
+    setClientId(server.companyId);
   }
-  const realCompany = mode === "firm" ? (firmClients.length ? client.id : null) : usesCompany ? business?.company.id ?? null : null;
-  const guard = useFrameGuard({ mode, companyId: realCompany });
+  const guard = useFrameGuard({ mode, companyId: client?.id || null }, server);
+  useRequiredPrompt();
 
   useEffect(() => {
     // Until the user picks a theme, follow the OS setting, also when it changes.
@@ -110,8 +113,7 @@ export function AppShell({ initialMode, initialClientId, business, firmClients =
     writeCookie(CLIENT_COOKIE, id);
   }, []);
 
-  // Only the mock mode switcher changes the mode.
-  // TODO(#66): remove after auth. The mode will come from profiles.account_type and the user's role.
+  // Only the platform admin's "Shiko si" changes the mode; everyone else keeps the mode of the sign-in.
   const changeMode = (next: Mode) => {
     setMode(next);
     writeCookie(MODE_COOKIE, next);

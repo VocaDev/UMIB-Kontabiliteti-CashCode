@@ -3,18 +3,22 @@
 // Two tabs, one cookie (#386): the frame's side of src/lib/frame-guard.ts. The frame reloads itself when
 // another tab has opened another company, and every server action it sends names the company it shows.
 import { usePathname, useRouter } from "next/navigation";
-import { useCallback, useEffect, useRef, useState } from "react";
-import { FRAME_HEADER, documentCookies, frameHeader, frameIsStale, type Frame } from "@/lib/frame-guard";
+import { useCallback, useEffect, useRef, useState, useTransition } from "react";
+import {
+  FRAME_HEADER, companyCookie, documentCookies, frameHeader, frameIsStale, rejectedCookieFix, requestKind, type Frame,
+} from "@/lib/frame-guard";
 import { Button } from "@/components/ui";
 import { useT } from "./i18n";
+import { writeCookie } from "./preferences";
 
-function isServerAction(input: RequestInfo | URL, init?: RequestInit) {
-  if (new Headers(init?.headers).has("next-action")) return true;
-  return input instanceof Request && input.headers.has("next-action");
-}
+/** What the layout read on the server. A new object on every server render, so the frame sees each one. */
+export type ServerFrame = Frame & {
+  /** The company cookie as the server saw it; it can name a company the user can't open. */
+  cookie: string | null;
+};
 
 /** Keeps the frame and the open company together; returns whether a write was just refused. */
-export function useFrameGuard(frame: Frame) {
+export function useFrameGuard(frame: Frame, server: ServerFrame) {
   const router = useRouter();
   const pathname = usePathname();
   // The refusal belongs to the frame it was shown in: another company in the frame clears it.
@@ -22,6 +26,8 @@ export function useFrameGuard(frame: Frame) {
   const [refusedIn, setRefusedIn] = useState<string | null>(null);
   const refused = refusedIn === key;
   const current = useRef(frame);
+  const [pending, startRefresh] = useTransition();
+  const refreshing = useRef(false);
 
   useEffect(() => {
     current.current = { mode: frame.mode, companyId: frame.companyId };
@@ -34,16 +40,28 @@ export function useFrameGuard(frame: Frame) {
   }, []);
 
   const refresh = useCallback(() => {
-    router.refresh();
+    refreshing.current = true;
+    startRefresh(() => router.refresh());
   }, [router]);
+  useEffect(() => {
+    if (!pending) refreshing.current = false;
+  }, [pending]);
   const reload = () => {
     setRefusedIn(null);
     refresh();
   };
 
-  // Back to this tab, or on to another page: reload the frame when another tab changed the company.
+  // After every server render of the layout, and on every other page: the cookie the server refused is put
+  // right first, then the frame reloads if another tab has changed the company meanwhile.
   useEffect(() => {
+    const name = companyCookie(server.mode);
+    const fixed = name && rejectedCookieFix(server.companyId, server.cookie, documentCookies(document.cookie)(name));
+    if (name && fixed) writeCookie(name, fixed);
     if (stale()) refresh();
+  }, [server, pathname, stale, refresh]);
+
+  // Back to this tab: reload the frame when another tab changed the company.
+  useEffect(() => {
     const onVisible = () => {
       if (document.visibilityState === "visible" && stale()) refresh();
     };
@@ -53,26 +71,35 @@ export function useFrameGuard(frame: Frame) {
       document.removeEventListener("visibilitychange", onVisible);
       window.removeEventListener("focus", onVisible);
     };
-  }, [pathname, stale, refresh]);
+  }, [stale, refresh]);
 
-  // Every server action names the frame's company. One sent while the frame is stale isn't sent at all:
-  // nothing is saved, the form keeps what was typed, and the frame says why.
   useEffect(() => {
     const original = window.fetch;
     window.fetch = (input, init) => {
-      if (!isServerAction(input, init)) return original(input, init);
-      if (stale()) {
-        setRefusedIn(frameHeader(current.current));
-        return Promise.reject(new TypeError("The tab shows another company than the one open now"));
+      const kind = requestKind(input, init);
+      // Every server action names the frame's company. One sent while the frame is stale isn't sent at all:
+      // nothing is saved, the form keeps what was typed, and the frame says why.
+      if (kind === "action") {
+        if (stale()) {
+          setRefusedIn(frameHeader(current.current));
+          return Promise.reject(new TypeError("The tab shows another company than the one open now"));
+        }
+        const headers = new Headers(init?.headers);
+        headers.set(FRAME_HEADER, frameHeader(current.current));
+        return original(input, { ...init, headers });
       }
-      const headers = new Headers(init?.headers);
-      headers.set(FRAME_HEADER, frameHeader(current.current));
-      return original(input, { ...init, headers });
+      const response = original(input, init);
+      // A link to the page that is already open reads that page again, but not the layout, and the address
+      // stays the same. The frame's own refresh is a page request too, so it never asks for another one.
+      if (kind === "page" && !refreshing.current && stale()) {
+        response.then(() => { if (!refreshing.current && stale()) refresh(); }, () => {});
+      }
+      return response;
     };
     return () => {
       window.fetch = original;
     };
-  }, [stale]);
+  }, [stale, refresh]);
 
   return { refused, reload };
 }
