@@ -1823,5 +1823,10 @@
   "templates.bankDownload": "Modeli i ekstraktit bankar",
   "templates.chartHelp": "Një rresht për çdo llogari: kodi, emri shqip, emri anglisht dhe lloji i llogarisë.",
   "templates.openingHelp": "Shënoni kodin e llogarisë dhe shumën vetëm në debi ose vetëm në kredi. Për të arkëtueshmet dhe të pagueshmet, shtoni NUI-n 9-shifror të partnerit.",
-  "templates.bankHelp": "Importoni datën e transaksionit, përshkrimin, shumën me shenjë, gjendjen pas transaksionit dhe referencën bankare."
+  "templates.bankHelp": "Importoni datën e transaksionit, përshkrimin, shumën me shenjë, gjendjen pas transaksionit dhe referencën bankare.",
+
+  "ledger.plain.blocked.zeroAmount": "Shkruani një shumë më të madhe se zero.",
+  "ledger.plain.blocked.rangeAmount": "Shuma tejkalon vlerën maksimale të lejuar.",
+  "business.bills.amount": "Shuma për pagesë",
+  "business.bills.error.tooMuch": "Shuma është më e madhe se detyrimi i mbetur."
 }
