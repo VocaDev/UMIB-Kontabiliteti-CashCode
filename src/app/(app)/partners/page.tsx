@@ -10,8 +10,9 @@ export const generateMetadata = async () =>
 export default async function PartnersPage({ searchParams }: PageProps<"/partners">) {
   const mode = await readMode();
   if (mode !== "business" && mode !== "firm") return <PlaceholderPage titleKey="nav.partners" />;
-  const { edit } = await searchParams;
+  const { edit, partner } = await searchParams;
   return <CompanyPage titleKey="partners.title" render={(context, { t }) =>
-    <PartnersScreen context={context} t={t} editId={typeof edit === "string" ? edit : undefined} />
+    <PartnersScreen context={context} t={t} partnerId={typeof partner === "string" ? partner : undefined}
+      editId={typeof edit === "string" ? edit : undefined} />
   } />;
 }

@@ -61,7 +61,7 @@ function ChartView({ balances, period, lang, t, demo, canImport }: Awaited<Retur
                   const side = balance > BigInt(0) ? "books.dr" : balance < BigInt(0) ? "books.cr" : null;
                   const amount = balance < BigInt(0) ? -balance : balance;
                   return (
-                    <tr key={account.code} className="border-b border-rule align-top">
+                    <tr id={`account-${account.code}`} key={account.code} className="border-b border-rule align-top">
                       <th scope="row" className="py-2 pr-3 text-left font-medium tabular-nums">{account.code}</th>
                       <td className="py-2 pr-3 wrap-anywhere">{demo ? (lang === "sq" ? account.nameSq : account.nameEn) : <a className="text-link underline" href={"/account-card?account=" + encodeURIComponent(account.code)}>{lang === "sq" ? account.nameSq : account.nameEn}</a>}</td>
                       <td className="py-2 pl-3 text-right max-sm:hidden">{side === "books.dr" && <Money value={amount} />}</td>
