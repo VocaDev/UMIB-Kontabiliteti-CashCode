@@ -4,6 +4,7 @@ import type { MessageKey } from "../shell/messages";
 import { formatMoney } from "../../lib/money";
 import type { VatDue } from "../../modules/invoices/queries";
 import type { T } from "./i18n";
+import { Note } from "./parts";
 
 const ZERO = BigInt(0);
 type Credit = Pick<VatDue, "amount" | "result" | "creditBefore" | "creditLeft" | "waitsFor">;
@@ -29,7 +30,7 @@ export function VatCredit({ vat, t }: { vat: Credit; t: T }) {
           </div>
         ))}
       </dl>
-      {vat.waitsFor && <p className="mb-3 max-w-xl text-sm text-warn">{t("vat.credit.waits", { month: monthOf(t, vat.waitsFor) })}</p>}
+      {vat.waitsFor && <div className="mb-3"><Note tone="warn">{t("vat.credit.waits", { month: monthOf(t, vat.waitsFor) })}</Note></div>}
     </>
   );
 }
@@ -40,5 +41,5 @@ export function VatCreditNote({ vat, t }: { vat: Credit; t: T }) {
   const text = vat.waitsFor ? t("vat.credit.waits", { month: monthOf(t, vat.waitsFor) })
     : vat.creditBefore > ZERO && vat.result > ZERO ? t("vat.credit.used", { month: formatMoney(vat.result), credit: formatMoney(vat.creditBefore) })
       : null;
-  return text && <p className="mt-2 text-sm text-ink-2 wrap-anywhere">{text}</p>;
+  return text && <Note>{text}</Note>;
 }

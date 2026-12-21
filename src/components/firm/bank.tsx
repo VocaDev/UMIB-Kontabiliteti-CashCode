@@ -45,7 +45,7 @@ export function ClientBankScreen() {
         <BankBalances matching={matching} t={t}><Tile label={t("firm.bank.till")} value={till} sub={t("firm.bank.tillHelp")} /></BankBalances>
         <Section title={t("firm.bank.movements")} count={lines.length}>
           {matching.open.length > 0 && (
-            <p className="mb-3"><LinkButton href="/reconciliation" variant="primary">{t("firm.bank.toMatch", { count: matching.open.length })}</LinkButton></p>
+            <p className="mb-3"><LinkButton href="/reconciliation">{t("firm.bank.toMatch", { count: matching.open.length })}</LinkButton></p>
           )}
           {lines.length ? (
             <BankLines t={t}>{lines.map((line) => (

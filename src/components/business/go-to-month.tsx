@@ -8,7 +8,7 @@ import { BUSINESS_PERIOD_COOKIE, writeCookie } from "../shell/preferences";
 export function GoToMonth({ periodKey, label }: { periodKey: string; label: string }) {
   const router = useRouter();
   return (
-    <button type="button" className="font-medium text-link underline"
+    <button type="button" className="font-medium text-link underline max-sm:-my-2.5 max-sm:py-2.5"
       onClick={() => {
         writeCookie(BUSINESS_PERIOD_COOKIE, periodKey);
         router.refresh();

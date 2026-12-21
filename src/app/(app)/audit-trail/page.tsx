@@ -4,14 +4,14 @@ import { pageMetadata, serverT } from "@/components/business/i18n";
 import { LinkButton, PageHeader } from "@/components/business/parts";
 import { NoClients } from "@/components/firm/no-clients";
 import { readMode } from "@/components/shell/server";
-import { buttonClass } from "@/components/ui";
+import { buttonClass, ListCell, ListRow, ListTable } from "@/components/ui";
 import { resolveAuditCompany } from "@/modules/audit/context";
 import { auditCursor, auditPresentation, AUDIT_ACTIONS, filterActions, HISTORY_PAGE_SIZE, readAuditCursor, readAuditFilters } from "@/modules/audit/history";
 import { auditActorNames, readAuditRows } from "@/modules/audit/history-queries";
 
 export const generateMetadata = () => pageMetadata("nav.auditTrail");
 
-const control = "mt-1 h-10 min-w-0 w-full rounded-(--r) border border-input bg-field px-2 text-base sm:h-9 sm:text-sm";
+const control = "mt-1 block h-10 min-w-0 w-full rounded-(--r) border border-input bg-field px-2 text-base sm:h-9 sm:text-sm";
 const selectedValue = (params: URLSearchParams, key: string) => params.get(key) ?? "";
 
 export default async function AuditPage(props: PageProps<"/audit-trail">) {
@@ -92,23 +92,19 @@ async function renderAuditPage({ searchParams }: PageProps<"/audit-trail">) {
       {!filters ? <p role="alert" className="text-bad">{t("audit.badFilters")}</p>
         : !context ? <p className="text-ink-2">{t("data.chooseCompany")}</p>
         : !rows.length ? <p className="text-ink-2">{t("audit.empty")}</p>
-        : <div className="max-w-full overflow-x-auto rounded-(--r-lg) border border-rule-2" tabIndex={0} role="region" aria-label={title}>
-          <table className="w-full min-w-[32rem] border-collapse text-left text-sm">
-            <thead className="bg-head"><tr>{headers.map((header) =>
-              <th key={header} scope="col" className="px-3 py-1.5 text-[13px] font-medium text-ink-2">{header}</th>)}</tr></thead>
-            <tbody>{rows.map((row) => {
-              const item = auditPresentation(row, names, t);
-              const period = row.entity === "periods" ? row.entity_id : null;
-              const target = item.entryId ? `entry/${item.entryId}` : period ? `period/${period}` : `event/${row.id}`;
-              return <tr key={row.id} className="border-t border-rule align-top">
-                <td className="px-3 py-1.5 whitespace-nowrap text-ink-2 tabular-nums"><time dateTime={row.at}>{time.format(new Date(row.at))}</time></td>
-                <td className="px-3 py-1.5 wrap-anywhere">{item.person}</td>
-                <td className="px-3 py-1.5 wrap-anywhere">{item.action}</td>
-                <td className="px-3 py-1.5 wrap-anywhere"><Link className="text-link underline" href={`/audit-trail/${target}?${detailQuery}`}>{item.description}</Link></td>
-              </tr>;
-            })}</tbody>
-          </table>
-        </div>}
+        : <div role="region" aria-label={title}><ListTable columns="8.5rem minmax(0,1fr) minmax(0,1fr) minmax(0,1.4fr)" heads={headers}>
+          {rows.map((row) => {
+            const item = auditPresentation(row, names, t);
+            const period = row.entity === "periods" ? row.entity_id : null;
+            const target = item.entryId ? `entry/${item.entryId}` : period ? `period/${period}` : `event/${row.id}`;
+            return <ListRow key={row.id}>
+              <ListCell className="tabular-nums"><time dateTime={row.at}>{time.format(new Date(row.at))}</time></ListCell>
+              <ListCell>{item.person}</ListCell>
+              <ListCell>{item.action}</ListCell>
+              <ListCell kind="title" className="lt:font-normal"><Link className="text-link underline" href={`/audit-trail/${target}?${detailQuery}`}>{item.description}</Link></ListCell>
+            </ListRow>;
+          })}
+        </ListTable></div>}
       {batch.length > HISTORY_PAGE_SIZE && <div className="mt-4">
         <LinkButton href={`/audit-trail?${params}&before=${encodeURIComponent(auditCursor(rows.at(-1)!))}`}>
           {t("audit.more")}

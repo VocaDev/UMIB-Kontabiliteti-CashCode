@@ -173,7 +173,7 @@ export function VatCaseFlow({ companyId, accounts, firstDay }: { companyId: stri
     <section aria-label={t("nav.vatSpecialCases")} className="mt-2">
       <div className="mb-5 flex flex-wrap gap-2">
         {(["abroad", "sale"] as const).map((name) => (
-          <Button key={name} variant={tab === name ? "primary" : "soft"} aria-pressed={tab === name}
+          <Button key={name} aria-pressed={tab === name} className="aria-pressed:border-ink-3 aria-pressed:bg-sel"
             onClick={() => restart(name)}>{t(`vatCases.tab.${name}`)}</Button>
         ))}
       </div>

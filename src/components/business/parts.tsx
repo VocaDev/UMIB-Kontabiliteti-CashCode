@@ -3,7 +3,8 @@
 import Link from "next/link";
 import { useId, type ReactNode } from "react";
 import type { Lang } from "@/components/shell/messages";
-import { Money, buttonClass } from "@/components/ui";
+// Relative, so vitest can load this file (it has no "@/" alias).
+import { Money, buttonClass } from "../ui";
 import type { AmountLine } from "@/modules/ledger/figures";
 
 // The currency symbol is the same in both languages, like the minus sign in MONEY_FORMAT.
