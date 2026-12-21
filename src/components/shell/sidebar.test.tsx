@@ -120,7 +120,7 @@ describe("Sidebar", () => {
 
   it("keeps every page of the menu in the HTML, so none is lost when a submenu is folded", () => {
     expect(links(render("business", "/business-summary")).map((link) => link.href)).toEqual(
-      "/business-summary /business-documents /daily-till /sales /expenses /salaries /equipment /business-bank /month /vat-special-cases /deadlines /year-end /business-reports /import-export /accountant /journal /chart-of-accounts /verification".split(
+      "/business-summary /business-documents /daily-till /sales /expenses /salaries /equipment /business-bank /month /vat-special-cases /deadlines /year-end /business-reports /import-export /accountant /journal /chart-of-accounts /account-card /verification".split(
         " ",
       ),
     );

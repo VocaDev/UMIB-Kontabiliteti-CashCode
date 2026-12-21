@@ -28,11 +28,12 @@ type Props = {
   client: Client;
   open: boolean;
   onNavigate: () => void;
+  documentBadge?: number | null;
 };
 
 const subId = (href: Section) => `shell-sub-${href}`;
 
-export function Sidebar({ mode, client, open, onNavigate }: Props) {
+export function Sidebar({ mode, client, open, onNavigate, documentBadge = null }: Props) {
   const t = useT();
   const pathname = usePathname();
   const section = sectionFromPath(pathname);
@@ -41,7 +42,7 @@ export function Sidebar({ mode, client, open, onNavigate }: Props) {
   // In the collapsed rail only icons show, so links carry their label as aria-label
   // and a group title becomes a divider with the title as tooltip and aria-label.
   const collapsed = rail && wide;
-  const badges = BADGES[mode];
+  const badges = mode === "firm" ? { ...BADGES[mode], documents: documentBadge ?? undefined } : BADGES[mode];
 
   // The open submenu is the one the current page is in, until a chevron says otherwise.
   // Going to a page, or switching between the menu and the rail, forgets the chevron.

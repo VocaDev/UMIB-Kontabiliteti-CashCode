@@ -11,7 +11,8 @@ export function homeForAccountType(accountType: unknown): string {
   return `/${HOME[modeForAccountType(accountType)]}`;
 }
 
-export function landingForMemberships(accountType: unknown, memberships: readonly { role: unknown }[] | null) {
+export function landingForMemberships(accountType: unknown, memberships: readonly { role: unknown }[] | null, platformAdmin = false) {
+  if (platformAdmin && memberships?.length === 0) return { mode: "admin" as const, path: homePathFor("admin") };
   const mode = memberships?.length && memberships.every(({ role }) => role === "owner")
     ? "owner"
     : modeForAccountType(accountType);
@@ -55,7 +56,7 @@ export function isPublicPath(pathname: string): boolean {
 export const BUSINESS_RETURN_TO_HEADER = "x-kontix-business-return-to";
 
 const BUSINESS_READ_PATHS = new Set(["/business-summary", "/sales", "/expenses", "/business-bank", "/month",
-  "/business-reports", "/journal", "/chart-of-accounts", "/verification"]);
+  "/business-reports", "/journal", "/chart-of-accounts", "/account-card", "/verification"]);
 
 // The #109 pages check the user on the server before rendering any records.
 export function isBusinessReadPath(pathname: string): boolean {
