@@ -56,11 +56,11 @@ function DocumentPane({ document, t }: { document: ApprovalDocument | null; t: A
   if (document.mimeType.startsWith("image/")) {
     return (
       // eslint-disable-next-line @next/next/no-img-element -- a private file of this site, not a static asset
-      <img src={href} alt={t("approve.open.image", { name: document.fileName })} className="w-full rounded-(--r-lg) border border-rule" />
+      <img src={href} alt={t("approve.open.image", { name: document.fileName })} className="w-full rounded-(--r-lg) border border-rule-2" />
     );
   }
   return (
-    <div className="rounded-(--r-lg) border border-rule p-4">
+    <div className="rounded-(--r-lg) border border-rule-2 p-4">
       <p className="text-sm font-medium wrap-anywhere">{document.fileName}</p>
       <a href={href} target="_blank" rel="noopener" className="mt-2 inline-block text-sm text-link underline">{t("approve.open.pdf")}</a>
     </div>

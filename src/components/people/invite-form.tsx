@@ -72,7 +72,7 @@ export function InviteForm({ companyId, roles }: { companyId: string; roles: rea
       </form>
       {error && <p role="alert" className="mt-3 text-sm text-bad">{t(inviteErrorKey(error))}</p>}
       {sent && (
-        <div role="status" className="mt-3 rounded-(--r) border border-rule p-3 text-sm">
+        <div role="status" className="mt-3 rounded-(--r) border border-rule-2 p-3 text-sm">
           <p>{t("people.invite.copyIt", { email: sent.email })}</p>
           <p className="mt-2 break-all font-mono text-[13px] text-ink-2">{sent.link}</p>
           <Button variant="soft" className="mt-2 min-h-11" onClick={() => copy(sent.link)}>

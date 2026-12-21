@@ -26,15 +26,16 @@ type Column<R> = { header: string; cell: (row: R) => ReactNode; number?: boolean
 export function AdminTable<R>({ caption, columns, rows, rowKey, empty }: {
   caption: string; columns: Column<R>[]; rows: R[]; rowKey: (row: R) => string; empty: string;
 }) {
-  if (!rows.length) return <p className="rounded-(--r-lg) border border-rule px-4 py-8 text-center text-ink-2">{empty}</p>;
+  if (!rows.length) return <p className="rounded-(--r-lg) border border-rule-2 px-4 py-8 text-center text-ink-2">{empty}</p>;
   return (
-    <table role="table" className="block w-full border-collapse text-sm max-md:rounded-(--r-lg) max-md:border max-md:border-rule md:table">
+    <div className="rounded-(--r-lg) border border-rule-2">
+    <table role="table" className="block w-full border-collapse text-sm md:table [&_th:first-child]:rounded-tl-(--r-lg) [&_th:last-child]:rounded-tr-(--r-lg)">
       <caption className="sr-only">{caption}</caption>
       <thead role="rowgroup" className="max-md:sr-only">
         <tr role="row">
           {columns.map((column) => (
             <th key={column.header} role="columnheader" scope="col"
-              className={`border-b border-rule-2 bg-head px-3 py-2 text-xs font-medium whitespace-nowrap text-ink-2 ${column.number ? "text-right" : "text-left"}`}>
+              className={`border-b border-rule-2 bg-head px-4 py-1.5 text-[13px] font-medium whitespace-nowrap text-ink-2 ${column.number ? "text-right" : "text-left"}`}>
               {column.header}
             </th>
           ))}
@@ -42,10 +43,10 @@ export function AdminTable<R>({ caption, columns, rows, rowKey, empty }: {
       </thead>
       <tbody role="rowgroup" className="max-md:block">
         {rows.map((row) => (
-          <tr key={rowKey(row)} role="row" className="border-b border-rule max-md:flex max-md:flex-col max-md:gap-1.5 max-md:px-4 max-md:py-3.5 max-md:last:border-b-0 md:hover:bg-hover">
+          <tr key={rowKey(row)} role="row" className="border-b border-rule max-md:flex max-md:flex-col max-md:gap-1.5 max-md:px-4 max-md:py-2.5 last:border-b-0 md:hover:bg-hover">
             {columns.map((column, i) => (
               <td key={column.header} role="cell"
-                className={`min-w-0 wrap-anywhere max-md:has-[>div:empty]:hidden md:px-3 md:py-2.5 ${i ? "max-md:flex max-md:items-baseline max-md:justify-between max-md:gap-4" : ""} ${column.number ? "tabular-nums md:text-right" : ""}`}>
+                className={`min-w-0 wrap-anywhere max-md:has-[>div:empty]:hidden md:px-4 md:py-1.5 ${i ? "max-md:flex max-md:items-baseline max-md:justify-between max-md:gap-4" : ""} ${column.number ? "tabular-nums md:text-right" : ""}`}>
                 {i > 0 && <span aria-hidden="true" className="shrink-0 text-ink-3 md:hidden">{column.header}</span>}
                 <div className={i ? "min-w-0 max-md:text-right" : ""}>{column.cell(row)}</div>
               </td>
@@ -54,6 +55,7 @@ export function AdminTable<R>({ caption, columns, rows, rowKey, empty }: {
         ))}
       </tbody>
     </table>
+    </div>
   );
 }
 

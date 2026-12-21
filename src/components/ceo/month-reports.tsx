@@ -8,7 +8,7 @@ export const formatKosovoDate = (timestamp: string) => formatDate(kosovoDate.for
 
 export function MonthStrip({ months, t }: { months: Awaited<ReturnType<typeof getMonthStrip>>; t: T }) {
   return <Section title={t("ceo.months.title", { year: months[0].year })}>
-    <ul className="grid grid-cols-2 gap-px overflow-hidden rounded-(--r-lg) border border-rule bg-rule sm:grid-cols-3 lg:grid-cols-4">
+    <ul className="grid grid-cols-2 gap-px overflow-hidden rounded-(--r-lg) border border-rule-2 bg-rule sm:grid-cols-3 lg:grid-cols-4">
       {months.map((month) => <li key={month.month} className="min-w-0 bg-bg px-3 py-2">
         <p className="text-sm font-medium">{monthName(t, month)}</p>
         <StatusTag tone={month.status === "sealed" ? "ok" : "neutral"}>

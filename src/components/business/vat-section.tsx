@@ -45,7 +45,7 @@ export function VatSection({ vat, vatReturn, period, month, canFile, t, pdf }: {
       {/* Keyed by the month, so choosing another month starts its steps afresh. */}
       {vatReturn ? <VatFiling key={vatReturn.periodId} preview={vatReturn} canFile={canFile} exports={exports} /> : <>
         <p className="mb-3 text-sm text-ink-2">{t("data.vatStepsUnavailable")}</p>
-        <ol className="divide-y divide-rule rounded-(--r-lg) border border-rule">
+        <ol className="divide-y divide-rule rounded-(--r-lg) border border-rule-2">
           {STEPS.map(([title, help], i) => <li key={title} className="p-4">
             <span className="block font-medium">{i + 1}. {t(title)}</span>
             <span className="block text-sm text-ink-2">{t(help)}</span>

@@ -28,7 +28,7 @@ export function ListTable({ columns, heads, wide = false, children }: {
 
 export function ListRow({ id, children }: { id?: string; children: ReactNode }) {
   return (
-    <li id={id} className="flex min-h-11 flex-wrap items-baseline gap-x-3 gap-y-0.5 px-4 py-2.5 text-sm lt:grid lt:grid-cols-(--cols) lt:items-center lt:gap-x-4 lt:py-1.5">
+    <li id={id} className="flex min-h-11 flex-wrap items-baseline gap-x-3 gap-y-0.5 px-4 py-2.5 text-sm lt:grid lt:grid-cols-(--cols) lt:items-center lt:min-h-9 lt:gap-x-4 lt:py-1.5">
       {children}
     </li>
   );

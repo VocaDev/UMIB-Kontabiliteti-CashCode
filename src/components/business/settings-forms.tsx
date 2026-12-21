@@ -2,23 +2,24 @@
 import { useState,useTransition,type FormEvent,type ReactNode } from "react";
 import { useI18n } from "../shell/i18n";
 import { Button } from "../ui";
+import { CONTROL } from "../ui/Field";
 import { BUSINESS_KINDS } from "../../modules/tenancy/schema";
 import { changeSettingsPassword,saveCompanySettings,saveProfileSettings,type SettingsResult } from "../../modules/tenancy/settings-actions";
 import type { CompanyFields } from "../../modules/tenancy/settings";
-const field="block h-10 w-full rounded-(--r) border border-input bg-field px-2";
+const field=`${CONTROL} mt-1 block border-input text-sm font-normal [&[readonly]]:bg-head`;
 function Form({ action,children,password }: {action:(form:FormData)=>Promise<SettingsResult>;children:ReactNode;password?:boolean}) {
   const {t}=useI18n();const [status,setStatus]=useState<SettingsResult|null>(null);const [busy,start]=useTransition();
   function submit(e:FormEvent<HTMLFormElement>){e.preventDefault();const el=e.currentTarget,form=new FormData(el);
     start(async()=>{const result=await action(form);setStatus(result);if(result==="saved"&&password)el.reset();});}
-  return <form className="grid max-w-md gap-3" onSubmit={submit}>
-    {children}<Button type="submit" disabled={busy} variant="primary">{t("settings.save")}</Button>
+  return <form className="grid max-w-md gap-3 [&>label]:text-[13px] [&>label]:font-medium [&>label]:text-ink-2" onSubmit={submit}>
+    {children}<Button type="submit" className="justify-self-start" disabled={busy} variant="primary">{t("settings.save")}</Button>
     {status&&<p role={status==="saved"?"status":"alert"}>{t(`settings.${status}`)}</p>}
   </form>;
 }
 export function SettingsForms({company,companyId,locked,profile}:{company:CompanyFields|null;companyId:string;locked:boolean;profile:{full_name:string;locale:"sq"|"en"}}){
   const {t,setLang}=useI18n();
-  return <div className="space-y-8">
-    {company&&<section><h2 className="mb-3 text-lg font-semibold">{t("settings.company")}</h2>
+  return <div className="space-y-(--gap-section)">
+    {company&&<section><h2 className="mb-(--gap-head) text-[15px] font-semibold">{t("settings.company")}</h2>
       <Form action={form=>saveCompanySettings(companyId,form)}>
         <label>{t("settings.companyName")}<input name="name" required maxLength={200} defaultValue={company.name} className={field}/></label>
         <label>NUI<input className={field} name="nui" defaultValue={company.nui??""} readOnly={locked}/></label>
@@ -28,12 +29,12 @@ export function SettingsForms({company,companyId,locked,profile}:{company:Compan
         <label>{t("settings.vat")}<select className={field} name="vat" defaultValue={company.vat_registered?"yes":"no"} disabled={locked}><option value="yes">{t("settings.yes")}</option><option value="no">{t("settings.no")}</option></select></label>
         {locked&&<p className="text-sm text-ink-2">{t("settings.locked")}</p>}
       </Form></section>}
-    <section><h2 className="mb-3 text-lg font-semibold">{t("settings.profile")}</h2>
+    <section><h2 className="mb-(--gap-head) text-[15px] font-semibold">{t("settings.profile")}</h2>
       <Form action={async form=>{const outcome=await saveProfileSettings(form);const locale=form.get("locale");if(outcome==="saved"&&(locale==="sq"||locale==="en"))setLang(locale);return outcome;}}>
         <label>{t("settings.name")}<input className={field} name="name" required maxLength={200} defaultValue={profile.full_name}/></label>
         <label>{t("settings.language")}<select className={field} name="locale" defaultValue={profile.locale}><option value="sq">Shqip</option><option value="en">English</option></select></label>
       </Form></section>
-    <section><h2 className="mb-3 text-lg font-semibold">{t("settings.password")}</h2>
+    <section><h2 className="mb-(--gap-head) text-[15px] font-semibold">{t("settings.password")}</h2>
       <Form action={changeSettingsPassword} password>
         <label>{t("settings.current")}<input className={field} name="current" type="password" autoComplete="current-password" required/></label>
         <label>{t("settings.newPassword")}<input className={field} name="password" type="password" autoComplete="new-password" minLength={8} required/></label>

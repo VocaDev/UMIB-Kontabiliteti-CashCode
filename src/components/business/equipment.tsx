@@ -38,21 +38,21 @@ function BookLines({ month, accounts, t, lang }: { month: DepreciationMonth; acc
   };
   const lines = [...side("expenseAccountId").map((l) => ({ ...l, debit: true })), ...side("accumulatedAccountId").map((l) => ({ ...l, debit: false }))];
   return (
-    <table className="w-full table-fixed text-sm">
+    <div className="overflow-hidden rounded-(--r-lg) border border-rule-2"><table className="w-full table-fixed text-sm [&_thead]:bg-head [&_thead_th]:py-1.5 [&_tr>*:first-child]:pl-4 [&_tr>*:last-child]:pr-4">
       <caption className="sr-only">{t("assets.books")}</caption>
-      <thead><tr className="text-xs text-ink-2">
-        <th scope="col" className="w-1/2 pb-1 text-left font-medium">{t("books.account")}</th>
-        <th scope="col" className="pb-1 text-right font-medium">{t("books.debit")}</th>
-        <th scope="col" className="pb-1 text-right font-medium">{t("books.credit")}</th>
+      <thead><tr className="text-[13px] text-ink-2">
+        <th scope="col" className="w-1/2 text-left font-medium">{t("books.account")}</th>
+        <th scope="col" className="text-right font-medium">{t("books.debit")}</th>
+        <th scope="col" className="text-right font-medium">{t("books.credit")}</th>
       </tr></thead>
       <tbody>{lines.map(({ account, amount, debit }, i) => (
-        <tr key={i} className="border-t border-rule align-top">
+        <tr key={i} className="border-t border-rule align-middle">
           <td className="py-1 pr-2 wrap-anywhere">{account ? `${account.code} ${lang === "sq" ? account.nameSq : account.nameEn}` : "–"}</td>
           <td className="py-1 text-right"><Money value={debit ? amount : null} /></td>
           <td className="py-1 text-right"><Money value={debit ? null : amount} /></td>
         </tr>
       ))}</tbody>
-    </table>
+    </table></div>
   );
 }
 
@@ -83,20 +83,20 @@ export function EquipmentScreen() {
         {month.runId === null && month.assets.length > 0 && total === BigInt(0) && <Note>{t("assets.nothing", { month: label })}</Note>}
 
         <Section title={t("assets.title", { month: label })} count={month.assets.length}>
-          {month.assets.length === 0 ? <p className="text-ink-2">{t("assets.none", { month: label })}</p> : (
-            <div className="overflow-x-auto">
-              <table className="w-full text-sm sm:min-w-[44rem]">
+          {month.assets.length === 0 ? <p className="text-sm text-ink-2">{t("assets.none", { month: label })}</p> : (
+            <div className="overflow-x-auto rounded-(--r-lg) border border-rule-2">
+              <table className="w-full text-sm [&_thead]:bg-head [&_thead_th]:py-1.5 [&_tr>*:first-child]:pl-4 [&_tr>*:last-child]:pr-4 sm:min-w-[44rem]">
                 <caption className="sr-only">{t("assets.title", { month: label })}</caption>
-                <thead><tr className="text-xs text-ink-2">
-                  <th scope="col" className="pb-1 text-left font-medium">{t("assets.col.name")}</th>
+                <thead><tr className="text-[13px] text-ink-2">
+                  <th scope="col" className="text-left font-medium">{t("assets.col.name")}</th>
                   {(["bought", "cost", "years", "monthly", "thisMonth", "left"] as const).map((c, i) =>
-                    <th key={c} scope="col" className={`pb-1 pl-3 text-right font-medium ${hide(i)}`}>{t(`assets.col.${c}`)}</th>)}
+                    <th key={c} scope="col" className={`pl-3 text-right font-medium ${hide(i)}`}>{t(`assets.col.${c}`)}</th>)}
                   {canWrite && <th scope="col"><span className="sr-only">{t("assets.col.actions")}</span></th>}
                 </tr></thead>
                 <tbody>{month.assets.map((a) => (
-                  <tr key={a.assetId} className="border-t border-rule align-top">
+                  <tr key={a.assetId} className="border-t border-rule align-middle">
                     <td className="py-2 pr-2 wrap-anywhere">{a.name}
-                      <span className="block text-xs text-ink-3">{a.disposal ? disposalText(t, a.disposal)
+                      <span className="block text-[13px] text-ink-3">{a.disposal ? disposalText(t, a.disposal)
                         : t("assets.span", { first: yearMonth(t, a.firstMonth), last: yearMonth(t, a.lastMonth) })}</span></td>
                     <td className={cell(0)}>{formatDate(a.purchaseDate)}</td>
                     <td className={cell(1)}><Money value={a.disposal ? null : toCents(a.cost)} /></td>

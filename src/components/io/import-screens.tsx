@@ -16,7 +16,7 @@ const templates = {
 function ImportTemplate({ kind, t }: { kind: keyof typeof templates; t: (key: MessageKey) => string }) {
   const [file, label, description] = templates[kind];
   return (
-    <div className="rounded-(--r) border border-rule p-4">
+    <div className="rounded-(--r) border border-rule-2 p-4">
       <a href={`/templates/${file}`} download className="font-medium text-link underline">{t(label)}</a>
       <p className="mt-1 text-sm text-ink-2">{t(description)}</p>
     </div>

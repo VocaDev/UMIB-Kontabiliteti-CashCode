@@ -26,9 +26,9 @@ export function GeneralLedger({ context: { company, period }, chart, lang, t, en
     <Section title={t("ceo.reports.ledger")}>
       {accounts.length === 0 ? <p className="text-sm text-ink-2">{t("reports.ledger.none", { month })}</p> : <>
         <p className="mb-3 max-w-[90ch] text-sm text-ink-2">{t("reports.ledger.lede", { month })} {t("reports.ledger.sign")}</p>
-        <div className="overflow-hidden rounded-(--r-lg) border border-rule">
+        <div className="overflow-hidden rounded-(--r-lg) border border-rule-2">
           {/* The names of the columns on a wide screen. Each account says them again for a screen reader. */}
-          <div aria-hidden className={`hidden border-b border-rule px-4 py-2 text-[13px] text-ink-3 xl:grid ${COLUMNS}`}>
+          <div aria-hidden className={`hidden border-b border-rule-2 bg-head px-4 py-1.5 text-[13px] font-medium text-ink-2 xl:grid ${COLUMNS}`}>
             <span className="pl-6">{t("books.account")}</span>
             <span className="text-right">{t("reports.ledger.opening")}</span>
             <span className="text-right">{t("books.debit")}</span>

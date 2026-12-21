@@ -16,9 +16,9 @@ export default function DailyTillPage(){
       <Section title={t("ztill.days")}>
         {data.reports.length?<List>{data.reports.map(report=><Row key={report.id} aside={<Eur value={toCents(report.net_total)+toCents(report.vat_total)} />}>
           <a className="font-medium text-link underline" href={"/journal#entry-"+report.entry_id}>{formatDate(report.report_date)}</a>
-          <p className="text-sm">{t("ztill.cash")} <Eur value={toCents(report.cash)} /> · {t("ztill.card")} <Eur value={toCents(report.card)} /></p>
+          <p className="text-[13px] text-ink-2">{t("ztill.cash")} <Eur value={toCents(report.cash)} /> · {t("ztill.card")} <Eur value={toCents(report.card)} /></p>
           <CashCountComparison reported={report.cash} />
-        </Row>)}</List>:<p>{t("ztill.empty")}</p>}
+        </Row>)}</List>:<p className="text-sm text-ink-2">{t("ztill.empty")}</p>}
       </Section>
     </>;
   }} />;

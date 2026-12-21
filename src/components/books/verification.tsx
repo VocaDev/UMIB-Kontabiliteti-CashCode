@@ -1,7 +1,8 @@
 import type { ReactNode } from "react";
 import { CompanyPage } from "@/components/business/data-page";
 import { formatDate, type serverT } from "@/components/business/i18n";
-import { PageHeader, Section } from "@/components/business/parts";
+import { PageHeader, Section, StatCell, Tiles } from "@/components/business/parts";
+import { ListCell, ListRow, ListTable } from "../ui/ListTable";
 import { getVerification } from "@/modules/audit";
 import { VerifyNowButton } from "../ceo/verify-now";
 import { LastCheck } from "./last-check";
@@ -28,27 +29,24 @@ function VerificationView({ chain, check, t }: Pick<Awaited<ReturnType<typeof se
         <PageHeader title={t("nav.verification")} lede={t("books.verify.lede")}>
           <VerifyNowButton />
         </PageHeader>
-        <dl className="grid gap-3 sm:grid-cols-2">
-          <div className="rounded-(--r-lg) border border-rule p-4">
-            <dt className="text-[13px] text-ink-2">{t("books.verify.entries")}</dt>
-            <dd className="mt-1 text-xl font-medium">{chain.length}</dd>
-          </div>
-          <div className="min-w-0 rounded-(--r-lg) border border-rule p-4">
-            <dt className="text-[13px] text-ink-2">{t("books.verify.head")}</dt>
-            <dd className="mt-1 font-mono text-sm break-all">{head ?? "–"}</dd>
-          </div>
-        </dl>
+        <Tiles>
+          <StatCell label={t("books.verify.entries")}>{chain.length}</StatCell>
+          <StatCell label={t("books.verify.head")}><span className="font-mono text-sm font-normal break-all">{head ?? "–"}</span></StatCell>
+        </Tiles>
         {check}
         {chain.length > 0 && <Section title={t("books.verify.chain")} count={chain.length}>
-          <ol className="divide-y divide-rule rounded-(--r-lg) border border-rule">
+          <ListTable columns="3rem 8.5rem 7rem minmax(0,1fr) minmax(0,1fr)"
+            heads={["#", t("reports.ledger.number"), t("export.date"), t("ceo.verify.hash"), t("ceo.verify.previous")]}>
             {chain.map((link) => (
-              <li key={link.seq} className="min-w-0 p-4">
-                <span className="block font-medium">{link.seq}. {link.entry_no} · {formatDate(link.entry_date)}</span>
-                <span className="block font-mono text-xs break-all">{short(link.hash)}</span>
-                <span className="block text-xs text-ink-2">{t("books.verify.prev", { hash: short(link.prev_hash) })}</span>
-              </li>
+              <ListRow key={link.seq}>
+                <ListCell className="order-none!">{link.seq}.</ListCell>
+                <ListCell className="order-none! font-medium text-ink!">{link.entry_no}</ListCell>
+                <ListCell className="order-none!">{formatDate(link.entry_date)}</ListCell>
+                <ListCell label={t("ceo.verify.hash")} className="basis-full"><code className="font-mono text-xs">{short(link.hash)}</code></ListCell>
+                <ListCell label={t("ceo.verify.previous")} className="basis-full"><code className="font-mono text-xs">{short(link.prev_hash)}</code></ListCell>
+              </ListRow>
             ))}
-          </ol>
+          </ListTable>
         </Section>}
       </>
   );

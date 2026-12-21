@@ -177,7 +177,7 @@ export function VatCaseFlow({ companyId, accounts, firstDay }: { companyId: stri
             onClick={() => restart(name)}>{t(`vatCases.tab.${name}`)}</Button>
         ))}
       </div>
-      <div key={step} className="rounded-(--r-lg) border border-rule p-4">{body}</div>
+      <div key={step} className="rounded-(--r-lg) border border-rule-2 p-4">{body}</div>
     </section>
   );
 }

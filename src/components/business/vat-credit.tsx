@@ -21,7 +21,7 @@ export function VatCredit({ vat, t }: { vat: Credit; t: T }) {
   ];
   return (
     <>
-      <dl className="mb-3 max-w-md divide-y divide-rule rounded-(--r-lg) border border-rule px-4 text-sm">
+      <dl className="mb-3 max-w-md divide-y divide-rule rounded-(--r-lg) border border-rule-2 px-4 text-sm">
         {rows.map(([label, value]) => (
           <div key={label} className={`flex items-baseline justify-between gap-4 py-2 ${label === "vat.credit.toPay" ? "font-medium" : ""}`}>
             <dt className="min-w-0 wrap-anywhere">{t(label)}</dt>
