@@ -12,7 +12,7 @@ import { getBankMatching, safeSuggestion } from "./matching";
 import { getMatchAccounts } from "./targets";
 
 export type MatchError = "signedOut" | "unauthorized" | "companyChanged" | "alreadyMatched" | "changed" | "monthSealed" | "noPeriod"
-  | "account" | "noChoice" | "invalid" | "failed";
+  | "account" | "vatAccount" | "noChoice" | "invalid" | "failed";
 export type MatchResult = { ok: true } | { ok: false; code: MatchError };
 export type AcceptSafeResult = { ok: true; accepted: number; skipped: number } | { ok: false; code: MatchError };
 export type QuestionError = "signedOut" | "unauthorized" | "companyChanged" | "closed" | "invalid" | "failed";
@@ -45,6 +45,8 @@ async function reconcile(context: CompanyContext, lineId: string, target: Target
   // KX003: the account can't be posted to. Trying again can't help there, so each says why instead of "failed".
   const codes: Partial<Record<string, MatchError>> = {
     KX010: "alreadyMatched", KX007: "changed", KX003: "account", KX006: "unauthorized", KX004: "monthSealed", KX005: "noPeriod",
+    // KX031: VAT on money in the wrong direction (4720 in, 4710 out), which is no payment to or refund from ATK.
+    KX031: "vatAccount",
   };
   return codes[fromDbError(error) ?? ""] ?? "failed";
 }

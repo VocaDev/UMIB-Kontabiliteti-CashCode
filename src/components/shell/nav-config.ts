@@ -83,7 +83,7 @@ export const MENUS: Record<Mode, MenuGroup[]> = {
         { page: "journal", sub: ["chart-of-accounts", "account-card", "audit-trail", "verification"] },
         { page: "invoices", sub: ["partners"] },
         { heading: "nav.heading.bank", icon: "bank", sub: ["bank", "reconciliation"] },
-        { heading: "nav.heading.vatPeriods", icon: "vat", sub: ["vat", "periods"] },
+        { heading: "nav.heading.vatPeriods", icon: "vat", sub: ["vat", "periods", "year-end"] },
         "reports",
         "import-export",
       ],
@@ -102,9 +102,9 @@ export const MENUS: Record<Mode, MenuGroup[]> = {
         "business-reports",
         "import-export",
         "accountant",
+        { page: "journal", sub: ["chart-of-accounts", "account-card", "audit-trail", "verification"] },
       ],
     },
-    { title: "nav.group.accountantView", items: [{ page: "journal", sub: ["chart-of-accounts", "account-card", "audit-trail", "verification"] }] },
   ],
   owner: [{ title: "client", items: ["summary", "invoices", "reports", "send-documents", "verification"] }],
   admin: [{ title: "nav.group.platform", items: ["users", "companies", "background-jobs", "ai-usage"] }],
@@ -164,5 +164,6 @@ export function isSection(value: string): value is Section {
 
 export function sectionFromPath(pathname: string): Section | null {
   const first = pathname.split("/")[1] ?? "";
+  if (first === "opening-balances") return "month";
   return isSection(first) ? first : null;
 }

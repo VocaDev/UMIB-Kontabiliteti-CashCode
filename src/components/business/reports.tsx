@@ -8,7 +8,7 @@ import { GeneralLedger } from "./general-ledger";
 import { PdfButton, PdfStatus } from "./pdf-export";
 import { formatMoney } from "@/lib/money";
 import { formatDate, monthName } from "./i18n";
-import { AccountLines, Disclosure, Eur, List, PageHeader, Row, Section } from "./parts";
+import { AccountLines, Disclosure, Eur, LinkButton, List, PageHeader, Row, Section } from "./parts";
 
 function Figure({ label, value, explain, total }: { label: string; value: bigint; explain: ReactNode; total?: boolean }) {
   return (
@@ -19,7 +19,8 @@ function Figure({ label, value, explain, total }: { label: string; value: bigint
   );
 }
 
-export function ReportsScreen({ pdf }: { pdf?: string } = {}) {
+/** `official`: where "Pasqyrat zyrtare" is for this mode (#238). */
+export function ReportsScreen({ pdf, official = "/business-reports/official" }: { pdf?: string; official?: string } = {}) {
   return <PeriodPage titleKey="nav.reports" render={async (context, { lang, t }) => {
     const { chart, pl, balance } = await getReports(context);
     const { period } = context;
@@ -28,6 +29,7 @@ export function ReportsScreen({ pdf }: { pdf?: string } = {}) {
     return (
       <>
         <PageHeader title={t("nav.reports")} lede={t("business.reports.lede")}>
+          <LinkButton href={official}>{t("business.reports.official")}</LinkButton>
           <ExportLink path="/api/export/trial-balance" period={period}>{t("export.trialBalance")}</ExportLink>
           <ExportLink path="/api/export/trial-balance" params={{ format: "xlsx" }} period={period}>{t("export.trialBalanceExcel")}</ExportLink>
           <PdfButton kind="reports" target={period.id} back="/business-reports" label={t("export.pdf.reports")} primary />

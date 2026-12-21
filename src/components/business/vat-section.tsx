@@ -2,11 +2,12 @@
 import type { ReactNode } from "react";
 import type { MessageKey } from "@/components/shell/messages";
 import { formatMoney } from "@/lib/money";
-import type { getVatDue } from "@/modules/invoices/queries";
+import type { VatDue } from "@/modules/invoices/queries";
 import type { Period } from "@/modules/periods/calendar";
 import type { VatPreview } from "@/modules/vat/return";
 import { ExportLink } from "./export-link";
 import { formatDate, type T } from "./i18n";
+import { VatCredit } from "./vat-credit";
 import { VatFiling } from "./vat-filing";
 
 const STEPS: [MessageKey, MessageKey][] = [
@@ -17,7 +18,7 @@ const STEPS: [MessageKey, MessageKey][] = [
 ];
 
 export function VatSection({ vat, vatReturn, period, month, canFile, t, pdf }: {
-  vat: NonNullable<Awaited<ReturnType<typeof getVatDue>>>;
+  vat: VatDue;
   /** null without the VAT return of #186: the steps then show as text only. */
   vatReturn: VatPreview | null;
   period: Period; month: string; canFile: boolean; t: T;
@@ -35,11 +36,12 @@ export function VatSection({ vat, vatReturn, period, month, canFile, t, pdf }: {
     <section id="vat" aria-labelledby="vat-title" className="mt-8 scroll-mt-20">
       <h2 id="vat-title" className="mb-1 text-base font-semibold">{t("business.vat.title", { month })}</h2>
       <p className="mb-3 text-sm text-ink-2">
-        {vat.amount < BigInt(0)
-          ? t("data.vatCredit", { amount: formatMoney(-vat.amount) })
+        {vat.creditLeft > BigInt(0)
+          ? t("data.vatCredit", { amount: formatMoney(vat.creditLeft) })
           : vat.amount === BigInt(0) ? t("data.vatZero")
             : t("business.vat.due", { amount: formatMoney(vat.amount), date: formatDate(vat.dueDate) })}
       </p>
+      <VatCredit vat={vat} t={t} />
       {/* Keyed by the month, so choosing another month starts its steps afresh. */}
       {vatReturn ? <VatFiling key={vatReturn.periodId} preview={vatReturn} canFile={canFile} exports={exports} /> : <>
         <p className="mb-3 text-sm text-ink-2">{t("data.vatStepsUnavailable")}</p>

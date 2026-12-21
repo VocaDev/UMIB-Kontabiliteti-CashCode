@@ -1,8 +1,7 @@
 // Regjistrimet, in the accountant view: the real double-entry books under the owner's screens. Storno (a reversing entry) is the only action.
-import { formatDate, monthName, serverT } from "@/components/business/i18n";
+import { formatDate, monthName, type serverT } from "@/components/business/i18n";
 import { LinkButton, PageHeader } from "@/components/business/parts";
-import { Button, Money, StatusTag } from "@/components/ui";
-import { DEMO_PERIOD, getAccounts, getJournal as getDemoJournal } from "@/lib/demo";
+import { Money, StatusTag } from "@/components/ui";
 import type { Period } from "@/modules/periods/calendar";
 import type { Role } from "@/modules/ledger/storno";
 import { getJournal } from "@/modules/ledger/queries";
@@ -21,20 +20,8 @@ export function JournalScreen() {
   }} />;
 }
 
-export async function DemoJournalScreen({ companyId }: { companyId: string }) {
-  const [{ lang, t }, journal, chart] = await Promise.all([serverT(), getDemoJournal(companyId, DEMO_PERIOD), getAccounts(companyId)]);
-  const accounts = new Map(chart.map((a) => [a.code, a]));
-  const entries: Entry[] = journal.map((entry) => ({ ...entry, source: "manual", reversal_of: null, reversedBy: null, reversalOf: null, entry_no: entry.entryNo, entry_date: entry.entryDate,
-    lines: entry.lines.map((line) => {
-      const account = accounts.get(line.accountCode);
-      return { ...line, account: { code: line.accountCode, name_sq: account?.nameSq ?? "", name_en: account?.nameEn ?? null } };
-    }),
-  }));
-  return <JournalView entries={entries} period={DEMO_PERIOD} lang={lang} t={t} demo />;
-}
-
-export function JournalView({ entries, period, lang, t, demo, role, today, readOnly }: Awaited<ReturnType<typeof serverT>> & {
-  entries: Entry[]; period: Period; demo?: boolean; readOnly?: boolean; role?: Role; today?: string;
+export function JournalView({ entries, period, lang, t, role, today, readOnly }: Awaited<ReturnType<typeof serverT>> & {
+  entries: Entry[]; period: Period; readOnly?: boolean; role?: Role; today?: string;
 }) {
   // A Storno links to its other half only when that entry is on this page (the other half can be in another month).
   const onPage = new Set(entries.map((entry) => entry.id));
@@ -42,12 +29,11 @@ export function JournalView({ entries, period, lang, t, demo, role, today, readO
   return (
       <>
         <PageHeader title={t("nav.journal")} lede={t("books.journal.lede", { month: monthName(t, period) })}>
-          {demo && <Button disabledReason={t("business.reason.database")}>{t("books.journal.new")}</Button>}
           {!readOnly && role && role !== "owner" && <LinkButton href="/journal/new" variant="primary">{t("books.journal.new")}</LinkButton>}
-          {!demo && !readOnly && <ExportLink path="/api/export/journal" period={period} label={t("export.journalLabel", { month: monthName(t, period) })}>
+          {!readOnly && <ExportLink path="/api/export/journal" period={period} label={t("export.journalLabel", { month: monthName(t, period) })}>
             {t("export.journal")}
           </ExportLink>}
-          {!demo && !readOnly && <ExportLink path="/api/export/journal" params={{ format: "xlsx" }} period={period} label={t("export.journalExcelLabel", { month: monthName(t, period) })}>
+          {!readOnly && <ExportLink path="/api/export/journal" params={{ format: "xlsx" }} period={period} label={t("export.journalExcelLabel", { month: monthName(t, period) })}>
             {t("export.journalExcel")}
           </ExportLink>}
         </PageHeader>
@@ -118,4 +104,3 @@ export function JournalView({ entries, period, lang, t, demo, role, today, readO
       </>
   );
 }
-

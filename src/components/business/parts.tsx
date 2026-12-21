@@ -3,10 +3,8 @@
 import Link from "next/link";
 import { useId, type ReactNode } from "react";
 import type { Lang } from "@/components/shell/messages";
-import { Button, Money, buttonClass } from "@/components/ui";
-import type { Why as WhyData } from "@/lib/demo";
+import { Money, buttonClass } from "@/components/ui";
 import type { AmountLine } from "@/modules/ledger/figures";
-import type { T } from "./i18n";
 
 // The currency symbol is the same in both languages, like the minus sign in MONEY_FORMAT.
 // TODO: a currency option on <Money> (Albatriti, src/components/ui).
@@ -139,38 +137,5 @@ export function AccountLines({ lines, lang }: { lines: AmountLine[]; lang: Lang 
         </li>
       ))}
     </ul>
-  );
-}
-
-const WHY_KIND ={ rule: "business.why.rule", history: "business.why.history", confidence: "business.why.confidence" } as const;
-
-export function Why({ why, text, t }: { why: WhyData; text: string; t: T }) {
-  return (
-    <Disclosure label={t("business.why")}>
-      <b className="block text-ink">{t(WHY_KIND[why.kind])}</b>
-      <span className="block">{text}</span>
-      {why.confidence !== null && <span className="mt-1 block">{t("business.why.score", { value: why.confidence })}</span>}
-      <small className="mt-1 block">{t("business.why.log")}</small>
-    </Disclosure>
-  );
-}
-
-/**
- * Buttons that would write data, disabled until the database is ready. A disabled button
- * always says why: the reason is written once, next to them, and each button points to it.
- */
-export function DisabledActions({ labels, reason, primary = true }: { labels: string[]; reason: string; primary?: boolean }) {
-  const id = useId();
-  return (
-    <div className="flex flex-wrap items-center gap-2">
-      {labels.map((label, i) => (
-        <Button key={label} variant={primary && i === 0 ? "primary" : "soft"} disabled aria-describedby={id}>
-          {label}
-        </Button>
-      ))}
-      <span id={id} className="text-xs text-ink-2">
-        {reason}
-      </span>
-    </div>
   );
 }

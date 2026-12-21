@@ -2,6 +2,8 @@ import Link from "next/link";
 import { redirect, unstable_rethrow } from "next/navigation";
 import { pageMetadata, serverT } from "@/components/business/i18n";
 import { LinkButton, PageHeader } from "@/components/business/parts";
+import { NoClients } from "@/components/firm/no-clients";
+import { readMode } from "@/components/shell/server";
 import { buttonClass } from "@/components/ui";
 import { resolveAuditCompany } from "@/modules/audit/context";
 import { auditCursor, auditPresentation, AUDIT_ACTIONS, filterActions, HISTORY_PAGE_SIZE, readAuditCursor, readAuditFilters } from "@/modules/audit/history";
@@ -32,6 +34,7 @@ async function renderAuditPage({ searchParams }: PageProps<"/audit-trail">) {
 
   const result = await resolveAuditCompany(params.get("company"));
   if (result.status === "signedOut") redirect("/kycu?next=/audit-trail");
+  if (result.status === "noCompany" && await readMode() === "firm") return <NoClients title={title} />;
   if (result.status !== "ready") {
     return <><PageHeader title={title} /><p>{t(result.status === "noCompany" ? "data.noCompany" : "data.companyUnavailable")}</p></>;
   }

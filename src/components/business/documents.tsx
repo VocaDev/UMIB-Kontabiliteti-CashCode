@@ -6,6 +6,8 @@ import { formatMoney } from "@/lib/money";
 import { getDocumentsPage, type DocumentStatus } from "@/modules/documents";
 import { CompanyPage } from "./data-page";
 import { DocumentUpload, DraftCardView, RefreshWhileReading } from "./documents-client";
+import { DraftNotice } from "./draft-notice";
+import { FailedDocument } from "./failed-document";
 import { List, Note, PageHeader, Row, Section } from "./parts";
 
 const STATUS: Record<DocumentStatus, [MessageKey, Tone]> = {
@@ -14,6 +16,9 @@ const STATUS: Record<DocumentStatus, [MessageKey, Tone]> = {
   done: ["business.documents.status.recorded", "ok"],
   rejected: ["business.documents.status.rejected", "bad"],
 };
+
+/** The AI couldn't read it (#389). */
+const FAILED: [MessageKey, Tone] = ["business.documents.status.failed", "bad"];
 
 // Upload times are shown in Kosovo time: "28.10.2026" and "19:05".
 const KOSOVO = { timeZone: "Europe/Belgrade" } as const;
@@ -33,10 +38,11 @@ export function DocumentsScreen() {
         <Note>{t("business.documents.zReport")}</Note>
 
         <Section title={t("business.summary.attention")} count={questions.length}>
+          <DraftNotice />
           {questions.length ? (
             <ul className="divide-y divide-rule rounded-(--r-lg) border border-rule">
               {questions.map((d) => (
-                <DraftCardView key={d.id} draft={d} canPost={canPost} />
+                <DraftCardView key={d.id} draft={d} canPost={canPost} answerable={context.role !== "accountant"} />
               ))}
             </ul>
           ) : (
@@ -48,7 +54,7 @@ export function DocumentsScreen() {
           {documents.length ? (
             <List>
               {documents.map((doc) => {
-                const [label, tone] = STATUS[doc.status];
+                const [label, tone] = doc.failure ? FAILED : STATUS[doc.status];
                 const sent = new Date(doc.uploadedAt);
                 const draft = questions.find((d) => d.documentId === doc.id);
                 return (
@@ -62,6 +68,8 @@ export function DocumentsScreen() {
                         {t("business.documents.read", { partner: draft.partnerName, amount: formatMoney(draft.amount) })}
                       </span>
                     )}
+                    {/* The form posts through record_draft, for the admin and the accountant only. */}
+                    {doc.failure && <FailedDocument companyId={doc.companyId} id={doc.id} code={doc.failure} write={context.role === "owner" ? undefined : "here"} />}
                   </Row>
                 );
               })}

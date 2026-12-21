@@ -71,7 +71,7 @@ export const getBusinessSession = cache(async () => {
   return user ? { db, user } : null;
 });
 
-// Own-business users normally belong to one company. Demo users may belong to both. In freelance mode the
+// Own-business users normally belong to one company. One user can also have both. In freelance mode the
 // company is the open client, among the user's admin and accountant memberships (#226, see pick.ts).
 export const resolveCompany = cache(async (): Promise<
   { status: "signedOut" | "noCompany" } | ({ status: "ready"; memberships: Membership[] } & CompanyContext)

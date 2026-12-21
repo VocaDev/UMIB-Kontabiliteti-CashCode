@@ -23,7 +23,7 @@ const render = (vatRegistered: boolean, billsOn = false) =>
   renderToStaticMarkup(
     <I18nProvider initialLang="sq">
       <DraftForm layout="plain" mode="expense" data={data(vatRegistered)} backHref="/expenses"
-        savePlainDraft={vi.fn()} postDraft={vi.fn()} saveUnpaidBill={billsOn ? vi.fn() : undefined} />
+        recordPlainDraft={vi.fn()} saveUnpaidBill={billsOn ? vi.fn() : undefined} />
     </I18nProvider>,
   );
 
@@ -58,7 +58,7 @@ it("income mode asks where the money came from and how it was paid, with no supp
   };
   const html = renderToStaticMarkup(
     <I18nProvider initialLang="sq">
-      <DraftForm layout="plain" mode="income" data={income} backHref="/sales" savePlainDraft={vi.fn()} postDraft={vi.fn()} />
+      <DraftForm layout="plain" mode="income" data={income} backHref="/sales" recordPlainDraft={vi.fn()} />
     </I18nProvider>,
   );
   expect(html).toContain("Prej nga erdhën?");
@@ -80,7 +80,7 @@ it("billErrorKey gives a bill its own words for KX004, KX007, KX010 and notOpen,
 it("offers \"+ Furnitor i ri\" for money out when the page passes addSupplier (B15)", () => {
   const html = (addSupplier?: () => Promise<never>) => renderToStaticMarkup(
     <I18nProvider initialLang="sq">
-      <DraftForm layout="plain" mode="expense" data={data(true)} backHref="/expenses" savePlainDraft={vi.fn()} postDraft={vi.fn()} addSupplier={addSupplier} />
+      <DraftForm layout="plain" mode="expense" data={data(true)} backHref="/expenses" recordPlainDraft={vi.fn()} addSupplier={addSupplier} />
     </I18nProvider>,
   );
   expect(html(vi.fn())).toContain("+ Furnitor i ri");
@@ -121,7 +121,7 @@ it("a sale can be \"not paid yet\" when the page passes issueUnpaidSale (B95), a
   };
   const draw = (on: boolean) => renderToStaticMarkup(
     <I18nProvider initialLang="sq">
-      <DraftForm layout="plain" mode="income" data={income} backHref="/sales" savePlainDraft={vi.fn()} postDraft={vi.fn()}
+      <DraftForm layout="plain" mode="income" data={income} backHref="/sales" recordPlainDraft={vi.fn()}
         issueUnpaidSale={on ? vi.fn() : undefined} addCustomer={on ? vi.fn() : undefined} />
     </I18nProvider>,
   );

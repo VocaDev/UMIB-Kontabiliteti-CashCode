@@ -7,7 +7,7 @@ import { I18nProvider } from "../shell/i18n";
 import type { Lang } from "../shell/messages";
 
 vi.mock("next/navigation", () => ({ useRouter: () => ({ refresh: () => {} }) }));
-vi.mock("../../modules/documents/actions", () => ({ approveDraft: vi.fn(), confirmUpload: vi.fn(), rejectDraftReply: vi.fn(), requestUpload: vi.fn() }));
+vi.mock("../../modules/documents/actions", () => ({ answerQuestion: vi.fn(), approveDraft: vi.fn(), confirmUpload: vi.fn(), rejectDraftReply: vi.fn(), requestUpload: vi.fn() }));
 // Vitest runs without a config file, so it doesn't know the "@/" alias.
 vi.mock("@/components/shell/i18n", () => import("../shell/i18n"));
 vi.mock("@/components/ui", () => import("../ui"));
@@ -29,10 +29,10 @@ const draft: DraftCard = {
   lastEntries: [{ entryNo: "RK-2026-0012", entryDate: "2026-10-05", total: "118.00", accountCode: "6600", accountNameSq: "Materiale zyre", accountNameEn: "Office supplies" }],
 };
 
-const card = (canPost: boolean, lang: Lang = "sq", over: Partial<DraftCard> = {}, primary?: boolean, changeLink?: boolean) =>
+const card = (canPost: boolean, lang: Lang = "sq", over: Partial<DraftCard> = {}, primary?: boolean, changeLink?: boolean, answerable?: boolean) =>
   renderToStaticMarkup(
     <I18nProvider initialLang={lang}>
-      <DraftCardView draft={{ ...draft, ...over }} canPost={canPost} primary={primary} changeLink={changeLink} />
+      <DraftCardView draft={{ ...draft, ...over }} canPost={canPost} primary={primary} changeLink={changeLink} answerable={answerable} />
     </I18nProvider>,
   );
 
@@ -99,5 +99,17 @@ describe("the AI draft card", () => {
     expect(card(true, "sq", {}, false, false)).not.toContain(link);
     expect(card(true, "sq", { hasLines: false, lines: [] }, false, false)).not.toContain(link);
     expect(card(true, "sq", { hasLines: false, lines: [] }, false, false)).not.toContain("Plotësojeni me dorë");
+  });
+
+  it("shows what the owner was asked and answered, and who is asked answers on the card (#389)", () => {
+    const asked = [
+      { question: "Për çka ishte?", answer: "Miell për furrën", documentId: null, waiting: false },
+      { question: "A keni faturën?", answer: null, documentId: "doc9", waiting: false },
+      { question: "Sa thasë?", answer: null, documentId: null, waiting: true },
+    ];
+    const html = card(true, "sq", { asked });
+    for (const text of ["Për çka ishte?", "Miell për furrën", 'href="/api/documents/doc9"', "Sa thasë?", "Pret përgjigjen e pronarit."]) expect(html).toContain(text);
+    expect(html).not.toContain("<form");
+    expect(card(true, "sq", { asked }, false, true, true)).toContain("Përgjigjja juaj");
   });
 });

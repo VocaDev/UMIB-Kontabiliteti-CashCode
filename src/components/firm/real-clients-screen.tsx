@@ -1,11 +1,11 @@
-// Klientët when the freelance accountant has real clients (#226). The list is resolveCompany's: the
+// Klientët, the home of the freelance accountant (#226). The list is resolveCompany's: the
 // companies where the user is admin or accountant, read through row security, with the open one marked.
 import { readMode } from "@/components/shell/server";
 import { getFirmWorkload, resolveCompany } from "@/modules/tenancy/queries";
 import { RealClientList } from "./real-clients";
 import { type RealClient, workloadDeadline } from "./workload";
 
-/** The real clients in freelance mode, or null: another mode, signed out, or no client yet (the demo shows). */
+/** The real clients in freelance mode, or null: another mode, signed out, or no client yet. */
 export async function readRealClients(): Promise<RealClient[] | null> {
   if ((await readMode()) !== "firm") return null;
   const context = await resolveCompany();

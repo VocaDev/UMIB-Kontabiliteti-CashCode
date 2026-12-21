@@ -29,3 +29,11 @@ export function parseMonthReport(periodId: unknown, note: unknown):
   if (trimmed.length > REPORT_NOTE_MAX) return { ok: false, code: "KX007" };
   return { ok: true, data: { periodId, note: trimmed || null } };
 }
+
+// What "Mbylle vitin" may send (#238): the company of the page and the year.
+export function parseCloseYear(input: unknown): { companyId: string; year: number } | null {
+  if (typeof input !== "object" || input === null) return null;
+  const { companyId, year } = input as Record<string, unknown>;
+  if (!isRequestId(companyId) || typeof year !== "number" || !Number.isInteger(year) || year < 2000 || year > 2100) return null;
+  return { companyId, year };
+}

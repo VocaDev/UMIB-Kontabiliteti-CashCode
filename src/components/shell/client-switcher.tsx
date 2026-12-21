@@ -3,21 +3,22 @@
 import { useRouter } from "next/navigation";
 import { useState } from "react";
 import type { PlatformCounts } from "@/modules/admin";
+import type { Client } from "./client";
 import { CompanySwitcher } from "./company-switcher";
 import { usePopover } from "./hooks";
 import { useT } from "./i18n";
 import { Icon } from "./icons";
-import { CLIENTS, FIRM, type Client } from "./mock-data";
 import type { Mode } from "./nav-config";
 
 type Props = {
   mode: Mode;
   readOnly?: boolean;
   companies?: { id: string; name: string }[];
-  client: Client;
-  // On the firm's own pages no client is open, so the firm is shown instead.
+  /** The open company, or null: the platform admin, or a freelance accountant with no client yet. */
+  client: Client | null;
+  // On the firm's own pages no client is open, so all of them are shown instead.
   firmLevel: boolean;
-  /** The freelance accountant's real clients (#226); empty while the user has none, and the sample clients show. */
+  /** The freelance accountant's clients (#226); empty while there is none. */
   clients?: Client[];
   /** Read from the database for the platform admin; null shows no counts. */
   platformCounts?: PlatformCounts | null;
@@ -43,20 +44,29 @@ export function ClientSwitcher({ mode, client, firmLevel, readOnly, companies, c
 
   const usesCompany = mode === "business" || mode === "owner";
   const viewOnly = mode === "owner" || readOnly;
-  if (usesCompany && !client.id) {
+  if (mode === "firm" && !client) {
+    return (
+      <div className="shell-context">
+        <span className="shell-context-name">{t("firm.real.office")}</span>
+        <span className="shell-context-sub">{t("client.count", { count: 0 })}</span>
+      </div>
+    );
+  }
+  if (!client?.id) {
     return <div className="shell-context"><span className="shell-context-name">{t("data.companyUnavailable")}</span></div>;
   }
 
   const current = (
     <>
       {!firmLevel && <span className="shell-dot" style={{ backgroundColor: client.color }} />}
-      <span className="shell-context-name">{firmLevel ? (clients.length > 0 ? t("firm.real.office") : FIRM.name) : client.name}</span>
+      <span className="shell-context-name">{firmLevel ? t("firm.real.office") : client.name}</span>
       <span className="shell-context-sub">
-        {firmLevel ? t("client.count", { count: clients.length || FIRM.clientCount }) : client.nui && t("client.nui", { nui: client.nui })}
+        {firmLevel ? t("client.count", { count: clients.length }) : client.nui && t("client.nui", { nui: client.nui })}
       </span>
     </>
   );
 
+  // With two or more companies the name is a button that opens the list; with one there is nothing to choose.
   if (usesCompany && companies && companies.length > 1) {
     return (
       <CompanySwitcher companies={companies} currentId={client.id}>
@@ -69,15 +79,14 @@ export function ClientSwitcher({ mode, client, firmLevel, readOnly, companies, c
   if (mode !== "firm") {
     return (
       <div className="shell-context">
-        {current}
+        <span className="shell-context-name">{client.name}</span>
         {viewOnly && <span className="shell-read-only">{t("shell.readOnly")}</span>}
       </div>
     );
   }
 
   const search = query.trim().toLowerCase();
-  const real = clients.length > 0;
-  const matches = (real ? clients : CLIENTS).filter((c) => `${c.name} ${c.nui}`.toLowerCase().includes(search));
+  const matches = clients.filter((c) => `${c.name} ${c.nui}`.toLowerCase().includes(search));
   const goTo = (href: string, clientId?: string) => {
     close();
     setQuery("");
@@ -115,7 +124,7 @@ export function ClientSwitcher({ mode, client, firmLevel, readOnly, companies, c
           <div className="shell-pop-heading">{t("nav.group.office")}</div>
           <button type="button" className="shell-item" onClick={() => goTo("/clients")}>
             {t("client.all")}
-            <small>{real ? clients.length : FIRM.clientCount}</small>
+            <small>{clients.length}</small>
           </button>
           <div className="shell-pop-heading">{t("client.recent")}</div>
           {matches.map((c) => (
@@ -124,8 +133,7 @@ export function ClientSwitcher({ mode, client, firmLevel, readOnly, companies, c
               type="button"
               className="shell-item"
               aria-current={!firmLevel && c.id === client.id ? "true" : undefined}
-              // A real client opens on its journal: Puna e sotme still shows sample data (#235).
-              onClick={() => goTo(real ? "/journal" : "/today", c.id)}
+              onClick={() => goTo("/journal", c.id)}
             >
               <span className="shell-dot" style={{ backgroundColor: c.color }} />
               <span className="shell-item-name">{c.name}</span>
