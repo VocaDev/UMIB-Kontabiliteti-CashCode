@@ -129,16 +129,22 @@ describe("saveUnpaidBill", () => {
 });
 
 describe("payBill", () => {
-  const pay = { companyId: COMPANY, invoiceId: INVOICE, method: "cash", paidOn: "2026-11-26", requestId: uid(74) };
+  const pay = { companyId: COMPANY, invoiceId: INVOICE, method: "cash", amount: "20.00", paidOn: "2026-11-26", requestId: uid(74) };
 
-  it("pays what is open, read from invoice_open_amounts, through record_payment", async () => {
+  it("pays the exact requested amount, bounded by invoice_open_amounts, through record_payment", async () => {
     answers["invoice_open_amounts.select"] = [{ data: { amount_open: "101.01" } }];
     answers["rpc.record_payment"] = [{ data: ENTRY }];
     expect(await payBill({ ...pay, amount: "1.00" })).toEqual({ ok: true, data: { entryId: ENTRY } });
     expect(op("invoice_open_amounts", "select")[0].filters).toEqual({ company_id: COMPANY, invoice_id: INVOICE, kind: "purchase" });
     expect(rpcCalls).toEqual([{ fn: "record_payment", args: {
-      p_invoice_id: INVOICE, p_amount: "101.01", p_paid_on: "2026-11-26", p_method: "cash", p_request_id: pay.requestId,
+      p_invoice_id: INVOICE, p_amount: "1.00", p_paid_on: "2026-11-26", p_method: "cash", p_request_id: pay.requestId,
     } }]);
+  });
+
+  it("refuses a payment above the remaining amount", async () => {
+    answers["invoice_open_amounts.select"] = [{ data: { amount_open: "19.99", issue_date: "2026-11-20" } }];
+    expect(await payBill(pay)).toEqual({ ok: false, code: "tooMuch" });
+    expect(rpcCalls).toEqual([]);
   });
 
   it("refuses a bill it can't find, and passes on KX010 for a second click", async () => {

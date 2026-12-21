@@ -31,6 +31,7 @@ export type DateFieldMessages = {
 type DateFieldProps = Omit<InputHTMLAttributes<HTMLInputElement>, "value" | "defaultValue" | "onChange" | "type"> & {
   label: string;
   hint?: string;
+  reserveNotice?: boolean;
   messages: DateFieldMessages;
   /** ISO dates. `today` comes from the server, like the months. */
   today: string;
@@ -63,6 +64,7 @@ function messageFor(check: PostingDateCheck, m: DateFieldMessages): string | nul
 export function DateField({
   label,
   hint,
+  reserveNotice,
   messages,
   today,
   defaultValue,
@@ -125,18 +127,20 @@ export function DateField({
         className={`${CONTROL} tabular-nums ${blocked ? "border-bad" : "border-input"} ${className}`}
         {...rest}
       />
-      {notice && (
-        <div
-          id={`${fid}-notice`}
-          role={blocked ? "alert" : "status"}
-          className={`flex flex-wrap items-center gap-2 rounded-(--r) px-3 py-2 text-sm ${
-            blocked ? "bg-bad-bg text-bad" : "bg-warn-bg text-warn"
-          }`}
-        >
-          <span className="mr-auto">{notice}</span>
-          {suggested && <Button onClick={() => applySuggestion(suggested)}>{messages.useDate(formatDate(suggested))}</Button>}
-        </div>
-      )}
+      <div className={reserveNotice ? "min-h-32 sm:min-h-28" : notice ? undefined : "hidden"}>
+        {notice && (
+          <div
+            id={`${fid}-notice`}
+            role={blocked ? "alert" : "status"}
+            className={`flex flex-wrap items-center gap-2 rounded-(--r) px-3 py-2 text-sm ${
+              blocked ? "bg-bad-bg text-bad" : "bg-warn-bg text-warn"
+            }`}
+          >
+            <span className="mr-auto">{notice}</span>
+            {suggested && <Button onClick={() => applySuggestion(suggested)}>{messages.useDate(formatDate(suggested))}</Button>}
+          </div>
+        )}
+      </div>
     </FieldWrapper>
   );
 }

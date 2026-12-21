@@ -9,6 +9,7 @@ const resolveBusinessPeriod = vi.fn();
 vi.mock("../periods/queries", () => ({ resolveBusinessPeriod: () => resolveBusinessPeriod() }));
 vi.mock("next/navigation", () => ({ unstable_rethrow: () => {} }));
 const { getChart } = await import("../ledger/queries");
+const { getAccountCard } = await import("../ledger/account-card");
 const { getGeneralLedger, movedAccounts } = await import("./general-ledger");
 const { loadLedgerLines } = await import("./ledger-actions");
 
@@ -82,6 +83,17 @@ function context(period: (typeof months)[number], company = "a") {
   } } });
   return { status: "ready", db, company: { id: company }, role: "owner", period, periods: months } as unknown as PeriodContext;
 }
+
+describe("the account card (#180)", () => {
+  it.each(months)("reconciles every account including those without movement ($id)", async (month) => {
+    const ctx = context(month);
+    for (const account of (await getChart(ctx)).balances) {
+      const lines = await getAccountCard(ctx, account);
+      expect(lines.at(-1)?.running ?? account.opening).toBe(account.closing);
+      expect(lines.every((line) => line.account_id === account.id)).toBe(true);
+    }
+  });
+});
 
 describe("the general ledger", () => {
   it.each(months.map((month) => [month.id, month] as const))(

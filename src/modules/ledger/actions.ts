@@ -208,7 +208,7 @@ export async function reverseEntry(input: unknown): Promise<ActionResult<{ entry
 const BILL_VAT_CODES = ["in_18", "in_8", "in_vat_free", "in_invest_18", "in_invest_8"];
 
 /** Why "Paguaj" was refused, besides the ledger's codes: nothing is left to pay, or the date is before the bill. */
-export type BillPayError = "notOpen" | "beforeIssue";
+export type BillPayError = "notOpen" | "beforeIssue" | "tooMuch";
 export type BillPayResult = ActionResult<{ entryId: string }, BillPayError | LedgerErrorCode>;
 export type BalancePayResult = ActionResult<{ entryId: string }, "notOpen" | LedgerErrorCode>;
 
@@ -285,9 +285,8 @@ export async function saveUnpaidBill(input: unknown): Promise<ActionResult<{ inv
 }
 
 /**
- * "Paguaj": pays what is still open on a supplier bill, by cash or bank, through record_payment.
- * The amount is read here, never taken from the screen, so a payment sent twice is refused (nothing is
- * left open, KX007) as well as a request id sent twice (KX010). KX007 is explained from the bill as read just before.
+ * "Paguaj": pays the amount the user confirmed, up to the current open supplier bill balance.
+ * The database also validates that amount atomically and refuses duplicate request IDs.
  */
 export async function payBill(input: unknown): Promise<BillPayResult> {
   const parsed = parseBillPayment(input);
@@ -300,8 +299,10 @@ export async function payBill(input: unknown): Promise<BillPayResult> {
     if (open.error) return { ok: false, code: "failed" };
     if (!open.data) return { ok: false, code: "invalid" };
     if (toCents(open.data.amount_open) <= BigInt(0)) return { ok: false, code: "notOpen" };
+    if (toCents(pay.amount) > toCents(open.data.amount_open)) return { ok: false, code: "tooMuch" };
+    if (pay.paidOn < open.data.issue_date) return { ok: false, code: "beforeIssue" };
     const { data, error } = await supabase.rpc("record_payment", {
-      p_invoice_id: pay.invoiceId, p_amount: open.data.amount_open, p_paid_on: pay.paidOn, p_method: pay.method, p_request_id: pay.requestId,
+      p_invoice_id: pay.invoiceId, p_amount: pay.amount, p_paid_on: pay.paidOn, p_method: pay.method, p_request_id: pay.requestId,
     });
     if (error) {
       const code = fromDbError(error);
