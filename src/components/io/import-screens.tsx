@@ -23,7 +23,8 @@ function ImportTemplate({ kind, t }: { kind: keyof typeof templates; t: (key: Me
   );
 }
 
-export function BankImportScreen() {
+/** backHref: Banka of the own business, or of the accountant's open client (#237). */
+export function BankImportScreen({ backHref = "/business-bank" }: { backHref?: "/business-bank" | "/bank" }) {
   return <CompanyPage titleKey="io.title.bank_statement" render={async (context, { t, lang }) => {
     const accounts = context.role === "owner" ? [] : await getBankAccounts(context);
     // A new company has no bank account yet (#155): the admin or accountant adds one here.
@@ -31,7 +32,7 @@ export function BankImportScreen() {
     return (
       <>
         <PageHeader title={t("io.title.bank_statement")} lede={t("io.lede.bank_statement")}>
-          <LinkButton href="/business-bank">{t("io.back")}</LinkButton>
+          <LinkButton href={backHref}>{t("io.back")}</LinkButton>
         </PageHeader>
         {context.role === "owner" ? <Note tone="warn">{t("io.blocked.role")}</Note>
           : ledger ? (
@@ -40,7 +41,7 @@ export function BankImportScreen() {
               <AddBankAccount companyId={context.company.id} choices={ledger.choices} preselected={ledger.preselected} />
             </div>
           )
-          : <ImportFlow key={context.company.id} kind="bank_statement" companyId={context.company.id} bankAccounts={accounts} backHref="/business-bank" />}
+          : <ImportFlow key={context.company.id} kind="bank_statement" companyId={context.company.id} bankAccounts={accounts} backHref={backHref} />}
         <ImportTemplate kind="bank" t={t} />
       </>
     );

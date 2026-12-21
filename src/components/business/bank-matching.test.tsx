@@ -2,14 +2,16 @@ import { Children, isValidElement, type ReactNode } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it, vi } from "vitest";
 import type { BankMatching, MatchLine, Suggestion } from "../../modules/bank/matching";
+import type { MatchTargets } from "../../modules/bank/target-choice";
 import { I18nProvider } from "../shell/i18n";
 import { translate, type Lang } from "../shell/messages";
 import { BankMatchingView } from "./bank-matching";
 import { AcceptSafeButton, AcceptSafeView } from "./bank-matching-client";
+import { MatchTargetsProvider, PickForm, WriteForm } from "./bank-line-actions";
 
 vi.mock("next/navigation", () => ({ useRouter: () => ({ refresh: () => {} }) }));
 // The buttons call the server actions; they are not needed to draw the screen.
-vi.mock("../../modules/bank/matching-actions", () => ({ confirmMatch: vi.fn(), acceptSafeMatches: vi.fn(), askClient: vi.fn() }));
+vi.mock("../../modules/bank/matching-actions", () => ({ confirmMatch: vi.fn(), acceptSafeMatches: vi.fn(), askClient: vi.fn(), postLineToAccount: vi.fn() }));
 // Vitest runs without a config file, so it doesn't know the "@/" alias that these files use.
 vi.mock("@/messages/sq.json", async () => ({ default: (await import("../../messages/sq.json")).default }));
 vi.mock("@/messages/en.json", async () => ({ default: (await import("../../messages/en.json")).default }));
@@ -21,10 +23,10 @@ const suggestion = (over: Partial<Suggestion> = {}): Suggestion => ({
 });
 const line = (over: Partial<MatchLine> = {}): MatchLine => ({
   id: "l1", bankAccountId: "b1", bookingDate: "2026-11-02", amount: cents(11800), reference: "REF-001", counterparty: "Liria Retailers",
-  description: "Pagesë fature SH-2026-0001", reconciled: false, waiting: false, question: null, suggestions: [suggestion()], ...over,
+  description: "Pagesë fature SH-2026-0001", reconciled: false, matchedWith: null, waiting: false, question: null, suggestions: [suggestion()], ...over,
 });
 const matching = (over: Partial<BankMatching> = {}): BankMatching => ({
-  accounts: [{ id: "b1", bankName: "ProCredit" }], statementBalance: cents(31800), booksBalance: cents(20000), unreconciled: cents(11800),
+  accounts: [{ id: "b1", bankName: "ProCredit", accountId: "a-bank" }], statementBalance: cents(31800), booksBalance: cents(20000), unreconciled: cents(11800),
   open: [
     line(),
     line({ id: "l2", description: null, reference: null, suggestions: [suggestion({ invoiceId: "inv2", documentNo: "SH-2026-0002", grp: "decide" })] }),
@@ -32,10 +34,24 @@ const matching = (over: Partial<BankMatching> = {}): BankMatching => ({
   ],
   matched: [], ...over,
 });
+const targets: MatchTargets = {
+  open: [
+    { kind: "sales", id: "s1", label: "SH-2026-0009 · Liria", date: "2026-11-01", amountOpen: "150.00" },
+    { kind: "purchase", id: "p1", label: "F-12 · Drini", date: "2026-10-01", amountOpen: "90.00" },
+    { kind: "purchase", id: "p2", label: "K-777 · KESCO", date: "2026-09-01", amountOpen: "59.00" },
+    { kind: "bill", id: "e1", label: "Uji U-9", date: "2026-10-05", amountOpen: "59.00" },
+    { kind: "bill", id: "e2", label: "Uji U-10", date: "2026-10-05", amountOpen: "70.00" },
+    { kind: "purchase", id: "p3", label: "Later", date: "2026-11-03", amountOpen: "59.00" },
+  ],
+  accounts: [
+    { id: "a-bank", code: "2610", name: "Banka", type: "asset" }, { id: "a-cash", code: "2650", name: "Arka", type: "asset" },
+    { id: "a-in", code: "7010", name: "Shitjet", type: "revenue" }, { id: "a-out", code: "6810", name: "Shpenzime bankare", type: "expense" },
+  ],
+};
 const render = (data: BankMatching, canMatch = true, lang: Lang = "sq", canAsk = true) =>
   renderToStaticMarkup(
     <I18nProvider initialLang={lang}>
-      <BankMatchingView matching={data} companyId="c1" canMatch={canMatch} canAsk={canAsk} t={(key, vars) => translate(lang, key, vars)} />
+      <BankMatchingView matching={data} targets={targets} companyId="c1" canMatch={canMatch} canAsk={canAsk} t={(key, vars) => translate(lang, key, vars)} />
     </I18nProvider>,
   ).replace(/<[^>]+>/g, " ").replace(/[  ]/g, " ").replace(/\s+/g, " ");
 
@@ -48,6 +64,33 @@ describe("BankMatchingView", () => {
     expect(text).toContain("Kërkon vendimin tuaj");
     expect(text).toContain("Pa asnjë gjurmë në libra");
     expect(text.match(/Lidhe/g)).toHaveLength(2);
+  });
+
+  it("gives every open line a way on: pick an invoice, or write it as an expense or as income (#237)", () => {
+    const text = render(matching({ open: [line({ suggestions: [], amount: cents(-5900) }), line({ id: "l2" })] }));
+    expect(text.match(/Zgjidh një faturë/g)).toHaveLength(2);
+    expect(text).toContain("Shkruaje si shpenzim");
+    expect(text).toContain("Shkruaje si të ardhur");
+    expect(render(matching(), false)).not.toMatch(/Zgjidh një faturë|Shkruaje si/);
+  });
+
+  it("offers only what the line can pay, and the bank's own account is never the other side (#237)", () => {
+    const form = (Form: typeof PickForm, amount: string) => renderToStaticMarkup(<I18nProvider initialLang="sq">
+      <MatchTargetsProvider targets={targets}><Form companyId="c1" lineId="l1" bankAccount="a-bank"
+        line={{ bookingDate: "2026-11-02", amount }} confirm={vi.fn()} post={vi.fn()} /></MatchTargetsProvider></I18nProvider>);
+    const values = (html: string) => [...html.matchAll(/<option value="([^"]+)"/g)].map((match) => match[1]);
+    // The exact amounts first, then more than the line; a bill without an invoice row only at its exact amount.
+    expect(values(form(PickForm, "-59.00"))).toEqual(["e1", "p2", "p1"]);
+    expect(values(form(PickForm, "118.00"))).toEqual(["s1"]);
+    expect(form(PickForm, "500.00")).toContain("Nuk ka faturë të hapur");
+    expect(values(form(WriteForm, "-59.00"))).toEqual(["a-out", "a-cash", "a-in"]);
+    expect(values(form(WriteForm, "59.00"))).toEqual(["a-in", "a-cash", "a-out"]);
+  });
+
+  it("says what a matched line is linked with, and shows a bill without an invoice row as an invoice (#237)", () => {
+    expect(render(matching({ matched: [line({ reconciled: true, matchedWith: "SH-2026-0001", suggestions: [] })] }))).toContain("U lidh me SH-2026-0001");
+    expect(render(matching({ open: [line({ suggestions: [suggestion({ kind: "bill", invoiceId: null, entryId: "e1", documentNo: "K-777" })] })] })))
+      .toContain("Fatura K-777 · Liria Retailers");
   });
 
   it("counts only the safe lines on Prano të sigurtat", () => {
@@ -111,7 +154,7 @@ describe("BankMatchingView", () => {
       return Children.toArray(node.props.children).map((child) => place(child, `${at}/${isValidElement(child) ? child.key : ""}`))
         .find((found) => found !== null) ?? null;
     };
-    const at = (open: MatchLine[]) => place(BankMatchingView({ matching: matching({ open }), companyId: "c1", canMatch: true, canAsk: false, t: (key) => key }));
+    const at = (open: MatchLine[]) => place(BankMatchingView({ matching: matching({ open }), targets, companyId: "c1", canMatch: true, canAsk: false, t: (key) => key }));
     expect(at([line()])).not.toBeNull();
     expect(at([])).toBe(at([line()]));
   });

@@ -92,7 +92,7 @@ describe("addBankAccount", () => {
     expect(write.method).toBe("POST");
     expect(new URL(write.url).pathname).toMatch(/\/bank_accounts$/);
     expect(await write.json()).toEqual({ company_id: COMPANY.id, account_id: A2610, bank_name: "ProCredit", iban: "XK051212012345678906" });
-    expect(vi.mocked(revalidatePath).mock.calls).toEqual([["/business-bank"], ["/business-bank/import"]]);
+    expect(vi.mocked(revalidatePath).mock.calls).toEqual([["/business-bank"], ["/business-bank/import"], ["/bank"], ["/bank/import"]]);
   });
 
   it("lets the accountant add one too", async () => {

@@ -38,8 +38,7 @@ export async function addBankAccount(companyId: string, form: FormData): Promise
     if (error?.code === "23503") return { ok: false, code: "account" };
     if (error) return { ok: false, code: "failed" };
 
-    revalidatePath("/business-bank");
-    revalidatePath("/business-bank/import");
+    for (const path of ["/business-bank", "/business-bank/import", "/bank", "/bank/import"]) revalidatePath(path);
     return { ok: true };
   } catch {
     return { ok: false, code: "failed" };

@@ -1,17 +1,21 @@
 // Bank matching (#179), for one company: statement, books and the difference, each open line with its
 // text (F11) and what the rules suggest, "Lidhe" on a suggestion and "Prano të sigurtat". Built once for a
-// company id ("Pyet klientin" too, #355): Banka uses it for the own business, and the accountant's open client (#237) can too.
+// company id ("Pyet klientin" too, #355): Banka uses it for the own business, Banka dhe arka and Pajtimi bankar for
+// the accountant's open client (#237). A line that no suggestion fits is picked by hand or written to an account.
 // Relative imports, so vitest can load this file (it has no "@/" alias).
-import { formatMoney } from "../../lib/money";
+import type { ReactNode } from "react";
+import { formatMoney, fromCents } from "../../lib/money";
 import { safeSuggestion, type BankMatching, type MatchLine } from "../../modules/bank/matching";
-import { acceptSafeMatches, askClient, confirmMatch } from "../../modules/bank/matching-actions";
+import { acceptSafeMatches, askClient, confirmMatch, postLineToAccount } from "../../modules/bank/matching-actions";
+import type { MatchTargets } from "../../modules/bank/target-choice";
 import { formatDate } from "../ui/postingDate";
 import { StatusTag } from "../ui/StatusTag";
+import { LineActions, MatchTargetsProvider } from "./bank-line-actions";
 import { AcceptSafeButton, LinkButton, QuestionForm } from "./bank-matching-client";
 import type { T } from "./i18n";
 import { Disclosure, Eur, List, Note, Row, Section, Tile, Tiles } from "./parts";
 
-function LineText({ line, t }: { line: MatchLine; t: T }) {
+export function LineText({ line, t }: { line: MatchLine; t: T }) {
   const { question } = line;
   const extra = [line.counterparty, line.reference].filter(Boolean).join(" · ");
   return (
@@ -29,8 +33,8 @@ function LineText({ line, t }: { line: MatchLine; t: T }) {
   );
 }
 
-function OpenLine({ line, companyId, canMatch, canAsk, t }: {
-  line: MatchLine; companyId: string; canMatch: boolean; canAsk: boolean; t: T;
+function OpenLine({ line, companyId, bankAccount, canMatch, canAsk, t }: {
+  line: MatchLine; companyId: string; bankAccount: string; canMatch: boolean; canAsk: boolean; t: T;
 }) {
   const safe = safeSuggestion(line);
   return (
@@ -49,7 +53,7 @@ function OpenLine({ line, companyId, canMatch, canAsk, t }: {
             return (
               <li key={suggestion.invoiceId ?? suggestion.entryId} className="flex flex-wrap items-center justify-between gap-2">
                 <span className="text-sm wrap-anywhere">
-                  {t(suggestion.kind === "invoice" ? "bank.match.invoice" : "bank.match.entry", { target })}
+                  {t(suggestion.kind === "entry" ? "bank.match.entry" : "bank.match.invoice", { target })}
                 </span>
                 {canMatch && <LinkButton companyId={companyId} lineId={line.id} invoiceId={suggestion.invoiceId}
                   entryId={suggestion.entryId} label={t("bank.match.linkTo", { target: suggestion.documentNo })}
@@ -59,6 +63,8 @@ function OpenLine({ line, companyId, canMatch, canAsk, t }: {
           })}
         </ul>
       )}
+      {canMatch && <LineActions companyId={companyId} lineId={line.id} bankAccount={bankAccount}
+        line={{ bookingDate: line.bookingDate, amount: fromCents(line.amount) }} confirm={confirmMatch} post={postLineToAccount} />}
       {canMatch && canAsk && !line.waiting && (
         <Disclosure label={t("bank.question.ask")}>
           <QuestionForm companyId={companyId} lineId={line.id} kind="ask" send={askClient} />
@@ -68,22 +74,17 @@ function OpenLine({ line, companyId, canMatch, canAsk, t }: {
   );
 }
 
-export function BankMatchingView({ matching, companyId, canMatch, canAsk, t }: {
-  matching: BankMatching; companyId: string;
-  /** Admin and accountant; the owner sees the same lines without the buttons. */
-  canMatch: boolean;
-  /** Someone else in the company could answer a question (canAskClient). */
-  canAsk: boolean; t: T;
-}) {
-  const { open, matched, statementBalance, booksBalance, unreconciled } = matching;
+/** The statement, the books and the difference, with the equation under them. */
+export function BankBalances({ matching, t, children }: { matching: BankMatching; t: T; children?: ReactNode }) {
+  const { open, statementBalance, booksBalance, unreconciled } = matching;
   const difference = statementBalance === null ? null : statementBalance - booksBalance;
-  const safeCount = open.filter((line) => safeSuggestion(line)).length;
   return (
     <>
       <Tiles>
         <Tile label={t("business.bank.atBank")} value={statementBalance} />
         <Tile label={t("business.bank.inBooks")} value={booksBalance} />
         <Tile label={t("bank.match.difference")} value={difference} sub={t("business.bank.lines", { count: open.length })} />
+        {children}
       </Tiles>
       {statementBalance === null ? <Note>{t("bank.match.noStatement")}</Note> : (
         <Note tone={difference ? "warn" : "info"}>
@@ -91,15 +92,42 @@ export function BankMatchingView({ matching, companyId, canMatch, canAsk, t }: {
           {difference !== null && difference !== unreconciled && <> {t("bank.match.unexplained", { amount: formatMoney(difference - unreconciled) })}</>}
         </Note>
       )}
+    </>
+  );
+}
+
+export function BankMatchingView({ matching, targets, companyId, canMatch, canAsk, t }: {
+  matching: BankMatching; companyId: string;
+  /** What a line can be matched with by hand (getMatchTargets). */
+  targets: MatchTargets;
+  /** Admin and accountant; the owner sees the same lines without the buttons. */
+  canMatch: boolean;
+  /** Someone else in the company could answer a question (canAskClient). */
+  canAsk: boolean; t: T;
+}) {
+  const { open, matched } = matching;
+  const bankAccount = new Map(matching.accounts.map((account) => [account.id, account.accountId]));
+  const safeCount = open.filter((line) => safeSuggestion(line)).length;
+  return (
+    <>
+      <BankBalances matching={matching} t={t} />
       <Section title={t("data.bankUnmatched")} count={open.length}>
         {canMatch && <AcceptSafeButton companyId={companyId} count={safeCount} accept={acceptSafeMatches} />}
         {open.length ? (
-          <List>{open.map((line) => <OpenLine key={line.id} line={line} {...{ companyId, canMatch, canAsk, t }} />)}</List>
+          <MatchTargetsProvider targets={targets}>
+            <List>{open.map((line) => <OpenLine key={line.id} line={line} bankAccount={bankAccount.get(line.bankAccountId) ?? ""}
+              {...{ companyId, canMatch, canAsk, t }} />)}</List>
+          </MatchTargetsProvider>
         ) : <p className="text-ink-2">{t("business.bank.none")}</p>}
       </Section>
       <Section title={t("business.bank.matched")} count={matched.length}>
         {matched.length ? (
-          <List>{matched.map((line) => <Row key={line.id} aside={<Eur value={line.amount} />}><LineText line={line} t={t} /></Row>)}</List>
+          <List>{matched.map((line) => (
+            <Row key={line.id} aside={<Eur value={line.amount} />}>
+              <LineText line={line} t={t} />
+              {line.matchedWith && <span className="block text-sm wrap-anywhere text-ink-2">{t("business.bank.matchedWith", { target: line.matchedWith })}</span>}
+            </Row>
+          ))}</List>
         ) : <p className="text-ink-2">{t("business.bank.none")}</p>}
       </Section>
     </>

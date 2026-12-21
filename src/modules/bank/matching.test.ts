@@ -30,12 +30,13 @@ describe("getBankMatching", () => {
         const { pathname, searchParams } = new URL(String(url));
         calls.push({ path: pathname, params: searchParams });
         const rows: Record<string, unknown[]> = {
-          bank_reconciliation: [{ bank_account_id: ACCOUNT, bank_name: "ProCredit", books_balance: "200.00", unreconciled: "-120.00", statement_balance: "80.00" }],
+          bank_reconciliation: [{ bank_account_id: ACCOUNT, bank_name: "ProCredit", account_id: id(10), books_balance: "200.00", unreconciled: "-120.00", statement_balance: "80.00" }],
           bank_lines: [
             { id: OPEN, bank_account_id: ACCOUNT, booking_date: "2026-11-02", amount: "-120.00", reference: "REF-001",
-              counterparty: "Pronat Gashi", status: "waiting_owner", statement_id: STATEMENT, row_no: 2, bank_line_questions: [QUESTION] },
+              counterparty: "Pronat Gashi", status: "waiting_owner", statement_id: STATEMENT, row_no: 2, bank_line_questions: [QUESTION], bank_matches: null },
             { id: DONE, bank_account_id: ACCOUNT, booking_date: "2026-11-03", amount: "350.50", reference: null,
-              counterparty: null, status: "reconciled", statement_id: STATEMENT, row_no: 3, bank_line_questions: [] },
+              counterparty: null, status: "reconciled", statement_id: STATEMENT, row_no: 3, bank_line_questions: [],
+              bank_matches: { invoice: null, entry: { entry_no: "RK-2026-0004" } } },
           ],
           company_members: members,
           suggest_bank_matches: [{ bank_line_id: OPEN, grp: "decide", kind: "entry", invoice_id: null, entry_id: id(7),
@@ -51,12 +52,13 @@ describe("getBankMatching", () => {
 
   it("reads the balances, the suggestions and each line's text from its statement row (F11)", async () => {
     const matching = await getBankMatching(context, "2026-11-01");
-    expect(matching).toMatchObject({ statementBalance: BigInt(8000), booksBalance: BigInt(20000), unreconciled: BigInt(-12000) });
+    expect(matching).toMatchObject({ statementBalance: BigInt(8000), booksBalance: BigInt(20000), unreconciled: BigInt(-12000),
+      accounts: [{ id: ACCOUNT, bankName: "ProCredit", accountId: id(10) }] });
     expect(matching.open).toEqual([expect.objectContaining({
       id: OPEN, description: "Pagesë fature 14", counterparty: "Pronat Gashi", waiting: true, question: QUESTION,
       suggestions: [{ kind: "entry", invoiceId: null, entryId: id(7), documentNo: "RK-2026-0003", partnerName: null, grp: "decide" }],
     })]);
-    expect(matching.matched).toEqual([expect.objectContaining({ id: DONE, description: null, waiting: false, question: null, suggestions: [] })]);
+    expect(matching.matched).toEqual([expect.objectContaining({ id: DONE, description: null, matchedWith: "RK-2026-0004", waiting: false, question: null, suggestions: [] })]);
     const lines = calls.find((call) => call.path.endsWith("/bank_lines"))!;
     expect(lines.params.get("company_id")).toBe(`eq.${COMPANY}`);
     expect(lines.params.get("or")).toBe("(status.neq.reconciled,booking_date.gte.2026-11-01)");

@@ -557,6 +557,12 @@ Two views, both `security_invoker`, so a reader sees only the companies RLS lets
 - **A line that waits is open.** Everything that reads `bank_lines.status` tests it against `reconciled` only: `reconcile_bank_line`, `suggest_bank_matches`, `bank_reconciliation`, `period_checklist`, `firm_workload`. The accountant may match it without the answer; its question then stays unanswered in the history and leaves the client's list.
 - Both write an audit row on the line with the question's id, not its text.
 
+### What a bank line is suggested with (`20261221130000_bank_bills.sql`, #237)
+
+- **The text of a line** is its reference, its counterparty and its description from the import row. A document number counts only as a whole word: `K-77` isn't found in `K-777`.
+- **The exact amount and the number** are enough whatever the days since the invoice was due (reason `amount_reference`, group `decide`). Without the number, the date still has to be within 3 days. `safe` still needs the amount, the date and the number or the NUI.
+- **Kind `bill`**: a bill approved from a document has no invoice row, only its entry on the payables account. It is suggested while its supplier is still owed at least that much without an invoice (`supplier_unbilled_balances`). `reconcile_bank_line` takes that entry as `p_entry_id` and posts the payment, with the same lock and limit as `pay_supplier_balance`. No new code: `KX006`, `KX007`, `KX010`.
+
 ## 14. Closing the year (`20261218120000_close_year.sql`, #229)
 
 - **`close_year(company_id, year)`**, the admin only, in one transaction: one closing entry on 31 December (every revenue and expense account to zero, the result to 3400), the seal of December with that entry in its month hash, one row in `fiscal_years`, and the next year's twelve months. A second close is refused (`KX010`).
