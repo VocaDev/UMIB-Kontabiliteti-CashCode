@@ -1,6 +1,6 @@
 import { readLang } from "@/components/shell/server";
 import { SiteFooter, SiteHeader } from "../chrome";
-import { SUPPORT_EMAIL } from "../contact";
+import { ContactText } from "../legal-contact";
 import { siteT } from "../messages";
 import { siteMetadata } from "../site-metadata";
 
@@ -10,7 +10,6 @@ export function generateMetadata() {
 
 export default async function PrivacyPage() {
   const t = siteT(await readLang());
-  const support = (text: string) => text.replaceAll("[email]", SUPPORT_EMAIL);
 
   return (
     <>
@@ -52,7 +51,7 @@ export default async function PrivacyPage() {
 
         <section className="site-legal-section" aria-labelledby="privacy-requests">
           <h2 id="privacy-requests">{t("site.legal.privacy.requestsTitle")}</h2>
-          <p>{support(t("site.legal.privacy.requests"))}</p>
+          <p>{t("site.legal.privacy.requests")}</p>
         </section>
 
         <section className="site-legal-section" aria-labelledby="privacy-cookies">
@@ -62,7 +61,7 @@ export default async function PrivacyPage() {
 
         <section className="site-legal-section" aria-labelledby="privacy-contact">
           <h2 id="privacy-contact">{t("site.legal.contactTitle")}</h2>
-          <p>{support(t("site.legal.contact"))}</p>
+          <ContactText t={t} />
         </section>
       </main>
       <SiteFooter t={t} />

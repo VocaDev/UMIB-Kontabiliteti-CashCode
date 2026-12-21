@@ -12,7 +12,7 @@ import { redirectKeepingSession, updateSession } from "@/lib/supabase/proxy";
 export async function proxy(request: NextRequest) {
   const { pathname, search } = request.nextUrl;
   // Missing subpages of the public site belong to the website's 404, never to a sign-in flow.
-  if (/^\/(per-kontabiliste|per-biznese|cmimet|kontakt|privatesia|kushtet|maintenance)\//.test(pathname)) {
+  if (/^\/(per-kontabiliste|per-biznese|cmimet|privatesia|kushtet|maintenance)\//.test(pathname)) {
     return NextResponse.rewrite(new URL("/404", request.url), { status: 404 });
   }
   if (pathname === "/404" || pathname === "/sitemap.xml") return NextResponse.next();

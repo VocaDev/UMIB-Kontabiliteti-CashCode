@@ -1,6 +1,6 @@
 import { readLang } from "@/components/shell/server";
 import { SiteFooter, SiteHeader } from "../chrome";
-import { SUPPORT_EMAIL } from "../contact";
+import { ContactText } from "../legal-contact";
 import { siteT } from "../messages";
 import { siteMetadata } from "../site-metadata";
 
@@ -10,7 +10,6 @@ export function generateMetadata() {
 
 export default async function TermsPage() {
   const t = siteT(await readLang());
-  const support = (text: string) => text.replaceAll("[email]", SUPPORT_EMAIL);
 
   return (
     <>
@@ -37,17 +36,17 @@ export default async function TermsPage() {
 
         <section className="site-legal-section" aria-labelledby="terms-data">
           <h2 id="terms-data">{t("site.legal.terms.dataTitle")}</h2>
-          <p>{support(t("site.legal.terms.data"))}</p>
+          <p>{t("site.legal.terms.data")}</p>
         </section>
 
         <section className="site-legal-section" aria-labelledby="terms-closing">
           <h2 id="terms-closing">{t("site.legal.terms.closingTitle")}</h2>
-          <p>{support(t("site.legal.terms.closing"))}</p>
+          <p>{t("site.legal.terms.closing")}</p>
         </section>
 
         <section className="site-legal-section" aria-labelledby="terms-contact">
           <h2 id="terms-contact">{t("site.legal.contactTitle")}</h2>
-          <p>{support(t("site.legal.contact"))}</p>
+          <ContactText t={t} />
         </section>
       </main>
       <SiteFooter t={t} />

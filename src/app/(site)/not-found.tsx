@@ -12,7 +12,7 @@ export default async function SiteNotFound() {
         <p>404</p>
         <h1>{t("site.missing.title")}</h1>
         <p className="site-legal-intro">{t("site.missing.body")}</p>
-        <Link className="site-pricing-access" href="/">{t("site.maintenance.home")}</Link>
+        <Link className="site-button site-legal-button" href="/">{t("site.maintenance.home")}</Link>
       </main>
       <SiteFooter t={t} />
     </>

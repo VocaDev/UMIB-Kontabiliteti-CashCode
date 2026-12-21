@@ -5,7 +5,7 @@ import { siteT, type SiteKey } from "../../../messages";
 
 const titles: SiteKey[] = [
   "site.meta.title", "site.accountants.meta.title", "site.businesses.meta.title", "site.pricing.meta.title",
-  "site.legal.terms.title", "site.legal.privacy.title", "site.contact.meta.title", "site.maintenance.meta.title",
+  "site.legal.terms.title", "site.legal.privacy.title", "site.help.meta.title", "site.maintenance.meta.title",
 ];
 
 export async function GET(_: Request, { params }: { params: Promise<{ lang: string; card: string }> }) {

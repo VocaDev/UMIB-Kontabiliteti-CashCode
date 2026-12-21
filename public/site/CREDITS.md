@@ -19,6 +19,6 @@ All other files in `img/` show the real Kontix app, running on a developer's com
 - `shot-<page>-<language>-light.webp` is the computer screen and `…-phone.webp` the phone one. Each is cropped to the part of the screen it shows.
 - The screenshots hide two temporary development controls: the mode switcher and the placeholder user name in the sidebar.
 - `shot-ceo-*` and `shot-dashboard-*` also hide the months strip, the reports list and the "checked" list, so the figures and the chart fit the crop.
-- The AI drafts in `shot-approve-*` and `phone-ai.webp` were added as sample data in the shape the AI service writes them, because the developer's computer has no AI key.
+- The AI drafts in `shot-approve-*` were added as sample data in the shape the AI service writes them, because the developer's computer has no AI key.
 - The phone and the computer around the screenshots are drawn by the page. They are not photos of a real device.
 - The AI draft card, the read fields and the entry on the page are not images. The page draws them with made-up amounts.
