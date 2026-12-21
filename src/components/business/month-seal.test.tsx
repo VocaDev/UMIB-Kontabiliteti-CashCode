@@ -42,7 +42,7 @@ vi.mock("@/messages/en.json", async () => ({ default: (await import("../../messa
 
 const checklist = (over: Partial<Checklist> = {}): Checklist => ({ earlierOpen: 0, openDrafts: 0, draftInvoices: 0,
   debit: "1180.00", credit: "1180.00", trialBalanceOk: true, chainOk: true,
-  vatRequired: false, vatFiled: false, bankOk: true, bankIssues: [],
+  vatRequired: false, vatFiled: false, bankOk: true, bankIssues: [], bankCompared: true,
   payrollRequired: false, payrollPosted: false, depreciationRequired: false, depreciationPosted: false, ready: true, ...over });
 
 async function screen(role: "admin" | "accountant" | "owner" = "admin", lang: Lang = "sq", month = 10) {
@@ -61,6 +61,15 @@ beforeEach(() => {
 });
 
 describe("Muaji, an open month", () => {
+  it("says neutrally that no statement was imported, never that the banks are in order (#237)", async () => {
+    expect(await screen()).toContain(sq["period.close.bank.done"]);
+    close = { status: "open", checklist: checklist({ bankCompared: false }) };
+    const html = await screen();
+    expect(html).toContain(sq["period.close.bank.none"]);
+    expect(html).toContain(sq["period.close.bank.noneTag"]);
+    expect(html).not.toContain(sq["period.close.bank.done"]);
+  });
+
   it("shows the checklist with the trial balance and offers the seal with a confirm dialog and a required reason", async () => {
     for (const role of ["admin", "accountant"] as const) {
       const html = await screen(role);

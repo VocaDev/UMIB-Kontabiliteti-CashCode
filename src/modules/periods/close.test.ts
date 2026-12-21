@@ -16,14 +16,21 @@ const client = (fetch: typeof globalThis.fetch) => createClient("https://test.ko
 
 it("reads the checklist of an open month from period_checklist", async () => {
   const fetch = vi.fn(async (url: RequestInfo | URL, init?: RequestInit) => {
-    expect(new URL(String(url)).pathname).toBe("/rest/v1/rpc/period_checklist");
+    const target = new URL(String(url));
+    // The statements that started by the month's end, as period_checklist compares them.
+    if (target.pathname === "/rest/v1/bank_statements") {
+      expect(target.searchParams.get("company_id")).toBe("eq.company-a");
+      expect(target.searchParams.get("or")).toBe("(from_date.lte.2026-10-31,and(from_date.is.null,to_date.lte.2026-10-31))");
+      return Response.json([{ id: "s1" }]);
+    }
+    expect(target.pathname).toBe("/rest/v1/rpc/period_checklist");
     expect(JSON.parse(String(init?.body))).toEqual({ p_period_id: "october" });
     return Response.json(checklist);
   });
   expect(await getMonthClose({ db: client(fetch), company, period: open })).toEqual({ status: "open",
     checklist: { earlierOpen: 0, openDrafts: 2, draftInvoices: 0, debit: "1180.00", credit: "1180.00",
       trialBalanceOk: true, chainOk: true, vatRequired: true, vatFiled: false,
-      bankOk: false, bankIssues: [{ bankName: "ProCredit", difference: "50.00" }],
+      bankOk: false, bankIssues: [{ bankName: "ProCredit", difference: "50.00" }], bankCompared: true,
       payrollRequired: true, payrollPosted: true, depreciationRequired: true, depreciationPosted: false, ready: false } });
 });
 

@@ -44,12 +44,12 @@ beforeEach(() => {
   vat = null;
   close = { status: "open", checklist: { earlierOpen: 1, openDrafts: 1, draftInvoices: 1, debit: "0.00", credit: "0.00", trialBalanceOk: true,
     chainOk: true, vatRequired: true, vatFiled: false, payrollRequired: true, payrollPosted: false, depreciationRequired: true,
-    depreciationPosted: false, bankOk: false, bankIssues: [{ bankName: "TEB", difference: "1.00" }], ready: false } };
+    depreciationPosted: false, bankCompared: true, bankOk: false, bankIssues: [{ bankName: "TEB", difference: "1.00" }], ready: false } };
 });
 
 it("links every open row to its page, the VAT one to TVSH dhe librat, and offers no report before the seal", async () => {
   const html = await screen(ClientPeriodsScreen);
-  for (const href of ["/business-documents", "/sales", "/vat", "/salaries", "/equipment", "/business-bank"]) expect(html).toContain(`href="${href}"`);
+  for (const href of ["/business-documents", "/sales", "/vat", "/salaries", "/equipment", "/reconciliation"]) expect(html).toContain(`href="${href}"`);
   expect(html).toContain("Shko te shtator 2026");
   expect(html).toContain(sq["period.seal.notReady"]);
   expect(html).not.toContain(sq["firm.report.button"]);
