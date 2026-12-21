@@ -38,7 +38,7 @@
     ],
     "fails": [
       "The file isn’t accepted: check its type and size. The same document can’t be uploaded twice.",
-      "The AI didn’t read it well: photograph it again, close and straight.",
+      "The document is marked {business.documents.status.failed}: read the reason, then press {business.documents.failed.retry} or {business.documents.failed.write}.",
       "You don’t want to wait: type it yourself in {nav.expenses}, with {business.expenses.manual}."
     ]
   },
@@ -46,7 +46,7 @@
     "title": "Type an expense or a sale",
     "summary": "When there is no photo, or when you issue the invoice yourself.",
     "needs": [
-      "For an expense: the amount with VAT and how you paid.",
+      "For an expense: the amount with VAT and how you paid. With VAT, the supplier too.",
       "For a sales invoice: the customer, a description and the amount without VAT."
     ],
     "steps": [
@@ -121,7 +121,7 @@
       "Under {business.vat.step2} download the sales book and the purchase book, then press {business.vat.downloaded}.",
       "Open EDI, file them yourself and come back to Kontix. Press {business.vat.submitted}.",
       "Type the confirmation number from EDI and press {business.vat.save}. The number is kept with the month.",
-      "Pay the VAT to ATK by the deadline shown at the top."
+      "Pay the VAT to ATK by the deadline shown at the top, then press {business.vat.recordPayment}."
     ],
     "fails": [
       "The steps don’t open: the month hasn’t ended yet, or step 1 has problems.",
@@ -147,7 +147,7 @@
     ],
     "fails": [
       "The button can’t be pressed: an item is still missing, or the month hasn’t ended.",
-      "December is sealed together with the year, in {nav.yearEnd}.",
+      "December is sealed together with the year: open {nav.yearEnd} and press {year.close.button}.",
       "You found a bill after the seal: open the last month with {period.reopen.button}. If the accountant sealed it, they have to approve."
     ]
   },
@@ -183,7 +183,7 @@
       "Open the link and sign up or sign in with that same email.",
       "Press {invite.accept.button}. Your company opens, read-only.",
       "In {nav.summary} you see profit, cash, who owes you and what has to be paid.",
-      "When the accountant asks about a payment, the question shows at the top. Type the answer and press {bank.question.answer.send}.",
+      "When the accountant asks about a payment or a bill, the question shows at the top. Type the answer and press {bank.question.answer.send}.",
       "In {nav.sendDocuments} photograph the bills, or upload the file.",
       "Under {ceo.requests.title} open {ceo.requests.upload} and upload what is asked for.",
       "In {nav.reports} you find the reports your accountant sends after closing the month."

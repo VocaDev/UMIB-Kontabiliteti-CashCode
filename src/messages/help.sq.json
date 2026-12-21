@@ -38,7 +38,7 @@
     ],
     "fails": [
       "Skedari nuk pranohet: kontrolloni llojin dhe madhësinë. I njëjti dokument nuk ngarkohet dy herë.",
-      "AI-ja nuk e lexoi mirë: fotografojeni përsëri nga afër dhe drejt.",
+      "Dokumenti e ka shënimin {business.documents.status.failed}: lexoni arsyen, pastaj shtypni {business.documents.failed.retry} ose {business.documents.failed.write}.",
       "Nuk doni të prisni: shkruajeni vetë te {nav.expenses}, me {business.expenses.manual}."
     ]
   },
@@ -46,7 +46,7 @@
     "title": "Shkruani një shpenzim ose një shitje",
     "summary": "Kur nuk ka foto, ose kur e lëshoni vetë faturën.",
     "needs": [
-      "Për shpenzimin: shumën me TVSH dhe si e paguat.",
+      "Për shpenzimin: shumën me TVSH dhe si e paguat. Kur ka TVSH, edhe furnitorin.",
       "Për faturën e shitjes: klientin, përshkrimin dhe vlerën pa TVSH."
     ],
     "steps": [
@@ -121,7 +121,7 @@
       "Te {business.vat.step2} shkarkoni librin e shitjeve dhe librin e blerjeve, pastaj shtypni {business.vat.downloaded}.",
       "Hapni EDI-në, dorëzojini vetë dhe kthehuni në Kontix. Shtypni {business.vat.submitted}.",
       "Shkruani numrin e konfirmimit nga EDI dhe shtypni {business.vat.save}. Numri ruhet bashkë me muajin.",
-      "Paguani TVSH-në në ATK deri në afatin që shkruan në krye."
+      "Paguani TVSH-në në ATK deri në afatin që shkruan në krye, pastaj shtypni {business.vat.recordPayment}."
     ],
     "fails": [
       "Hapat nuk hapen: muaji ende nuk ka përfunduar, ose hapi 1 ka probleme.",
@@ -147,7 +147,7 @@
     ],
     "fails": [
       "Butoni nuk shtypet: një pikë në listë ende mungon, ose muaji nuk ka përfunduar.",
-      "Dhjetori vuloset bashkë me vitin, te {nav.yearEnd}.",
+      "Dhjetori vuloset bashkë me vitin: hapni {nav.yearEnd} dhe shtypni {year.close.button}.",
       "Gjetët një faturë pas vulosjes: hapeni muajin e fundit me {period.reopen.button}. Nëse e ka vulosur kontabilisti, ai duhet ta miratojë."
     ]
   },
@@ -183,7 +183,7 @@
       "Hapni lidhjen dhe regjistrohuni ose kyçuni me të njëjtin email.",
       "Shtypni {invite.accept.button}. Hapet kompania juaj, vetëm për lexim.",
       "Te {nav.summary} shihni fitimin, paratë, kush ju ka borxh dhe çka duhet paguar.",
-      "Kur kontabilisti ju pyet për një pagesë, pyetja del në krye. Shkruani përgjigjen dhe shtypni {bank.question.answer.send}.",
+      "Kur kontabilisti ju pyet për një pagesë ose një faturë, pyetja del në krye. Shkruani përgjigjen dhe shtypni {bank.question.answer.send}.",
       "Te {nav.sendDocuments} fotografoni faturat, ose ngarkoni skedarin.",
       "Te {ceo.requests.title} hapni {ceo.requests.upload} dhe ngarkoni atë që ju kërkohet.",
       "Te {nav.reports} gjeni raportet që ju dërgon kontabilisti pas mbylljes së muajit."
