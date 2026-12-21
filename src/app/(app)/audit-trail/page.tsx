@@ -11,7 +11,7 @@ import { auditActorNames, readAuditRows } from "@/modules/audit/history-queries"
 
 export const generateMetadata = () => pageMetadata("nav.auditTrail");
 
-const control = "h-10 min-w-0 w-full rounded-(--r) border border-input bg-field px-2 text-base";
+const control = "mt-1 h-10 min-w-0 w-full rounded-(--r) border border-input bg-field px-2 text-base sm:h-9 sm:text-sm";
 const selectedValue = (params: URLSearchParams, key: string) => params.get(key) ?? "";
 
 export default async function AuditPage(props: PageProps<"/audit-trail">) {
@@ -59,52 +59,52 @@ async function renderAuditPage({ searchParams }: PageProps<"/audit-trail">) {
       <PageHeader title={title} lede={context?.company.name}>
         {context && filters && <a download className={buttonClass("soft")} href={exportUrl}>{t("audit.csv")}</a>}
       </PageHeader>
-      <form action="/audit-trail" className="mb-6 grid grid-cols-2 items-end gap-3 sm:flex sm:flex-wrap">
-        {result.mode === "firm" && <label className="col-span-2 min-w-0 text-sm">
+      <form action="/audit-trail" className="mb-4 grid grid-cols-2 items-end gap-3 sm:flex sm:flex-wrap">
+        {result.mode === "firm" && <label className="col-span-2 min-w-0 text-[13px] text-ink-2">
           {t("data.chooseCompany")}
-          <select className={control} name="company" defaultValue={context?.company.id ?? ""} required>
+          <select className={`${control} sm:max-w-56`} name="company" defaultValue={context?.company.id ?? ""} required>
             <option value="">{t("data.chooseCompany")}</option>
             {choices.map(({ company }) => <option key={company.id} value={company.id}>{company.name}</option>)}
           </select>
         </label>}
-        <label className="min-w-0 text-sm">{t("audit.person")}
-          <select className={control} name="person" defaultValue={selectedValue(params, "person")}>
+        <label className="min-w-0 text-[13px] text-ink-2">{t("audit.person")}
+          <select className={`${control} sm:max-w-48`} name="person" defaultValue={selectedValue(params, "person")}>
             <option value="">{t("audit.all")}</option>
             <option value="ai">{t("audit.ai")}</option><option value="system">{t("audit.system")}</option>
             {people.map(([id, name]) => <option key={id} value={id}>{name}</option>)}
           </select>
         </label>
-        <label className="min-w-0 text-sm">{t("audit.action")}
-          <select className={control} name="action" defaultValue={selectedValue(params, "action")}>
+        <label className="min-w-0 text-[13px] text-ink-2">{t("audit.action")}
+          <select className={`${control} sm:max-w-56`} name="action" defaultValue={selectedValue(params, "action")}>
             <option value="">{t("audit.all")}</option>
             {filterActions.map((action) => <option key={action} value={action}>{t(AUDIT_ACTIONS[action])}</option>)}
           </select>
         </label>
-        <label className="min-w-0 text-sm">{t("audit.from")}
+        <label className="min-w-0 text-[13px] text-ink-2">{t("audit.from")}
           <input className={control} name="from" type="date" defaultValue={selectedValue(params, "from")} />
         </label>
-        <label className="min-w-0 text-sm">{t("audit.to")}
+        <label className="min-w-0 text-[13px] text-ink-2">{t("audit.to")}
           <input className={control} name="to" type="date" defaultValue={selectedValue(params, "to")} />
         </label>
-        <button className={buttonClass("primary")} type="submit">{t("audit.filter")}</button>
+        <button className={buttonClass("soft")} type="submit">{t("audit.filter")}</button>
       </form>
 
       {!filters ? <p role="alert" className="text-bad">{t("audit.badFilters")}</p>
         : !context ? <p className="text-ink-2">{t("data.chooseCompany")}</p>
         : !rows.length ? <p className="text-ink-2">{t("audit.empty")}</p>
-        : <div className="max-w-full overflow-x-auto" tabIndex={0} role="region" aria-label={title}>
+        : <div className="max-w-full overflow-x-auto rounded-(--r-lg) border border-rule-2" tabIndex={0} role="region" aria-label={title}>
           <table className="w-full min-w-[32rem] border-collapse text-left text-sm">
             <thead className="bg-head"><tr>{headers.map((header) =>
-              <th key={header} scope="col" className="px-3 py-2">{header}</th>)}</tr></thead>
+              <th key={header} scope="col" className="px-3 py-1.5 text-[13px] font-medium text-ink-2">{header}</th>)}</tr></thead>
             <tbody>{rows.map((row) => {
               const item = auditPresentation(row, names, t);
               const period = row.entity === "periods" ? row.entity_id : null;
               const target = item.entryId ? `entry/${item.entryId}` : period ? `period/${period}` : `event/${row.id}`;
-              return <tr key={row.id} className="border-b border-rule align-top">
-                <td className="p-3"><time dateTime={row.at}>{time.format(new Date(row.at))}</time></td>
-                <td className="p-3 wrap-anywhere">{item.person}</td>
-                <td className="p-3 wrap-anywhere">{item.action}</td>
-                <td className="p-3 wrap-anywhere"><Link className="text-link underline" href={`/audit-trail/${target}?${detailQuery}`}>{item.description}</Link></td>
+              return <tr key={row.id} className="border-t border-rule align-top">
+                <td className="px-3 py-1.5 whitespace-nowrap text-ink-2 tabular-nums"><time dateTime={row.at}>{time.format(new Date(row.at))}</time></td>
+                <td className="px-3 py-1.5 wrap-anywhere">{item.person}</td>
+                <td className="px-3 py-1.5 wrap-anywhere">{item.action}</td>
+                <td className="px-3 py-1.5 wrap-anywhere"><Link className="text-link underline" href={`/audit-trail/${target}?${detailQuery}`}>{item.description}</Link></td>
               </tr>;
             })}</tbody>
           </table>

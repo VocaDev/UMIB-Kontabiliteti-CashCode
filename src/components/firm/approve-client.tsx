@@ -6,7 +6,7 @@
 // on its own and refuses any draft that isn't safe (KX014) or isn't the user's client (KX006).
 import { useRouter } from "next/navigation";
 import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
-import { DraftCardView } from "@/components/business/documents-client";
+import { DETAILS, DraftCardView } from "@/components/business/documents-client";
 import { DraftNotice } from "@/components/business/draft-notice";
 import { Disclosure, LinkButton, PageHeader } from "@/components/business/parts";
 import { useI18n } from "@/components/shell/i18n";
@@ -107,7 +107,7 @@ export function ApproveQueue({ clients, options, selected }: { clients: Approval
         />
       )}
 
-      <p role="status" className="mt-4 flex min-h-9 flex-wrap items-center gap-3 text-sm text-ink-2 empty:mt-0 empty:min-h-0">
+      <p role="status" className="mt-3 flex min-h-9 flex-wrap items-center gap-3 text-sm text-ink-2 empty:mt-0 empty:min-h-0">
         {waiting > 0 && (
           <>
             <span>{t("approve.waiting", { count: waiting, seconds: UNDO_MS / 1000 })}</span>
@@ -127,7 +127,7 @@ export function ApproveQueue({ clients, options, selected }: { clients: Approval
 
       <DraftNotice />
       {shown.length === 0 && (
-        <p className="mt-6 text-sm text-ink-2">
+        <p className="mt-4 text-sm text-ink-2">
           {selectedName ? t("approve.emptyClient", { client: selectedName }) : t(clients.length ? "approve.allDone" : "approve.empty")}
         </p>
       )}
@@ -144,8 +144,8 @@ function ClientDrafts({ client, filter, problems, onApprove }: {
   const safe = safeIds([client]);
   const headingId = `client-${client.id}`;
   return (
-    <section aria-labelledby={headingId} className="mt-10 min-w-0">
-      <div className="mb-3 flex flex-wrap items-center justify-between gap-3">
+    <section aria-labelledby={headingId} className="mt-(--gap-section) min-w-0">
+      <div className="flex flex-wrap items-center justify-between gap-3">
         <h2 id={headingId} className="flex min-w-0 items-center gap-2 text-[15px] font-semibold">
           <span className="size-2.5 shrink-0 rounded-full" style={{ backgroundColor: client.color }} aria-hidden="true" />
           <span className="wrap-anywhere">{client.name}</span>
@@ -181,9 +181,9 @@ function ClientDrafts({ client, filter, problems, onApprove }: {
 
 function Group({ title, children }: { title: string; children: ReactNode }) {
   return (
-    <div className="mt-4">
-      <h3 className="mb-2 text-sm font-medium text-ink-2">{title}</h3>
-      <ul className="divide-y divide-rule rounded-(--r-lg) border border-rule">{children}</ul>
+    <div className="mt-3">
+      <h3 className="mb-1.5 text-sm font-medium text-ink-2">{title}</h3>
+      <ul className="divide-y divide-rule rounded-(--r-lg) border border-rule-2">{children}</ul>
     </div>
   );
 }
@@ -194,21 +194,21 @@ function SafeRow({ draft, filter, problem, onApprove }: {
 }) {
   const { t } = useI18n();
   return (
-    <li className="flex flex-wrap items-start justify-between gap-x-4 gap-y-2 px-4 py-3.5">
-      <div className="min-w-0 flex-1 basis-56">
+    <li className="grid items-center gap-x-6 gap-y-2 px-4 py-2 sm:grid-cols-[minmax(0,1fr)_auto]">
+      <div className="min-w-0">
         <p className="font-medium wrap-anywhere">{draft.partnerName}</p>
-        <p className="flex flex-wrap items-center gap-2 text-sm text-ink-2">
+        <div className={DETAILS}>
           <span className="tabular-nums">{formatMoney(draft.amount)} €</span>
           <span>{formatDate(draft.entryDate)}</span>
           <StatusTag tone="ok">{t("approve.tag.safe")}</StatusTag>
-        </p>
+          <Disclosure label={t("business.why")}>
+            {draft.reason || t("approve.noReason")}
+            {draft.confidence !== null && <span className="mt-1 block">{t("business.why.score", { value: draft.confidence })}</span>}
+          </Disclosure>
+        </div>
         {problem && <p className="mt-1"><NotPosted code={problem} /></p>}
-        <Disclosure label={t("business.why")}>
-          {draft.reason || t("approve.noReason")}
-          {draft.confidence !== null && <span className="mt-1 block">{t("business.why.score", { value: draft.confidence })}</span>}
-        </Disclosure>
       </div>
-      <div className="flex flex-wrap gap-2">
+      <div className="flex flex-wrap gap-2 sm:justify-end">
         <OpenLink id={draft.id} filter={filter} />
         <Button onClick={() => onApprove([draft.id])} disabledReason={draft.hasLines ? undefined : t("business.documents.draft.noLines")} disabled={!draft.hasLines}>
           {t("approve.one")}

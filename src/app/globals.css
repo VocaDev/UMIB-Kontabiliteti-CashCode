@@ -92,6 +92,16 @@
   color-scheme: dark;
 }
 
+/* `lt:` is for a ListTable that has room for its columns: 42rem, or 60rem for one with many (`wide`). */
+@custom-variant lt {
+  @container lt (min-width: 42rem) {
+    @slot;
+  }
+  @container ltw (min-width: 60rem) {
+    @slot;
+  }
+}
+
 @theme inline {
   --color-bg: var(--bg);
   --color-side: var(--side);

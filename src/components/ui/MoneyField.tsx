@@ -23,6 +23,8 @@ type MoneyFieldProps = Omit<InputHTMLAttributes<HTMLInputElement>, "value" | "de
   /** Called with a decimal string, or null while the field is empty, invalid or waiting for an answer. */
   onChange: (value: string | null) => void;
   allowNegative?: boolean;
+  /** See FieldWrapper: the label is off screen from a tablet up, under a heading line. */
+  tableCell?: boolean;
 };
 
 /**
@@ -38,6 +40,7 @@ export function MoneyField({
   label,
   hint,
   labels,
+  tableCell,
   value,
   onChange,
   allowNegative = false,
@@ -94,7 +97,7 @@ export function MoneyField({
 
   const message = error ? labels.invalid : hint;
   return (
-    <FieldWrapper id={fid} label={label} message={message} error={error}>
+    <FieldWrapper id={fid} label={label} message={message} tableCell={tableCell} error={error}>
       <div className="relative">
         <input
           ref={input}

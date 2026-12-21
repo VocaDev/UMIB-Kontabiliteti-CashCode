@@ -8,7 +8,7 @@ import { postingContext } from "@/modules/ledger/queries";
 import { getOpenAmounts, getReports } from "@/modules/reports";
 import { groupItems } from "@/modules/reports/open-items";
 import { PeriodPage } from "./data-page";
-import { itemLabel, OpenGroupRow } from "./decision-cards";
+import { itemLabel, OpenGroups } from "./decision-cards";
 import { formatDate, monthName } from "./i18n";
 import { LinkButton, PageHeader, Section, Tile, Tiles } from "./parts";
 import { SalesInvoiceList } from "./sales-invoices";
@@ -41,10 +41,8 @@ export function SalesScreen() {
           <Tile label={t("business.sales.late")} value={late.amount} sub={t("business.sales.customers", { count: late.customers })} />
         </Tiles>
         <Section title={t("business.sales.owed")} count={groups.length}>
-          {groups.length ? <ul className="divide-y divide-rule rounded-(--r-lg) border border-rule px-4">
-            {groups.map((group) => <OpenGroupRow key={group.key} group={group} side="receivable" t={t}
-              nameHref={group.first.partnerId && `/sales/${group.first.partnerId}`} />)}
-          </ul> : <p className="text-ink-2">{t("business.owed.none")}</p>}
+          {groups.length ? <OpenGroups groups={groups} side="receivable" t={t}
+            nameHref={({ first }) => first.partnerId && `/sales/${first.partnerId}`} /> : <p className="text-ink-2">{t("business.owed.none")}</p>}
         </Section>
         {debts.length > 0 && <div id="pa-fature" className="scroll-mt-24"><Section title={t("business.unbilled.title")} count={debts.length}>
           <CustomerDebts companyId={context.company.id} rows={debts} posting={postingContext(context.periods, today)}

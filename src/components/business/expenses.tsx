@@ -8,7 +8,7 @@ import { getExpenseCategories, getOpenBills, getUnbilledPayables, postingContext
 import { getOpenAmounts, getReports } from "@/modules/reports";
 import { groupItems } from "@/modules/reports/open-items";
 import { PeriodPage } from "./data-page";
-import { itemLabel, OpenGroupRow } from "./decision-cards";
+import { itemLabel, OpenGroups } from "./decision-cards";
 import { formatDate, monthName } from "./i18n";
 import { PostedInvoices } from "./open-amounts";
 import { AccountLines, Disclosure, Eur, LinkButton, List, PageHeader, Row, Section, Tile, Tiles } from "./parts";
@@ -56,9 +56,7 @@ export function ExpensesScreen() {
             </List> : <p className="text-ink-2">{t("data.noExpenses")}</p>}
           </Section>
           <Section title={t("business.expenses.toPay")}>
-            {groups.length ? <ul className="divide-y divide-rule rounded-(--r-lg) border border-rule px-4">
-              {groups.map((group) => <OpenGroupRow key={group.key} group={group} side="payable" t={t} act={context.role !== "owner"} />)}
-            </ul> : <p className="text-ink-2">{t("business.owe.none")}</p>}
+            {groups.length ? <OpenGroups groups={groups} side="payable" t={t} act={context.role !== "owner"} /> : <p className="text-ink-2">{t("business.owe.none")}</p>}
           </Section>
         </div>
         {bills && (

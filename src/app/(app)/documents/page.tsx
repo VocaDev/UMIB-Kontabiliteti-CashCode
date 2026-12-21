@@ -1,8 +1,8 @@
 import Link from "next/link";
 import { pageMetadata, serverT } from "@/components/business/i18n";
-import { List, PageHeader, Row, Section } from "@/components/business/parts";
+import { PageHeader, Section } from "@/components/business/parts";
 import { readMode } from "@/components/shell/server";
-import { buttonClass, StatusTag, type Tone } from "@/components/ui";
+import { buttonClass, ListCell, ListRow, ListTable, StatusTag, type Tone } from "@/components/ui";
 import { getAccountantInbox, inboxStatus, inboxStatuses, type InboxStatus } from "@/modules/documents/inbox";
 import { resolveCompany } from "@/modules/tenancy/queries";
 import { getDocumentRequests } from "@/modules/documents/requests";
@@ -36,26 +36,27 @@ export default async function DocumentsPage({ searchParams }: PageProps<"/docume
   const date = new Intl.DateTimeFormat(lang, { timeZone: "Europe/Belgrade", dateStyle: "short" });
   return <>
     <PageHeader title={title} />
-    <nav className="mb-5 flex flex-wrap gap-2" aria-label={title}>
-      <Link href="/documents" className={buttonClass("soft")} aria-current={!selected ? "page" : undefined}>
+    <nav className="flex flex-wrap gap-2" aria-label={title}>
+      <Link href="/documents" className={`${buttonClass("soft")} aria-[current]:border-ink-3 aria-[current]:bg-sel`} aria-current={!selected ? "page" : undefined}>
         {t("firm.inbox.all")} ({allDocuments.length})
       </Link>
       {inboxStatuses.map((value) => <Link key={value} href={`/documents?status=${value}`}
-        className={buttonClass("soft")} aria-current={selected === value ? "page" : undefined}>
+        className={`${buttonClass("soft")} aria-[current]:border-ink-3 aria-[current]:bg-sel`} aria-current={selected === value ? "page" : undefined}>
         {t(STATUS[value][0])} ({allDocuments.filter((row) => inboxStatus(row) === value).length})
       </Link>)}
     </nav>
     {!visible.length && <p className="text-ink-2">{t("business.documents.none")}</p>}
     {visible.map(({ company, documents }) => <Section key={company.id} title={company.name} count={documents.length}>
-      <List>{documents.map((document) => <Row key={document.id} aside={<StatusTag tone={STATUS[inboxStatus(document)][1]}>
-        {t(STATUS[inboxStatus(document)][0])}
-      </StatusTag>}>
-        <p className="font-medium wrap-anywhere">{document.file_name}</p>
-        <time className="text-sm text-ink-2" dateTime={document.created_at}>{date.format(new Date(document.created_at))}</time>
-        <Link href={`/documents/${document.id}?company=${company.id}`}
-          className="ml-2 text-sm text-link underline">{t(document.failure ? "firm.inbox.open" : "firm.inbox.details")}</Link>
-        {document.failure && <FailedDocument companyId={company.id} id={document.id} code={document.failure} write="client" />}
-      </Row>)}</List>
+      <ListTable columns="minmax(0, 1fr) 7rem 10rem 14rem" heads={[t("io.file"), t("export.date"), t("ceo.invoices.status"), ""]}>
+        {documents.map((document) => <ListRow key={document.id}>
+          <ListCell kind="title">{document.file_name}</ListCell>
+          <ListCell><time dateTime={document.created_at}>{date.format(new Date(document.created_at))}</time></ListCell>
+          <ListCell><StatusTag tone={STATUS[inboxStatus(document)][1]}>{t(STATUS[inboxStatus(document)][0])}</StatusTag></ListCell>
+          <ListCell kind="link"><Link href={`/documents/${document.id}?company=${company.id}`}
+            className="font-medium text-link underline">{t(document.failure ? "firm.inbox.open" : "firm.inbox.details")}</Link></ListCell>
+          {document.failure && <ListCell kind="full"><FailedDocument companyId={company.id} id={document.id} code={document.failure} write="client" /></ListCell>}
+        </ListRow>)}
+      </ListTable>
     </Section>)}
     {context.status === "ready" && context.role !== "owner" && <RequestPanel key={context.company.id} companyId={context.company.id} companyName={context.company.name} requests={requests} />}
   </>;

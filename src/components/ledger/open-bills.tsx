@@ -51,28 +51,35 @@ export function OpenBills({ companyId, bills, posting, canPay, payBill }: {
   const { t } = useI18n();
   if (!bills.length) return <p className="text-ink-2">{t("business.bills.none")}</p>;
   return (
-    <ul className="divide-y divide-rule rounded-(--r-lg) border border-rule">
+    <ul className="divide-y divide-rule rounded-(--r-lg) border border-rule-2">
       {bills.map((bill) => <BillRow key={bill.id} bill={bill} companyId={companyId} posting={posting} canPay={canPay} payBill={payBill} />)}
     </ul>
   );
 }
 
+/** A row of something owed: the name, the amount and "Paguaj" on one line, the payment form under them once it opens. */
+export const OWED_ROW = "flex flex-wrap items-center gap-x-4 gap-y-2 px-4 py-2";
+
+/** "afati 20.11.2026", in red with "me vonesë" once it has passed. */
+export function DueOn({ date, today }: { date: string; today: string }) {
+  const { t } = useI18n();
+  const text = t("business.dueOn", { date: formatDate(date) });
+  return date < today ? <span className="font-medium text-bad">{text} · {t("cards.late")}</span> : text;
+}
+
 function BillRow({ bill, companyId, posting, canPay, payBill }: {
   bill: OpenBill; companyId: string; posting: PostingContext; canPay: boolean; payBill: PayBill;
 }) {
-  const { t } = useI18n();
   return (
-    <li className="flex flex-col gap-2 p-4">
-      <div className="flex items-start justify-between gap-3">
-        <div className="min-w-0">
-          <span className="block font-medium wrap-anywhere">{bill.partnerName}</span>
-          <span className="block text-sm text-ink-2 wrap-anywhere">
-            {bill.number} · {formatDate(bill.issueDate)}
-            {bill.dueDate && <> · {t("business.dueOn", { date: formatDate(bill.dueDate) })}</>}
-          </span>
-        </div>
-        <span className="shrink-0 whitespace-nowrap">{formatMoney(bill.amountOpen)} €</span>
+    <li className={OWED_ROW}>
+      <div className="min-w-0 basis-full sm:flex-1 sm:basis-40">
+        <span className="block font-medium wrap-anywhere">{bill.partnerName}</span>
+        <span className="block text-[13px] text-ink-2 wrap-anywhere">
+          {bill.number} · {formatDate(bill.issueDate)}
+          {bill.dueDate && <> · <DueOn date={bill.dueDate} today={posting.today} /></>}
+        </span>
       </div>
+      <span className="shrink-0 font-medium whitespace-nowrap tabular-nums">{formatMoney(bill.amountOpen)} €</span>
       {canPay && <PayChooser amount={bill.amountOpen} notBefore={bill.issueDate} posting={posting} allowPartial
         pay={(method, paidOn, requestId, amount) => payBill({ companyId, invoiceId: bill.id, amount, method, paidOn, requestId })} />}
     </li>
@@ -135,7 +142,7 @@ export function PayChooser({ amount, notBefore, posting, pay, allowPartial = fal
   return (
     <>
       {choosing ? (
-        <div className="flex flex-col gap-3">
+        <div className="flex basis-full flex-col gap-3 rounded-(--r) bg-soft p-3">
           <div className="max-w-xs space-y-3">
             {allowPartial && <MoneyField label={t(text.amount)} value={entered} labels={moneyLabels(t)}
               onChange={(value) => { setEntered(value); setError(null); }} />}
@@ -152,9 +159,9 @@ export function PayChooser({ amount, notBefore, posting, pay, allowPartial = fal
           </div>
         </div>
       ) : (
-        <div><Button onClick={() => { setChoice(payChoice(posting, true)); setEntered(amount); setError(null); requestId.current = null; }}>{t(text.open)}</Button></div>
+        <div className="ml-auto"><Button onClick={() => { setChoice(payChoice(posting, true)); setEntered(amount); setError(null); requestId.current = null; }}>{t(text.open)}</Button></div>
       )}
-      {error && <p role="alert" className="text-sm text-bad">{t(errorKey(error))}</p>}
+      {error && <p role="alert" className="basis-full text-sm text-bad">{t(errorKey(error))}</p>}
     </>
   );
 }

@@ -40,7 +40,7 @@ export async function ApproveDraftScreen({ draftId, clientId }: { draftId: strin
         </section>
         <section aria-label={t("approve.open.draft")} className="min-w-0">
           <DraftNotice />
-          <ul className="divide-y divide-rule rounded-(--r-lg) border border-rule">
+          <ul className="divide-y divide-rule rounded-(--r-lg) border border-rule-2">
             <DraftCardView draft={draft} canPost primary changeLink={false}>{draft.checkFailed && <CheckFailed />}</DraftCardView>
           </ul>
           <AskOwner draftId={draft.id} question={question} waiting={draft.asked?.some((q) => q.waiting) ?? false} />
