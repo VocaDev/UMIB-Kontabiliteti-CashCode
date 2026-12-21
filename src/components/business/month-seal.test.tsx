@@ -18,13 +18,16 @@ let close: MonthClose;
 let warnings: EntryWarnings;
 let reopen: ReopenState;
 let ledgerPurchases = 0;
+let yearReady = false;
 const zero = vi.hoisted(() => BigInt(0));
 // The PDF buttons of the VAT books (#353) have their own tests; this one is about the seal.
 vi.mock("./pdf-export", () => ({ PdfButton: () => null, PdfStatus: () => null }));
 vi.mock("./data-page", () => ({ PeriodPage: (props: { render: typeof render }) => { render = props.render; return null; } }));
 vi.mock("./i18n", () => ({ formatDate: (date: string) => date, monthName: () => "tetor 2026" }));
 vi.mock("next/navigation", () => ({ useRouter: () => ({ refresh: () => {} }) }));
-vi.mock("../../modules/periods/actions", () => ({ sealMonth: vi.fn(), reopenMonth: vi.fn(), approveReopen: vi.fn() }));
+vi.mock("../../modules/periods/actions", () => ({ sealMonth: vi.fn(), reopenMonth: vi.fn(), approveReopen: vi.fn(), closeYear: vi.fn() }));
+vi.mock("../../modules/reports/year-close", () => ({ getYearClose: async (_: unknown, year: number) => ({ year, closed: null, ready: yearReady,
+  items: [{ kind: "ended", state: "done" }], warnings: [], result: BigInt(70000), hasActivity: true }) }));
 vi.mock("@/modules/periods/close", () => ({ getMonthClose: async () => close }));
 vi.mock("@/modules/periods/entry-checks", () => ({ getEntryWarnings: async () => warnings }));
 vi.mock("@/modules/periods/reopen", () => ({ getReopenState: async () => reopen }));
@@ -56,7 +59,7 @@ async function screen(role: "admin" | "accountant" | "owner" = "admin", lang: La
 const button = (html: string, label: string) => html.match(new RegExp(`<button[^>]*>${label}</button>`))?.[0];
 
 beforeEach(() => {
-  close = { status: "open", checklist: checklist() }; ledgerPurchases = 0;
+  close = { status: "open", checklist: checklist() }; ledgerPurchases = 0; yearReady = false;
   warnings = { afterHours: [], round: [] }; reopen = { kind: "hidden" };
 });
 
@@ -138,10 +141,20 @@ describe("Muaji, an open month", () => {
   });
 
   it("leaves December to the year close, even when its list is ready", async () => {
-    const html = await screen("admin", "sq", 12);
-    expect(button(html, sq["period.seal.button"])).toContain('disabled=""');
-    expect(html).toContain("Dhjetori vuloset bashkë me vitin");
-    expect(html).not.toContain("<dialog");
+    const accountant = await screen("accountant", "sq", 12);
+    expect(button(accountant, sq["period.seal.button"])).toContain('disabled=""');
+    expect(accountant).toContain("Dhjetori vuloset bashkë me vitin");
+    expect(accountant).not.toContain("<dialog");
+    // The admin closes the year from here (#238), once year_close_check has nothing left.
+    let html = await screen("admin", "sq", 12);
+    expect(button(html, sq["period.seal.button"])).toBeUndefined();
+    expect(button(html, sq["year.close.button"])).toContain('disabled=""');
+    expect(html).toContain(sq["year.close.notReady"]);
+    expect(html).toContain('href="/year-end"');
+    yearReady = true;
+    html = await screen("admin", "sq", 12);
+    expect(button(html, sq["year.close.button"])).not.toContain("disabled=");
+    expect(html).toContain("<dialog");
     expect(await screen("owner", "sq", 12)).toContain(sq["period.seal.noRole"]);
     expect(await screen("admin", "sq", 11)).toContain("<dialog");
   });

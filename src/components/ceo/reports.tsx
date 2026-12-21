@@ -6,7 +6,7 @@ import { PeriodPage } from "../business/data-page";
 import { ExportLink } from "../business/export-link";
 import { GeneralLedger } from "../business/general-ledger";
 import { formatDate, monthName } from "../business/i18n";
-import { AccountLines, Disclosure, Eur, List, PageHeader, Row, Section, Tile, Tiles } from "../business/parts";
+import { AccountLines, Disclosure, Eur, LinkButton, List, PageHeader, Row, Section, Tile, Tiles } from "../business/parts";
 import { PdfButton } from "../business/pdf-export";
 import { AccountCard, TrialBalance } from "./account-reports";
 import { MonthReports } from "./month-reports";
@@ -60,6 +60,7 @@ export function OwnerReportsScreen({ tab, accountCode, pdf }: { tab?: string; ac
     return <>
       <div className="[&>header]:mb-2">
         <PageHeader title={t("nav.reports")} lede={t("business.reports.lede")}>
+          <LinkButton href="/reports/official">{t("business.reports.official")}</LinkButton>
           <PdfButton primary kind="reports" target={period.id} back="/reports" label={t("export.pdf.reports")} />
         </PageHeader>
       </div>

@@ -9,6 +9,7 @@ import { List, Note, PageHeader, Row, Section } from "../business/parts";
 import { ReopenMonth } from "../business/reopen-month";
 import { SealMonth } from "../business/seal-month";
 import { VatSection } from "../business/vat-section";
+import { CloseDecember } from "../business/year-parts";
 import { MonthReports } from "../ceo/month-reports";
 import { StatusTag } from "../ui";
 import { getVatDue } from "../../modules/invoices/queries";
@@ -53,7 +54,8 @@ export function ClientPeriodsScreen() {
     return (
       <>
         <PageHeader title={t("nav.periods")} lede={t("firm.periods.lede")}>
-          {close.status === "open" && <SealMonth periodId={period.id} month={month} ready={close.checklist.ready} canSeal={role !== "owner"} december={period.month === 12} />}
+          {close.status === "open" && (period.month === 12 && role === "admin" ? await CloseDecember({ context, t })
+            : <SealMonth periodId={period.id} month={month} ready={close.checklist.ready} canSeal={role !== "owner"} december={period.month === 12} />)}
         </PageHeader>
 
         {close.status === "open" ? <>

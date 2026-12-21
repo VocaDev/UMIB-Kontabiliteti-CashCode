@@ -16,6 +16,7 @@ import { PdfButton, PdfStatus } from "./pdf-export";
 import { ReopenMonth } from "./reopen-month";
 import { SealMonth } from "./seal-month";
 import { VatSection } from "./vat-section";
+import { CloseDecember } from "./year-parts";
 
 export function MonthScreen({ pdf }: { pdf?: string } = {}) {
   return <PeriodPage titleKey="nav.month" render={async (context, { t }) => {
@@ -31,7 +32,8 @@ export function MonthScreen({ pdf }: { pdf?: string } = {}) {
     return (
       <>
         <PageHeader title={t("nav.month")} lede={t("business.month.lede", { month })}>
-          {close.status === "open" && <SealMonth periodId={period.id} month={month} ready={close.checklist.ready} canSeal={context.role !== "owner"} december={period.month === 12} />}
+          {close.status === "open" && (period.month === 12 && context.role === "admin" ? await CloseDecember({ context, t })
+            : <SealMonth periodId={period.id} month={month} ready={close.checklist.ready} canSeal={context.role !== "owner"} december={period.month === 12} />)}
         </PageHeader>
         <PdfStatus context={context} jobId={pdf} back="/month" t={t} />
         <Note>{t(period.status === "open" ? "business.monthOpen" : "data.periodSealed", { month })}</Note>
