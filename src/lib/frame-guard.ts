@@ -58,6 +58,20 @@ export function requestKind(input: RequestInfo | URL, init?: RequestInit): "acti
   return has("rsc") && !has("next-router-prefetch") ? "page" : null;
 }
 
+/** The attribute of a form that works from a tab whose company is no longer the open one: signing out. */
+export const ANY_TAB = "data-any-tab";
+
+/**
+ * What to do when a form is submitted from a stale frame. A form that runs a server action by itself has no
+ * code that catches a refused request, so it is stopped before it starts; signing out goes through. A form
+ * that only changes the address (a search) is left alone, and one with its own code gets the refusal there.
+ */
+export function staleSubmit(form: { method: string; getAttribute(name: string): string | null }): "stop" | "allow" | null {
+  const runsAction = form.method === "post" || (form.getAttribute("action") ?? "").startsWith("javascript:");
+  if (!runsAction) return null;
+  return form.getAttribute(ANY_TAB) === null ? "stop" : "allow";
+}
+
 /** The browser's cookies as a lookup, for frameIsStale in the frame. */
 export function documentCookies(source: string): Jar {
   const values = new Map<string, string>();

@@ -13,6 +13,7 @@ import { Icon } from "./icons";
 import { FIRM_LEVEL, sectionFromPath, type Mode } from "./nav-config";
 import { PeriodPicker } from "./period-picker";
 import { setTheme } from "./preferences";
+import { ANY_TAB } from "@/lib/frame-guard";
 import { signOut } from "@/modules/tenancy/actions";
 
 type Props = {
@@ -96,7 +97,7 @@ function SignOutButton() {
   const t = useT();
   const label = t("auth.signOut");
   return (
-    <form action={signOut}>
+    <form action={signOut} {...{ [ANY_TAB]: "" }}>
       <button type="submit" className="shell-tool" aria-label={label} title={label}>
         <Icon name="signOut" />
       </button>

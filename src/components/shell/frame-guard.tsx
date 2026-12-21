@@ -5,7 +5,7 @@
 import { usePathname, useRouter } from "next/navigation";
 import { useCallback, useEffect, useRef, useState, useTransition } from "react";
 import {
-  FRAME_HEADER, companyCookie, documentCookies, frameHeader, frameIsStale, rejectedCookieFix, requestKind, type Frame,
+  FRAME_HEADER, companyCookie, documentCookies, frameHeader, frameIsStale, rejectedCookieFix, requestKind, staleSubmit, type Frame,
 } from "@/lib/frame-guard";
 import { Button } from "@/components/ui";
 import { useT } from "./i18n";
@@ -28,6 +28,8 @@ export function useFrameGuard(frame: Frame, server: ServerFrame) {
   const current = useRef(frame);
   const [pending, startRefresh] = useTransition();
   const refreshing = useRef(false);
+  // Signing out was just pressed in a stale tab: its request may go. The server still checks every other one.
+  const letThrough = useRef(false);
 
   useEffect(() => {
     current.current = { mode: frame.mode, companyId: frame.companyId };
@@ -73,6 +75,21 @@ export function useFrameGuard(frame: Frame, server: ServerFrame) {
     };
   }, [stale, refresh]);
 
+  // Before React sees it: a form that runs an action by itself would end in the error page when it is refused.
+  useEffect(() => {
+    const onSubmit = (event: SubmitEvent) => {
+      if (!(event.target instanceof HTMLFormElement) || !stale()) return;
+      const what = staleSubmit(event.target);
+      if (what === "allow") letThrough.current = true;
+      if (what !== "stop") return;
+      event.preventDefault();
+      event.stopImmediatePropagation();
+      setRefusedIn(frameHeader(current.current));
+    };
+    window.addEventListener("submit", onSubmit, true);
+    return () => window.removeEventListener("submit", onSubmit, true);
+  }, [stale]);
+
   useEffect(() => {
     const original = window.fetch;
     window.fetch = (input, init) => {
@@ -80,7 +97,9 @@ export function useFrameGuard(frame: Frame, server: ServerFrame) {
       // Every server action names the frame's company. One sent while the frame is stale isn't sent at all:
       // nothing is saved, the form keeps what was typed, and the frame says why.
       if (kind === "action") {
-        if (stale()) {
+        const allowed = letThrough.current;
+        letThrough.current = false;
+        if (stale() && !allowed) {
           setRefusedIn(frameHeader(current.current));
           return Promise.reject(new TypeError("The tab shows another company than the one open now"));
         }

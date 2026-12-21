@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { companyCookie, documentCookies, frameHeader, frameIsStale, parseFrameHeader, rejectedCookieFix, requestKind } from "./frame-guard";
+import { ANY_TAB, companyCookie, documentCookies, frameHeader, frameIsStale, parseFrameHeader, rejectedCookieFix, requestKind, staleSubmit } from "./frame-guard";
 
 const A = "11111111-1111-4111-8111-111111111111";
 const B = "22222222-2222-4222-8222-222222222222";
@@ -55,6 +55,22 @@ describe("rejectedCookieFix", () => {
     expect(rejectedCookieFix(A, A, B)).toBeNull();
     expect(rejectedCookieFix(A, null, undefined)).toBeNull();
     expect(rejectedCookieFix(null, B, B)).toBeNull();
+  });
+});
+
+describe("staleSubmit", () => {
+  const form = (method: string, attributes: Record<string, string> = {}) =>
+    ({ method, getAttribute: (name: string) => attributes[name] ?? null });
+
+  it("stops a form that runs an action by itself, from the server's HTML and from React", () => {
+    expect(staleSubmit(form("post", { action: "" }))).toBe("stop");
+    expect(staleSubmit(form("get", { action: "javascript:throw new Error('React form unexpectedly submitted.')" }))).toBe("stop");
+  });
+
+  it("lets signing out through, and leaves searches and forms with their own code alone", () => {
+    expect(staleSubmit(form("post", { [ANY_TAB]: "" }))).toBe("allow");
+    expect(staleSubmit(form("get", { action: "/admin/users" }))).toBeNull();
+    expect(staleSubmit(form("get"))).toBeNull();
   });
 });
 
