@@ -6,7 +6,8 @@ import "@/components/shell/shell.css";
 
 export const generateMetadata = () => pageMetadata("state.notFound.title");
 
-// An address that belongs to no part of the site, so it has no frame of its own.
+// An address that has no page (#302). It answers with a real 404, so it is outside the app frame, whose
+// loading state is sent first with a 200.
 export default async function RootNotFound() {
   const { t } = await serverT();
   return (

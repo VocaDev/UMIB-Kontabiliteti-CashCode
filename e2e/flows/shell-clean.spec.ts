@@ -67,12 +67,25 @@ test("#386 · a company left over from another account is put right, and the use
   await expect(page.getByText("Partneri u ruajt.")).toBeVisible();
 });
 
+test("#386 · from a tab with another company, a PDF is refused with the reason and signing out works", async ({ page, context, kontix }) => {
+  await kontix.signIn("companyAdmin");
+  await page.goto("/business-reports");
+  const pdf = page.getByRole("main").getByRole("button", { name: /PDF/ }).first();
+  await expect(pdf).toBeVisible();
+  // What another tab does when it opens a company.
+  await context.addCookies([{ name: "kontix-business-company", value: "00000000-0000-4000-8000-000000000386", url: APP_URL }]);
+  await pdf.click();
+  await expect(page.getByRole("alert").filter({ hasText: "Keni hapur një kompani tjetër në një skedë tjetër" })).toBeVisible();
+  await expect(pdf).toBeVisible();
+  await page.getByRole("banner").getByRole("button", { name: "Çkyçu" }).click();
+  await expect(page).toHaveURL(/\/kycu/);
+});
+
 test("#302 · the 404, the empty-field prompt and the two routes, in sq and en", async ({ page, context, kontix }) => {
   await kontix.signIn("companyAdmin");
 
-  // An unknown address inside the frame, and one that belongs to nothing.
   for (const path of ["/nuk-ekziston", "/nuk/ekziston/fare"]) {
-    await page.goto(path);
+    expect((await page.goto(path))?.status()).toBe(404);
     await expect(page.getByRole("heading", { name: "Kjo faqe nuk u gjet" })).toBeVisible();
     await page.getByRole("link", { name: "Shko në faqen kryesore" }).click();
     await expect(page).toHaveURL(/\/business-summary$/);
