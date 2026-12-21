@@ -8,6 +8,8 @@ import { periodKey, type AccountingPeriod } from "./calendar";
 export type ReopenState =
   /** Nothing to show: the month is open, or this user may neither reopen nor approve. */
   | { kind: "hidden" }
+  /** The year is closed, so its months never open again (KX025). */
+  | { kind: "yearClosed" }
   /** The admin. needsApproval: the accountant who sealed the month is still here and must agree first. */
   | { kind: "admin"; needsApproval: boolean; laterSealed: AccountingPeriod | null }
   /** The admin asked, and the accountant hasn't answered yet. */
@@ -18,13 +20,16 @@ export type ReopenState =
 export async function getReopenState({ db, company, period, periods, role, userId }:
   Pick<PeriodContext, "db" | "company" | "period" | "periods" | "role"> & { userId: string }): Promise<ReopenState> {
   if (period.status !== "sealed" || role === "owner") return { kind: "hidden" };
-  const [month, waiting] = await Promise.all([
+  const [month, waiting, year] = await Promise.all([
     db.from("periods").select("sealed_by").eq("company_id", company.id).eq("id", period.id).single(),
     db.from("period_reopen_requests").select("id,reason").eq("company_id", company.id).eq("period_id", period.id)
       .eq("status", "waiting").maybeSingle(),
+    db.from("fiscal_years").select("year").eq("company_id", company.id).eq("year", period.year).maybeSingle(),
   ]);
   if (month.error) throw month.error;
   if (waiting.error) throw waiting.error;
+  if (year.error) throw year.error;
+  if (year.data) return { kind: "yearClosed" };
   const sealedBy: string | null = month.data.sealed_by;
   const request: { id: string; reason: string } | null = waiting.data;
 

@@ -5,13 +5,15 @@
 // Relative imports, so vitest can load this file (it has no "@/" alias).
 import { revalidatePath } from "next/cache";
 import { createClient } from "../../lib/supabase/server";
-import { reopenErrorCode, reportErrorCode, sealErrorCode, type ReopenErrorCode, type ReportErrorCode, type SealErrorCode } from "./errors";
-import { parseMonthReport, isRequestId, parseSeal } from "./schema";
+import { closeYearErrorCode, reopenErrorCode, reportErrorCode, sealErrorCode, type CloseYearErrorCode, type ReopenErrorCode, type ReportErrorCode, type SealErrorCode } from "./errors";
+import { parseCloseYear, parseMonthReport, isRequestId, parseSeal } from "./schema";
 
 export type SealResult = { ok: true } | { ok: false; code: SealErrorCode };
 
 // The pages that show whether a month is sealed.
 const PAGES = ["/month", "/periods", "/vat", "/business-summary", "/journal", "/expenses"];
+// Closing the year seals December too, and changes the statements.
+const YEAR_PAGES = [...PAGES, "/year-end", "/business-reports", "/reports", "/business-reports/official", "/reports/official"];
 
 export async function sealMonth(input: unknown): Promise<SealResult> {
   const parsed = parseSeal(input);
@@ -90,6 +92,30 @@ export async function sendMonthReport(periodId: unknown, note?: unknown): Promis
   } catch (error) {
     // Only the error's name reaches the log, never the note.
     console.error("send month report failed", error instanceof Error ? error.name : "unknown");
+    return { ok: false, code: "failed" };
+  }
+}
+
+export type CloseYearResult = { ok: true } | { ok: false; code: CloseYearErrorCode };
+
+// "Mbylle vitin" (#238), for the admin. close_year checks everything again and does it all in one transaction:
+// the closing entry, December's seal, the closed year and the next year's months. The company comes from the
+// page the admin confirmed on, so a second tab with another company can't change which books close.
+export async function closeYear(input: unknown): Promise<CloseYearResult> {
+  const parsed = parseCloseYear(input);
+  if (!parsed) return { ok: false, code: "invalid" };
+  try {
+    const supabase = await createClient();
+    const { data: auth } = await supabase.auth.getUser();
+    if (!auth.user) return { ok: false, code: "signedOut" };
+
+    const { error } = await supabase.rpc("close_year", { p_company_id: parsed.companyId, p_year: parsed.year });
+    if (error) return { ok: false, code: closeYearErrorCode(error) };
+    YEAR_PAGES.forEach((path) => revalidatePath(path));
+    return { ok: true };
+  } catch (error) {
+    // Only the error's name reaches the log.
+    console.error("close year failed", error instanceof Error ? error.name : "unknown");
     return { ok: false, code: "failed" };
   }
 }
