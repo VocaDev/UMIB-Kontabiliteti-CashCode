@@ -30,7 +30,7 @@ type ImportFlowProps = {
 // Any other code gets the general one, so a new code never shows a missing text.
 const ROW_ERRORS = [
   "bad_date", "bad_amount", "missing_amount", "zero_amount", "negative_amount", "both_in_out", "bad_currency", "mixed_currency", "bad_balance",
-  "balance_mismatch", "duplicate_row", "missing_code", "bad_account_code", "missing_name", "name_too_long", "bad_type", "bad_parent", "bad_nui",
+  "balance_mismatch", "duplicate_row", "missing_code", "bad_account_code", "missing_name", "name_too_long", "bad_type", "bad_parent", "bad_nui", "unknown_opening_account", "unknown_opening_partner", "unbalanced_opening",
 ];
 const REFUSED = ["bad_header", "bad_csv", "empty_file", "no_rows", "unsupported_file", "file_too_large", "too_many_rows", "formula_refused"];
 const known = (list: string[], code: string | null) => (code && list.includes(code) ? code : "other");
@@ -241,7 +241,13 @@ export function ImportPreview({
         { key: "amount", header: t("io.col.amount"), align: "right", render: (r) => <Money value={r.fields.amount} /> },
         { key: "balance", header: t("io.col.balance"), align: "right", render: (r) => <Money value={r.fields.balance} /> },
       ]
-    : [
+    : batch.kind === "opening_balances" ? [
+        { key: "row", header: t("io.opening.row"), render: (r) => r.rowNo },
+        { key: "code", header: t("io.col.code"), render: (r) => r.fields.code },
+        { key: "debit", header: t("books.debit"), align: "right", render: (r) => <Money value={r.fields.debit} /> },
+        { key: "credit", header: t("books.credit"), align: "right", render: (r) => <Money value={r.fields.credit} /> },
+        { key: "partner", header: t("export.partner"), render: (r) => r.fields.partner_nui ?? "–" },
+      ] : [
         { key: "code", header: t("io.col.code"), render: (r) => <span className="tabular-nums">{r.fields.code}</span> },
         { key: "name", header: t("io.col.name"), render: (r) => r.fields.name_sq },
         { key: "type", header: t("io.col.type"), render: (r) => t(`books.type.${r.fields.type}` as MessageKey) },
@@ -276,7 +282,7 @@ export function ImportPreview({
           <ul className="mt-2 flex flex-col gap-1 text-sm">
             {batch.errors.slice(0, ERRORS_SHOWN).map((e, i) => (
               <li key={`${e.rowNo}-${i}`}>
-                {t("io.errorRow", { row: e.rowNo })} {t(`io.rowError.${known(ROW_ERRORS, e.code)}` as MessageKey)}
+                {e.rowNo > 0 ? t("io.errorRow", { row: e.rowNo }) : t("io.file")} {t(`io.rowError.${known(ROW_ERRORS, e.code)}` as MessageKey)}
                 {rawText(e) && <span className="text-ink-2"> («{rawText(e)}»)</span>}
               </li>
             ))}

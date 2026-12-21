@@ -37,6 +37,10 @@ vi.mock("../../lib/supabase/server", () => ({
   }),
 }));
 
+vi.mock("../tenancy/queries", async () => {
+  const { createClient } = await import("../../lib/supabase/server");
+  return { resolveCompany: async () => ({ status: "ready", company: { id: COMPANY }, role: "accountant", db: await createClient() }) };
+});
 const { issueInvoice } = await import("./issue-actions");
 
 const id = (n: number) => `00000000-0000-4000-8000-${String(n).padStart(12, "0")}`;
@@ -70,6 +74,10 @@ beforeEach(() => {
 });
 
 describe("issueInvoice (B11)", () => {
+  it("refuses to issue for any client other than the open client", async () => {
+    expect(await issueInvoice(input({ companyId: id(99) }))).toEqual({ ok: false, code: "KX006" });
+    expect(calls).toEqual([]);
+  });
   it("saves a sales draft numbered by the request, its lines at the rate of the date, posts it and returns the SH number", async () => {
     expect(await issueInvoice(input())).toEqual({ ok: true, invoiceId: INVOICE, number: "SH-2026-0001", gross: "118.00" });
     expect(op("invoices", "insert")[0].payload).toEqual({

@@ -1,10 +1,10 @@
-import { CompanyPage } from "@/components/business/data-page";
-import { PageHeader, Note } from "@/components/business/parts";
-import { ForModes } from "@/components/books/shared-url";
+import { readMode } from "@/components/shell/server";
+import { CompanyPage, PeriodPage } from "@/components/business/data-page";
+import { Note, PageHeader } from "@/components/business/parts";
+import { PlaceholderPage } from "@/components/shell/placeholder-page";
 import { formatDate, pageMetadata } from "@/components/business/i18n";
 import { OwnerInvoicesScreen } from "@/components/ceo/invoices";
 import { InvoicesScreen } from "@/components/firm/invoices";
-import { readMode } from "@/components/shell/server";
 
 export const generateMetadata = () => pageMetadata("nav.invoices");
 
@@ -26,9 +26,6 @@ export default async function InvoicesPage({ searchParams }: PageProps<"/invoice
       filter={typeof status === "string" ? status : undefined} search={typeof q === "string" ? q : undefined}
       sortBy={typeof sort === "string" ? sort : undefined} />;
   }
-  return (
-    <ForModes modes={["firm"]} titleKey="nav.invoices">
-      {(companyId) => <InvoicesScreen companyId={companyId} />}
-    </ForModes>
-  );
+  if (await readMode() !== "firm") return <PlaceholderPage titleKey="nav.invoices" />;
+  return <PeriodPage titleKey="nav.invoices" render={(context, { t }) => <InvoicesScreen context={context} t={t} />} />;
 }

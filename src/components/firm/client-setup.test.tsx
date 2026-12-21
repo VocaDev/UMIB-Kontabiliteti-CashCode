@@ -39,8 +39,10 @@ describe("ClientSetup", () => {
   it("says no client is open when there is none, or when the user only owns the company", async () => {
     resolveCompany.mockResolvedValue({ status: "noCompany" });
     expect(await render()).toContain("clientSetup.none");
+    expect(await render()).toContain("clientSetup.emptyTitle");
     resolveCompany.mockResolvedValue({ status: "ready", role: "owner", company, db: db(5) });
     expect(await render()).toContain("clientSetup.none");
+    expect(await render()).toContain("clientSetup.emptyTitle");
   });
 
   it("shows the opening balances as to do until an opening entry is posted", async () => {

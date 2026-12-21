@@ -10,7 +10,7 @@ import { explainRefusal, parsePayment, type PaymentResult } from "./payment";
 import { getSalesInvoice } from "./queries";
 
 // The pages that show the books or the open amounts.
-const PAGES = ["/sales", "/journal", "/chart-of-accounts", "/business-summary", "/business-bank", "/business-reports", "/month"];
+const PAGES = ["/invoices", "/sales", "/journal", "/chart-of-accounts", "/business-summary", "/business-bank", "/business-reports", "/month"];
 
 export async function recordPayment(input: unknown): Promise<PaymentResult> {
   const parsed = parsePayment(input);

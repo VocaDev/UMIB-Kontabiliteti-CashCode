@@ -2,6 +2,7 @@ import { redirect } from "next/navigation";
 import type { ReactNode } from "react";
 import { serverT } from "@/components/business/i18n";
 import { PageHeader } from "@/components/business/parts";
+import { getInboxBadge } from "@/modules/documents/inbox";
 import { AppShell } from "@/components/shell/app-shell";
 import { readClientId, readMode } from "@/components/shell/server";
 import { getPlatformCounts, isPlatformAdmin } from "@/modules/admin";
@@ -33,8 +34,9 @@ export default async function ShellLayout({ children }: { children: ReactNode })
   })) : [];
   // The open client's own months for the period picker, so its books and the picker agree.
   const firmPeriod = firm?.status === "ready" ? await resolveBusinessPeriod().catch(() => null) : null;
+  const documentBadge = mode === "firm" ? await getInboxBadge().catch(() => null) : null;
   return (
-    <AppShell initialMode={mode} initialClientId={firm?.status === "ready" ? firm.company.id : clientId}
+    <AppShell documentBadge={documentBadge} initialMode={mode} initialClientId={firm?.status === "ready" ? firm.company.id : clientId}
       business={business} firmClients={firmClients} platformAdmin={platformAdmin} platformCounts={platformCounts}
       firmPeriods={firmPeriod?.status === "ready" ? { period: firmPeriod.period, periods: firmPeriod.periods } : null}>
       {unavailable

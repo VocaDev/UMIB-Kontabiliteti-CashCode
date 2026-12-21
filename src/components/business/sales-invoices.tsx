@@ -30,6 +30,7 @@ export function SalesInvoiceList({ invoices, companyId, role, posting, t }: {
             <Row key={invoice.id} aside={
               <div className="flex flex-col items-end gap-1">
                 <span className="text-sm text-ink-2">{t("books.total")} <Eur value={invoice.grossTotal} /></span>
+                {!reversal && <span className="text-sm text-ink-2">{t("business.partner.paid")} <Eur value={invoice.amountPaid} /></span>}
                 {!reversal && <span className="font-medium">{t("business.partner.open")} <Eur value={invoice.amountOpen} /></span>}
                 {canCollect && !reversal && status !== "paid" && (
                   <CollectPayment companyId={companyId} invoiceId={invoice.id} number={invoice.number}
