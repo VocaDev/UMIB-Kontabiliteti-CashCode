@@ -8,7 +8,8 @@ import { readRows } from "../../lib/supabase/read";
 import type { CompanyContext } from "../tenancy/queries";
 
 export type Suggestion = {
-  kind: "invoice" | "entry";
+  /** "bill": the entry of a bill approved from a document, which has no invoice row; linking it posts its payment. */
+  kind: "invoice" | "entry" | "bill";
   invoiceId: string | null;
   entryId: string | null;
   documentNo: string;
@@ -30,6 +31,8 @@ export type MatchLine = {
   /** The statement's own text for the line (F11), kept on the import row. */
   description: string | null;
   reconciled: boolean;
+  /** What a matched line is linked with: the invoice's number, else the entry's. */
+  matchedWith: string | null;
   /** The client hasn't answered yet. The line is still open and can be matched. */
   waiting: boolean;
   question: LineQuestion | null;
@@ -37,7 +40,8 @@ export type MatchLine = {
 };
 
 export type BankMatching = {
-  accounts: { id: string; bankName: string }[];
+  /** accountId is the bank's own account in the ledger. */
+  accounts: { id: string; bankName: string; accountId: string }[];
   /** The latest statement's closing balance per account, summed; null when no statement was imported. */
   statementBalance: bigint | null;
   booksBalance: bigint;
@@ -47,11 +51,12 @@ export type BankMatching = {
   matched: MatchLine[];
 };
 
-type ViewRow = { bank_account_id: string; bank_name: string; books_balance: string; unreconciled: string; statement_balance: string | null };
+type ViewRow = { bank_account_id: string; bank_name: string; account_id: string; books_balance: string; unreconciled: string; statement_balance: string | null };
 type LineRow = { id: string; bank_account_id: string; booking_date: string; amount: string; reference: string | null;
   counterparty: string | null; status: string; statement_id: string | null; row_no: number | null;
-  bank_line_questions: LineQuestion[] };
-type SuggestionRow = { bank_line_id: string; grp: "safe" | "decide"; kind: "invoice" | "entry"; invoice_id: string | null;
+  bank_line_questions: LineQuestion[];
+  bank_matches: { invoice: { number: string } | null; entry: { entry_no: string } | null } | null };
+type SuggestionRow = { bank_line_id: string; grp: "safe" | "decide"; kind: Suggestion["kind"]; invoice_id: string | null;
   entry_id: string | null; document_no: string; partner_name: string | null };
 
 const ZERO = BigInt(0);
@@ -108,11 +113,12 @@ export async function getBankMatching(context: CompanyContext, matchedFrom: stri
   const { db, company } = context;
   const [view, rows] = await Promise.all([
     readRows<ViewRow>((from, to) => db.from("bank_reconciliation")
-      .select("bank_account_id,bank_name,books_balance::text,unreconciled::text,statement_balance::text")
+      .select("bank_account_id,bank_name,account_id,books_balance::text,unreconciled::text,statement_balance::text")
       .eq("company_id", company.id).order("bank_name").order("bank_account_id").range(from, to)),
     readRows<LineRow>((from, to) => db.from("bank_lines")
       .select("id,bank_account_id,booking_date,amount::text,reference,counterparty,status,statement_id,row_no,"
-        + "bank_line_questions(question,asked_at,answer,answered_at)")
+        + "bank_line_questions(question,asked_at,answer,answered_at),"
+        + "bank_matches(invoice:invoices(number),entry:journal_entries(entry_no))")
       .eq("company_id", company.id).or(`status.neq.reconciled,booking_date.gte.${matchedFrom}`)
       .order("asked_at", { referencedTable: "bank_line_questions", ascending: false })
       .limit(1, { referencedTable: "bank_line_questions" })
@@ -135,12 +141,13 @@ export async function getBankMatching(context: CompanyContext, matchedFrom: stri
     id: row.id, bankAccountId: row.bank_account_id, bookingDate: row.booking_date, amount: toCents(row.amount),
     reference: row.reference, counterparty: row.counterparty,
     description: row.statement_id && row.row_no !== null ? texts.get(`${row.statement_id}:${row.row_no}`) ?? null : null,
-    reconciled: row.status === "reconciled", waiting: row.status === "waiting_owner", question: row.bank_line_questions[0] ?? null,
+    reconciled: row.status === "reconciled",
+    matchedWith: row.bank_matches?.invoice?.number ?? row.bank_matches?.entry?.entry_no ?? null, waiting: row.status === "waiting_owner", question: row.bank_line_questions[0] ?? null,
     suggestions: row.status === "reconciled" ? [] : byLine.get(row.id) ?? [],
   }));
   const statements = view.filter((account) => account.statement_balance !== null);
   return {
-    accounts: view.map((account) => ({ id: account.bank_account_id, bankName: account.bank_name })),
+    accounts: view.map((account) => ({ id: account.bank_account_id, bankName: account.bank_name, accountId: account.account_id })),
     statementBalance: statements.length ? statements.reduce((sum, account) => sum + toCents(account.statement_balance!), ZERO) : null,
     booksBalance: view.reduce((sum, account) => sum + toCents(account.books_balance), ZERO),
     unreconciled: view.reduce((sum, account) => sum + toCents(account.unreconciled), ZERO),

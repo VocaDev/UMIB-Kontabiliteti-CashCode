@@ -58,7 +58,7 @@ export function ClientPeriodsScreen() {
 
         {close.status === "open" ? <>
           <Section title={t("firm.periods.checklist", { month })}>
-            <CloseChecklist checklist={close.checklist} t={t} vatFix="/vat"
+            <CloseChecklist checklist={close.checklist} t={t} vatFix="/vat" bankFix="/reconciliation"
               earlierFix={firstOpen && <GoToMonth periodKey={periodKey(firstOpen)} label={t("business.month.goTo", { month: monthName(t, firstOpen) })} />} />
           </Section>
           {warnings && <Section title={t("business.month.checks")}>

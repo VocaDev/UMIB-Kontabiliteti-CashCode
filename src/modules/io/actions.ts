@@ -68,6 +68,8 @@ export async function confirmImport(input: unknown): Promise<ActionResult<{ adde
     const result = await store.confirm(batchId);
     if (!result.ok) return result;
     revalidatePath("/business-bank");
+    revalidatePath("/bank");
+    revalidatePath("/reconciliation");
     revalidatePath("/chart-of-accounts");
     revalidatePath("/import-export");
     revalidatePath("/opening-balances");

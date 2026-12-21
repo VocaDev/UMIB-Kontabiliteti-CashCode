@@ -1,1 +1,1 @@
-export { getBookCash } from "./queries";
+export { getBankView, getBookCash } from "./queries";

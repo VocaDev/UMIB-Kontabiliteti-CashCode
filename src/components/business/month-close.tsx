@@ -13,9 +13,11 @@ import { List, Row } from "./parts";
 type Item = {
   id: string; done: boolean; key: "earlier" | "drafts" | "invoices" | "trial" | "chain" | "vat" | "payroll" | "depreciation" | "bank";
   vars?: Record<string, string | number>; fix?: string;
+  /** Nothing to check, so neither "in order" nor "missing": a neutral row with its own words. */
+  neutral?: { text: MessageKey; tag: MessageKey };
 };
 
-function items(checklist: Checklist, vatFix?: string): Item[] {
+function items(checklist: Checklist, bankFix: string, vatFix?: string): Item[] {
   return [
     { id: "earlier", key: "earlier", done: checklist.earlierOpen === 0, vars: { count: checklist.earlierOpen } },
     { id: "drafts", key: "drafts", done: checklist.openDrafts === 0, vars: { count: checklist.openDrafts }, fix: "/business-documents" },
@@ -31,20 +33,25 @@ function items(checklist: Checklist, vatFix?: string): Item[] {
     // One row per bank that doesn't add up at the month's end, or one row saying they all do.
     ...(checklist.bankIssues.length
       ? checklist.bankIssues.map((issue, i) => ({ id: `bank-${i}`, key: "bank" as const, done: false,
-        vars: { bank: issue.bankName, amount: formatMoney(issue.difference) }, fix: "/business-bank" }))
-      : [{ id: "bank", key: "bank" as const, done: checklist.bankOk }]),
+        vars: { bank: issue.bankName, amount: formatMoney(issue.difference) }, fix: bankFix }))
+      : [{ id: "bank", key: "bank" as const, done: checklist.bankOk,
+        neutral: checklist.bankCompared ? undefined : { text: "period.close.bank.none" as const, tag: "period.close.bank.noneTag" as const } }]),
   ];
 }
 
 /**
  * One row per rule of period_checklist, with a tag in words, so it never depends on colour alone.
  * `earlierFix`: the way to the first earlier month that is still open (B17).
- * `vatFix`: the page of the VAT return, when it isn't on this page (#236).
+ * `vatFix`: the page of the VAT return, when it isn't on this page (#236). `bankFix`: the page of the bank matching.
  */
-export function CloseChecklist({ checklist, t, earlierFix, vatFix }: { checklist: Checklist; t: T; earlierFix?: ReactNode; vatFix?: string }) {
+export function CloseChecklist({ checklist, t, earlierFix, vatFix, bankFix = "/business-bank" }: {
+  checklist: Checklist; t: T; earlierFix?: ReactNode; vatFix?: string; bankFix?: string;
+}) {
   return (
     <List>
-      {items(checklist, vatFix).map(({ id, key, done, vars, fix }) => (
+      {items(checklist, bankFix, vatFix).map(({ id, key, done, vars, fix, neutral }) => neutral ? (
+        <Row key={id} aside={<StatusTag tone="neutral">{t(neutral.tag)}</StatusTag>}>{t(neutral.text)}</Row>
+      ) : (
         <Row key={id} aside={<StatusTag tone={done ? "ok" : "warn"}>{t(done ? "business.month.ok" : "business.month.missing")}</StatusTag>}>
           <span>{t(`period.close.${key}.${done ? "done" : "open"}` as MessageKey, vars)}</span>
           {!done && fix && <> <Link href={fix} className="font-medium text-link underline">{t("business.month.fix")}</Link></>}
