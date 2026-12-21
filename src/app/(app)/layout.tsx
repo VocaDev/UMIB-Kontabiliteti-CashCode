@@ -2,14 +2,14 @@ import { redirect } from "next/navigation";
 import type { ReactNode } from "react";
 import { serverT } from "@/components/business/i18n";
 import { PageHeader } from "@/components/business/parts";
-import { getInboxBadge } from "@/modules/documents/inbox";
 import type { ShellUser } from "@/components/shell/sidebar";
+import { workloadBadges } from "@/components/shell/real-badges";
 import { AppShell } from "@/components/shell/app-shell";
 import { readClientId, readMode } from "@/components/shell/server";
 import { getPlatformCounts, isPlatformAdmin } from "@/modules/admin";
 import { resolveBusinessPeriod } from "@/modules/periods";
 import { OWN_HOME_PATH } from "@/modules/tenancy/home";
-import { getBusinessSession, resolveCompany } from "@/modules/tenancy/queries";
+import { getBusinessSession, getFirmWorkload, resolveCompany } from "@/modules/tenancy/queries";
 
 export default async function ShellLayout({ children }: { children: ReactNode }) {
   const [mode, clientId] = await Promise.all([readMode(), readClientId()]);
@@ -35,15 +35,16 @@ export default async function ShellLayout({ children }: { children: ReactNode })
   })) : [];
   // The open client's own months for the period picker, so its books and the picker agree.
   const firmPeriod = firm?.status === "ready" ? await resolveBusinessPeriod().catch(() => null) : null;
-  const documentBadge = mode === "firm" ? await getInboxBadge().catch(() => null) : null;
   const session = await getBusinessSession().catch(() => null);
   const profile = session ? await session.db.from("profiles").select("full_name").eq("id",session.user.id).maybeSingle<{ full_name: string }>() : null;
   const name: string = profile?.data?.full_name?.trim() || session?.user.email || "";
   const membershipRole = firm?.status === "ready" ? firm.role : company?.status === "ready" ? company.role : null;
   const role: ShellUser["role"] = mode === "admin" ? "user.platformAdmin" : membershipRole ? `people.role.${membershipRole}` : mode === "firm" ? "user.freelance" : "user.businessOwner";
   const user: ShellUser | null = name ? { name, initials: name.split(/\s+/).slice(0,2).map(part=>part[0]).join("").toUpperCase(), role } : null;
+  const workload = firm?.status === "ready" ? await getFirmWorkload(firm).catch(() => null) : null;
+  const badges = workload && firm?.status === "ready" ? workloadBadges(workload, firm.company.id) : {};
   return (
-    <AppShell user={user} documentBadge={documentBadge} initialMode={mode} initialClientId={firm?.status === "ready" ? firm.company.id : clientId}
+    <AppShell badges={badges} user={user} initialMode={mode} initialClientId={firm?.status === "ready" ? firm.company.id : clientId}
       business={business} firmClients={firmClients} platformAdmin={platformAdmin} platformCounts={platformCounts}
       firmPeriods={firmPeriod?.status === "ready" ? { period: firmPeriod.period, periods: firmPeriod.periods } : null}>
       {unavailable

@@ -10,7 +10,7 @@ import { CLIENTS, COMPANY, type Client } from "./mock-data";
 import { ShortcutList } from "./shortcut-list";
 import { OpenClientContext } from "./open-client";
 import { ModeSwitcher } from "./mode-switcher";
-import { HOME, type Mode } from "./nav-config";
+import { HOME, type Badges, type Mode } from "./nav-config";
 import { CLIENT_COOKIE, MODE_COOKIE, THEME_KEY, readStorage, writeCookie } from "./preferences";
 import { Sidebar, type ShellUser } from "./sidebar";
 import { TopBar } from "./top-bar";
@@ -26,7 +26,7 @@ type BusinessContext = {
   periods: AccountingPeriod[];
 };
 
-export function AppShell({ initialMode, initialClientId, business, firmClients = [], firmPeriods = null, platformAdmin = false, platformCounts = null, user = null, documentBadge = null, children }: {
+export function AppShell({ initialMode, initialClientId, business, firmClients = [], firmPeriods = null, platformAdmin = false, platformCounts = null, user = null, badges = {}, children }: {
   initialMode: Mode; initialClientId: string; business: BusinessContext | null;
   /** The freelance accountant's real clients (#226); empty: the sample clients. */
   firmClients?: Client[];
@@ -36,7 +36,7 @@ export function AppShell({ initialMode, initialClientId, business, firmClients =
   platformAdmin?: boolean;
   platformCounts?: PlatformCounts | null;
   user?: ShellUser | null;
-  documentBadge?: number | null;
+  badges?: Badges;
   children: ReactNode;
 }) {
   const router = useRouter();
@@ -123,7 +123,7 @@ export function AppShell({ initialMode, initialClientId, business, firmClients =
     <OpenClientContext value={openClient}>
     <div className="shell">
       <ShortcutList mode={mode} drawerOpen={drawerOpen} />
-      <Sidebar documentBadge={documentBadge} user={user} mode={mode} client={client} open={drawerOpen} onNavigate={() => setDrawerOpen(false)} />
+      <Sidebar badges={badges} user={user} mode={mode} client={client} open={drawerOpen} onNavigate={() => setDrawerOpen(false)} />
       {drawerOpen && <div className="shell-scrim" onClick={closeDrawer} aria-hidden="true" />}
       <div className="shell-main" inert={drawerOpen}>
         <TopBar

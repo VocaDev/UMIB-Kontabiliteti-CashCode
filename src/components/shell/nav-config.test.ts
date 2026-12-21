@@ -138,6 +138,7 @@ describe("submenuOf", () => {
   it("goes by the first part of the URL, never by a piece of text", () => {
     expect(submenuOf("business", sectionFromPath("/month"))).toBe("month");
     expect(sectionFromPath("/sales/PAR_014")).toBe("sales");
+    expect(sectionFromPath("/opening-balances")).toBe("month");
     expect(sectionFromPath("/monthly")).toBeNull();
     expect(sectionFromPath("/journal-entries")).toBeNull();
     expect(sectionFromPath("/")).toBeNull();

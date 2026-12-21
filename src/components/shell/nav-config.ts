@@ -164,5 +164,6 @@ export function isSection(value: string): value is Section {
 
 export function sectionFromPath(pathname: string): Section | null {
   const first = pathname.split("/")[1] ?? "";
+  if (first === "opening-balances") return "month";
   return isSection(first) ? first : null;
 }

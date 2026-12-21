@@ -1841,6 +1841,7 @@
   "templates.chartHelp": "One row per account: code, Albanian name, English name and account type.",
   "templates.openingHelp": "Enter the account code and either a debit or a credit. For receivables and payables, include the partner’s 9-digit NUI.",
   "templates.bankHelp": "Import the transaction date, description, signed amount, balance after the transaction and bank reference.",
+  "sidebar.unpin": "Unpin sidebar",
   "audit.time": "Time",
   "audit.person": "Person",
   "audit.action": "Action",
