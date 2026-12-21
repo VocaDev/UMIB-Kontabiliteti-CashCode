@@ -90,6 +90,7 @@ export function ClientSwitcher({ mode, client, firmLevel, readOnly, companies, c
   return (
     <div className="shell-pop-wrap">
       <button
+        id="firm-client-switcher"
         ref={buttonRef}
         type="button"
         className="shell-context"
