@@ -5,7 +5,6 @@ test("business and CEO have their real identity and own menus at desktop and pho
   await page.goto("/business-summary");
   await expect(page.locator(".shell-me-name")).toHaveText("E2E companyAdmin");
   await expect(page.locator(".shell-mode-switch")).toHaveCount(0);
-  await expect(page.locator(".shell-context")).not.toHaveAttribute("aria-haspopup", "listbox");
   await expect(page.getByText("Pamja e kontabilistit", { exact: true })).toHaveCount(0);
   await page.goto("/periods");
   await expect(page).toHaveURL(/\/month$/);

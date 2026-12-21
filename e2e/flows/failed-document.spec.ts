@@ -51,6 +51,11 @@ test("a failed document says why, is tried again, isn't a duplicate, and is type
   await amount.fill("11,80");
   await amount.press("Tab");
   await page.getByText("Para në dorë", { exact: true }).click();
+  // With deductible VAT the supplier is required (#387).
+  await page.getByRole("button", { name: "+ Furnitor i ri" }).click();
+  await page.getByLabel("Emri i furnitorit").fill(`Furnitori ${run}`);
+  await page.getByRole("button", { name: "Shto furnitorin" }).click();
+  await expect(page.getByLabel("Emri i furnitorit")).toHaveCount(0);
   await page.getByRole("button", { name: "Regjistro", exact: true }).click();
   await expect(page.getByText(/U regjistrua: Materiale zyre, 11,80 €/)).toBeVisible();
   await page.goto("/business-documents");

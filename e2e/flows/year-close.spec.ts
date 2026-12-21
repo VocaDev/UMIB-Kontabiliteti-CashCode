@@ -13,7 +13,7 @@ const fits = async (page: Page) => expect(await page.evaluate(() => document.doc
 test("last year is closed from Viti, its statements equal Raportet, and then it is read only", async ({ page, context, kontix }) => {
   test.slow();
   const year = Number(kosovoToday().slice(0, 4)) - 1;
-  const nui = "811000238";
+  const nui = "811000738";
   await kontix.signUp("E2E Viti");
   await kontix.createCompany({ name: "E2E Viti SH.P.K.", nui, vatRegistered: false });
   liveLastYear({ companyNui: nui, year });
