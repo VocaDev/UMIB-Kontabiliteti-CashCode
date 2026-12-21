@@ -60,7 +60,7 @@ type EntryRow = { id: string; entry_no: string; entry_date: string; description:
 type JournalRow = EntryRow & { source: string; reversal_of: string | null };
 type LineRow = { entry_id: string; line_no: number; debit: string; credit: string; account: { code: string; name_sq: string; name_en: string | null } };
 
-export async function getJournal({ db, company, period }: PeriodContext) {
+export async function getJournal({ db, company, period }: Pick<PeriodContext, "db" | "company" | "period">) {
   const [entries, lines, reversals] = await Promise.all([
     readRows<JournalRow>((from, to) => db.from("journal_entries")
       .select("id,entry_no,entry_date,description,source,reversal_of").eq("company_id", company.id).eq("period_id", period.id)
