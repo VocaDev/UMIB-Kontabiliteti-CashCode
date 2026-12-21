@@ -12,21 +12,28 @@ import { useT } from "../shell/i18n";
 import { Button, DateField, MoneyField, SelectField, TextField, checkPostingDate, formatDate, formatMoney, isPostingAllowed, type MoneyFieldLabels, type PostingDateCheck } from "../ui";
 import { SaveError, saveError } from "../ledger/save-error";
 import type { LedgerErrorCode } from "../../modules/ledger/errors";
-import { entryTotals, saveAndPostEntry, toDraft, type EntryActions, type EntryLine } from "./entry-lines";
+import { NO_VAT, PAYMENT, entryTotals, lineVats, partnerSide, saveAndPostEntry, toDraft, vatNeed, type EntryActions, type EntryLine, type EntryVat } from "./entry-lines";
 
 export type EntryFormAccount = { id: string; label: string };
+export type EntryFormPartner = { id: string; name: string; kind: string };
+/** What the form starts with: "Pagesë TVSH-je" fills in the two accounts and, for a declared month, the amount. */
+export type EntryFormStart = { description: string; lines: Omit<EntryLine, "key">[] };
 
 const START_LINES = 2;
 const ZERO = BigInt(0);
 const FIELD = "[data-entry-field]";
 
-export function EntryForm({ companyId, accounts, today, openMonths, sealedMonths, actions }: {
+export function EntryForm({ companyId, accounts, today, openMonths, sealedMonths, actions, vat = null, partners = [], initial }: {
   companyId: string;
   accounts: EntryFormAccount[];
   today: string;
   openMonths: string[];
   sealedMonths: string[];
   actions: EntryActions;
+  /** The VAT accounts and codes, for a VAT-registered company (#385). */
+  vat?: EntryVat | null;
+  partners?: EntryFormPartner[];
+  initial?: EntryFormStart;
 }) {
   const t = useT();
   const router = useRouter();
@@ -35,9 +42,11 @@ export function EntryForm({ companyId, accounts, today, openMonths, sealedMonths
   const draftId = useRef<string | null>(null);
   const [pending, start] = useTransition();
   const [code, setCode] = useState<LedgerErrorCode | null>(null);
-  const [description, setDescription] = useState("");
-  const next = useRef(START_LINES);
-  const [lines, setLines] = useState<EntryLine[]>(() => Array.from({ length: START_LINES }, (_, key) => ({ key, account: "", debit: null, credit: null })));
+  const [description, setDescription] = useState(initial?.description ?? "");
+  const [partnerId, setPartnerId] = useState("");
+  const next = useRef(initial?.lines.length ?? START_LINES);
+  const [lines, setLines] = useState<EntryLine[]>(() => initial?.lines.map((line, key) => ({ ...line, key }))
+    ?? Array.from({ length: START_LINES }, (_, key) => ({ key, account: "", debit: null, credit: null })));
   const focusNewLine = useRef(false);
   const sealed = sealedMonths.map((month) => ({ month, sealedBy: "" }));
   // The date field's own check: the entry date is its ISO date, and a blocked date (a sealed month) doesn't post.
@@ -51,6 +60,11 @@ export function EntryForm({ companyId, accounts, today, openMonths, sealedMonths
     no: t("ledger.money.no"),
   };
   const { debit, credit, difference } = entryTotals(lines);
+  const vats = lineVats(lines, vat);
+  const side = partnerSide(lines, vat);
+  const listed = partners.filter((p) => p.kind === "both" || p.kind === (side === "input" ? "supplier" : "customer"));
+  const partner = listed.some((p) => p.id === partnerId) ? partnerId : null;
+  const need = vatNeed(lines, vat, partner);
 
   const change = (key: number, patch: Partial<EntryLine>) => setLines((all) => all.map((l) => (l.key === key ? { ...l, ...patch } : l)));
   function addLine() {
@@ -83,11 +97,11 @@ export function EntryForm({ companyId, accounts, today, openMonths, sealedMonths
 
   function submit(e: React.FormEvent<HTMLFormElement>) {
     e.preventDefault();
-    if (pending || dateBlocked) return;
+    if (pending || dateBlocked || need) return;
     const entryDate = date && "date" in date ? date.date : "";
     start(async () => {
       const result = await saveAndPostEntry(
-        toDraft({ draftId: draftId.current, companyId, entryDate, description, lines }), actions);
+        toDraft({ draftId: draftId.current, companyId, entryDate, description, lines, vat, partnerId: partner }), actions);
       draftId.current = result.draftId;
       if (result.ok) {
         router.push("/journal");
@@ -130,7 +144,7 @@ export function EntryForm({ companyId, accounts, today, openMonths, sealedMonths
             <SelectField
               label={`${t("ledger.form.line", { n: index + 1 })}: ${t("ledger.form.account")}`}
               value={line.account}
-              onChange={(e) => change(line.key, { account: e.target.value })}
+              onChange={(e) => change(line.key, { account: e.target.value, vat: undefined })}
               options={accounts.map((a) => ({ value: a.id, label: a.label }))}
               placeholder={t("ledger.form.accountPick")}
               data-entry-field=""
@@ -142,6 +156,7 @@ export function EntryForm({ companyId, accounts, today, openMonths, sealedMonths
                 ×
               </Button>
             )}
+            <LineVatField n={index + 1} lineVat={vats[index]} vat={vat} onChange={(vat) => change(line.key, { vat })} />
           </li>
         ))}
       </ol>
@@ -149,6 +164,19 @@ export function EntryForm({ companyId, accounts, today, openMonths, sealedMonths
       <div>
         <Button onClick={addLine}>{t("ledger.form.addLine")}</Button>
       </div>
+
+      {side && (
+        <div className="max-w-md">
+          <SelectField
+            label={t(side === "input" ? "ledger.form.supplier" : "ledger.form.customer")}
+            hint={t(side === "input" ? "ledger.form.supplierHint" : "ledger.form.customerHint")}
+            value={partner ?? ""}
+            onChange={(e) => setPartnerId(e.target.value)}
+            placeholder={t(side === "input" ? "ledger.plain.pick" : "ledger.form.customerNone")}
+            options={listed.map((p) => ({ value: p.id, label: p.name }))}
+          />
+        </div>
+      )}
 
       <dl className="grid grid-cols-3 gap-3 rounded-(--r-lg) bg-head p-4 text-sm" aria-live="polite">
         <div>
@@ -177,12 +205,50 @@ export function EntryForm({ companyId, accounts, today, openMonths, sealedMonths
 
       <div className="flex flex-wrap items-center gap-3">
         {/* One click posts once: the button is off while it posts, and a kept draft id makes a retry KX010. */}
-        <Button type="submit" variant="primary" disabled={pending} disabledReason={dateBlocked ? t("ledger.form.dateFirst") : undefined}>
+        <Button type="submit" variant="primary" disabled={pending} disabledReason={dateBlocked ? t("ledger.form.dateFirst") : need ? t(`ledger.form.vatNeed.${need}`) : undefined}>
           {pending ? t("ledger.form.posting") : t("ledger.form.post")}
         </Button>
         <Link href="/journal" className="text-sm text-ink-2 underline">{t("ledger.form.cancel")}</Link>
       </div>
       <p className="text-xs text-ink-3">{t("ledger.form.keys")}</p>
     </form>
+  );
+}
+
+/**
+ * The VAT of one line (#385), under its amounts. On 4710 and 4720 the code is asked, with the sales codes on one and
+ * the purchase codes on the other. On the lines beside it, what their taxable amount belongs to.
+ */
+function LineVatField({ n, lineVat, vat, onChange }: {
+  n: number; lineVat: ReturnType<typeof lineVats>[number]; vat: EntryVat | null; onChange: (vat: string) => void;
+}) {
+  const t = useT();
+  if (!lineVat || !vat) return null;
+  const label = (id: string) => vat.codes.find((c) => c.id === id)?.label ?? "";
+  const line = t("ledger.form.line", { n });
+  return (
+    <div className="max-w-md sm:col-span-full">
+      {lineVat.kind === "tax" ? (
+        <SelectField
+          label={`${line}: ${t("ledger.form.vatCode")}`}
+          hint={t("ledger.form.vatHint")}
+          value={lineVat.payment ? PAYMENT : (lineVat.codeId ?? "")}
+          onChange={(e) => onChange(e.target.value)}
+          placeholder={t("ledger.plain.pick")}
+          options={[
+            ...vat.codes.filter((c) => c.side === lineVat.side).map((c) => ({ value: c.id, label: c.label })),
+            { value: PAYMENT, label: t("ledger.form.vatPayment") },
+          ]}
+        />
+      ) : (
+        <SelectField
+          label={`${line}: ${t("ledger.form.vatBase")}`}
+          value={lineVat.none ? NO_VAT : (lineVat.codeId ?? "")}
+          onChange={(e) => onChange(e.target.value)}
+          placeholder={t("ledger.plain.pick")}
+          options={[...lineVat.codeIds.map((id) => ({ value: id, label: label(id) })), { value: NO_VAT, label: t("ledger.form.vatNone") }]}
+        />
+      )}
+    </div>
   );
 }
