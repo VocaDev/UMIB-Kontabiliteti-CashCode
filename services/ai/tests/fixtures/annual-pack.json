@@ -1,0 +1,70 @@
+{
+  "data": {
+    "kind": "annual_pack",
+    "company": {"nui": "810000238", "name": "Furra Dardania Sh.p.k.", "vat_number": null},
+    "year": 2026,
+    "closed_on": null,
+    "balance": [
+      {"kind": "asset", "code": "1200", "name": "Pajisjet", "amount": "6000.00", "prior": "6000.00"},
+      {"kind": "asset", "code": "1290", "name": "Amortizimi i akumuluar i pajisjeve", "amount": "-2300.00", "prior": "-1100.00"},
+      {"kind": "asset", "code": "2410", "name": "Klientët vendorë", "amount": "2480.00", "prior": "1500.00"},
+      {"kind": "asset", "code": "2610", "name": "Banka, ProCredit", "amount": "62240.45", "prior": "34510.35"},
+      {"kind": "asset", "code": "2650", "name": "Arka", "amount": "500.00", "prior": "0.00"},
+      {"kind": "liability", "code": "4010", "name": "Furnitorët vendorë", "amount": "1512.35", "prior": "900.00"},
+      {"kind": "equity", "code": "3010", "name": "Kapitali aksionar", "amount": "25600.00", "prior": "20600.00"},
+      {"kind": "equity", "code": "3400", "name": "Fitimi i mbajtur", "amount": "15410.35", "prior": "19410.35"},
+      {"kind": "result", "code": null, "name": null, "amount": "26397.75", "prior": "0.00"}
+    ],
+    "income": [
+      {"kind": "revenue", "code": "7010", "name": "Shitja e produkteve", "amount": "53710.10", "prior": "42350.75"},
+      {"kind": "expense", "code": "6020", "name": "Shpenzime qiraje", "amount": "3600.00", "prior": "3600.00"},
+      {"kind": "expense", "code": "6100", "name": "Pagat bruto", "amount": "21900.00", "prior": "18240.40"},
+      {"kind": "expense", "code": "6200", "name": "Energjia elektrike", "amount": "612.35", "prior": "0.00"},
+      {"kind": "expense", "code": "6300", "name": "Amortizimi", "amount": "1200.00", "prior": "1100.00"},
+      {"kind": "result", "code": null, "name": null, "amount": "26397.75", "prior": "19410.35"}
+    ],
+    "cash": [
+      {"kind": "opening", "code": null, "name": null, "amount": "34510.35", "prior": "20000.00"},
+      {"kind": "operating", "code": "2410", "name": "Klientët vendorë", "amount": "1500.00", "prior": "0.00"},
+      {"kind": "operating", "code": "6020", "name": "Shpenzime qiraje", "amount": "-3600.00", "prior": "-3600.00"},
+      {"kind": "operating", "code": "6100", "name": "Pagat bruto", "amount": "-21900.00", "prior": "-18240.40"},
+      {"kind": "operating", "code": "7010", "name": "Shitja e produkteve", "amount": "51230.10", "prior": "42350.75"},
+      {"kind": "investing", "code": "1200", "name": "Pajisjet", "amount": "0.00", "prior": "-6000.00"},
+      {"kind": "financing", "code": "3010", "name": "Kapitali aksionar", "amount": "5000.00", "prior": "0.00"},
+      {"kind": "financing", "code": "3400", "name": "Fitimi i mbajtur", "amount": "-4000.00", "prior": "0.00"},
+      {"kind": "closing", "code": null, "name": null, "amount": "62740.45", "prior": "34510.35"}
+    ],
+    "equity": [
+      {"kind": "opening", "amount": "40010.35", "prior": "20600.00"},
+      {"kind": "result", "amount": "26397.75", "prior": "19410.35"},
+      {"kind": "new_capital", "amount": "5000.00", "prior": "0.00"},
+      {"kind": "withdrawals", "amount": "-4000.00", "prior": "0.00"},
+      {"kind": "closing", "amount": "67408.10", "prior": "40010.35"}
+    ],
+    "notes": [
+      {"section": "policy", "key": "notes.policy.basis", "code": null, "name": null, "opening": null, "movement": null, "closing": null, "prior": null},
+      {"section": "policy", "key": "notes.policy.currency", "code": null, "name": null, "opening": null, "movement": null, "closing": null, "prior": null},
+      {"section": "policy", "key": "notes.policy.revenue", "code": null, "name": null, "opening": null, "movement": null, "closing": null, "prior": null},
+      {"section": "policy", "key": "notes.policy.fixed_assets", "code": null, "name": null, "opening": null, "movement": null, "closing": null, "prior": null},
+      {"section": "policy", "key": "notes.policy.inventory", "code": null, "name": null, "opening": null, "movement": null, "closing": null, "prior": null},
+      {"section": "policy", "key": "notes.policy.receivables", "code": null, "name": null, "opening": null, "movement": null, "closing": null, "prior": null},
+      {"section": "policy", "key": "notes.policy.vat", "code": null, "name": null, "opening": null, "movement": null, "closing": null, "prior": null},
+      {"section": "fixed_assets", "key": null, "code": "1200", "name": "Pajisjet", "opening": "6000.00", "movement": "0.00", "closing": "6000.00", "prior": "6000.00"},
+      {"section": "fixed_assets", "key": null, "code": "1290", "name": "Amortizimi i akumuluar i pajisjeve", "opening": "-1100.00", "movement": "-1200.00", "closing": "-2300.00", "prior": "-1100.00"},
+      {"section": "receivables", "key": null, "code": "2410", "name": "Klientët vendorë", "opening": "1500.00", "movement": "980.00", "closing": "2480.00", "prior": "1500.00"},
+      {"section": "payables", "key": null, "code": "4010", "name": "Furnitorët vendorë", "opening": "900.00", "movement": "612.35", "closing": "1512.35", "prior": "900.00"}
+    ]
+  },
+  "expected": {
+    "total_assets": ["68920.45", "40910.35"],
+    "total_liabilities": ["1512.35", "900.00"],
+    "total_equity": ["67408.10", "40010.35"],
+    "total_revenue": ["53710.10", "42350.75"],
+    "total_expenses": ["27312.35", "22940.40"],
+    "profit": ["26397.75", "19410.35"],
+    "operating": ["27230.10", "20510.35"],
+    "investing": ["0.00", "-6000.00"],
+    "financing": ["1000.00", "0.00"],
+    "money": ["62740.45", "34510.35"]
+  }
+}

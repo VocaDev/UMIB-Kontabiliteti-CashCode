@@ -234,6 +234,12 @@ def test_a_vat_book_job_reads_only_through_vat_book_pdf_data(kind: str) -> None:
     assert conn.statements == [("select public.vat_book_pdf_data(%s)", ("j4",))]
 
 
+def test_an_annual_pack_job_reads_only_through_annual_pack_pdf_data() -> None:
+    conn = Conn({"annual_pack_pdf_data": [({"kind": "annual_pack"},)]})
+    assert PgRepository(conn).export_data(Job("j5", "c1", "p12", 1, "export_pdf", "annual_pack")) == {"kind": "annual_pack"}
+    assert conn.statements == [("select public.annual_pack_pdf_data(%s)", ("j5",))]
+
+
 def test_storage_upload_posts_the_pdf_with_upsert(monkeypatch: pytest.MonkeyPatch) -> None:
     seen: dict[str, Any] = {}
 
