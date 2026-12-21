@@ -14,7 +14,7 @@ vi.mock("@/messages/sq.json", async () => ({ default: (await import("../../messa
 vi.mock("@/messages/en.json", async () => ({ default: (await import("../../messages/en.json")).default }));
 
 const COMPANY = "11111111-1111-4111-8111-111111111111";
-const actions = { saveDraft: vi.fn(), postDraft: vi.fn(), rejectDraft: vi.fn() };
+const actions = { recordDraft: vi.fn() };
 const accounts = [{ id: "acc-bank", label: "1020 Banka" }, { id: "acc-sales", label: "7000 Shitjet" }];
 
 const entryForm = (over: { lang?: Lang; today?: string; sealed?: string[] } = {}) => renderToStaticMarkup(

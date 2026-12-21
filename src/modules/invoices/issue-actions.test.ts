@@ -106,8 +106,19 @@ describe("issueInvoice (B11)", () => {
     expect(op("invoice_lines", "insert")).toHaveLength(1);
   });
 
-  it("passes on post_invoice's refusal (a sealed month)", async () => {
-    answers["rpc.post_invoice"] = [{ error: { message: "KX004" } }];
-    expect(await issueInvoice(input())).toEqual({ ok: false, code: "KX004" });
+  it("passes on post_invoice's refusal (a sealed or a declared month) and leaves no draft invoice (#388)", async () => {
+    for (const code of ["KX004", "KX013"]) {
+      calls.length = 0;
+      script();
+      answers["rpc.post_invoice"] = [{ error: { message: code } }];
+      expect(await issueInvoice(input())).toEqual({ ok: false, code });
+      expect(op("invoices", "delete").map((c) => c.filters)).toEqual([{ id: INVOICE, status: "draft" }]);
+    }
+  });
+
+  it("keeps the draft invoice when the answer is lost, for the retry", async () => {
+    answers["rpc.post_invoice"] = [{ error: { message: "connection lost" } }];
+    expect(await issueInvoice(input())).toEqual({ ok: false, code: "failed" });
+    expect(op("invoices", "delete")).toEqual([]);
   });
 });

@@ -3,8 +3,8 @@
 // The draft form. One file, two layouts (agreed with Alberti):
 // - "plain" (#118, here): the owner's form in plain words, for an expense or for cash in and out.
 // - "lines" (#117, Alberti): the accountant's journal entry with lines. It reuses the shared parts.
-// The form only shows and checks; it saves and posts through the actions it gets as props
-// (savePlainDraft and postDraft of @/modules/ledger).
+// The form only shows and checks; it posts through the actions it gets as props (recordPlainDraft of
+// @/modules/ledger, which saves and posts in one step).
 import Link from "next/link";
 import { useEffect, useId, useState, useTransition, type ReactNode } from "react";
 import { useI18n } from "../shell/i18n";
@@ -32,7 +32,6 @@ import {
   describe,
   isCustomer,
   needsSupplier,
-  saveAndPost,
   toUnpaidBill,
   toUnpaidSale,
   vatChoices,
@@ -41,8 +40,8 @@ import {
   type IssueUnpaidSale,
   type LedgerErrorCode,
   type PaidBy,
-  type PlainActions,
   type PlainDraftInput,
+  type RecordPlain,
   type SaveUnpaidBill,
 } from "./plain-draft";
 import { NewSupplier, type AddSupplier } from "./new-supplier";
@@ -118,9 +117,7 @@ type PlainProps = {
    */
   mode: "expense" | "income" | "cash";
   data: FormData;
-  /** savePlainDraft and postDraft of @/modules/ledger. */
-  savePlainDraft: PlainActions["savePlainDraft"];
-  postDraft: PlainActions["postDraft"];
+  recordPlainDraft: RecordPlain;
   /**
    * "Ende s'e kam paguar" (#157, part C): saveUnpaidBill of @/modules/ledger. Only passed once the
    * payment functions (#155) are on the database, so the choice stays hidden until then.
@@ -145,12 +142,12 @@ export type DraftFormProps = PlainProps;
 
 export function DraftForm(props: DraftFormProps) {
   const [round, setRound] = useState(0);
-  // A new round empties the form after "Shto një tjetër".
-  return <PlainForm key={round} {...props} onAnother={() => setRound((r) => r + 1)} />;
+  // A new round empties the form after "Shto një tjetër". The document belongs to the first entry only.
+  return <PlainForm key={round} {...props} documentId={round ? null : props.documentId} onAnother={() => setRound((r) => r + 1)} />;
 }
 
 function PlainForm({
-  mode, data: given, savePlainDraft, postDraft, saveUnpaidBill, addSupplier, issueUnpaidSale, addCustomer, documentId = null, backHref, onAnother,
+  mode, data: given, recordPlainDraft, saveUnpaidBill, addSupplier, issueUnpaidSale, addCustomer, documentId = null, backHref, onAnother,
 }: PlainProps & { onAnother: () => void }) {
   // Suppliers added here join the list at once, for the choice and for the checks.
   const [added, setAdded] = useState<FormData["partners"]>([]);
@@ -170,7 +167,7 @@ function PlainForm({
   const [error, setError] = useState<LedgerErrorCode | null>(null);
   // A refusal of issueInvoice that isn't a ledger code (the customer, the lines, the VAT).
   const [saleError, setSaleError] = useState<MessageKey | null>(null);
-  // One per form: a retry after a failed post puts the lines on the same draft invoice (B11).
+  // One per form, sent again on a retry: an entry or a sale whose answer was lost is never posted twice (B11, #388).
   const [requestId] = useState(() => crypto.randomUUID());
   const [done, setDone] = useState<string | null>(null);
   const [edited, setEdited] = useState(false);
@@ -181,8 +178,6 @@ function PlainForm({
     window.addEventListener("beforeunload", warn);
     return () => window.removeEventListener("beforeunload", warn);
   }, [dirty]);
-  // The draft saved by an earlier click whose post failed.
-  const [draftId, setDraftId] = useState<string | null>(null);
 
   const direction = FLOW_DIRECTION[flow];
   const categories = data.categories.filter((c) => c.direction === direction);
@@ -204,7 +199,7 @@ function PlainForm({
 
   const partner = data.partners.find((p) => p.id === partnerId);
   const input: PlainDraftInput = {
-    id: null,
+    id: requestId,
     companyId: data.companyId,
     entryDate: date && "date" in date ? date.date : "",
     description: category ? describe(category, partner) : "",
@@ -250,9 +245,7 @@ function PlainForm({
         if (!saved.ok) return setError(await saveError(saved.code));
         return setDone(t("ledger.plain.doneBill", { number: billNumber.trim(), partner: partner?.name ?? "" }));
       }
-      const result = await saveAndPost(input, draftId, { savePlainDraft, postDraft });
-      // Kept for the next click, so a retry after a failed post doesn't make a second draft.
-      setDraftId(result.draftId);
+      const result = await recordPlainDraft(input).catch(() => ({ ok: false as const, code: "failed" as const }));
       if (!result.ok) return setError(await saveError(result.code));
       setDone(t("ledger.plain.done", { category: category ? label(category) : "", amount: formatMoney(input.amount), date: formatDate(input.entryDate) }));
     });

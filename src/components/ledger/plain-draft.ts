@@ -1,5 +1,5 @@
 // The owner's plain draft (#118): what the form asks, and the checks it shows before sending.
-// PlainDraftInput is what the ledger module's savePlainDraft receives (#116); its parsePlainDraft
+// PlainDraftInput is what the ledger module's recordPlainDraft receives (#116); its parsePlainDraft
 // and build-lines check it again on the server and turn it into balanced journal lines.
 // Type-only import from the ledger module's index, so the tests don't load its server code.
 import type { ActionResult, LedgerErrorCode, PaidBy, PlainDraftInput, UnpaidBillInput } from "../../modules/ledger";
@@ -132,33 +132,8 @@ export function checkPlainDraft(
   return { ok: true, date };
 }
 
-export type PlainActions = {
-  savePlainDraft: (input: PlainDraftInput) => Promise<ActionResult<{ draftId: string }>>;
-  postDraft: (input: { draftId: string }) => Promise<ActionResult<{ entryId: string }>>;
-};
-
-/** What saveAndPost returns. On a failure, draftId is the draft saved so far, if any. */
-export type RecordResult = { ok: true; draftId: string; entryId: string } | { ok: false; code: LedgerErrorCode; draftId: string | null };
-
-/**
- * Saves the draft, then posts it. Pass the draftId of an earlier try: when the save worked but
- * the post failed (a closed month, no right, a lost connection), the retry saves into the same
- * draft (savePlainDraft replaces its lines) instead of making a second one that could be posted too.
- */
-export async function saveAndPost(input: PlainDraftInput, draftId: string | null, actions: PlainActions): Promise<RecordResult> {
-  let id = draftId;
-  try {
-    const saved = await actions.savePlainDraft({ ...input, id });
-    if (!saved.ok) return { ok: false, code: saved.code, draftId: id };
-    id = saved.data.draftId;
-    const posted = await actions.postDraft({ draftId: id });
-    if (!posted.ok) return { ok: false, code: posted.code, draftId: id };
-    return { ok: true, draftId: id, entryId: posted.data.entryId };
-  } catch {
-    // A lost connection, for example: a message next to the button, not the error page.
-    return { ok: false, code: "failed", draftId: id };
-  }
-}
+/** recordPlainDraft of @/modules/ledger: saves and posts in one step, so a refused entry leaves nothing behind (#388). */
+export type RecordPlain = (input: PlainDraftInput) => Promise<ActionResult<{ entryId: string }>>;
 
 /**
  * An expense whose VAT is deducted needs its supplier (#387): the purchase book asks for the NUI, and without it the
@@ -189,6 +164,7 @@ export function toUnpaidBill(input: PlainDraftInput, number: string): UnpaidBill
   return {
     companyId: input.companyId, categoryId: input.categoryId, partnerId: input.partnerId ?? "", number: number.trim(),
     issueDate: input.entryDate, gross: input.amount, vatCodeId: input.vatCodeId, description: input.description,
+    ...(input.documentId ? { documentId: input.documentId } : {}),
   };
 }
 

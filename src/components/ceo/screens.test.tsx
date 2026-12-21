@@ -309,11 +309,11 @@ describe.each(["owner", "admin"] as const)("CEO summary for %s membership", (rol
       "Gjendja në libra në fund të muajit, më 31.01.2027", "SALE-0", "Me vonesë",
       "20.02.2027", "RK-1", "Draft 2", "Te kontabilisti", 'href="/send-documents"']) expect(html).toContain(label);
     for (const label of ["Hidden question?", "SALE-4", "PURCHASE-1"]) expect(html).not.toContain(label);
-    // The question is at the top, with a field for the answer (#355). Everything else on the page is read only.
+    // The questions are at the top, each with a field for the answer (#355, #389). Everything else on the page is read only.
     expect(html.indexOf("Për çfarë ishte kjo pagesë?")).toBeLessThan(html.indexOf("Fitimi"));
     expect(html).toContain("Përgjigjja juaj");
-    expect(html.match(/<form/g)).toHaveLength(1);
-    expect(html.match(/<button/g)).toHaveLength(1);
+    expect(html.match(/<form/g)).toHaveLength(2);
+    expect(html.match(/<button/g)).toHaveLength(2);
     expect(getBookCash).toHaveBeenCalledWith(expect.objectContaining({ role }), expect.anything(), true);
   });
 

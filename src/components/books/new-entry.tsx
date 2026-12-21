@@ -4,7 +4,7 @@ import { PeriodPage } from "@/components/business/data-page";
 import { LinkButton, Note, PageHeader } from "@/components/business/parts";
 import { toCents } from "@/lib/money";
 import { readRows } from "@/lib/supabase/read";
-import { postDraft, rejectDraft, saveDraft } from "@/modules/ledger";
+import { recordDraft } from "@/modules/ledger";
 import { getPostingAccounts, kosovoToday } from "@/modules/ledger/queries";
 import { periodKey } from "@/modules/periods/calendar";
 import type { PeriodContext } from "@/modules/periods/queries";
@@ -81,7 +81,7 @@ export function NewEntryScreen({ vatPayment = false }: { vatPayment?: boolean } 
         today={kosovoToday()}
         openMonths={periods.filter((p) => p.status === "open").map(periodKey)}
         sealedMonths={periods.filter((p) => p.status === "sealed").map(periodKey)}
-        actions={{ saveDraft, postDraft, rejectDraft }}
+        actions={{ recordDraft }}
       />
     </>;
   }} />;

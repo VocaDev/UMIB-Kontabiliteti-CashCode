@@ -86,6 +86,10 @@ test("A8 · Për miratim: approve a safe draft with undo, open the other side by
   await page.getByRole("button", { name: "Pyet pronarin" }).click();
   await page.getByRole("button", { name: "Dërgo pyetjen" }).click();
   await expect(page.getByText(/Pyetja iu dërgua pronarit/)).toBeVisible();
+  // The question shows on the draft, which keeps waiting (#389). "Jo" asks once before it rejects.
+  await expect(page.getByText("Pret përgjigjen e pronarit.")).toBeVisible();
   await page.getByRole("button", { name: "Jo", exact: true }).click();
+  await expect(page.getByText("Ta refuzoj?", { exact: true })).toBeVisible();
+  await page.getByRole("button", { name: "Refuzoje", exact: true }).click();
   await expect(page.getByText(/Ky draft nuk pret më miratim/)).toBeVisible();
 });

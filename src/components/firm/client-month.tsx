@@ -5,6 +5,7 @@ import { PeriodPage } from "../business/data-page";
 import { GoToMonth } from "../business/go-to-month";
 import { monthName } from "../business/i18n";
 import { CloseChecklist, EntryWarningRows, SealedMonth, firstOpenBefore } from "../business/month-close";
+import { OpenDrafts } from "../business/open-drafts";
 import { List, Note, PageHeader, Row, Section } from "../business/parts";
 import { ReopenMonth } from "../business/reopen-month";
 import { SealMonth } from "../business/seal-month";
@@ -16,6 +17,7 @@ import { getVatDue } from "../../modules/invoices/queries";
 import { periodKey } from "../../modules/periods/calendar";
 import { getMonthClose } from "../../modules/periods/close";
 import { getEntryWarnings } from "../../modules/periods/entry-checks";
+import { getOpenDrafts } from "../../modules/periods/open-drafts";
 import { getMonthReports } from "../../modules/periods/owner-queries";
 import { getReopenState } from "../../modules/periods/reopen";
 import { getBusinessSession } from "../../modules/tenancy/queries";
@@ -48,6 +50,7 @@ export function ClientPeriodsScreen() {
     const [close, warnings, reopen, reports] = await Promise.all([
       getMonthClose(context), period.status === "open" ? getEntryWarnings(context) : null,
       getReopenState({ ...context, userId: session?.user.id ?? "" }), getMonthReports(context)]);
+    const drafts = await getOpenDrafts(context, close);
     const firstOpen = firstOpenBefore(periods, period);
     const sent = reports.filter((report) => report.period_id === period.id);
     const year = periods.filter((p) => p.year === period.year);
@@ -63,6 +66,7 @@ export function ClientPeriodsScreen() {
             <CloseChecklist checklist={close.checklist} t={t} vatFix="/vat" bankFix="/reconciliation"
               earlierFix={firstOpen && <GoToMonth periodKey={periodKey(firstOpen)} label={t("business.month.goTo", { month: monthName(t, firstOpen) })} />} />
           </Section>
+          <OpenDrafts drafts={drafts} answerHref="/approve" canRemoveInvoice={role !== "owner"} />
           {warnings && <Section title={t("business.month.checks")}>
             <List><EntryWarningRows warnings={warnings} t={t} /></List>
             {(warnings.afterHours.length > 0 || warnings.round.length > 0) && <p className="mt-2 text-sm text-ink-2">{t("period.warn.help")}</p>}

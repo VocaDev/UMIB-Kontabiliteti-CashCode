@@ -11,6 +11,8 @@ import { PeriodPage } from "./data-page";
 import { GoToMonth } from "./go-to-month";
 import { monthName } from "./i18n";
 import { CloseChecklist, EntryWarningRows, SealedMonth, firstOpenBefore } from "./month-close";
+import { getOpenDrafts } from "../../modules/periods/open-drafts";
+import { OpenDrafts } from "./open-drafts";
 import { List, Note, PageHeader, Row, Section } from "./parts";
 import { PdfButton, PdfStatus } from "./pdf-export";
 import { ReopenMonth } from "./reopen-month";
@@ -26,6 +28,7 @@ export function MonthScreen({ pdf }: { pdf?: string } = {}) {
       getActiveOpening(context.db, context.company.id), getMonthClose(context), getVatReturn(context),
       context.company.vat_registered ? countLedgerPurchaseRows(context) : 0,
       period.status === "open" ? getEntryWarnings(context) : null, getReopenState({ ...context, userId: session?.user.id ?? "" })]);
+    const drafts = await getOpenDrafts(context, close);
     const month = monthName(t, period);
     const firstOpen = firstOpenBefore(context.periods, period);
     const missingNuis = [...new Set(purchases.filter((invoice) => !invoice.nui).map((invoice) => invoice.partnerName))];
@@ -46,8 +49,10 @@ export function MonthScreen({ pdf }: { pdf?: string } = {}) {
           ? <Section title={t("period.sealed.title")}><SealedMonth close={close} t={t} />
             <ReopenMonth key={period.id} periodId={period.id} month={month} state={reopen}
               laterMonth={reopen.kind === "admin" && reopen.laterSealed ? monthName(t, reopen.laterSealed) : undefined} /></Section>
-          : <Section title={t("business.month.checklist")}><CloseChecklist checklist={close.checklist} t={t}
-            earlierFix={firstOpen && <GoToMonth periodKey={periodKey(firstOpen)} label={t("business.month.goTo", { month: monthName(t, firstOpen) })} />} /></Section>}
+          : <><Section title={t("business.month.checklist")}><CloseChecklist checklist={close.checklist} t={t}
+            earlierFix={firstOpen && <GoToMonth periodKey={periodKey(firstOpen)} label={t("business.month.goTo", { month: monthName(t, firstOpen) })} />} /></Section>
+          <OpenDrafts drafts={drafts} answerHref="/business-documents" canRemoveInvoice={context.role !== "owner"} />
+          </>}
         {(vat || warnings) && <Section title={t("business.month.checks")}>
           <List>
             {vat && <Row>

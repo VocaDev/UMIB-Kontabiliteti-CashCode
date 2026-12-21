@@ -1,8 +1,8 @@
 "use client";
 
 // Regjistrim i ri (#226, from the form of #146): the accountant's manual journal entry for the open company.
-// Live totals, Enter moves to the next field, Ctrl+Enter posts. The form only collects; saveDraft and
-// postDraft post it, and the database decides (debit = credit, a sealed month, the accounts).
+// Live totals, Enter moves to the next field, Ctrl+Enter posts. The form only collects; recordDraft
+// posts it, and the database decides (debit = credit, a sealed month, the accounts).
 // Relative imports, so vitest can load this file (it has no "@/" alias).
 import Link from "next/link";
 import { useRouter } from "next/navigation";
@@ -12,7 +12,7 @@ import { useT } from "../shell/i18n";
 import { Button, DateField, MoneyField, SelectField, TextField, checkPostingDate, formatDate, formatMoney, isPostingAllowed, type MoneyFieldLabels, type PostingDateCheck } from "../ui";
 import { SaveError, saveError } from "../ledger/save-error";
 import type { LedgerErrorCode } from "../../modules/ledger/errors";
-import { NO_VAT, PAYMENT, entryTotals, lineVats, partnerSide, saveAndPostEntry, toDraft, vatNeed, type EntryActions, type EntryLine, type EntryVat } from "./entry-lines";
+import { NO_VAT, PAYMENT, entryTotals, lineVats, partnerSide, recordEntry, toDraft, vatNeed, type EntryActions, type EntryLine, type EntryVat } from "./entry-lines";
 
 export type EntryFormAccount = { id: string; label: string };
 export type EntryFormPartner = { id: string; name: string; kind: string };
@@ -38,8 +38,8 @@ export function EntryForm({ companyId, accounts, today, openMonths, sealedMonths
   const t = useT();
   const router = useRouter();
   const form = useRef<HTMLFormElement>(null);
-  // Kept after a lost answer, so the retry saves the same draft (KX010 if it did post), never a second entry.
-  const draftId = useRef<string | null>(null);
+  // One per form: a retry after a lost answer sends the same id (KX010 if it did post), never a second entry.
+  const [draftId] = useState(() => crypto.randomUUID());
   const [pending, start] = useTransition();
   const [code, setCode] = useState<LedgerErrorCode | null>(null);
   const [description, setDescription] = useState(initial?.description ?? "");
@@ -100,9 +100,7 @@ export function EntryForm({ companyId, accounts, today, openMonths, sealedMonths
     if (pending || dateBlocked || need) return;
     const entryDate = date && "date" in date ? date.date : "";
     start(async () => {
-      const result = await saveAndPostEntry(
-        toDraft({ draftId: draftId.current, companyId, entryDate, description, lines, vat, partnerId: partner }), actions);
-      draftId.current = result.draftId;
+      const result = await recordEntry(toDraft({ draftId, companyId, entryDate, description, lines, vat, partnerId: partner }), actions);
       if (result.ok) {
         router.push("/journal");
         router.refresh();
@@ -204,7 +202,7 @@ export function EntryForm({ companyId, accounts, today, openMonths, sealedMonths
       {code && <p role="alert" className="rounded-(--r) bg-bad-bg px-3 py-2 text-sm text-bad"><SaveError code={code} /></p>}
 
       <div className="flex flex-wrap items-center gap-3">
-        {/* One click posts once: the button is off while it posts, and a kept draft id makes a retry KX010. */}
+        {/* One click posts once: the button is off while it posts, and the form's own id makes a retry KX010. */}
         <Button type="submit" variant="primary" disabled={pending} disabledReason={dateBlocked ? t("ledger.form.dateFirst") : need ? t(`ledger.form.vatNeed.${need}`) : undefined}>
           {pending ? t("ledger.form.posting") : t("ledger.form.post")}
         </Button>

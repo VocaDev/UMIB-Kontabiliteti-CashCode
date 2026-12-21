@@ -127,6 +127,9 @@ def reports_pdf(data: dict[str, Any]) -> bytes:
     doc = Document(f"Raportet {period}")
     page = Page(doc)
     _header(doc, page, f"Raportet, {period}", data["company"])
+    if data.get("read_at"):  # "05.11.2026 10:30", when the worker read the books
+        day, time = data["read_at"].split(" ")
+        doc.text(MARGIN, page.next(), f"Shifrat janë të datës {day}, ora {time}.")
 
     def group(kind: str, amount_of: Callable[[Account], Decimal]) -> Decimal:
         total = ZERO

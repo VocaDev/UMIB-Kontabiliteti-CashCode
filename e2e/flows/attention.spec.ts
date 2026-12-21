@@ -32,4 +32,6 @@ test("S5 · a waiting draft shows on Përmbledhja with Po / Ndrysho / Pse?, and 
 
   await card.getByRole("button", { name: "Po", exact: true }).click();
   await expect(card).toHaveCount(0);
+  // What was posted, in one line (#389).
+  await expect(page.getByRole("status").filter({ hasText: "U regjistrua: Metro Office Solutions, 29,47 €" })).toBeVisible();
 });

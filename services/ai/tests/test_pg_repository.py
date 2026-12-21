@@ -212,11 +212,14 @@ def test_claim_takes_an_export_job_with_its_kind() -> None:
 
 def test_an_export_job_reads_only_through_export_pdf_data_and_never_rejects_a_document() -> None:
     conn = Conn({"export_pdf_data": [('{"kind": "invoice"}',)]})
-    repo = PgRepository(conn)
-    assert repo.export_data(EXPORT_JOB) == {"kind": "invoice"}  # a driver that returns jsonb as text
-    assert conn.statements[0] == ("select public.export_pdf_data(%s)", ("j2",)) and conn.commits == 1
+    invoice_job = Job("j5", "c1", "i1", 1, "export_pdf", "invoice")
+    assert PgRepository(conn).export_data(invoice_job) == {"kind": "invoice"}  # a driver that returns jsonb as text
+    assert conn.statements[0] == ("select public.export_pdf_data(%s)", ("j5",)) and conn.commits == 1
     conn = Conn({"export_pdf_data": [({"kind": "reports"},)]})
     assert PgRepository(conn).export_data(EXPORT_JOB) == {"kind": "reports"}
+    # The reports carry the time of the read (#390), from the same statement as the figures.
+    (sql, params), = conn.statements
+    assert sql.startswith("select public.export_pdf_data(%s) || jsonb_build_object('read_at'") and params == ("j2",)
     conn = Conn()
     PgRepository(conn).fail_job(EXPORT_JOB, "render_failed", retry=False)
     assert len(conn.statements) == 1 and conn.statements[0][1] == ("failed", "render_failed", "j2")

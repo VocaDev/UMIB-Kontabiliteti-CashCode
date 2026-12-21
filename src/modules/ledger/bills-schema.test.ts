@@ -12,6 +12,11 @@ describe("parseUnpaidBill", () => {
     expect(parseUnpaidBill(bill())).toEqual({ ok: true, data: { ...bill(), number: "F-77", issueDate: "2026-11-26", gross: "118.00" } });
     expect(parseUnpaidBill(bill({ vatCodeId: null }))).toMatchObject({ ok: true, data: { vatCodeId: null } });
   });
+  it("takes the document the bill is typed from (#389), and refuses an id that isn't one", () => {
+    const documentId = "22222222-2222-4222-8222-222222222222";
+    expect(parseUnpaidBill(bill({ documentId }))).toMatchObject({ ok: true, data: { documentId } });
+    expect(parseUnpaidBill(bill({ documentId: "doc-1" }))).toEqual({ ok: false, code: "invalid" });
+  });
   it("needs a supplier, a number, a date and a description", () => {
     for (const over of [{ partnerId: null }, { number: "  " }, { number: "x".repeat(41) }, { issueDate: "31.02.2026" }, { description: "" }, { vatCodeId: "18" }]) {
       expect(parseUnpaidBill(bill(over))).toEqual({ ok: false, code: "invalid" });

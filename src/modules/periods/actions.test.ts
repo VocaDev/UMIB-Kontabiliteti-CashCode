@@ -9,6 +9,11 @@ const rpc = vi.fn(async () => {
 });
 
 vi.mock("next/cache", () => ({ revalidatePath: vi.fn() }));
+// after() runs its work once the response is sent; here it only keeps it, for the test to run.
+const afterwards: (() => unknown)[] = [];
+vi.mock("next/server", () => ({ after: (work: () => unknown) => void afterwards.push(work) }));
+const wakeWorker = vi.fn();
+vi.mock("../ai/wake", () => ({ wakeWorker }));
 vi.mock("../../lib/supabase/server", () => ({
   createClient: async () => ({ auth: { getUser: async () => ({ data: { user: signedIn ? { id: "user-1" } : null } }) }, rpc }),
 }));
@@ -23,6 +28,8 @@ beforeEach(() => {
   signedIn = true;
   answer = { data: { period_id: PERIOD, status: "sealed" }, error: null };
   rpc.mockClear();
+  afterwards.length = 0;
+  wakeWorker.mockClear();
   vi.mocked(revalidatePath).mockClear();
   vi.spyOn(console, "error").mockImplementation(() => {});
 });
@@ -115,6 +122,20 @@ describe("sendMonthReport", () => {
     expect(await sendMonthReport(PERIOD, "  Janari u kontrollua.  ")).toEqual({ ok: true, reportId: REPORT });
     expect(rpc).toHaveBeenCalledExactlyOnceWith("send_month_report", { p_period_id: PERIOD, p_note: "Janari u kontrollua." });
     for (const path of ["/periods", "/month", "/summary", "/reports"]) expect(revalidatePath).toHaveBeenCalledWith(path);
+  });
+
+  it("wakes the worker after the answer, so the PDF is made without another job (#390)", async () => {
+    await sendMonthReport(PERIOD, "ok");
+    expect(wakeWorker).not.toHaveBeenCalled();
+    expect(afterwards).toHaveLength(1);
+    await afterwards[0]();
+    expect(wakeWorker).toHaveBeenCalledOnce();
+  });
+
+  it("doesn't wake it when the report was refused (the month isn't sealed)", async () => {
+    answer = { data: null, error: { message: "KX022" } };
+    expect(await sendMonthReport(PERIOD, "ok")).toEqual({ ok: false, code: "KX022" });
+    expect(afterwards).toEqual([]);
   });
 
   it("sends no note when there is none or it is blank", async () => {

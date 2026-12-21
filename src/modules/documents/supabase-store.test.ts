@@ -210,11 +210,22 @@ describe("the Supabase documents store", () => {
   it("adds the document through add_document with the file's hash", async () => {
     const fake = fakeClient({ data: null, error: null }, { add_document: { data: "doc1", error: null } });
     const doc = { companyId: C, id: "doc1", fileName: "a.pdf", fileSha256: "a".repeat(64) };
-    expect(await createSupabaseStore({ client: fake.client }).addDocument(doc)).toEqual({ ok: true });
+    expect(await createSupabaseStore({ client: fake.client }).addDocument(doc)).toEqual({ ok: true, documentId: "doc1" });
+    // The same file as a failed document: add_document gives back that one (#389).
+    const again = fakeClient({ data: null, error: null }, { add_document: { data: "doc0", error: null } });
+    expect(await createSupabaseStore({ client: again.client }).addDocument(doc)).toEqual({ ok: true, documentId: "doc0" });
     expect(fake.calls).toContainEqual(["rpc", "add_document", { p_company_id: C, p_document_id: "doc1", p_file_name: "a.pdf", p_file_sha256: "a".repeat(64) }]);
 
     const dup = fakeClient({ data: null, error: null }, { add_document: { data: null, error: { code: "23505" } } });
     expect(await createSupabaseStore({ client: dup.client }).addDocument(doc)).toEqual({ ok: false, code: "duplicate" });
+  });
+
+  it("retries a failed document through retry_document, and says why it can't (#389)", async () => {
+    const retry = (error: unknown) => createSupabaseStore({ client: fakeClient({ data: null, error: null }, { retry_document: { data: null, error } }).client }).retryDocument("doc1");
+    expect(await retry(null)).toEqual({ ok: true });
+    expect(await retry({ code: "P0001", message: "KX010" })).toEqual({ ok: false, code: "notFailed" });
+    expect(await retry({ code: "P0001", message: "KX006" })).toEqual({ ok: false, code: "notFound" });
+    await expect(retry({ code: "57014", message: "timeout" })).rejects.toThrow("retry_document failed (57014)");
   });
 
   it("posts through the ledger's postDraft with the draft id only", async () => {

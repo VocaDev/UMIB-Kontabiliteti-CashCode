@@ -12,6 +12,7 @@ import { formatMoney } from "@/lib/money";
 import { BankQuestionRows } from "./bank-questions";
 import { PeriodPage } from "./data-page";
 import { DraftCardView, PhotoButton, RefreshWhileReading } from "./documents-client";
+import { DraftNotice } from "./draft-notice";
 import { formatDate, monthName } from "./i18n";
 import { LedgerOpenAmounts, VatRow } from "./open-amounts";
 import { List, Note, PageHeader, Row, Section, Tile, Tiles } from "./parts";
@@ -50,9 +51,11 @@ export function SummaryScreen() {
           </Section>
         )}
         <Section title={t("business.summary.attention")} count={questions.length || undefined}>
+          <DraftNotice />
           {questions.length > 0 && (
             <ul className="mb-3 divide-y divide-rule rounded-(--r-lg) border border-rule">
-              {questions.map((draft, i) => <DraftCardView key={draft.id} draft={draft} canPost={canPost} primary={i === 0} />)}
+              {questions.map((draft, i) => <DraftCardView key={draft.id} draft={draft} canPost={canPost} primary={i === 0}
+                answerable={context.role !== "accountant"} />)}
             </ul>
           )}
           {vat && vat.amount > BigInt(0) && (

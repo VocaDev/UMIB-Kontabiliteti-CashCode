@@ -1,5 +1,5 @@
-// "Regjistrim i ri" (#226): the form's lines as a draft, and posting it once, through the same doors as
-// every other form: saveDraft, then postDraft (post_draft → ledger_post_entry).
+// "Regjistrim i ri" (#226): the form's lines as a draft, and posting it once, through the same door as
+// the plain form: recordDraft (record_draft → save_draft and post_draft in one transaction, #388).
 // Pure, so the tests need no browser. Relative imports, so vitest can load this file (it has no "@/" alias).
 import { sumCents } from "../../lib/money";
 import type { ActionResult, LedgerErrorCode } from "../../modules/ledger/errors";
@@ -71,13 +71,7 @@ export function partnerSide(lines: EntryLine[], vat: EntryVat | null): "input" |
   return sides.includes("input") ? "input" : (sides[0] ?? null);
 }
 
-export type EntryActions = {
-  saveDraft: (input: unknown) => Promise<ActionResult<{ draftId: string }, LedgerErrorCode>>;
-  postDraft: (input: unknown) => Promise<ActionResult<{ entryId: string }, LedgerErrorCode>>;
-  rejectDraft: (input: unknown) => Promise<ActionResult<null, LedgerErrorCode>>;
-};
-
-export type PostResult = { ok: true; draftId: string; entryId: string } | { ok: false; code: LedgerErrorCode; draftId: string | null };
+export type EntryActions = { recordDraft: (input: unknown) => Promise<ActionResult<{ entryId: string }, LedgerErrorCode>> };
 
 export function entryTotals(lines: EntryLine[]) {
   const debit = sumCents(lines.map((l) => l.debit ?? "0"));
@@ -114,24 +108,15 @@ export function toDraft(input: {
 }
 
 /**
- * Saves the draft, then posts it. When the database refuses the post (KX004 a sealed month, KX001…), the draft is
- * rejected, like the opening balances do, so no stale draft waits in "Për miratim" and blocks the month's close; the
- * next try saves a new one. When the answer is lost ("failed"), the draft id is kept: the retry saves the same draft,
- * and if the first post did go through, that save is KX010 (posted already), never a second entry.
+ * Saves and posts the entry in one step: a refused one (KX004 a sealed month, KX001…) leaves no draft, so nothing
+ * blocks the month's close. The draft's id is the form's own and stays the same: when the answer is lost ("failed"),
+ * the retry sends it again, and if the first try did post, that is KX010 (posted already), never a second entry.
  */
-export async function saveAndPostEntry(draft: ReturnType<typeof toDraft>, actions: EntryActions): Promise<PostResult> {
-  let id = draft.id;
+export async function recordEntry(draft: ReturnType<typeof toDraft>, actions: EntryActions): Promise<ActionResult<{ entryId: string }, LedgerErrorCode>> {
   try {
-    const saved = await actions.saveDraft({ ...draft, id });
-    if (!saved.ok) return { ok: false, code: saved.code, draftId: id };
-    id = saved.data.draftId;
-    const posted = await actions.postDraft({ draftId: id });
-    if (posted.ok) return { ok: true, draftId: id, entryId: posted.data.entryId };
-    if (posted.code === "failed" || posted.code === "KX010") return { ok: false, code: posted.code, draftId: id };
-    const rejected = await actions.rejectDraft({ draftId: id });
-    return { ok: false, code: posted.code, draftId: rejected.ok ? null : id };
+    return await actions.recordDraft(draft);
   } catch {
     // A lost connection, for example: a message next to the button, not the error page.
-    return { ok: false, code: "failed", draftId: id };
+    return { ok: false, code: "failed" };
   }
 }

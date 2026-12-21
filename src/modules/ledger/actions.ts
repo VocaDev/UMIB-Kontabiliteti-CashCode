@@ -11,7 +11,7 @@ import { fromCents, toCents } from "../../lib/money";
 import { createClient } from "../../lib/supabase/server";
 import { parseBalancePayment, parseBillPayment, parseUnpaidBill, splitGross } from "./bills-schema";
 import { buildLines, checkVat, resolveVat, type PostingAccounts, type VatCodeRow, type VatRateRow } from "./build-lines";
-import { fromDbError, type ActionResult, type LedgerErrorCode } from "./errors";
+import { fromDbError, isFinalRefusal, type ActionResult, type LedgerErrorCode } from "./errors";
 import { parseDraft, parseDraftId, parseDraftIds, parsePlainDraft, parseReversal, toDbDraft, type DraftInput } from "./schema";
 
 type Supabase = Awaited<ReturnType<typeof createClient>>;
@@ -45,12 +45,17 @@ async function loadVat(supabase: Supabase, date: string) {
   return resolveVat(codes.data as VatCodeRow[], rates.data as VatRateRow[], date);
 }
 
+/** The VAT of a draft's lines at the rates of its date: null when it fits, else why not. */
+async function vatProblem(supabase: Supabase, draft: DraftInput): Promise<"vat" | "failed" | null> {
+  if (!draft.lines.some((l) => l.vatCodeId)) return null;
+  const vat = await loadVat(supabase, draft.entryDate);
+  if (!vat) return "failed";
+  return checkVat(draft.lines, vat) ? null : "vat";
+}
+
 async function persist(supabase: Supabase, draft: DraftInput): Promise<ActionResult<{ draftId: string }>> {
-  if (draft.lines.some((l) => l.vatCodeId)) {
-    const vat = await loadVat(supabase, draft.entryDate);
-    if (!vat) return { ok: false, code: "failed" };
-    if (!checkVat(draft.lines, vat)) return { ok: false, code: "vat" };
-  }
+  const problem = await vatProblem(supabase, draft);
+  if (problem) return { ok: false, code: problem };
   const { data, error } = await supabase.rpc("save_draft", { p_draft: toDbDraft(draft) });
   if (error) return { ok: false, code: fromDbError(error) };
   if (typeof data !== "string") return { ok: false, code: "failed" };
@@ -58,20 +63,53 @@ async function persist(supabase: Supabase, draft: DraftInput): Promise<ActionRes
   return { ok: true, data: { draftId: data } };
 }
 
-/** Saves a draft with its lines (the accountant's form, "Ndrysho", the opening balances). */
+/**
+ * Saves and posts a form's entry in one step (#388): record_draft does both in one transaction, so a refused
+ * entry (a sealed or a declared month) leaves no draft that blocks the month's close. The form gives the id and
+ * sends the same one on a retry: when the first try did post and only its answer was lost, that is KX010.
+ */
+async function record(supabase: Supabase, draft: DraftInput): Promise<ActionResult<{ entryId: string }>> {
+  if (!draft.id) return { ok: false, code: "invalid" };
+  const problem = await vatProblem(supabase, draft);
+  if (problem) return { ok: false, code: problem };
+  const { data, error } = await supabase.rpc("record_draft", { p_draft_id: draft.id, p_draft: toDbDraft(draft) });
+  if (error) return { ok: false, code: fromDbError(error) };
+  if (typeof data !== "string") return { ok: false, code: "failed" };
+  refresh();
+  return { ok: true, data: { entryId: data } };
+}
+
+/** "Posto regjistrimin": the accountant's lines form, saved and posted in one step. */
+export async function recordDraft(input: unknown): Promise<ActionResult<{ entryId: string }>> {
+  const parsed = parseDraft(input);
+  if (!parsed.ok) return { ok: false, code: parsed.code };
+  return asUser((supabase) => record(supabase, parsed.data));
+}
+
+/** Saves a draft with its lines (the opening balances). */
 export async function saveDraft(input: unknown): Promise<ActionResult<{ draftId: string }>> {
   const parsed = parseDraft(input);
   if (!parsed.ok) return { ok: false, code: parsed.code };
   return asUser((supabase) => persist(supabase, parsed.data));
 }
 
-/** The owner's plain form: category, amount, VAT, how it was paid. The lines are built here, from the company's data. */
+/** "Ndrysho" on an AI draft: the plain form's answer replaces the draft's lines, and it waits for "Po". */
 export async function savePlainDraft(input: unknown): Promise<ActionResult<{ draftId: string }>> {
+  return fromPlain(input, persist);
+}
+
+/** "Regjistro" on the plain form (an expense, a sale, cash): saved and posted in one step. */
+export async function recordPlainDraft(input: unknown): Promise<ActionResult<{ entryId: string }>> {
+  return fromPlain(input, record);
+}
+
+/** The owner's plain form: category, amount, VAT, how it was paid. The lines are built here, from the company's data. */
+async function fromPlain<T>(input: unknown, send: (supabase: Supabase, draft: DraftInput) => Promise<ActionResult<T>>): Promise<ActionResult<T>> {
   const parsed = parsePlainDraft(input);
   if (!parsed.ok) return { ok: false, code: parsed.code };
   const plain = parsed.data;
 
-  return asUser(async (supabase) => {
+  return asUser<T>(async (supabase) => {
     const [category, posting, vat] = await Promise.all([
       supabase
         .from("categories")
@@ -108,7 +146,7 @@ export async function savePlainDraft(input: unknown): Promise<ActionResult<{ dra
       return { ok: false, code: "supplier" };
     }
 
-    return persist(supabase, {
+    return send(supabase, {
       id: plain.id,
       companyId: plain.companyId,
       entryDate: plain.entryDate,
@@ -234,7 +272,8 @@ async function billRate(supabase: Supabase, vatCodeId: string | null, date: stri
 /**
  * "Ende s'e kam paguar": saves the supplier's bill as a purchase invoice with one line and posts it
  * with post_invoice (payable / expense / deductible VAT), so it shows as open until "Paguaj".
- * A retry finds the bill by supplier and number: a draft left by a failed post gets this line instead, a posted one is KX010.
+ * A retry finds the bill by supplier and number: a draft left by a lost answer gets this line instead, a posted one is KX010.
+ * A bill refused for good (a sealed or a declared month) is removed, so no draft invoice blocks the month's close (#388).
  */
 export async function saveUnpaidBill(input: unknown): Promise<ActionResult<{ invoiceId: string; entryId: string }>> {
   const parsed = parseUnpaidBill(input);
@@ -256,7 +295,8 @@ export async function saveUnpaidBill(input: unknown): Promise<ActionResult<{ inv
     const totals = splitGross(toCents(bill.gross), vat.rate?.rate ?? null);
     if (!totals.exact) return { ok: false, code: "vat" };
 
-    const header = { company_id: bill.companyId, kind: "purchase", partner_id: bill.partnerId, number: bill.number, issue_date: bill.issueDate };
+    const header = { company_id: bill.companyId, kind: "purchase", partner_id: bill.partnerId, number: bill.number, issue_date: bill.issueDate,
+      ...(bill.documentId ? { document_id: bill.documentId } : {}) };
     const inserted = await supabase.from("invoices").insert(header).select("id").single();
     let invoiceId = inserted.data?.id as string | undefined;
     if (inserted.error) {
@@ -266,7 +306,7 @@ export async function saveUnpaidBill(input: unknown): Promise<ActionResult<{ inv
       if (found.error || !found.data) return { ok: false, code: "failed" };
       if (found.data.status === "posted") return { ok: false, code: "KX010" };
       invoiceId = found.data.id;
-      const dated = await supabase.from("invoices").update({ issue_date: bill.issueDate }).eq("id", invoiceId);
+      const dated = await supabase.from("invoices").update({ issue_date: bill.issueDate, ...(bill.documentId ? { document_id: bill.documentId } : {}) }).eq("id", invoiceId);
       const cleared = await supabase.from("invoice_lines").delete().eq("invoice_id", invoiceId);
       if (dated.error || cleared.error) return { ok: false, code: fromDbError(dated.error ?? cleared.error) };
     }
@@ -281,7 +321,12 @@ export async function saveUnpaidBill(input: unknown): Promise<ActionResult<{ inv
     if (line.error) return { ok: false, code: fromDbError(line.error) };
 
     const { data, error } = await supabase.rpc("post_invoice", { p_invoice_id: invoiceId });
-    if (error) return { ok: false, code: fromDbError(error) };
+    if (error) {
+      const code = fromDbError(error);
+      // The lines go with it. If this fails too, Muaji lists the draft with "Hiqe".
+      if (isFinalRefusal(code)) await supabase.from("invoices").delete().eq("id", invoiceId).eq("status", "draft");
+      return { ok: false, code };
+    }
     if (typeof data !== "string") return { ok: false, code: "failed" };
     refresh();
     return { ok: true, data: { invoiceId, entryId: data } };
