@@ -85,6 +85,7 @@ export default async function setup() {
     await mkdir(target);
     await cp("supabase/migrations", join(target, "migrations"), { recursive: true });
     await cp("supabase/seed.sql", join(target, "seed.sql"));
+    await cp("supabase/templates", join(target, "templates"), { recursive: true });
     const config = (await readFile("supabase/config.toml", "utf8"))
       .replace(/^project_id\s*=.*$/m, `project_id = "${project}"`)
       .replace(/\b5432([0-9])\b/g, "5532$1")

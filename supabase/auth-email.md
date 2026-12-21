@@ -26,6 +26,8 @@ for a local stack that should send real mail, and they are the values to type in
    (a sensible start is 30 an hour) and check "Rate limit for sign-ups and sign-ins" (default 30 per 5 minutes per IP).
 4. Send yourself a sign-up mail and a reset mail from the live site and check the sender and that it is not in spam.
 
+The texts of the mails are in `supabase/templates/`; how to paste them: `notes/mail-templates.md`.
+
 ## Sign-in limits in the app
 
 The app adds its own limits on the sign-in, sign-up and password-reset forms

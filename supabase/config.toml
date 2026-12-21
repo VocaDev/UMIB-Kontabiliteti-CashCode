@@ -246,10 +246,22 @@ otp_expiry = 3600
 # admin_email = "env(MAIL_SENDER_EMAIL)"
 # sender_name = "env(MAIL_SENDER_NAME)"
 
-# Uncomment to customize email template
-# [auth.email.template.invite]
-# subject = "You have been invited"
-# content_path = "./supabase/templates/invite.html"
+# The auth mails (#247), local only: the live project's copies are pasted in the dashboard, see notes/mail-templates.md.
+[auth.email.template.confirmation]
+subject = '{{ if eq .Data.locale "en" }}Confirm your email for Kontix{{ else }}Konfirmoni emailin tuaj në Kontix{{ end }}'
+content_path = "./supabase/templates/confirmation.html"
+
+[auth.email.template.recovery]
+subject = '{{ if eq .Data.locale "en" }}Set a new Kontix password{{ else }}Vendosni një fjalëkalim të ri në Kontix{{ end }}'
+content_path = "./supabase/templates/recovery.html"
+
+[auth.email.template.email_change]
+subject = '{{ if eq .Data.locale "en" }}Confirm your new Kontix email{{ else }}Konfirmoni emailin e ri në Kontix{{ end }}'
+content_path = "./supabase/templates/email_change.html"
+
+[auth.email.template.invite]
+subject = 'Ju kanë ftuar në Kontix / You are invited to Kontix'
+content_path = "./supabase/templates/invite.html"
 
 # Uncomment to customize notification email template
 # [auth.email.notification.password_changed]
