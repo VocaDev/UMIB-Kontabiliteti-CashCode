@@ -9,6 +9,7 @@
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useState, useTransition, type FormEvent, type ReactNode } from "react";
+import { toCents } from "../../lib/money";
 import { fileVatReturn } from "../../modules/vat/actions";
 import { currentStep, EDI_REF_MAX, FILING_ERROR_KEYS, firstStep, nonZero, type VatPreview, type VatStep } from "../../modules/vat/return";
 import { useT } from "../shell/i18n";
@@ -75,7 +76,14 @@ export function VatFiling({ preview, canFile, exports }: {
                         : preview.problems.findIndex((other) => other.partnerName === p.partnerName) === i
                           && <SupplierNui entryId={p.entryId} partner={p.partnerName} />}
                     </>
-                  ) : t("business.vat.problem.noPartner", { document: p.documentNo, date: formatDate(p.entryDate) })}
+                  ) : (
+                    <>
+                      {t(p.problem === "missing_vat_code" ? "business.vat.problem.noCode" : "business.vat.problem.noPartner", { document: p.documentNo, date: formatDate(p.entryDate) })}{" "}
+                      {t(!canFile ? "business.vat.problem.askAccountant" : p.problem === "missing_vat_code" ? "business.vat.problem.codeFix" : "business.vat.problem.partnerFix")}{" "}
+                      {/* The journal shows the month that is open here, so the entry is on the page. */}
+                      <Link href={`/journal#entry-${p.entryId}`} className="font-medium text-link underline">{t("business.vat.problem.open")}</Link>
+                    </>
+                  )}
                 </li>
               ))}
             </ul>
@@ -103,6 +111,9 @@ export function VatFiling({ preview, canFile, exports }: {
           {filed ? (
             <p className="text-sm">
               {t("business.vat.filed", { ref: preview.ediRef ?? "", date: preview.filedAt ? formatDate(preview.filedAt.slice(0, 10)) : "" })}
+              {canFile && toCents(preview.toPay) > BigInt(0) && <>
+                {" "}<Link href="/journal/new?vat=payment" className="font-medium text-link underline">{t("business.vat.recordPayment")}</Link>
+              </>}
             </p>
           ) : (
             <>

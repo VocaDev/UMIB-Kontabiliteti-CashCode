@@ -133,7 +133,7 @@ describe("saveDraft", () => {
 
 describe("savePlainDraft", () => {
   const plain = (over: Record<string, unknown> = {}) => ({
-    companyId: COMPANY, entryDate: "2026-11-18", description: "Qiraja", categoryId: uid(5), amount: "118.00", vatCodeId: IN_18, paidBy: "bank", ...over,
+    companyId: COMPANY, entryDate: "2026-11-18", description: "Qiraja", categoryId: uid(5), amount: "118.00", vatCodeId: IN_18, paidBy: "bank", partnerId: uid(9), ...over,
   });
   const savedLines = () => (rpcCalls[0].args.p_draft as { lines: { account_id: string; debit: string; credit: string; vat_role: string | null }[] }).lines;
 
@@ -146,6 +146,13 @@ describe("savePlainDraft", () => {
       [BANK, "0.00", "118.00", null],
     ]);
     expect(rpcCalls[0].args.p_draft).toMatchObject({ source: "manual", category_id: uid(5) });
+  });
+
+  it("needs the supplier when the VAT is deducted, and only then (#387)", async () => {
+    expect(await savePlainDraft(plain({ partnerId: null }))).toEqual({ ok: false, code: "supplier" });
+    expect(rpcCalls).toEqual([]);
+    rpcAnswers.save_draft = [ok(DRAFT)];
+    expect(await savePlainDraft(plain({ partnerId: null, vatCodeId: null }))).toEqual({ ok: true, data: { draftId: DRAFT } });
   });
 
   it("rounds to the cent: 0,10 € at 18 % saves 0,08 + 0,02 and balances", async () => {

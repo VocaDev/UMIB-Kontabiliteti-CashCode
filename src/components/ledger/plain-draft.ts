@@ -160,6 +160,16 @@ export async function saveAndPost(input: PlainDraftInput, draftId: string | null
   }
 }
 
+/**
+ * An expense whose VAT is deducted needs its supplier (#387): the purchase book asks for the NUI, and without it the
+ * month couldn't be declared. Checked after checkPlainDraft. An expense without VAT needs none.
+ */
+export function needsSupplier(input: Pick<PlainDraftInput, "categoryId" | "vatCodeId">, data: Pick<FormData, "categories" | "vatCodes">): boolean {
+  const category = data.categories.find((c) => c.id === input.categoryId);
+  if (category?.direction !== "in" || !input.vatCodeId) return false;
+  return vatChoices("in", data.vatCodes, category).some((c) => c.id === input.vatCodeId && c.rate !== "none");
+}
+
 /** "Ende s'e kam paguar" (#157, part C): saveUnpaidBill of @/modules/ledger. */
 export type SaveUnpaidBill = (input: UnpaidBillInput) => Promise<ActionResult<{ invoiceId: string; entryId: string }>>;
 
