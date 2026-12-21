@@ -18,10 +18,12 @@ export type PaySupplierBalance = (input: {
 export const unbilledErrorKey = (code: PayError) =>
   code === "notOpen" ? ("business.unbilled.error.notOpen" as const) : billErrorKey(code);
 
-export function UnbilledPayables({ companyId, rows, posting, canPay, pay }: {
+export function UnbilledPayables({ companyId, rows, posting, canPay, pay, noSupplier }: {
   companyId: string; rows: UnbilledPayable[];
   /** Today and the open and sealed months, for the payment date. */
   posting: PostingContext; canPay: boolean; pay: PaySupplierBalance;
+  /** The name of the amount with no supplier, when it isn't "Pa furnitor": the balance from before Kontix (#219). */
+  noSupplier?: string;
 }) {
   const { t } = useI18n();
   return (
@@ -29,12 +31,12 @@ export function UnbilledPayables({ companyId, rows, posting, canPay, pay }: {
       {rows.map((row) => (
         <li key={row.partnerId ?? "none"} className="flex flex-col gap-2 p-4">
           <div className="min-w-0">
-            <span className="block font-medium wrap-anywhere">{row.partnerName ?? t("business.owe.noSupplier")}</span>
+            <span className="block font-medium wrap-anywhere">{row.partnerName ?? noSupplier ?? t("business.owe.noSupplier")}</span>
             <span className="block text-sm text-ink-2">{t("business.unbilled.line", { amount: formatMoney(row.amount) })}</span>
           </div>
-          {/* The amount shown is the amount paid: the server refuses more than is owed now, never pays more than this. */}
-          {canPay && <PayChooser amount={row.amount} notBefore={null} posting={posting} errorKey={unbilledErrorKey}
-            pay={(method, paidOn, requestId) => pay({ companyId, partnerId: row.partnerId, amount: row.amount, method, paidOn, requestId })} />}
+          {/* Never more than the amount shown, and the server refuses more than is owed now. */}
+          {canPay && <PayChooser amount={row.amount} notBefore={null} posting={posting} errorKey={unbilledErrorKey} allowPartial
+            pay={(method, paidOn, requestId, amount) => pay({ companyId, partnerId: row.partnerId, amount, method, paidOn, requestId })} />}
         </li>
       ))}
     </ul>

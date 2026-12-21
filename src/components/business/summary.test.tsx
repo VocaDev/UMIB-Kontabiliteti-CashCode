@@ -20,7 +20,7 @@ let asked: OwnerBankQuestion[] = [];
 const zero = vi.hoisted(() => BigInt(0));
 vi.mock("./data-page", () => ({ PeriodPage: (props: { render: typeof render }) => { render = props.render; return null; } }));
 vi.mock("./i18n", () => ({ formatDate: (date: string) => date, monthName: () => "tetor 2026" }));
-vi.mock("./open-amounts", () => ({ LedgerOpenAmounts: () => null, VatRow: () => null }));
+vi.mock("./decision-cards", () => ({ DecisionCards: () => null }));
 vi.mock("next/navigation", () => ({ useRouter: () => ({ refresh: () => {} }) }));
 vi.mock("@/modules/documents", () => ({ getDocumentsPage: async () => page }));
 vi.mock("@/modules/bank", () => ({ getBookCash: async () => zero }));
@@ -29,11 +29,9 @@ vi.mock("../../modules/bank/matching-actions", () => ({ answerClientQuestion: vi
 vi.mock("@/modules/tenancy/queries", () => ({ getBusinessSession: async () => ({ user: { id: "me" } }) }));
 vi.mock("@/modules/invoices/queries", () => ({ getVatDue: async () => ({ amount: vatAmount, dueDate: "2026-11-20" }) }));
 vi.mock("@/modules/ledger/queries", () => ({ getAiActivity: async () => [] }));
-vi.mock("@/modules/partners", () => ({
-  getPartnerBalances: async () => ({ receivables: [], payables: [], unattributedPayables: zero, unattributed: false }),
-  outstanding: () => [], withUnattributed: () => [],
-}));
+vi.mock("@/modules/ledger/owner-queries", () => ({ getOwnerTrend: async () => [] }));
 vi.mock("@/modules/reports", () => ({
+  getOpenAmounts: async () => ({}),
   getReports: async () => ({ chart: { hasMovements: true }, pl: { profit: zero, revenue: { total: zero }, expenses: { total: zero } } }),
 }));
 vi.mock("../../modules/documents/actions", () => ({

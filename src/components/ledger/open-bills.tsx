@@ -79,17 +79,31 @@ function BillRow({ bill, companyId, posting, canPay, payBill }: {
   );
 }
 
+const TEXT = {
+  pay: {
+    open: "business.bills.pay", confirm: "business.bills.confirm", amount: "business.bills.amount", date: "business.bills.date",
+    cash: "ledger.plain.paidBy.cash", bank: "ledger.plain.paidBy.bank", busy: "business.bills.busy",
+  },
+  collect: {
+    open: "payment.button", confirm: "cards.collect.confirm", amount: "payment.amount", date: "payment.date",
+    cash: "payment.method.cash", bank: "payment.method.bank", busy: "payment.saving",
+  },
+} as const satisfies Record<string, Record<string, MessageKey>>;
+
 /**
  * "Paguaj" {amount}: the payment date (today unless changed, B93) and cash or bank. `notBefore` is the bill's
  * date, which the payment can't be before, or null when there is no bill. `errorKey` gives the text of a refusal.
  */
-export function PayChooser({ amount, notBefore, posting, pay, allowPartial = false, errorKey = billErrorKey }: {
+export function PayChooser({ amount, notBefore, posting, pay, allowPartial = false, errorKey = billErrorKey, side = "pay" }: {
   /** A decimal string, "54.00". */
   amount: string; notBefore: string | null; posting: PostingContext;
   pay: (method: BillMethod, paidOn: string, requestId: string, amount: string) => Promise<BillPayResult>;
   allowPartial?: boolean;
   errorKey?: (code: PayError) => MessageKey;
+  /** "collect" is "Arkëto": the same choice for money that comes in (#219). */
+  side?: "pay" | "collect";
 }) {
+  const text = TEXT[side];
   const { t } = useI18n();
   const [busy, startTransition] = useTransition();
   // Whether the payment is being chosen, and its date: today, unless the owner paid on another day (B93).
@@ -123,22 +137,22 @@ export function PayChooser({ amount, notBefore, posting, pay, allowPartial = fal
       {choosing ? (
         <div className="flex flex-col gap-3">
           <div className="max-w-xs space-y-3">
-            {allowPartial && <MoneyField label={t("business.bills.amount")} value={entered} labels={moneyLabels(t)}
+            {allowPartial && <MoneyField label={t(text.amount)} value={entered} labels={moneyLabels(t)}
               onChange={(value) => { setEntered(value); setError(null); }} />}
-            <DateField label={t("business.bills.date")} placeholder={t("ledger.date.placeholder")} defaultValue={posting.today}
+            <DateField label={t(text.date)} placeholder={t("ledger.date.placeholder")} defaultValue={posting.today}
               today={posting.today} openMonths={posting.openMonths} sealedMonths={posting.sealedMonths}
               messages={dateMessages(t)} onCheck={(check) => setChoice((now) => ({ ...now, date: check }))} />
           </div>
           <div className="flex flex-wrap items-center gap-2">
-            <span className="text-sm text-ink-2">{t("business.bills.confirm", { amount: shown })}:</span>
-            <Button variant="primary" disabled={busy} disabledReason={busy ? undefined : blocked} onClick={() => choose("cash")}>{t("ledger.plain.paidBy.cash")}</Button>
-            <Button variant="primary" disabled={busy} disabledReason={busy ? undefined : blocked} onClick={() => choose("bank")}>{t("ledger.plain.paidBy.bank")}</Button>
+            <span className="text-sm text-ink-2">{t(text.confirm, { amount: shown })}:</span>
+            <Button variant="primary" disabled={busy} disabledReason={busy ? undefined : blocked} onClick={() => choose("cash")}>{t(text.cash)}</Button>
+            <Button variant="primary" disabled={busy} disabledReason={busy ? undefined : blocked} onClick={() => choose("bank")}>{t(text.bank)}</Button>
             <Button disabled={busy} onClick={() => setChoice(payChoice(posting, false))}>{t("business.bills.cancel")}</Button>
-            {busy && <span role="status" className="text-sm text-ink-2">{t("business.bills.busy")}</span>}
+            {busy && <span role="status" className="text-sm text-ink-2">{t(text.busy)}</span>}
           </div>
         </div>
       ) : (
-        <div><Button onClick={() => { setChoice(payChoice(posting, true)); setEntered(amount); setError(null); requestId.current = null; }}>{t("business.bills.pay")}</Button></div>
+        <div><Button onClick={() => { setChoice(payChoice(posting, true)); setEntered(amount); setError(null); requestId.current = null; }}>{t(text.open)}</Button></div>
       )}
       {error && <p role="alert" className="text-sm text-bad">{t(errorKey(error))}</p>}
     </>
