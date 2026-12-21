@@ -581,6 +581,13 @@ Two views, both `security_invoker`, so a reader sees only the companies RLS lets
 - **After the disposal** the asset is off `depreciation_preview` from the next month, and the close checklist doesn't wait for it.
 - **1291 "Amortizimi i akumuluar i automjeteve"** is new in the chart, also for the companies that exist, so vehicles don't share 1290 with the equipment.
 
+## 16. What is owed and owing (`20261221140000_open_balances.sql`, #219)
+
+- **`open_partner_balances(company_id)`**: per account and partner (null: no partner on the line) what is owed today on the customer and supplier accounts (the posting accounts, 2420, 2430 and 4020), how much of it came with the opening balances, and how much its open invoices cover. Invoker rights: RLS decides. The cards on Përmbledhja and the lists of Shitjet and Shpenzimet read it, and their totals are the balances of the accounts.
+- **`collect_customer_balance(company_id, partner_id, amount, paid_on, method, request_id)`**: the customer side of `pay_supplier_balance`. It collects what a customer owes beyond the open sales invoices (a debt from before Kontix); with no partner, the balance that has no customer. Debit bank or cash, credit receivables.
+- **`pay_payroll_balance(company_id, kind, amount, paid_on, method, request_id)`**: `wages` (4110), `wage_tax` (4210) or `pension` (4310), the accounts `post_payroll` credits. Debit that account, credit bank or cash.
+- Both post one entry through `ledger_post_entry` (source `payment`, the request id as `source_id`), never more than is owed, and take turns on a lock. No new codes: `KX006` another role or company; `KX007` a bad input or more than is owed; `KX003` a missing account; `KX010` the same request again; `KX004` / `KX005` a sealed or missing month.
+
 ## Functions
 
 **Built in #52**
@@ -623,6 +630,7 @@ Two views, both `security_invoker`, so a reader sees only the companies RLS lets
 |---|---|---|
 | `post_invoice(invoice_id)` | Recomputes, numbers and posts a draft invoice, and freezes it (section 7). Returns the entry id | admin, accountant |
 | `invoice_vat_code(kind, rate_code)` | Internal: the VAT code of an invoice line | nobody |
+| `collect_customer_balance(...)`, `pay_payroll_balance(...)` | Collect a debt with no invoice; pay wages, wage tax or pension (section 16). Return the entry id | admin, accountant |
 | `record_payment(invoice_id, amount, paid_on, method, request_id)` | A collection or a payment against a posted invoice, in part or in full (section 7). Returns the entry id | admin, accountant |
 
 **Built in #122**
