@@ -82,7 +82,7 @@ const ROW = "grid grid-cols-[minmax(0,1fr)_auto] gap-x-3 gap-y-1 border-b border
 const CELL = "xl:table-cell xl:py-2 xl:align-top";
 const NUMBER = `${CELL} text-right tabular-nums xl:pl-3`;
 
-function LinesTable({ name, lines, figures, entryLinks, complete }: {
+export function LinesTable({ name, lines, figures, entryLinks, complete }: {
   name: string; lines: LedgerLine[]; figures: LedgerFigures; entryLinks: EntryLinks; complete: boolean;
 }) {
   const t = useT();
