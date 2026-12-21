@@ -1,5 +1,6 @@
 "use client";
 
+import Link from "next/link";
 import { useRef, useState } from "react";
 import { useT } from "@/components/shell/i18n";
 import { Icon, type IconName } from "@/components/shell/icons";
@@ -107,7 +108,7 @@ export function SignUpForm({ mode, next }: { mode?: AccountType; next?: string }
 
   return (
     <>
-      <AuthHeading title={t("auth.signUp.title")} lede={t("auth.signUp.lede")} />
+      <AuthHeading title={t("auth.signUp.title")} />
       <form {...form} className="flex flex-col gap-5">
         {next && <input type="hidden" name="next" value={next} />}
         <ModeChoice
@@ -150,6 +151,16 @@ export function SignUpForm({ mode, next }: { mode?: AccountType; next?: string }
         <FormAlert error={state.error} />
         <SubmitButton pending={pending} label={t("auth.signUp.submit")} pendingLabel={t("auth.signUp.submitting")} />
       </form>
+      <p className="mt-4 text-xs leading-5 text-ink-3">
+        {t("site.legal.signUpNotice")}{" "}
+        <Link href="/privatesia" className="font-medium text-link underline underline-offset-4">
+          {t("site.legal.signUpPrivacy")}
+        </Link>{" "}
+        {t("site.legal.and")}{" "}
+        <Link href="/kushtet" className="font-medium text-link underline underline-offset-4">
+          {t("site.legal.signUpTerms")}
+        </Link>.
+      </p>
       <SwitchLine text={t("auth.signUp.haveAccount")} href={next ? `${SIGN_IN_PATH}?next=${encodeURIComponent(next)}` : SIGN_IN_PATH} link={t("auth.signUp.toSignIn")} />
     </>
   );

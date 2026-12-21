@@ -7,7 +7,7 @@ import { I18nProvider } from "../shell/i18n";
 import type { Lang } from "../shell/messages";
 
 vi.mock("next/navigation", () => ({ useRouter: () => ({ refresh: () => {} }) }));
-vi.mock("../../modules/documents/actions", () => ({ approveDraft: vi.fn(), confirmUpload: vi.fn(), rejectDraftReply: vi.fn(), requestUpload: vi.fn() }));
+vi.mock("../../modules/documents/actions", () => ({ answerQuestion: vi.fn(), approveDraft: vi.fn(), confirmUpload: vi.fn(), rejectDraftReply: vi.fn(), requestUpload: vi.fn() }));
 // Vitest runs without a config file, so it doesn't know the "@/" alias.
 vi.mock("@/components/shell/i18n", () => import("../shell/i18n"));
 vi.mock("@/components/ui", () => import("../ui"));
@@ -20,7 +20,7 @@ const { DraftCardView } = await import("./documents-client");
 
 const draft: DraftCard = {
   id: "d1", companyId: "c1", documentId: "doc1", partnerName: "Libraria Dukagjini", amount: "118.00", entryDate: "2026-10-05",
-  question: "Fatura e Librarisë, 118,00 €?", changed: false, reason: "Furnitori i njohur.", confidence: null, grp: "decide", hasLines: true,
+  question: "Fatura e Librarisë, 118,00 €?", changed: false, reason: "Furnitori i njohur.", confidence: null, grp: "decide", hasLines: true, canChange: true,
   lines: [
     { accountCode: "6600", accountNameSq: "Materiale zyre", accountNameEn: "Office supplies", debit: "100.00", credit: "0.00", vatCode: "in_18" },
     { accountCode: "4010", accountNameSq: "Furnitorët", accountNameEn: null, debit: "0.00", credit: "118.00", vatCode: null },
@@ -29,10 +29,10 @@ const draft: DraftCard = {
   lastEntries: [{ entryNo: "RK-2026-0012", entryDate: "2026-10-05", total: "118.00", accountCode: "6600", accountNameSq: "Materiale zyre", accountNameEn: "Office supplies" }],
 };
 
-const card = (canPost: boolean, lang: Lang = "sq", over: Partial<DraftCard> = {}, primary?: boolean) =>
+const card = (canPost: boolean, lang: Lang = "sq", over: Partial<DraftCard> = {}, primary?: boolean, changeLink?: boolean, answerable?: boolean) =>
   renderToStaticMarkup(
     <I18nProvider initialLang={lang}>
-      <DraftCardView draft={{ ...draft, ...over }} canPost={canPost} primary={primary} />
+      <DraftCardView draft={{ ...draft, ...over }} canPost={canPost} primary={primary} changeLink={changeLink} answerable={answerable} />
     </I18nProvider>,
   );
 
@@ -71,5 +71,45 @@ describe("the AI draft card", () => {
     const html = card(true, "sq", { warnings: [], hasLines: false, lines: [] });
     expect(html).not.toContain('aria-label="Paralajmërime"');
     expect(html).not.toContain(">Ndrysho</summary>");
+  });
+
+  it("leads to the form that corrects the bill, or says what to do when the form can't hold it", () => {
+    const link = 'href="/business-documents/d1"';
+    expect(card(true)).toContain(link);
+    expect(card(true)).toContain("Ndryshojeni këtë faturë");
+    expect(card(true, "sq", { hasLines: false, lines: [] })).toContain("Plotësojeni me dorë");
+    const twoRates = card(true, "sq", { canChange: false });
+    expect(twoRates).not.toContain(link);
+    expect(twoRates).toContain("thoni «Jo»");
+    expect(card(true, "sq", { hasLines: false, lines: [], canChange: false })).not.toContain(link);
+  });
+
+  it("tells the accountant on Për miratim that a draft was changed, without saying who did it", () => {
+    expect(card(true, "sq", { changed: true })).toContain("E ndryshuat. Shtypni «Po» për ta regjistruar.");
+    const sq = card(true, "sq", { changed: true }, false, false);
+    expect(sq).toContain("Ky draft u ndryshua me dorë pasi e përgatiti AI-ja. Kontrolloni shumën para se ta miratoni.");
+    expect(sq).not.toContain("E ndryshuat");
+    const en = card(true, "en", { changed: true }, false, false);
+    expect(en).toContain("This draft was changed by hand after the AI prepared it. Check the amount before you approve it.");
+    expect(en).not.toContain("You changed it");
+  });
+
+  it("has no link to the form on Për miratim, which lists other clients' drafts too", () => {
+    const link = 'href="/business-documents/d1"';
+    expect(card(true, "sq", {}, false, false)).not.toContain(link);
+    expect(card(true, "sq", { hasLines: false, lines: [] }, false, false)).not.toContain(link);
+    expect(card(true, "sq", { hasLines: false, lines: [] }, false, false)).not.toContain("Plotësojeni me dorë");
+  });
+
+  it("shows what the owner was asked and answered, and who is asked answers on the card (#389)", () => {
+    const asked = [
+      { question: "Për çka ishte?", answer: "Miell për furrën", documentId: null, waiting: false },
+      { question: "A keni faturën?", answer: null, documentId: "doc9", waiting: false },
+      { question: "Sa thasë?", answer: null, documentId: null, waiting: true },
+    ];
+    const html = card(true, "sq", { asked });
+    for (const text of ["Për çka ishte?", "Miell për furrën", 'href="/api/documents/doc9"', "Sa thasë?", "Pret përgjigjen e pronarit."]) expect(html).toContain(text);
+    expect(html).not.toContain("<form");
+    expect(card(true, "sq", { asked }, false, true, true)).toContain("Përgjigjja juaj");
   });
 });

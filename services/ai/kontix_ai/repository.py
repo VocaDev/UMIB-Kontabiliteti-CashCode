@@ -26,7 +26,7 @@ class Job:
     target_id: str  # the document id (an export: the period or the invoice; an import: the batch); ids only
     attempts: int  # already counted for this run
     type: str = "read_document"  # or export_pdf (#125), export_backup (#128), import_bank, import_excel (#155)
-    export_kind: str | None = None  # export_pdf only: reports, invoice, vat_sales or vat_purchases
+    export_kind: str | None = None  # export_pdf only: reports, invoice, vat_sales, vat_purchases or annual_pack
 
 
 @dataclass(frozen=True)
@@ -126,8 +126,8 @@ class Repository(Protocol):
         """Job back to queued (retry) or failed, with a code and never a message."""
 
     def export_data(self, job: Job) -> dict[str, Any]:
-        """What an export_pdf job prints, from `export_pdf_data` or, for a VAT book, `vat_book_pdf_data`
-        (only for this running job)."""
+        """What an export_pdf job prints, from `export_pdf_data`, `vat_book_pdf_data` for a VAT book, or
+        `annual_pack_pdf_data` for a year's pack (only for this running job)."""
 
     def backup_data(self, job: Job) -> dict[str, Any]:
         """Every company table and the chain, from `backup_data` (only for this running job)."""

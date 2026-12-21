@@ -2,9 +2,11 @@ import { sumCents } from "../../lib/money";
 import { getOwnerInvoices } from "../../modules/invoices/owner-queries";
 import { invoiceStatus, todayInKosovo, type InvoiceStatus } from "../../modules/invoices/payment";
 import { periodEnd } from "../../modules/periods/calendar";
+import { getUninvoiced } from "../../modules/reports/cards-queries";
 import { PeriodPage } from "../business/data-page";
+import { itemLabel } from "../business/decision-cards";
 import { formatDate } from "../business/i18n";
-import { Disclosure, Eur, Note, PageHeader, Tile, Tiles } from "../business/parts";
+import { Disclosure, Eur, List, Note, PageHeader, Row, Section, Tile, Tiles } from "../business/parts";
 import { buttonClass } from "../ui/Button";
 import { CONTROL } from "../ui/Field";
 import { StatusTag, type Tone } from "../ui/StatusTag";
@@ -32,7 +34,8 @@ export function OwnerInvoicesScreen({ tab, filter, search, sortBy }: {
     return `/invoices?${params}`;
   };
   return <PeriodPage titleKey="nav.invoices" render={async (context, { lang, t }) => {
-    const rows = await getOwnerInvoices(context, "throughPeriod");
+    const side = selected === "sales" ? "receivable" : "payable";
+    const [rows, uninvoiced] = await Promise.all([getOwnerInvoices(context, "throughPeriod"), getUninvoiced(context, side)]);
     const today = todayInKosovo();
     const lists = {
       sales: rows.filter((row) => row.kind === "sales"),
@@ -149,6 +152,14 @@ export function OwnerInvoicesScreen({ tab, filter, search, sortBy }: {
       {(hasDrafts || status === "draft") && <p className="mt-2 text-sm text-ink-3">
         {t("ceo.invoices.draftsExcluded")} {t("ceo.invoices.draftAmounts")}
       </p>}
+      {uninvoiced.length > 0 && (status === "all" || status === "unpaid") && !query && (
+        <Section title={t("cards.uninvoiced.title")} count={uninvoiced.length}>
+          <p className="mb-3 text-sm text-ink-2">{t(`cards.uninvoiced.${side}`, { date: formatDate(today) })}</p>
+          <List>{uninvoiced.map((row) => <Row key={row.key} aside={<Eur value={row.amount} />}>
+            <span className="font-medium wrap-anywhere">{itemLabel(row, side, t)}</span>
+          </Row>)}</List>
+        </Section>
+      )}
       <Note>{t("ceo.invoices.journalNote")}</Note>
       <Disclosure label={t("ceo.invoices.missingNumber")}>
         <ul className="list-disc space-y-1 pl-4">

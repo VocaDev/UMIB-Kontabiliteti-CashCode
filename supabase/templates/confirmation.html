@@ -1,0 +1,29 @@
+{{/* Supabase Auth mail (#247). Albanian, or English when the account was made in English. Copies for the dashboard: notes/mail-templates.md */}}
+{{ $url := .ConfirmationURL }}{{ if eq .RedirectTo (print .SiteURL "/auth/confirm") }}{{ $url = print .SiteURL "/auth/confirm?token_hash=" .TokenHash "&type=signup" }}{{ end }}<!doctype html>
+<html lang="{{ if eq .Data.locale "en" }}en{{ else }}sq{{ end }}">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Kontix</title>
+</head>
+<body style="margin:0;padding:0;background:#eef3ff;font-family:'Segoe UI',Roboto,Helvetica,Arial,sans-serif">
+  <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="background:#eef3ff">
+    <tr><td align="center" style="padding:32px 16px">
+      <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="max-width:520px;background:#ffffff;border-radius:16px">
+        <tr><td style="padding:32px">
+          <p style="margin:0 0 24px;font-size:20px;font-weight:700;color:#14234b">Kontix</p>
+          <h1 style="margin:0 0 16px;font-size:24px;line-height:1.25;color:#14234b">{{ if eq .Data.locale "en" }}Confirm your email{{ else }}Konfirmoni emailin tuaj{{ end }}</h1>
+          <p style="margin:0 0 16px;font-size:16px;line-height:1.55;color:#33415c">{{ if eq .Data.locale "en" }}Someone opened a Kontix account with this email. If it was you, press the button and the account opens.{{ else }}Dikush hapi një llogari në Kontix me këtë email. Nëse jeni ju, shtypni butonin dhe llogaria hapet.{{ end }}</p>
+          <p style="margin:24px 0">
+            <a href="{{ $url }}" style="display:inline-block;padding:14px 24px;border-radius:10px;background:#2344c4;color:#ffffff;font-size:16px;font-weight:600;text-decoration:none">{{ if eq .Data.locale "en" }}Confirm email{{ else }}Konfirmo emailin{{ end }}</a>
+          </p>
+          <p style="margin:0 0 4px;font-size:14px;line-height:1.5;color:#55607a">{{ if eq .Data.locale "en" }}If the button doesn’t open, copy this link into your browser:{{ else }}Nëse butoni nuk hapet, kopjojeni këtë lidhje në shfletues:{{ end }}</p>
+          <p style="margin:0 0 24px;font-size:13px;line-height:1.5;color:#55607a;word-break:break-all">{{ $url }}</p>
+          <p style="margin:0 0 8px;font-size:14px;line-height:1.5;color:#55607a">{{ if eq .Data.locale "en" }}The link works once and only for a short time.{{ else }}Lidhja vlen vetëm një herë dhe për kohë të shkurtër.{{ end }}</p>
+          <p style="margin:0 0 8px;font-size:14px;line-height:1.5;color:#55607a">{{ if eq .Data.locale "en" }}If it wasn’t you, do nothing. Without the confirmation the account can’t be used.{{ else }}Nëse nuk e keni hapur ju, mos bëni asgjë. Pa konfirmim llogaria nuk mund të përdoret.{{ end }}</p>
+        </td></tr>
+      </table>
+    </td></tr>
+  </table>
+</body>
+</html>

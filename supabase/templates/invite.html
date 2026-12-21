@@ -1,0 +1,30 @@
+{{/* Supabase Auth mail (#247). The language of an invited person isn't known, so both languages are here. No names from the sender: a mail from Kontix must not carry a stranger's text. */}}
+{{ $url := .ConfirmationURL }}<!doctype html>
+<html lang="sq">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Kontix</title>
+</head>
+<body style="margin:0;padding:0;background:#eef3ff;font-family:'Segoe UI',Roboto,Helvetica,Arial,sans-serif">
+  <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="background:#eef3ff">
+    <tr><td align="center" style="padding:32px 16px">
+      <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="max-width:520px;background:#ffffff;border-radius:16px">
+        <tr><td style="padding:32px">
+          <p style="margin:0 0 24px;font-size:20px;font-weight:700;color:#14234b">Kontix</p>
+          <h1 style="margin:0 0 16px;font-size:24px;line-height:1.25;color:#14234b">Ju kanë ftuar në Kontix</h1>
+          <p style="margin:0 0 16px;font-size:16px;line-height:1.55;color:#33415c">Një kompani ose një kontabilist ju ftoi t’i shihni librat në Kontix. Shtypni butonin dhe hyni me këtë email.</p>
+          <p style="margin:0 0 16px;font-size:16px;line-height:1.55;color:#33415c"><span lang="en" style="color:#55607a">A company or an accountant invited you to its books in Kontix. Press the button and use this same email.</span></p>
+          <p style="margin:24px 0">
+            <a href="{{ $url }}" style="display:inline-block;padding:14px 24px;border-radius:10px;background:#2344c4;color:#ffffff;font-size:16px;font-weight:600;text-decoration:none">Hape ftesën / Open the invitation</a>
+          </p>
+          <p style="margin:0 0 4px;font-size:14px;line-height:1.5;color:#55607a">Nëse butoni nuk hapet, kopjojeni këtë lidhje në shfletues / If the button doesn’t open, copy this link:</p>
+          <p style="margin:0 0 24px;font-size:13px;line-height:1.5;color:#55607a;word-break:break-all">{{ $url }}</p>
+          <p style="margin:0 0 8px;font-size:14px;line-height:1.5;color:#55607a">Ftesa vlen 7 ditë. Nëse nuk e prisnit, mos bëni asgjë.</p>
+          <p style="margin:0 0 8px;font-size:14px;line-height:1.5;color:#55607a"><span lang="en" style="color:#55607a">The invitation is valid for 7 days. If you didn’t expect it, do nothing.</span></p>
+        </td></tr>
+      </table>
+    </td></tr>
+  </table>
+</body>
+</html>

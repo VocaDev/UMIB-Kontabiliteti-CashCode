@@ -1,6 +1,7 @@
 "use server";
 
-// "PDF" on Raportet, on a posted invoice (#125) and beside the VAT books on Muaji (#353): queue an export_pdf job as the user, wake the worker,
+// "PDF" on Raportet, on a posted invoice (#125), beside the VAT books on Muaji (#353) and the annual
+// statements (#238): queue an export_pdf job as the user, wake the worker,
 // and come back to the same page with ?pdf=<job id>, where the page shows how the PDF is doing.
 // Relative imports, so vitest can load this file (it has no "@/" alias).
 import { after } from "next/server";
@@ -12,7 +13,7 @@ import { PDF_KINDS } from "./pdf";
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
 // The only pages the form may send the user back to.
-const BACK = /^\/(business-reports|reports|import-export|month|sales\/[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12})$/;
+const BACK = /^\/((?:business-reports|reports)(?:\/official)?|import-export|month|sales\/[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12})$/;
 
 export async function requestPdf(form: FormData): Promise<void> {
   const kind = PDF_KINDS.find((value) => value === form.get("kind"));

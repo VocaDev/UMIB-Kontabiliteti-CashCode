@@ -2,6 +2,7 @@
 
 // The interactive parts of Dokumentet and Përmbledhja: the upload, the AI draft cards, and the
 // refresh while the AI reads. Texts come from the translation files; the data from the documents module.
+import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useEffect, useRef, useState, useTransition, type ReactNode } from "react";
 import { useI18n, useT } from "@/components/shell/i18n";
@@ -14,6 +15,9 @@ import { createClient } from "@/lib/supabase/client";
 import { approveDraft, confirmUpload, fulfilDocumentRequest, rejectDraftReply, requestUpload } from "@/modules/documents/actions";
 import type { ApproveErrorCode, DocumentsErrorCode, DraftCard } from "@/modules/documents";
 import { errorMessageKey, type LedgerErrorCode } from "@/modules/ledger";
+import { AnswerForm } from "./answer-form";
+import { ConfirmButton } from "./confirm-button";
+import { announce } from "./draft-notice";
 import { historyText, warningText } from "./draft-text";
 import { Disclosure } from "./parts";
 
@@ -25,7 +29,7 @@ const PROBLEM_KEY: Record<UploadProblem, MessageKey> = {
   size: "business.documents.error.fileSize",
   empty: "business.documents.error.fileEmpty",
 };
-const OWN_CODES: readonly string[] = ["signedOut", "invalid", "notFound", "fileType", "fileSize", "fileEmpty", "duplicate", "tooMany", "failed"] satisfies DocumentsErrorCode[];
+const OWN_CODES: readonly string[] = ["signedOut", "invalid", "notFound", "fileType", "fileSize", "fileEmpty", "duplicate", "tooMany", "notFailed", "failed"] satisfies DocumentsErrorCode[];
 /** The module's own codes have their texts here; the ledger's (KX…, from "Po") have theirs under ledger.error. */
 const errorText = (t: T, code: ApproveErrorCode) =>
   OWN_CODES.includes(code) ? t(`business.documents.error.${code}` as MessageKey) : t(errorMessageKey(code as LedgerErrorCode));
@@ -92,8 +96,9 @@ function useDocumentUpload(companyId: string, requestId?: string) {
       const fileSha256 = await sha256Hex(bytes);
       const done = await confirmUpload({ companyId, id: asked.data.documentId, fileName: file.name, fileSha256 });
       if (!done.ok) return fail(done.code);
-      if (requestId) setUploadedId(asked.data.documentId);
-      await attach(asked.data.documentId);
+      // The document's id: the new one, or a failed one with the same file, which is read again (#389).
+      if (requestId) setUploadedId(done.data.documentId);
+      await attach(done.data.documentId);
     } catch {
       // A lost connection, for example. The owner can try again right away.
       fail("failed");
@@ -190,11 +195,14 @@ export function RefreshWhileReading({ reading }: { reading: boolean }) {
 /**
  * One AI draft that waits for an answer. "Po" posts it (admin, accountant and owner, as
  * post_draft). A draft without lines has nothing to post, so "Po" is disabled with the reason.
- * "Jo" rejects it, for every member. The warnings come first, never as a block; "Ndrysho" shows
- * the lines that would be recorded. `primary` fills "Po": only one filled button per page (#218).
+ * "Jo" asks once and then rejects it, for every member. After "Po" the page's DraftNotice says what was posted.
+ * The questions to the owner about it and their answers show on it (#389); with `answerable`, who is asked answers here.
+ * The warnings come first, never as a block; "Ndrysho" shows the lines that would be recorded, and leads to the form that corrects them. `primary` fills "Po": only one filled button per page (#218).
+ * `changeLink` false hides that link: the form opens drafts of the open company only, and Për miratim lists other clients' too.
+ * There a changed draft also has its own text: who changed it isn't saved, so it doesn't say "you".
  */
-export function DraftCardView({ draft, canPost, primary = false, children }: {
-  draft: DraftCard; canPost: boolean; primary?: boolean;
+export function DraftCardView({ draft, canPost, primary = false, changeLink = true, answerable = false, children }: {
+  draft: DraftCard; canPost: boolean; primary?: boolean; changeLink?: boolean; answerable?: boolean;
   /** More actions next to Po and Jo, e.g. "Hap" on Për miratim (#181). */
   children?: ReactNode;
 }) {
@@ -203,9 +211,10 @@ export function DraftCardView({ draft, canPost, primary = false, children }: {
   const [busy, startTransition] = useTransition();
   const [error, setError] = useState<ApproveErrorCode | null>(null);
 
-  const answer = (action: typeof approveDraft) =>
+  const answer = (action: typeof approveDraft, done = "") =>
     startTransition(async () => {
       setError(null);
+      announce("");
       try {
         const result = await action({ companyId: draft.companyId, id: draft.id });
         if (!result.ok) return setError(result.code);
@@ -213,20 +222,23 @@ export function DraftCardView({ draft, canPost, primary = false, children }: {
         // A lost connection, for example: a message next to the button, not the error page.
         return setError("failed");
       }
+      announce(done);
       router.refresh();
     });
+  const facts = { partner: draft.partnerName, amount: formatMoney(draft.amount), date: formatDate(draft.entryDate) };
 
-  const title = draft.changed ? t("business.documents.draft.changed") : (draft.question ?? draft.partnerName);
+  const change = (
+    <Link href={`/business-documents/${draft.id}`} className="font-medium text-link underline">
+      {t(draft.hasLines ? "business.documents.change.link" : "business.documents.change.fill")}
+    </Link>
+  );
+  const title = draft.changed ? t(changeLink ? "business.documents.draft.changed" : "approve.changed") : (draft.question ?? draft.partnerName);
 
   return (
     <li className="p-4">
       <p className="font-medium">{title}</p>
       <p className="text-sm text-ink-2">
-        {t("business.documents.draft.meta", {
-          partner: draft.partnerName,
-          amount: formatMoney(draft.amount),
-          date: formatDate(draft.entryDate),
-        })}
+        {t("business.documents.draft.meta", facts)}
       </p>
       {draft.warnings.length > 0 && (
         <ul aria-label={t("business.documents.warnings")} className="mt-2 space-y-1 text-sm text-warn">
@@ -235,6 +247,15 @@ export function DraftCardView({ draft, canPost, primary = false, children }: {
           ))}
         </ul>
       )}
+      {draft.asked?.map((q, i) => (
+        <div key={i} className="mt-2 text-sm wrap-anywhere">
+          <p>{t("draft.question.asked")} {q.question}</p>
+          {q.answer && <p className="font-medium">{t("draft.question.answered")} {q.answer}</p>}
+          {q.documentId && <p className="font-medium">{t("draft.question.answered")} <a href={`/api/documents/${q.documentId}`} target="_blank" rel="noopener"
+            className="text-link underline">{t("draft.question.document")}</a></p>}
+          {q.waiting && (answerable ? <AnswerForm kind="draft" id={draft.id} /> : <p className="text-ink-2">{t("draft.question.waiting")}</p>)}
+        </div>
+      ))}
       <Disclosure label={t("business.why")}>
         <span className="block">{draft.reason}</span>
         {draft.confidence !== null && <span className="mt-1 block">{t("business.why.score", { value: draft.confidence })}</span>}
@@ -266,19 +287,19 @@ export function DraftCardView({ draft, canPost, primary = false, children }: {
               ))}
             </tbody>
           </table>
-          <small className="mt-2 block">{t("business.documents.lines.note")}</small>
+          <p className="mt-2">{canPost && changeLink && draft.canChange ? change : <small>{t("business.documents.lines.note")}</small>}</p>
         </Disclosure>
       )}
 
       <div className="mt-3 flex flex-wrap items-center gap-2">
         {canPost && (
-          <Button variant={primary ? "primary" : "soft"} disabled={busy} disabledReason={draft.hasLines ? undefined : t("business.documents.draft.noLines")} onClick={() => answer(approveDraft)}>
+          <Button variant={primary ? "primary" : "soft"} disabled={busy} disabledReason={draft.hasLines ? undefined : t("business.documents.draft.noLines")} onClick={() => answer(approveDraft, t("business.documents.draft.posted", facts))}>
             {busy ? t("business.documents.draft.busy") : t("business.yes")}
           </Button>
         )}
-        <Button disabled={busy} onClick={() => answer(rejectDraftReply)}>
-          {t("business.no")}
-        </Button>
+        <ConfirmButton label={t("business.no")} question={t("business.documents.draft.rejectAsk")} confirm={t("business.documents.draft.reject")}
+          cancel={t("business.documents.draft.rejectCancel")} busy={busy} onConfirm={() => answer(rejectDraftReply)} />
+        {canPost && changeLink && !draft.hasLines && draft.canChange && <span className="text-sm">{change}</span>}
         {children}
       </div>
       {!canPost && <p className="mt-2 text-sm text-ink-2">{t("business.documents.draft.accountantPosts")}</p>}

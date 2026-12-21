@@ -170,9 +170,13 @@ class PgRepository:
     # ---- exports (#125) --------------------------------------------------------------
     @_read
     def export_data(self, job: Job) -> dict[str, Any]:
-        # The VAT books (#353) have a function of their own.
-        source = "vat_book_pdf_data" if job.export_kind in ("vat_sales", "vat_purchases") else "export_pdf_data"
-        (data,), = self._run(f"select public.{source}(%s)", (job.id,))
+        # The VAT books (#353) and the annual pack (#238) have a function of their own.
+        source = {"vat_sales": "vat_book_pdf_data", "vat_purchases": "vat_book_pdf_data",
+                  "annual_pack": "annual_pack_pdf_data"}.get(job.export_kind or "", "export_pdf_data")
+        # The reports say from when their figures are (#390): Kosovo's time of this read, in the same statement.
+        read_at = (""" || jsonb_build_object('read_at', to_char(now() at time zone 'Europe/Belgrade', 'DD.MM.YYYY HH24:MI'))"""
+                   if job.export_kind == "reports" else "")
+        (data,), = self._run(f"select public.{source}(%s){read_at}", (job.id,))
         return json.loads(data) if isinstance(data, str) else data
 
     @_read

@@ -23,7 +23,7 @@ const balanceLabels = (t: T) => ({
 
 type Amount = { label: string; value: bigint };
 
-function ReportTable({ label, headings, amounts, children, footer }: {
+export function ReportTable({ label, headings, amounts, children, footer }: {
   label: string; headings: string[]; amounts: string[]; children: ReactNode; footer?: ReactNode;
 }) {
   return <table role="table" aria-label={label} className="block w-full text-sm md:table">
@@ -38,7 +38,7 @@ function ReportTable({ label, headings, amounts, children, footer }: {
   </table>;
 }
 
-function ReportRow({ children, amounts, date }: { children: ReactNode; amounts: Amount[]; date?: { label: string; value: string } }) {
+export function ReportRow({ children, amounts, date }: { children: ReactNode; amounts: Amount[]; date?: { label: string; value: string } }) {
   return <tr role="row" className="grid grid-cols-[minmax(0,1fr)_auto] gap-x-3 gap-y-1 border-b border-rule py-3 md:table-row">
     {date && <td role="cell"
       className="col-span-2 row-start-2 flex justify-between gap-3 text-ink-2 tabular-nums md:table-cell md:py-3 md:pr-3 md:align-top">

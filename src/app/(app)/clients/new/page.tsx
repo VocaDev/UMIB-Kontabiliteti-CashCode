@@ -8,7 +8,7 @@ export const generateMetadata = () => pageMetadata("clientNew.title");
 export default async function NewClientPage() {
   const { t } = await serverT();
   return (
-    <ForModes modes={["firm"]} titleKey="clientNew.title">
+    <ForModes modes={["firm"]} titleKey="clientNew.title" needsClient={false}>
       <PageHeader title={t("clientNew.title")} lede={t("clientNew.lede")} />
       <NewClientForm />
     </ForModes>

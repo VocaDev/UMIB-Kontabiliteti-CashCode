@@ -1,25 +1,29 @@
 import Link from "next/link";
-import { SIGN_IN_PATH, SIGN_UP_PATH } from "@/modules/tenancy/home";
+import { HELP_PATH, SIGN_IN_PATH, SIGN_UP_PATH } from "@/modules/tenancy/home";
 import { SiteBrand } from "./brand";
 import { HeaderScrollState, SiteControls } from "./controls";
 import { SiteMenu } from "./menu";
 import type { SiteT } from "./messages";
 
-// The header, the phone menu and the footer all read this one list. An entry is a part of the
-// home page ("/#siguria") or a page of its own.
-const navigation = [
+const sections = [
   ["/#si-funksionon", "site.nav.story"],
-  ["/#per-kontabiliste", "site.nav.accountants"],
-  ["/#per-biznese", "site.nav.owners"],
   ["/#siguria", "site.nav.security"],
   ["/#pyetje", "site.nav.faq"],
 ] as const;
+const products = [
+  ["/per-kontabiliste", "site.nav.accountants"],
+  ["/per-biznese", "site.nav.owners"],
+  ["/cmimet", "site.nav.pricing"],
+] as const;
+
+const help = [HELP_PATH, "site.nav.help"] as const;
 
 function NavigationLinks({ t }: { t: SiteT }) {
-  return navigation.map(([href, key]) => <Link key={href} href={href}>{t(key)}</Link>);
+  return [sections[0], ...products, help].map(([href, key]) => <Link key={href} href={href}>{t(key)}</Link>);
 }
 
-export function SiteHeader({ t }: { t: SiteT }) {
+/** `signUp` is the sign-up link; a page for one audience passes the one with its account type. */
+export function SiteHeader({ t, signUp = SIGN_UP_PATH }: { t: SiteT; signUp?: string }) {
   return (
     <>
       <a className="site-skip" href="#site-main">{t("site.skip")}</a>
@@ -31,7 +35,7 @@ export function SiteHeader({ t }: { t: SiteT }) {
           <div className="site-header-actions">
             <SiteControls />
             <Link className="site-sign-in" href={SIGN_IN_PATH}>{t("site.nav.signIn")}</Link>
-            <Link className="site-button site-button-small" href={SIGN_UP_PATH}>{t("site.nav.signUp")}</Link>
+            <Link className="site-button site-button-small" href={signUp}>{t("site.nav.signUp")}</Link>
             <SiteMenu label={t("site.nav.menu")}>
               <nav aria-label={t("site.nav.menu")}>
                 <NavigationLinks t={t} />
@@ -62,7 +66,16 @@ export function SiteFooter({ t }: { t: SiteT }) {
           </div>
           <nav className="site-footer-links" aria-labelledby="site-footer-page">
             <p id="site-footer-page">{t("site.footer.page")}</p>
-            <NavigationLinks t={t} />
+            {sections.map(([href, key]) => <Link key={href} href={href}>{t(key)}</Link>)}
+          </nav>
+          <nav className="site-footer-links" aria-labelledby="site-footer-product">
+            <p id="site-footer-product">{t("site.footer.product")}</p>
+            {[...products, help].map(([href, key]) => <Link key={href} href={href}>{t(key)}</Link>)}
+          </nav>
+          <nav className="site-footer-links" aria-labelledby="site-footer-legal">
+            <p id="site-footer-legal">{t("site.legal.footerNavigation")}</p>
+            <Link href="/privatesia">{t("site.legal.privacy")}</Link>
+            <Link href="/kushtet">{t("site.legal.terms")}</Link>
           </nav>
           <nav className="site-footer-links" aria-labelledby="site-footer-account">
             <p id="site-footer-account">{t("site.footer.account")}</p>

@@ -23,10 +23,4 @@ it.each([
     </I18nProvider>,
   );
   expect(html).toContain(message);
-  const available = renderToStaticMarkup(
-    <I18nProvider initialLang={lang}>
-      <PlaceholderPage titleKey="clientSetup.emptyTitle" restricted={false} />
-    </I18nProvider>,
-  );
-  expect(available).not.toContain(message);
 });

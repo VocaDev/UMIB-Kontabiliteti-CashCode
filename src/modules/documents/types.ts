@@ -1,6 +1,7 @@
 // The shapes of the documents module. They follow the tables of #108 (documents, entry_drafts,
 // ai_decisions), so the mock and the database store return the same thing.
 import type { LedgerErrorCode } from "../ledger";
+import type { DraftQuestion } from "./questions";
 
 /** documents.status: being read, waiting for the owner, recorded, rejected. */
 export type DocumentStatus = "reading" | "waiting" | "done" | "rejected";
@@ -14,6 +15,8 @@ export type DocumentItem = {
   status: DocumentStatus;
   /** ISO timestamp. */
   uploadedAt: string;
+  /** The AI couldn't read it: the reading job's error code (#389). Only on a rejected document that failed. */
+  failure?: string;
 };
 
 /** entry_drafts.grp */
@@ -40,12 +43,16 @@ export type DraftCard = {
   grp: DraftGroup;
   /** False when the AI couldn't read the amounts: there is nothing to post, only "Ndrysho". */
   hasLines: boolean;
+  /** The plain form can correct it: one VAT rate at most, and a purchase (change.ts). */
+  canChange: boolean;
   /** "Ndrysho": the draft's lines, pre-filled, in line order. */
   lines: DraftLineView[];
   /** draft_check: the warnings before "Po". */
   warnings: DraftWarning[];
   /** draft_check: the supplier's last 3 entries, newest first, for "Pse?". */
   lastEntries: PastEntry[];
+  /** What the owner was asked about this draft and what they answered (#389), oldest first. */
+  asked?: DraftQuestion[];
   /** Për miratim (#181): draft_check failed, so the warnings are unknown and it never goes in a bulk approval. */
   checkFailed?: true;
 };
@@ -90,10 +97,14 @@ export type DocumentsErrorCode =
   | "fileEmpty"
   | "duplicate"
   | "tooMany"
+  | "notFailed"
   | "failed";
 
 /** "Po" posts through the ledger's postDraft, so it returns the ledger's codes (KX010 posted, KX004/KX005 a closed month...). */
 export type ApproveErrorCode = DocumentsErrorCode | LedgerErrorCode;
+
+/** The owner's answer (#389). closed: answered, cancelled, or the draft posted or rejected meanwhile. */
+export type AnswerErrorCode = "signedOut" | "invalid" | "notAllowed" | "closed" | "failed";
 
 export type ActionResult<T = null, C = DocumentsErrorCode> = { ok: true; data: T } | { ok: false; code: C };
 

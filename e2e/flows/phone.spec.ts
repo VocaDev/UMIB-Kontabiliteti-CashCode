@@ -21,14 +21,11 @@ test("the company name has a row of its own and the top bar buttons are 40 px", 
   await expectNoSidewaysScroll(page);
 });
 
-test("the mode switch does not float over the page", async ({ page, kontix }) => {
+test("the mode switch is absent for a non-platform user", async ({ page, kontix }) => {
   await kontix.signIn("companyAdmin");
   await page.goto("/business-documents");
   const pill = page.locator(".shell-mode-switch");
-  await expect(pill).toHaveCSS("position", "static");
-  const main = await page.locator("main").boundingBox();
-  const box = await pill.boundingBox();
-  expect(box!.y).toBeGreaterThanOrEqual(main!.y + main!.height);
+  await expect(pill).toHaveCount(0);
 });
 
 test("the CEO's invoice sort select fits the screen", async ({ page, kontix }) => {

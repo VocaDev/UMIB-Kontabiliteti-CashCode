@@ -1,9 +1,9 @@
 import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it, vi } from "vitest";
+import type { Client } from "./client";
 import { ClientSwitcher } from "./client-switcher";
 import { moveInList } from "./company-switcher";
 import { I18nProvider } from "./i18n";
-import type { Client } from "./mock-data";
 
 vi.mock("next/navigation", () => ({ useRouter: () => ({ refresh: () => {}, push: () => {} }) }));
 // Vitest runs without a config file, so it doesn't know the "@/" alias that messages.ts uses for the texts.
@@ -41,12 +41,13 @@ function render(list: { id: string; name: string }[], readOnly = false, mode: "b
 }
 
 describe("company switcher in the top bar", () => {
-  it("is a themed button that opens a listbox, not a native select", () => {
-    const html = render(companies);
+  it.each(["business", "owner"] as const)("opens the list of companies for anyone with two or more (%s)", (mode) => {
+    const html = render(companies, false, mode);
     expect(html).not.toContain("<select");
     expect(html).toContain('aria-haspopup="listbox"');
     expect(html).toContain('aria-expanded="false"');
     expect(html).toContain("shell-chevron");
+    expect(html).toContain("811234567");
   });
 
   it("keeps the view-only tag inside the button, so screen readers hear it too", () => {
@@ -56,17 +57,11 @@ describe("company switcher in the top bar", () => {
     expect(button?.[1]).toContain("View only");
   });
 
-  it("shows a single company without a dropdown", () => {
-    const html = render([companies[0]]);
-    expect(html).not.toContain("aria-haspopup");
+  it.each(["business", "owner"] as const)("shows only the name of a single company (%s)", (mode) => {
+    const html = render([companies[0]], false, mode);
+    expect(html).not.toMatch(/aria-haspopup|shell-chevron|811234567/);
     expect(html).toContain("Arberia Tech Sh.p.k.");
-  });
-
-  it("shows the real company and a view-only tag in CEO mode regardless of the member's role", () => {
-    const html = render(companies, false, "owner");
-    for (const label of ["Arberia Tech Sh.p.k.", "811234567", "#1f3a70", "View only", 'aria-haspopup="listbox"']) {
-      expect(html).toContain(label);
-    }
+    expect(html.includes("View only")).toBe(mode === "owner");
   });
 
   it("shows company unavailable with no picker when CEO mode has no company", () => {
@@ -76,15 +71,22 @@ describe("company switcher in the top bar", () => {
   });
 });
 
-describe("ClientSwitcher on the firm's own pages", () => {
-  const firm = (clients: Client[]) => renderToStaticMarkup(
+describe("ClientSwitcher in freelance mode", () => {
+  const firm = (clients: Client[], open: Client | null) => renderToStaticMarkup(
     <I18nProvider initialLang="en">
-      <ClientSwitcher mode="firm" client={arberia} firmLevel readOnly={false} clients={clients} onChange={() => {}} />
+      <ClientSwitcher mode="firm" client={open} firmLevel readOnly={false} clients={clients} onChange={() => {}} />
     </I18nProvider>,
   );
 
-  it("names the user's own clients, not the sample office, once there are real clients (#271 review)", () => {
-    expect(firm([arberia])).toContain("My clients");
-    expect(firm([])).not.toContain("My clients");
+  it("names the user's own clients and counts them on the office pages (#271 review)", () => {
+    const html = firm([arberia], arberia);
+    expect(html).toContain("My clients");
+    expect(html).toContain("Clients: 1");
+  });
+
+  it("counts zero and opens no list while there is no client (#357)", () => {
+    const html = firm([], null);
+    expect(html).toContain("Clients: 0");
+    expect(html).not.toContain("<button");
   });
 });

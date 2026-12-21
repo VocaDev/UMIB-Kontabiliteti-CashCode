@@ -1,7 +1,7 @@
 "use client";
 
 import { useRouter } from "next/navigation";
-import { createContext, useContext, useMemo, useState, type ReactNode } from "react";
+import { createContext, useContext, useMemo, type ReactNode } from "react";
 import { translate, type Lang, type MessageKey, type MessageVars } from "./messages";
 import { LANG_COOKIE, writeCookie } from "./preferences";
 
@@ -15,15 +15,13 @@ const I18nContext = createContext<I18n | null>(null);
 
 export function I18nProvider({ initialLang, children }: { initialLang: Lang; children: ReactNode }) {
   const router = useRouter();
-  const [lang, setLangState] = useState(initialLang);
+  const lang = initialLang;
 
   const value = useMemo<I18n>(
     () => ({
       lang,
       t: (key, vars) => translate(lang, key, vars),
       setLang: (next) => {
-        setLangState(next);
-        document.documentElement.lang = next;
         writeCookie(LANG_COOKIE, next);
         // Re-renders the server parts, such as the page title, in the new language.
         router.refresh();

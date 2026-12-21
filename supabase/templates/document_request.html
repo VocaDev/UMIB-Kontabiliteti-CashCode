@@ -1,0 +1,29 @@
+{{/* Not sent yet (#351): Supabase Auth only sends account mails. The mail service that sends it fills Locale, Company, Document, Due and URL. */}}
+<!doctype html>
+<html lang="{{ if eq .Locale "en" }}en{{ else }}sq{{ end }}">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Kontix</title>
+</head>
+<body style="margin:0;padding:0;background:#eef3ff;font-family:'Segoe UI',Roboto,Helvetica,Arial,sans-serif">
+  <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="background:#eef3ff">
+    <tr><td align="center" style="padding:32px 16px">
+      <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="max-width:520px;background:#ffffff;border-radius:16px">
+        <tr><td style="padding:32px">
+          <p style="margin:0 0 24px;font-size:20px;font-weight:700;color:#14234b">Kontix</p>
+          <h1 style="margin:0 0 16px;font-size:24px;line-height:1.25;color:#14234b">{{ if eq .Locale "en" }}Your accountant asks for a document{{ else }}Kontabilisti ju kërkon një dokument{{ end }}</h1>
+          <p style="margin:0 0 16px;font-size:16px;line-height:1.55;color:#33415c">{{ if eq .Locale "en" }}Company: {{ .Company }}<br>Document: <b>{{ .Document }}</b><br>Due: {{ .Due }}{{ else }}Kompania: {{ .Company }}<br>Dokumenti: <b>{{ .Document }}</b><br>Afati: {{ .Due }}{{ end }}</p>
+          <p style="margin:0 0 16px;font-size:16px;line-height:1.55;color:#33415c">{{ if eq .Locale "en" }}Press the button, sign in and upload it from your phone or computer.{{ else }}Shtypni butonin, kyçuni dhe ngarkojeni nga telefoni ose kompjuteri.{{ end }}</p>
+          <p style="margin:24px 0">
+            <a href="{{ .URL }}" style="display:inline-block;padding:14px 24px;border-radius:10px;background:#2344c4;color:#ffffff;font-size:16px;font-weight:600;text-decoration:none">{{ if eq .Locale "en" }}Send the document{{ else }}Dërgo dokumentin{{ end }}</a>
+          </p>
+          <p style="margin:0 0 4px;font-size:14px;line-height:1.5;color:#55607a">{{ if eq .Locale "en" }}If the button doesn’t open, copy this link into your browser:{{ else }}Nëse butoni nuk hapet, kopjojeni këtë lidhje në shfletues:{{ end }}</p>
+          <p style="margin:0 0 24px;font-size:13px;line-height:1.5;color:#55607a;word-break:break-all">{{ .URL }}</p>
+          <p style="margin:0 0 8px;font-size:14px;line-height:1.5;color:#55607a">{{ if eq .Locale "en" }}Don’t send the document as a reply to this email: documents are kept only inside Kontix.{{ else }}Mos e dërgoni dokumentin si përgjigje ndaj këtij emaili: dokumentet ruhen vetëm brenda Kontix.{{ end }}</p>
+        </td></tr>
+      </table>
+    </td></tr>
+  </table>
+</body>
+</html>

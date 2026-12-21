@@ -20,20 +20,18 @@ let asked: OwnerBankQuestion[] = [];
 const zero = vi.hoisted(() => BigInt(0));
 vi.mock("./data-page", () => ({ PeriodPage: (props: { render: typeof render }) => { render = props.render; return null; } }));
 vi.mock("./i18n", () => ({ formatDate: (date: string) => date, monthName: () => "tetor 2026" }));
-vi.mock("./open-amounts", () => ({ LedgerOpenAmounts: () => null, VatRow: () => null }));
+vi.mock("./decision-cards", () => ({ DecisionCards: () => null }));
 vi.mock("next/navigation", () => ({ useRouter: () => ({ refresh: () => {} }) }));
 vi.mock("@/modules/documents", () => ({ getDocumentsPage: async () => page }));
 vi.mock("@/modules/bank", () => ({ getBookCash: async () => zero }));
 vi.mock("@/modules/bank/owner-queries", () => ({ countOpenBankLines: async () => openLines, getOwnerBankQuestions: async () => asked }));
 vi.mock("../../modules/bank/matching-actions", () => ({ answerClientQuestion: vi.fn() }));
 vi.mock("@/modules/tenancy/queries", () => ({ getBusinessSession: async () => ({ user: { id: "me" } }) }));
-vi.mock("@/modules/invoices/queries", () => ({ getVatDue: async () => ({ amount: vatAmount, dueDate: "2026-11-20" }) }));
+vi.mock("@/modules/invoices/queries", () => ({ getVatDue: async () => ({ amount: vatAmount, result: vatAmount, creditBefore: BigInt(0), creditLeft: BigInt(0), waitsFor: null, dueDate: "2026-11-20" }) }));
 vi.mock("@/modules/ledger/queries", () => ({ getAiActivity: async () => [] }));
-vi.mock("@/modules/partners", () => ({
-  getPartnerBalances: async () => ({ receivables: [], payables: [], unattributedPayables: zero, unattributed: false }),
-  outstanding: () => [], withUnattributed: () => [],
-}));
+vi.mock("@/modules/ledger/owner-queries", () => ({ getOwnerTrend: async () => [] }));
 vi.mock("@/modules/reports", () => ({
+  getOpenAmounts: async () => ({}),
   getReports: async () => ({ chart: { hasMovements: true }, pl: { profit: zero, revenue: { total: zero }, expenses: { total: zero } } }),
 }));
 vi.mock("../../modules/documents/actions", () => ({
@@ -53,7 +51,7 @@ vi.mock("@/messages/en.json", async () => ({ default: (await import("../../messa
 const draft = (id: string, partnerName: string, amount: string): DraftCard => ({
   id, companyId: "company-a", documentId: `doc-${id}`, partnerName, amount, entryDate: "2026-10-05",
   question: `Fatura e ${partnerName}, ${amount} €?`, changed: false, reason: "Furnitori i njohur.", confidence: null,
-  grp: "decide", hasLines: true, lines: [], warnings: [], lastEntries: [],
+  grp: "decide", hasLines: true, canChange: true, lines: [], warnings: [], lastEntries: [],
 });
 
 async function screen({ role = "admin", lang = "sq", status = "sealed" }: { role?: string; lang?: Lang; status?: string } = {}) {

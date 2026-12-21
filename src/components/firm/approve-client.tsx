@@ -7,6 +7,7 @@
 import { useRouter } from "next/navigation";
 import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { DraftCardView } from "@/components/business/documents-client";
+import { DraftNotice } from "@/components/business/draft-notice";
 import { Disclosure, LinkButton, PageHeader } from "@/components/business/parts";
 import { useI18n } from "@/components/shell/i18n";
 import { Button, SelectField, StatusTag, formatDate } from "@/components/ui";
@@ -124,6 +125,7 @@ export function ApproveQueue({ clients, options, selected }: { clients: Approval
         )}
       </p>
 
+      <DraftNotice />
       {shown.length === 0 && (
         <p className="mt-6 text-sm text-ink-2">
           {selectedName ? t("approve.emptyClient", { client: selectedName }) : t(clients.length ? "approve.allDone" : "approve.empty")}
@@ -157,19 +159,19 @@ function ClientDrafts({ client, filter, problems, onApprove }: {
           {groups.safe.map((draft) => isBulkSafe(draft)
             ? <SafeRow key={draft.id} draft={draft} filter={filter} problem={problems.get(draft.id)} onApprove={onApprove} />
             // A warning, or a check that couldn't run: the full card, read and answered one by one.
-            : <DraftCardView key={draft.id} draft={draft} canPost><OpenLink id={draft.id} filter={filter} />
+            : <DraftCardView key={draft.id} draft={draft} canPost changeLink={false}><OpenLink id={draft.id} filter={filter} />
               {draft.checkFailed && <CheckFailed />}<NotPosted code={problems.get(draft.id)} /></DraftCardView>)}
         </Group>
       )}
       {groups.decide.length > 0 && (
         <Group title={t("approve.group.decide")}>
-          {groups.decide.map((draft) => <DraftCardView key={draft.id} draft={draft} canPost>
+          {groups.decide.map((draft) => <DraftCardView key={draft.id} draft={draft} canPost changeLink={false}>
             <OpenLink id={draft.id} filter={filter} /><NotPosted code={problems.get(draft.id)} /></DraftCardView>)}
         </Group>
       )}
       {groups.ask_owner.length > 0 && (
         <Group title={t("approve.group.askOwner")}>
-          {groups.ask_owner.map((draft) => <DraftCardView key={draft.id} draft={draft} canPost>
+          {groups.ask_owner.map((draft) => <DraftCardView key={draft.id} draft={draft} canPost changeLink={false}>
             <OpenLink id={draft.id} filter={filter} /><NotPosted code={problems.get(draft.id)} /></DraftCardView>)}
         </Group>
       )}
@@ -222,23 +224,28 @@ function OpenLink({ id, filter }: { id: string; filter?: string }) {
   return <LinkButton href={approveHref(filter, id)}>{t("approve.open")}</LinkButton>;
 }
 
-type AskState = "closed" | "open" | "sending" | "sent" | "notAllowed" | "tooMany" | "failed";
+type AskState = "closed" | "open" | "sending" | "sent" | "notAllowed" | "tooMany" | "asked" | "failed";
 
 /**
- * "Pyet pronarin": a question to the client's owner, sent as a document request (#228). The owner
- * sees it on the CEO's home and answers with a document; the draft keeps waiting here.
+ * "Pyet pronarin": a question about the draft to the client's owner (#389). The owner sees it on the CEO's home
+ * and answers in words or with a document; the answer shows on the draft, which keeps waiting here. One question
+ * waits at a time, so with `waiting` there is nothing to ask.
  */
-export function AskOwner({ companyId, question }: { companyId: string; question: string }) {
+export function AskOwner({ draftId, question, waiting }: { draftId: string; question: string; waiting: boolean }) {
   const { t } = useI18n();
+  const router = useRouter();
   const [state, setState] = useState<AskState>("closed");
   const [note, setNote] = useState(question);
   const send = async () => {
     setState("sending");
-    const result = await askOwner({ companyId, note }).catch(() => null);
-    setState(result?.ok ? "sent" : result && !result.ok && (result.code === "notAllowed" || result.code === "tooMany") ? result.code : "failed");
+    const result = await askOwner({ draftId, note }).catch(() => null);
+    setState(result?.ok ? "sent" : result?.code === "notAllowed" || result?.code === "tooMany" ? result.code : result?.code === "closed" ? "asked" : "failed");
+    // The question then shows on the draft beside it.
+    if (result?.ok) router.refresh();
   };
-  if (state === "closed") return <Button className="mt-4" onClick={() => setState("open")}>{t("approve.ask")}</Button>;
+  if (state === "closed") return waiting ? null : <Button className="mt-4" onClick={() => setState("open")}>{t("approve.ask")}</Button>;
   if (state === "sent") return <p role="status" className="mt-4 text-sm text-ink-2">{t("approve.ask.sent")}</p>;
+  if (waiting) return null;
   return (
     <div className="mt-4">
       <label htmlFor="ask-owner" className="text-sm font-medium">{t("approve.ask.label")}</label>
@@ -250,7 +257,7 @@ export function AskOwner({ companyId, question }: { companyId: string; question:
         </Button>
         <Button onClick={() => setState("closed")}>{t("approve.ask.cancel")}</Button>
       </div>
-      {(state === "failed" || state === "notAllowed" || state === "tooMany") && (
+      {(state === "failed" || state === "notAllowed" || state === "tooMany" || state === "asked") && (
         <p role="alert" className="mt-2 text-sm text-bad">{t(`approve.ask.${state}`)}</p>
       )}
     </div>

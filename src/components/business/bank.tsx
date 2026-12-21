@@ -1,31 +1,52 @@
+// Banka of the own business (#179). Its import and its cash form serve the accountant's open client too (#237),
+// with the page to go back to as a prop.
+import { DraftForm } from "@/components/ledger/draft-form";
 import { Button } from "@/components/ui";
-import { getBookCash } from "@/modules/bank";
-import { canAskClient, getBankMatching } from "@/modules/bank/matching";
-import { getChart } from "@/modules/ledger/queries";
-import { periodStart } from "@/modules/periods/calendar";
-import { getBusinessSession } from "@/modules/tenancy/queries";
+import { getBankView } from "@/modules/bank";
+import { recordPlainDraft } from "@/modules/ledger";
+import { getPlainFormData } from "@/modules/ledger/queries";
 import { BankMatchingView } from "./bank-matching";
-import { PeriodPage } from "./data-page";
+import { CompanyPage, PeriodPage } from "./data-page";
+import type { T } from "./i18n";
 import { LinkButton, PageHeader } from "./parts";
 
+/** "Para në dorë" and "Importo ekstraktin", below the bank page at `base`. The owner reads only. */
+export function BankButtons({ base, isOwner, t }: { base: "/business-bank" | "/bank"; isOwner: boolean; t: T }) {
+  return (
+    <>
+      <LinkButton href={`${base}/new?kind=cash`}>{t("business.bank.cash")}</LinkButton>
+      {isOwner ? <Button disabledReason={t("io.blocked.role")}>{t("business.bank.import")}</Button>
+        : <LinkButton href={`${base}/import`} variant="primary">{t("business.bank.import")}</LinkButton>}
+    </>
+  );
+}
+
 export function BankScreen() {
-  return <PeriodPage titleKey="nav.businessBank" render={async (context, { t }) => {
-    // Every open line, and the lines matched in the chosen month.
-    const session = await getBusinessSession();
-    const [matching, canAsk] = await Promise.all([
-      getBankMatching(context, periodStart(context.period)), session ? canAskClient(context, session.user.id) : false,
-    ]);
-    // No bank account added yet: the books still show what the bank posting account (2610) holds.
-    if (!matching.accounts.length) matching.booksBalance = (await getBookCash(context, await getChart(context), false)) ?? matching.booksBalance;
+  return <PeriodPage titleKey="nav.businessBank" render={async (context, { t, lang }) => {
+    const { matching, targets, canAsk } = await getBankView(context, lang);
     return (
       <>
         <PageHeader title={t("nav.businessBank")} lede={t("business.bank.lede")}>
-          <LinkButton href="/business-bank/new?kind=cash">{t("business.bank.cash")}</LinkButton>
-          {context.role === "owner" ? <Button disabledReason={t("io.blocked.role")}>{t("business.bank.import")}</Button>
-            : <LinkButton href="/business-bank/import" variant="primary">{t("business.bank.import")}</LinkButton>}
+          <BankButtons base="/business-bank" isOwner={context.role === "owner"} t={t} />
         </PageHeader>
-        <BankMatchingView matching={matching} companyId={context.company.id} canMatch={context.role !== "owner"} canAsk={canAsk} t={t} />
+        <BankMatchingView matching={matching} targets={targets} companyId={context.company.id} canMatch={context.role !== "owner"} canAsk={canAsk} t={t} />
       </>
     );
   }} />;
+}
+
+/**
+ * "Para në dorë" (#118): cash in or out of the till, with the plain form. Posting is for admins and accountants
+ * (record_draft), so the owner role sees no form.
+ */
+export function CashEntryScreen({ backHref }: { backHref: "/business-bank" | "/bank" }) {
+  return <CompanyPage titleKey="ledger.plain.titleCash" render={async (context, { t }) => (
+    <>
+      <PageHeader title={t("ledger.plain.titleCash")} lede={t("ledger.plain.ledeCash")} />
+      {context.role === "owner"
+        ? <p className="text-ink-2">{t("ledger.plain.noRole")}</p>
+        : <DraftForm layout="plain" mode="cash" data={await getPlainFormData(context, ["in", "out"])}
+            recordPlainDraft={recordPlainDraft} backHref={backHref} />}
+    </>
+  )} />;
 }

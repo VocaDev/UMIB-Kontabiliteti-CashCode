@@ -1,5 +1,6 @@
 // The public API of the tenancy module (notes/architecture.md, section 3).
-// Server actions are imported from "./actions" by the pages that use them.
+// Safe to load in the browser. What runs only on the server is in "./server" (#340), and the server actions
+// are imported from "./actions" by the pages that use them.
 export {
   COMPANY_SETUP_PATH,
   CONFIRM_PATH,

@@ -1,8 +1,7 @@
 import { PeriodPage } from "@/components/business/data-page";
-import { formatDate, serverT } from "@/components/business/i18n";
-import { DisabledActions, LinkButton, PageHeader } from "@/components/business/parts";
+import { formatDate, type serverT } from "@/components/business/i18n";
+import { LinkButton, PageHeader } from "@/components/business/parts";
 import { Money } from "@/components/ui";
-import { DEMO_PERIOD, getAccountBalances, getAccounts } from "@/lib/demo";
 import type { Account } from "@/modules/ledger/figures";
 import { getChart } from "@/modules/ledger/queries";
 import { periodEnd, type Period } from "@/modules/periods/calendar";
@@ -15,22 +14,14 @@ export function ChartScreen() {
   }} />;
 }
 
-export async function DemoChartScreen({ companyId }: { companyId: string }) {
-  const [{ lang, t }, accounts, amounts] = await Promise.all([serverT(), getAccounts(companyId), getAccountBalances(companyId, DEMO_PERIOD)]);
-  const closing = new Map(amounts.map((row) => [row.code, row.closing]));
-  const balances = accounts.map((account) => ({ ...account, closing: closing.get(account.code) ?? BigInt(0) }));
-  return <ChartView balances={balances} period={DEMO_PERIOD} lang={lang} t={t} demo />;
-}
-
-function ChartView({ balances, period, lang, t, demo, canImport }: Awaited<ReturnType<typeof serverT>> & {
-  balances: (Account & { closing: bigint })[]; period: Period; demo?: boolean; canImport?: boolean;
+function ChartView({ balances, period, lang, t, canImport }: Awaited<ReturnType<typeof serverT>> & {
+  balances: (Account & { closing: bigint })[]; period: Period; canImport: boolean;
 }) {
   const head = "py-2 font-normal";
   return <>
       <PageHeader title={t("nav.chartOfAccounts")} lede={t("books.coa.lede", { count: balances.length, date: formatDate(periodEnd(period)) })}>
         {canImport && <LinkButton href="/chart-of-accounts/new" variant="primary">{t("books.coa.new")}</LinkButton>}
         {canImport && <LinkButton href="/chart-of-accounts/import">{t("books.coa.import")}</LinkButton>}
-        {demo && <DisabledActions labels={[t("books.coa.new"), t("books.coa.import")]} reason={t("business.reason.database")} primary={false} />}
       </PageHeader>
       {!balances.length ? <p className="text-sm text-ink-2">{t("data.noAccounts")}</p> : (
         // One table, a heading row per class. On a phone the debit and credit columns fold into one balance column.
@@ -63,7 +54,7 @@ function ChartView({ balances, period, lang, t, demo, canImport }: Awaited<Retur
                   return (
                     <tr id={`account-${account.code}`} key={account.code} className="border-b border-rule align-top">
                       <th scope="row" className="py-2 pr-3 text-left font-medium tabular-nums">{account.code}</th>
-                      <td className="py-2 pr-3 wrap-anywhere">{demo ? (lang === "sq" ? account.nameSq : account.nameEn) : <a className="text-link underline" href={"/account-card?account=" + encodeURIComponent(account.code)}>{lang === "sq" ? account.nameSq : account.nameEn}</a>}</td>
+                      <td className="py-2 pr-3 wrap-anywhere"><a className="text-link underline" href={"/account-card?account=" + encodeURIComponent(account.code)}>{lang === "sq" ? account.nameSq : account.nameEn}</a></td>
                       <td className="py-2 pl-3 text-right max-sm:hidden">{side === "books.dr" && <Money value={amount} />}</td>
                       <td className="py-2 pl-3 text-right max-sm:hidden">{side === "books.cr" && <Money value={amount} />}</td>
                       <td className="py-2 pl-3 text-right whitespace-nowrap sm:hidden">

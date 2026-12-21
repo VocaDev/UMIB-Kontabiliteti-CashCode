@@ -73,12 +73,17 @@ describe("requestPdf", () => {
     expect(rpc).toHaveBeenCalledWith("request_export_pdf", { p_company_id: "company-a", p_kind: kind, p_target_id: ID });
   });
 
+  it.each(["/business-reports/official", "/reports/official"])("the annual statements, back to %s (#238)", async (back) => {
+    expect(await redirectedTo(form({ kind: "annual_pack", back }))).toBe(`${back}?pdf=job-1`);
+    expect(rpc).toHaveBeenCalledWith("request_export_pdf", { p_company_id: "company-a", p_kind: "annual_pack", p_target_id: ID });
+  });
+
   it("back to reports", async () => {
     const url = await redirectedTo(form({ back: "/reports" }));
     expect(url).toBe("/reports?pdf=job-1");
   });
 
-  it.each([undefined, "https://evil.test/x", "//evil.test", "/admin", "/reports/extra", "/sales/not-a-uuid", "/business-reports?x=1"])("never goes back to %j ...", async (back) => {
+  it.each([undefined, "https://evil.test/x", "//evil.test", "/admin", "/reports/extra", "/month/official", "/reports/official/x", "/sales/not-a-uuid", "/business-reports?x=1"])("never goes back to %j ...", async (back) => {
     const input = form();
     if (back === undefined) input.delete("back");
     else input.set("back", back);

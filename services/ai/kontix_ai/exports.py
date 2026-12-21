@@ -1,8 +1,8 @@
-"""The export_pdf job: the reports of a month, a posted invoice, or a VAT book of a month, as a PDF in
-the bucket "exports".
+"""The export_pdf job: the reports of a month, a posted invoice, a VAT book of a month, or the annual pack
+of a year, as a PDF in the bucket "exports".
 
-The database picks the data (`export_pdf_data` or `vat_book_pdf_data`, for one running job only); this
-module lays it out.
+The database picks the data (`export_pdf_data`, `vat_book_pdf_data` or `annual_pack_pdf_data`, for one
+running job only); this module lays it out.
 Amounts are Decimal, read from text, never floats. The reports follow the Raportet screen
 (src/modules/ledger/figures.ts): revenue is credit - debit, expenses debit - credit, and the balance
 sheet reads the closing balances. The labels are Albanian, the language of ATK's forms.
@@ -79,8 +79,8 @@ class Page:
         self.doc.text(MARGIN, self.next(size + 12), text, size, "bold")
         self.next(4)
 
-    def row(self, label: str, amounts: list[str], bold: bool = False, widths: int = 14) -> None:
-        first, *rest = wrap(label, 60 if len(amounts) <= 1 else 38)
+    def row(self, label: str, amounts: list[str], bold: bool = False, widths: int = 14, chars: int | None = None) -> None:
+        first, *rest = wrap(label, chars or (60 if len(amounts) <= 1 else 38))
         font = "bold" if bold else "regular"
         y = self.next()
         self.doc.text(MARGIN, y, first, 9, font)
@@ -102,6 +102,7 @@ class Account:
     opening: Decimal
     debit: Decimal
     credit: Decimal
+    closed: Decimal = ZERO  # debit - credit of the year's closing entry, part of debit and credit
 
     @property
     def closing(self) -> Decimal:
@@ -120,11 +121,15 @@ def reports_pdf(data: dict[str, Any]) -> bytes:
     year, month = int(data["year"]), int(data["month"])
     period = f"{MONTHS[month - 1]} {year}"
     last_day = f"{calendar.monthrange(year, month)[1]:02d}.{month:02d}.{year}"
-    accounts = [Account(a["code"], a["name"], a["type"], Decimal(a["opening"]), Decimal(a["debit"]), Decimal(a["credit"]))
+    accounts = [Account(a["code"], a["name"], a["type"], Decimal(a["opening"]), Decimal(a["debit"]), Decimal(a["credit"]),
+                        Decimal(a.get("closed", "0")))
                 for a in data["accounts"]]
     doc = Document(f"Raportet {period}")
     page = Page(doc)
     _header(doc, page, f"Raportet, {period}", data["company"])
+    if data.get("read_at"):  # "05.11.2026 10:30", when the worker read the books
+        day, time = data["read_at"].split(" ")
+        doc.text(MARGIN, page.next(), f"Shifrat janë të datës {day}, ora {time}.")
 
     def group(kind: str, amount_of: Callable[[Account], Decimal]) -> Decimal:
         total = ZERO
@@ -136,9 +141,10 @@ def reports_pdf(data: dict[str, Any]) -> bytes:
         return total
 
     page.heading(f"Pasqyra e të ardhurave, {period}", 11)
-    revenue = group("revenue", lambda a: a.credit - a.debit)
+    # Without the closing entry: it isn't activity of December. The balance sheet and the trial balance keep it.
+    revenue = group("revenue", lambda a: a.credit - a.debit + a.closed)
     page.row("Të ardhurat gjithsej", [money(revenue)], bold=True)
-    expenses = group("expense", lambda a: a.debit - a.credit)
+    expenses = group("expense", lambda a: a.debit - a.credit - a.closed)
     page.row("Shpenzimet gjithsej", [money(expenses)], bold=True)
     page.rule()
     page.row("Fitimi (humbja) i muajit", [money(revenue - expenses)], bold=True)
@@ -284,6 +290,152 @@ def vat_book_pdf(data: dict[str, Any]) -> bytes:
     return doc.to_bytes()
 
 
+# The annual pack (#238). The policy texts are those of the "Shënimet" tab (src/messages/sq.json,
+# year.statement.policy.*); a test keeps the two the same.
+POLICIES = {
+    "notes.policy.basis": "Pasqyrat janë përgatitur nga librat e biznesit, sipas Ligjit nr. 06/L-032. Të ardhurat dhe shpenzimet "
+                          "regjistrohen kur ndodhin, jo kur paguhen.",
+    "notes.policy.currency": "Të gjitha shumat janë në euro.",
+    "notes.policy.revenue": "Të ardhurat regjistrohen kur lëshohet fatura, pa TVSH.",
+    "notes.policy.fixed_assets": "Pajisjet regjistrohen me koston e blerjes dhe amortizohen në pjesë të barabarta, çdo muaj, "
+                                 "gjatë jetës së tyre të dobishme.",
+    "notes.policy.inventory": "Malli regjistrohet me koston e blerjes.",
+    "notes.policy.receivables": "Shumat që klientët i kanë borxh biznesit tregohen sa janë të papaguara, pa zbritje për borxhe "
+                                "të dyshimta.",
+    "notes.policy.vat": "Kur biznesi është i regjistruar në TVSH, TVSH-ja e zbritshme nuk hyn në shpenzime. Ajo tregohet si kërkesë "
+                        "ose detyrim ndaj ATK-së.",
+}
+ACTIVITIES = [("operating", "Veprimtaritë operative"), ("investing", "Veprimtaritë investuese"),
+              ("financing", "Veprimtaritë financuese")]
+EQUITY_LINES = {
+    "opening": "Kapitali në fillim të vitit", "result": "Fitimi (humbja) i vitit", "new_capital": "Kapital i ri nga pronarët",
+    "withdrawals": "Tërheqje, dividendë dhe ndryshime të tjera", "closing": "Kapitali në fund të vitit",
+}
+NOTE_TABLES = [("fixed_assets", "Pajisjet dhe asetet e tjera fikse"), ("receivables", "Kërkesat ndaj klientëve"),
+               ("payables", "Detyrimet ndaj furnitorëve")]
+
+
+def annual_pack_pdf(data: dict[str, Any]) -> bytes:
+    """The five statements of a year, each on its own page, this year beside last year, then the signature."""
+    year, company = int(data["year"]), data["company"]
+    doc = Document(f"Pasqyrat vjetore {year}")
+    page = Page(doc)
+    years = [str(year), str(year - 1)]
+
+    def pair(row: dict[str, Any]) -> tuple[Decimal, Decimal]:
+        return Decimal(row["amount"]), Decimal(row["prior"])
+
+    def two(label: str, values: tuple[Decimal, Decimal], bold: bool = False) -> None:
+        page.row(label, [money(value) for value in values], bold=bold, chars=60)
+
+    def last(label: str, values: tuple[Decimal, Decimal]) -> None:
+        """The figure a statement ends on, under a line."""
+        page.next(3)
+        page.rule()
+        two(label, values, bold=True)
+
+    def lines(rows: list[dict[str, Any]], kind: str) -> tuple[Decimal, Decimal]:
+        """The accounts of one kind and their total."""
+        total = (ZERO, ZERO)
+        for row in rows:
+            if row["kind"] == kind:
+                values = pair(row)
+                two(f"{row['code']} {row['name']}", values)
+                total = (total[0] + values[0], total[1] + values[1])
+        return total
+
+    def only(rows: list[dict[str, Any]], kind: str) -> tuple[Decimal, Decimal]:
+        return next(pair(row) for row in rows if row["kind"] == kind)
+
+    def statement(title: str, when: str) -> None:
+        if doc.pages[-1]:
+            doc.new_page()
+        _header(doc, page, title, company)
+        doc.text(MARGIN, page.next(), when)
+        closed = data.get("closed_on")
+        doc.text(MARGIN, page.next(), f"Viti {year} u mbyll më {date_sq(closed)}. Shumat janë në euro." if closed
+                 else f"Projekt: viti {year} nuk është mbyllur ende, prandaj shifrat mund të ndryshojnë. Shumat janë në euro.")
+        page.next(6)
+
+    def add(a: tuple[Decimal, Decimal], b: tuple[Decimal, Decimal]) -> tuple[Decimal, Decimal]:
+        return a[0] + b[0], a[1] + b[1]
+
+    span = f"Për vitin nga 01.01.{year} deri më 31.12.{year}, krahasuar me vitin {year - 1}"
+
+    balance = data["balance"]
+    statement("1. Bilanci i gjendjes", f"Më 31.12.{year}, krahasuar me 31.12.{year - 1}")
+    page.row("Pasuritë", years, bold=True)
+    two("Pasuritë gjithsej", lines(balance, "asset"), bold=True)
+    page.heading("Detyrimet", 9)
+    liabilities = lines(balance, "liability")
+    two("Detyrimet gjithsej", liabilities, bold=True)
+    page.heading("Kapitali", 9)
+    equity = lines(balance, "equity")
+    result = only(balance, "result")
+    if any(result):  # after the close it is inside 3400
+        two("Fitimi (humbja) ende i pambyllur", result)
+    equity = add(equity, result)
+    two("Kapitali gjithsej", equity, bold=True)
+    last("Detyrimet dhe kapitali gjithsej", add(liabilities, equity))
+
+    income = data["income"]
+    statement("2. Pasqyra e të ardhurave", span)
+    page.row("Të ardhurat", years, bold=True)
+    two("Të ardhurat gjithsej", lines(income, "revenue"), bold=True)
+    page.heading("Shpenzimet", 9)
+    two("Shpenzimet gjithsej", lines(income, "expense"), bold=True)
+    last("Fitimi (humbja) i vitit", only(income, "result"))
+
+    cash = data["cash"]
+    statement("3. Pasqyra e rrjedhës së parasë", span)
+    page.row("", years, bold=True)
+    two("Paraja në fillim të vitit", only(cash, "opening"), bold=True)
+    for kind, label in ACTIVITIES:
+        page.heading(label, 9)
+        two(f"Gjithsej: {label.lower()}", lines(cash, kind), bold=True)
+    last("Paraja në fund të vitit (banka dhe arka)", only(cash, "closing"))
+
+    statement("4. Pasqyra e ndryshimeve në kapital", span)
+    page.row("", years, bold=True)
+    for kind, label in EQUITY_LINES.items():
+        values = only(data["equity"], kind)
+        if kind == "closing":
+            last(label, values)
+        else:
+            two(label, values, bold=kind == "opening")
+
+    notes = data["notes"]
+    statement("5. Shënimet", span)
+    page.heading("Si janë përgatitur pasqyrat", 10)
+    for row in notes:
+        if row["section"] == "policy":
+            for text in wrap(POLICIES[row["key"]], 105):
+                doc.text(MARGIN, page.next(12), text)
+            page.next(4)
+    for section, label in NOTE_TABLES:
+        rows = [row for row in notes if row["section"] == section]
+        page.heading(label, 10)
+        if not rows:
+            doc.text(MARGIN, page.next(), "Nuk ka asnjë shumë në këto dy vite.")
+            continue
+        fields = ("prior", "opening", "movement", "closing")
+        page.row("Llogaria", [f"Fundi {year - 1}", "Fillimi", "Ndryshimi", f"Fundi {year}"], bold=True)
+        for row in rows:
+            page.row(f"{row['code']} {row['name']}", [money(Decimal(row[field])) for field in fields])
+        page.row("Gjithsej", [money(sum((Decimal(row[field]) for row in rows), ZERO)) for field in fields], bold=True)
+
+    if doc.y - 120 < MARGIN:  # the signature stays in one piece
+        doc.new_page()
+    page.heading("Për kompaninë", 10)
+    for label in ("Drejtori (emri dhe mbiemri)", "Nënshkrimi", "Data"):
+        y = page.next(28)
+        doc.text(MARGIN, y, label)
+        doc.rule(MARGIN + 150, y - 2, MARGIN + 370, y - 2)
+    ids = f", NUI {company['nui']}" if company.get("nui") else ""
+    doc.footers(f"{company.get('name') or ''}{ids}. Pasqyrat vjetore {year}")
+    return doc.to_bytes()
+
+
 class ExportRepository(Protocol):
     def export_data(self, job: Job) -> dict[str, Any]: ...
 
@@ -310,7 +462,8 @@ def process_export(job: Job, repo: ExportRepository, files: FileUpload) -> None:
         return fail("export_data_failed", True)
     try:
         kind = data.get("kind")
-        pdf = reports_pdf(data) if kind == "reports" else vat_book_pdf(data) if kind in VAT_BOOKS else invoice_pdf(data)
+        layout = {"reports": reports_pdf, "annual_pack": annual_pack_pdf, **dict.fromkeys(VAT_BOOKS, vat_book_pdf)}
+        pdf = layout.get(kind, invoice_pdf)(data)
     except Exception:  # noqa: BLE001 - the same data would fail again
         return fail("render_failed", False)
     try:

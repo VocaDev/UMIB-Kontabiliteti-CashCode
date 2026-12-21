@@ -2,7 +2,8 @@ import { sumCents } from "../../lib/money";
 
 export type AccountType = "asset" | "liability" | "equity" | "revenue" | "expense";
 export type Account = { code: string; nameSq: string; nameEn: string; type: AccountType };
-export type AccountBalance = Account & { opening: bigint; debit: bigint; credit: bigint; closing: bigint };
+/** `closed` is the part of debit − credit that the year's closing entry posted (only in December). */
+export type AccountBalance = Account & { opening: bigint; debit: bigint; credit: bigint; closing: bigint; closed?: bigint };
 export type AmountLine = { accountCode: string; nameSq: string; nameEn: string; amount: bigint };
 export type AmountGroup = { total: bigint; lines: AmountLine[] };
 export type ProfitAndLoss = { revenue: AmountGroup; expenses: AmountGroup; profit: bigint };
@@ -16,9 +17,11 @@ function group(balances: AccountBalance[], type: AccountType, amountOf: (b: Acco
   return { total: sumCents(lines.map((line) => line.amount)), lines };
 }
 
+/** The month's revenue and expenses, without the closing entry, as in year_income_statement. */
 export function profitAndLoss(balances: AccountBalance[]): ProfitAndLoss {
-  const revenue = group(balances, "revenue", (b) => b.credit - b.debit);
-  const expenses = group(balances, "expense", (b) => b.debit - b.credit);
+  const movement = (b: AccountBalance) => b.debit - b.credit - (b.closed ?? BigInt(0));
+  const revenue = group(balances, "revenue", (b) => -movement(b));
+  const expenses = group(balances, "expense", movement);
   return { revenue, expenses, profit: revenue.total - expenses.total };
 }
 

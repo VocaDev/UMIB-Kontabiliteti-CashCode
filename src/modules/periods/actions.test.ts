@@ -9,11 +9,16 @@ const rpc = vi.fn(async () => {
 });
 
 vi.mock("next/cache", () => ({ revalidatePath: vi.fn() }));
+// after() runs its work once the response is sent; here it only keeps it, for the test to run.
+const afterwards: (() => unknown)[] = [];
+vi.mock("next/server", () => ({ after: (work: () => unknown) => void afterwards.push(work) }));
+const wakeWorker = vi.fn();
+vi.mock("../ai/wake", () => ({ wakeWorker }));
 vi.mock("../../lib/supabase/server", () => ({
   createClient: async () => ({ auth: { getUser: async () => ({ data: { user: signedIn ? { id: "user-1" } : null } }) }, rpc }),
 }));
 
-const { approveReopen, reopenMonth, sealMonth, sendMonthReport } = await import("./actions");
+const { approveReopen, closeYear, reopenMonth, sealMonth, sendMonthReport } = await import("./actions");
 const { revalidatePath } = await import("next/cache");
 
 const PERIOD = "11111111-1111-4111-8111-111111111111";
@@ -23,6 +28,8 @@ beforeEach(() => {
   signedIn = true;
   answer = { data: { period_id: PERIOD, status: "sealed" }, error: null };
   rpc.mockClear();
+  afterwards.length = 0;
+  wakeWorker.mockClear();
   vi.mocked(revalidatePath).mockClear();
   vi.spyOn(console, "error").mockImplementation(() => {});
 });
@@ -117,6 +124,20 @@ describe("sendMonthReport", () => {
     for (const path of ["/periods", "/month", "/summary", "/reports"]) expect(revalidatePath).toHaveBeenCalledWith(path);
   });
 
+  it("wakes the worker after the answer, so the PDF is made without another job (#390)", async () => {
+    await sendMonthReport(PERIOD, "ok");
+    expect(wakeWorker).not.toHaveBeenCalled();
+    expect(afterwards).toHaveLength(1);
+    await afterwards[0]();
+    expect(wakeWorker).toHaveBeenCalledOnce();
+  });
+
+  it("doesn't wake it when the report was refused (the month isn't sealed)", async () => {
+    answer = { data: null, error: { message: "KX022" } };
+    expect(await sendMonthReport(PERIOD, "ok")).toEqual({ ok: false, code: "KX022" });
+    expect(afterwards).toEqual([]);
+  });
+
   it("sends no note when there is none or it is blank", async () => {
     for (const note of [undefined, null, "", "   "]) {
       rpc.mockClear();
@@ -158,6 +179,37 @@ describe("sendMonthReport", () => {
     expect(await sendMonthReport(PERIOD, "ok")).toEqual({ ok: false, code: "failed" });
     answer = new Error("network down");
     expect(await sendMonthReport(PERIOD, "ok")).toEqual({ ok: false, code: "failed" });
+    expect(revalidatePath).not.toHaveBeenCalled();
+  });
+});
+
+describe("closeYear", () => {
+  const year = { companyId: PERIOD, year: 2025 };
+
+  it("closes the year of the company on the page, and refreshes Viti, Muaji and the statements", async () => {
+    expect(await closeYear(year)).toEqual({ ok: true });
+    expect(rpc).toHaveBeenCalledExactlyOnceWith("close_year", { p_company_id: PERIOD, p_year: 2025 });
+    for (const path of ["/year-end", "/month", "/business-reports/official"]) expect(revalidatePath).toHaveBeenCalledWith(path);
+  });
+
+  it("refuses input that isn't a company and a year, and a signed-out user, before the database", async () => {
+    for (const bad of [null, {}, { ...year, companyId: "x" }, { ...year, year: "2025" }, { ...year, year: 2025.5 }, { ...year, year: 1999 }]) {
+      expect(await closeYear(bad)).toEqual({ ok: false, code: "invalid" });
+    }
+    signedIn = false;
+    expect(await closeYear(year)).toEqual({ ok: false, code: "signedOut" });
+    expect(rpc).not.toHaveBeenCalled();
+  });
+
+  it("passes on the database's codes, and nothing else from its error", async () => {
+    for (const code of ["KX004", "KX006", "KX008", "KX010", "KX017", "KX024"]) {
+      answer = { data: null, error: { message: code } };
+      expect(await closeYear(year)).toEqual({ ok: false, code });
+    }
+    answer = { data: null, error: { message: "permission denied for function close_year" } };
+    expect(await closeYear(year)).toEqual({ ok: false, code: "failed" });
+    answer = new Error("network down");
+    expect(await closeYear(year)).toEqual({ ok: false, code: "failed" });
     expect(revalidatePath).not.toHaveBeenCalled();
   });
 });

@@ -1,24 +1,29 @@
 import { Button } from "@/components/ui";
-import { sumCents } from "@/lib/money";
+import { CustomerDebts } from "@/components/ledger/open-debts";
+import { fromCents } from "@/lib/money";
 import { overdue, todayInKosovo } from "@/modules/invoices";
 import { getSalesInvoices } from "@/modules/invoices/queries";
+import { collectCustomerBalance } from "@/modules/ledger";
 import { postingContext } from "@/modules/ledger/queries";
-import { getPartnerBalances, outstanding } from "@/modules/partners";
-import { getReports } from "@/modules/reports";
+import { getOpenAmounts, getReports } from "@/modules/reports";
+import { groupItems } from "@/modules/reports/open-items";
 import { PeriodPage } from "./data-page";
-import { monthName } from "./i18n";
-import { LedgerOpenAmounts } from "./open-amounts";
-import { LinkButton, Note, PageHeader, Section, Tile, Tiles } from "./parts";
+import { itemLabel, OpenGroupRow } from "./decision-cards";
+import { formatDate, monthName } from "./i18n";
+import { LinkButton, PageHeader, Section, Tile, Tiles } from "./parts";
 import { SalesInvoiceList } from "./sales-invoices";
 
 export function SalesScreen() {
-  return <PeriodPage titleKey="nav.sales" render={async (context, { t }) => {
-    const [{ pl }, invoices, balances] = await Promise.all([
-      getReports(context), getSalesInvoices(context), getPartnerBalances(context),
-    ]);
-    const rows = outstanding(balances.receivables);
+  return <PeriodPage titleKey="nav.sales" render={async (context, { lang, t }) => {
+    const [{ chart, pl }, invoices] = await Promise.all([getReports(context), getSalesInvoices(context)]);
+    const { receivables, receivableTotal } = await getOpenAmounts(context, chart, lang);
     const today = todayInKosovo();
     const late = overdue(invoices, today);
+    const groups = groupItems(receivables, today);
+    // Owed without an invoice, such as a debt from before Kontix (#219).
+    const debts = receivables.filter((row) => row.settles).map((row) => ({
+      key: row.key, label: itemLabel(row, "receivable", t), amount: fromCents(row.amount), dueDate: null, target: row.partnerId,
+    }));
     return (
       <>
         <PageHeader title={t("nav.sales")} lede={t("business.sales.lede")}>
@@ -31,18 +36,26 @@ export function SalesScreen() {
         </PageHeader>
         <Tiles>
           <Tile label={t("business.sales.month", { month: monthName(t, context.period) })} value={pl.revenue.total} sub={t("data.bookRevenue")} />
-          <Tile label={t("business.sales.owed")} value={rows && sumCents(rows.map((row) => row.amountOpen))}
-            sub={rows ? t("business.sales.customers", { count: rows.length }) : t("data.unavailable")} />
+          <Tile label={t("business.sales.owed")} value={receivableTotal}
+            sub={t("cards.today", { date: formatDate(today) })} />
           <Tile label={t("business.sales.late")} value={late.amount} sub={t("business.sales.customers", { count: late.customers })} />
         </Tiles>
-        <Section title={t("business.sales.owed")} count={rows?.length}>
-          <LedgerOpenAmounts rows={rows} empty={t("business.owed.none")} t={t} linked />
-          {balances.unattributed && <Note>{t("data.unattributed")}</Note>}
+        <Section title={t("business.sales.owed")} count={groups.length}>
+          {groups.length ? <ul className="divide-y divide-rule rounded-(--r-lg) border border-rule px-4">
+            {groups.map((group) => <OpenGroupRow key={group.key} group={group} side="receivable" t={t}
+              nameHref={group.first.partnerId && `/sales/${group.first.partnerId}`} />)}
+          </ul> : <p className="text-ink-2">{t("business.owed.none")}</p>}
         </Section>
+        {debts.length > 0 && <div id="pa-fature" className="scroll-mt-24"><Section title={t("business.unbilled.title")} count={debts.length}>
+          <CustomerDebts companyId={context.company.id} rows={debts} posting={postingContext(context.periods, today)}
+            canPay={context.role !== "owner"} collect={collectCustomerBalance} />
+        </Section></div>}
+        <div id="faturat" className="scroll-mt-24">
         <Section title={t("business.sales.issued")} count={invoices.length}>
           <SalesInvoiceList invoices={invoices} companyId={context.company.id} role={context.role}
             posting={postingContext(context.periods, today)} t={t} />
         </Section>
+        </div>
       </>
     );
   }} />;

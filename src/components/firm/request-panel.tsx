@@ -41,10 +41,11 @@ export function RequestPanel({ companyId, companyName, requests }: {
     {!requests.length && <p>{t("ceo.requests.empty")}</p>}
     <ul className="divide-y divide-rule rounded-(--r-lg) border border-rule">
       {requests.map((request) => <li key={request.id} className="space-y-2 p-3">
-        <p className="font-medium">{t(`ceo.requests.${request.kind}`)}</p>
+        <p className="font-medium">{t(request.draft_id ? "ceo.requests.question" : `ceo.requests.${request.kind}`)}</p>
         {request.note && <p className="wrap-anywhere">{request.note}</p>}
         <p className="text-sm text-ink-2">{request.month && request.month.slice(0, 7)} {request.due_date && " · " + formatDate(request.due_date)}</p>
         {request.last_reminded_at && <p>{t("ceo.requests.reminded", { date: formatDate(request.last_reminded_at.slice(0, 10)) })}</p>}
+        {request.answer && <p className="font-medium wrap-anywhere">{t("draft.question.answered")} {request.answer}</p>}
         {request.status === "fulfilled" ? <p>{t("ceo.requests.done")}</p> :
           <form onSubmit={submit} className="flex gap-2">
             <input type="hidden" name="request" value={request.id} />

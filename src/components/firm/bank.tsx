@@ -1,98 +1,81 @@
-// Banka dhe arka, and Pajtimi bankar: the accountant's view of a client's bank account.
-import { formatDate, serverT, type T } from "@/components/business/i18n";
-import { DisabledActions, Eur, List, Note, PageHeader, Row, Section, Tile, Tiles } from "@/components/business/parts";
-import { Button, StatusTag } from "@/components/ui";
-import { DEMO_PERIOD, getBankSummary, getCashBalance, type BankLineView } from "@/lib/demo";
-import { formatMoney } from "@/lib/money";
+// Banka dhe arka and Pajtimi bankar for the accountant's open client (#237), from the client's own books: the
+// matching, the import and the cash form are the own-business ones (src/components/business/bank*.tsx).
+import { redirect } from "next/navigation";
+import type { ReactNode } from "react";
+import { openRealClient } from "@/components/books/shared-url";
+import { BankButtons } from "@/components/business/bank";
+import { BankBalances, BankMatchingView, LineText } from "@/components/business/bank-matching";
+import { PeriodPage } from "@/components/business/data-page";
+import { serverT } from "@/components/business/i18n";
+import { Eur, LinkButton, List, PageHeader, Row, Section, Tile } from "@/components/business/parts";
+import type { MessageKey } from "@/components/shell/messages";
+import { PlaceholderPage } from "@/components/shell/placeholder-page";
+import { readMode } from "@/components/shell/server";
+import { StatusTag } from "@/components/ui";
+import { getBankView } from "@/modules/bank";
+import { getBusinessSession } from "@/modules/tenancy/queries";
+import { NoClients } from "./no-clients";
+import { RealBooksNote } from "./real-books-note";
 
-/** One movement: date, the bank's text, the amount, and whether the books have it. */
-function Movements({ lines, t }: { lines: BankLineView[]; t: T }) {
-  return (
-    <List>
-      {lines.map((line) => (
-        <Row key={line.id} aside={<Eur value={line.amount} />}>
-          <span className="flex flex-wrap items-center gap-x-3 gap-y-1">
-            <span className="font-medium">{formatDate(line.bookingDate)}</span>
-            {line.matchedEntryId ? (
-              <StatusTag tone="ok">{t("firm.bank.matched", { target: line.matchedInvoiceId ?? line.matchedEntryId })}</StatusTag>
-            ) : (
-              <StatusTag tone="warn">{t("firm.bank.unmatched")}</StatusTag>
-            )}
-          </span>
-          <span className="block text-sm break-words text-ink-2">{line.description}</span>
-        </Row>
-      ))}
-    </List>
-  );
+/**
+ * A bank page of freelance mode: the open client's, or "Klient i ri" when there is none. The own business has the
+ * same page at its own address, so a link from there leads on to it.
+ */
+export async function ClientBankPage({ titleKey, ownBusiness = "/business-bank", children }: {
+  titleKey: MessageKey; ownBusiness?: string; children: ReactNode;
+}) {
+  const mode = await readMode();
+  if (mode === "business") redirect(ownBusiness);
+  if (mode !== "firm") return <PlaceholderPage titleKey={titleKey} />;
+  const client = await openRealClient();
+  // Signed out, or the client can't be read now: the page inside says so.
+  if (!client && await getBusinessSession().catch(() => null)) return <NoClients title={(await serverT()).t(titleKey)} />;
+  return <>{client && <RealBooksNote company={client} />}{children}</>;
 }
 
-export async function BankScreen({ companyId }: { companyId: string }) {
-  const { t } = await serverT();
-  const [bank, cash] = await Promise.all([getBankSummary(companyId, DEMO_PERIOD), getCashBalance(companyId, DEMO_PERIOD)]);
-  const lines = [...bank.unmatched, ...bank.matched].sort((a, b) => b.bookingDate.localeCompare(a.bookingDate));
-
-  return (
-    <>
-      <PageHeader title={t("nav.bank")} lede={t("firm.bank.lede")}>
-        <Button disabledReason={t("business.reason.database")}>{t("business.bank.import")}</Button>
-      </PageHeader>
-
-      <Tiles>
-        <Tile label={t("firm.bank.statement")} value={bank.bankBalance} />
-        <Tile label={t("firm.bank.ledger")} value={bank.bookBalance} />
-        <Tile label={t("firm.bank.difference")} value={bank.unexplained} sub={t("business.bank.lines", { count: bank.unmatched.length })} />
-        <Tile label={t("firm.bank.cashAndBank")} value={cash} sub={t("firm.bank.cashAccounts")} />
-      </Tiles>
-      <Note tone={bank.unmatched.length ? "warn" : "info"}>
-        {t("firm.bank.equation", {
-          books: formatMoney(bank.bookBalance),
-          open: formatMoney(bank.unexplained),
-          bank: formatMoney(bank.bankBalance),
-        })}
-      </Note>
-
-      <Section title={t("firm.bank.movements")} count={lines.length}>
-        {lines.length ? <Movements lines={lines} t={t} /> : <p className="text-ink-2">{t("business.bank.none")}</p>}
-      </Section>
-    </>
-  );
-}
-
-export async function ReconciliationScreen({ companyId }: { companyId: string }) {
-  const { t } = await serverT();
-  const bank = await getBankSummary(companyId, DEMO_PERIOD);
-
-  return (
-    <>
-      <PageHeader title={t("nav.reconciliation")} lede={t("firm.rec.lede")} />
-
-      <Note tone={bank.unmatched.length ? "warn" : "info"}>
-        {bank.unmatched.length
-          ? t("firm.rec.left", { count: bank.unmatched.length, amount: formatMoney(bank.unexplained) })
-          : t("firm.rec.done")}
-      </Note>
-
-      <Section title={t("firm.rec.toMatch")} count={bank.unmatched.length}>
-        {bank.unmatched.length ? (
-          <List>
-            {bank.unmatched.map((line) => (
+export function ClientBankScreen() {
+  return <PeriodPage titleKey="nav.bank" render={async (context, { t, lang }) => {
+    const { matching, till } = await getBankView(context, lang);
+    const lines = [...matching.open, ...matching.matched].sort((a, b) => b.bookingDate.localeCompare(a.bookingDate));
+    return (
+      <>
+        <PageHeader title={t("nav.bank")} lede={t("firm.bank.lede")}>
+          <BankButtons base="/bank" isOwner={context.role === "owner"} t={t} />
+        </PageHeader>
+        <BankBalances matching={matching} t={t}><Tile label={t("firm.bank.till")} value={till} sub={t("firm.bank.tillHelp")} /></BankBalances>
+        <Section title={t("firm.bank.movements")} count={lines.length}>
+          {matching.open.length > 0 && (
+            <p className="mb-3"><LinkButton href="/reconciliation" variant="primary">{t("firm.bank.toMatch", { count: matching.open.length })}</LinkButton></p>
+          )}
+          {lines.length ? (
+            <List>{lines.map((line) => (
               <Row key={line.id} aside={<Eur value={line.amount} />}>
-                <span className="block font-medium">{formatDate(line.bookingDate)}</span>
-                <span className="block text-sm break-words text-ink-2">{line.description}</span>
-                <div className="mt-3">
-                  <DisabledActions labels={[t("firm.rec.match"), t("firm.rec.post")]} reason={t("business.reason.database")} />
-                </div>
+                <LineText line={line} t={t} />
+                <span className="mt-1 block">
+                  <StatusTag tone={line.reconciled ? "ok" : "warn"}>
+                    {!line.reconciled ? t("firm.bank.unmatched")
+                      : line.matchedWith ? t("firm.bank.matched", { target: line.matchedWith }) : t("firm.rec.reconciled")}
+                  </StatusTag>
+                </span>
               </Row>
-            ))}
-          </List>
-        ) : (
-          <p className="text-ink-2">{t("business.bank.none")}</p>
-        )}
-      </Section>
+            ))}</List>
+          ) : <p className="text-ink-2">{t("business.bank.none")}</p>}
+        </Section>
+      </>
+    );
+  }} />;
+}
 
-      <Section title={t("firm.rec.reconciled")} count={bank.matched.length}>
-        {bank.matched.length ? <Movements lines={bank.matched} t={t} /> : <p className="text-ink-2">{t("business.bank.none")}</p>}
-      </Section>
-    </>
-  );
+export function ClientReconciliationScreen() {
+  return <PeriodPage titleKey="nav.reconciliation" render={async (context, { t, lang }) => {
+    const { matching, targets, canAsk } = await getBankView(context, lang);
+    return (
+      <>
+        <PageHeader title={t("nav.reconciliation")} lede={t("firm.rec.lede")}>
+          <LinkButton href="/bank">{t("nav.bank")}</LinkButton>
+        </PageHeader>
+        <BankMatchingView matching={matching} targets={targets} companyId={context.company.id} canMatch={context.role !== "owner"} canAsk={canAsk} t={t} />
+      </>
+    );
+  }} />;
 }

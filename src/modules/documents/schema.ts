@@ -66,11 +66,23 @@ export function parseTarget(input: unknown): Parsed<Target> {
   return { ok: true, data: { companyId, id } };
 }
 
-/** "Pyet pronarin": the client and a question of 1 to MAX_QUESTION characters, trimmed. */
-export function parseQuestion(input: unknown): Parsed<{ companyId: string; note: string }> {
+/** "Pyet pronarin": the draft and a question of 1 to MAX_QUESTION characters, trimmed. */
+export function parseQuestion(input: unknown): Parsed<{ draftId: string; note: string }> {
   const v = (input ?? {}) as Record<string, unknown>;
-  const companyId = String(v.companyId ?? "");
+  const draftId = String(v.draftId ?? "");
   const note = typeof v.note === "string" ? v.note.trim() : "";
-  if (!ID.test(companyId) || !note || note.length > MAX_QUESTION) return { ok: false, code: "invalid" };
-  return { ok: true, data: { companyId, note } };
+  if (!ID.test(draftId) || !note || note.length > MAX_QUESTION) return { ok: false, code: "invalid" };
+  return { ok: true, data: { draftId, note } };
 }
+
+/** The owner's answer: to a request, or to the question of a draft. As long as a question may be. */
+export function parseAnswer(input: unknown): { ok: true; data: { kind: "request" | "draft"; id: string; text: string } } | { ok: false; code: "invalid" } {
+  const v = (input ?? {}) as Record<string, unknown>;
+  const id = String(v.id ?? "");
+  const text = typeof v.text === "string" ? v.text.trim() : "";
+  if ((v.kind !== "request" && v.kind !== "draft") || !ID.test(id) || !text || text.length > MAX_QUESTION) return { ok: false, code: "invalid" };
+  return { ok: true, data: { kind: v.kind, id, text } };
+}
+
+/** The document id in /expenses/new?document=…, or null. */
+export const documentParam = (value: unknown) => (typeof value === "string" && ID.test(value) ? value : null);

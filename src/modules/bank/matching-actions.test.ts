@@ -11,6 +11,7 @@ const [INV_A, INV_B, INV_C, ENTRY] = [id(21), id(22), id(23), id(24)];
 // Two more safe lines, used where "accept all safe" meets a line in a sealed month in the middle.
 const [SEALED, LAST] = [id(15), id(16)];
 const [INV_SEALED, INV_LAST] = [id(25), id(26)];
+const [BANK, FEES, PAYABLES] = [id(31), id(32), id(33)];
 
 type Call = { path: string; params: URLSearchParams; body: Record<string, unknown> | null };
 let calls: Call[] = [];
@@ -37,6 +38,10 @@ function respond(path: string, body: Record<string, unknown> | null) {
   if (path.endsWith("/bank_reconciliation")) {
     return Response.json([{ bank_account_id: ACCOUNT, bank_name: "ProCredit", books_balance: "100.00", unreconciled: "0.00", statement_balance: "100.00" }]);
   }
+  if (path.endsWith("/accounts")) {
+    return Response.json([BANK, FEES, PAYABLES].map((accountId, i) => ({ id: accountId, code: ["2610", "6810", "4010"][i], name_sq: "x", name_en: null, type: "asset" })));
+  }
+  if (path.endsWith("/posting_accounts")) return Response.json([{ purpose: "payables", account_id: PAYABLES }]);
   if (path.endsWith("/bank_lines")) {
     const extra = moreSafe ? [line(SEALED, "30.00", { booking_date: "2026-09-30" }), line(LAST, "40.00")] : [];
     return Response.json([line(SAFE, "118.00"), ...extra, line(DECIDE, "50.00"), line(TWO, "-20.00"), line(NONE, "-2.00")]);
@@ -54,6 +59,8 @@ function respond(path: string, body: Record<string, unknown> | null) {
   if (path.endsWith("/rpc/reconcile_bank_line")) {
     const lineId = String(body?.p_bank_line_id);
     if (reconciled.has(lineId)) return Response.json({ message: "KX010", code: "P0001" }, { status: 400 });
+    if (refusal) return Response.json({ message: refusal, code: "P0001" }, { status: 400 });
+    if (body?.p_account_id === BANK) return Response.json({ message: "KX007", code: "P0001" }, { status: 400 });
     if (sealed.has(lineId)) return Response.json({ message: "KX004", code: "P0001" }, { status: 400 });
     if (noPeriod.has(lineId)) return Response.json({ message: "KX005", code: "P0001" }, { status: 400 });
     reconciled.add(lineId);
@@ -79,7 +86,7 @@ vi.mock("../tenancy/queries", () => ({
   resolveCompany: async () => ({ status: "ready", db, role, company: { id: companyId } }),
 }));
 
-const { acceptSafeMatches, answerClientQuestion, askClient, confirmMatch } = await import("./matching-actions");
+const { acceptSafeMatches, answerClientQuestion, askClient, confirmMatch, postLineToAccount } = await import("./matching-actions");
 const reconcileCalls = () => calls.filter((call) => call.path.endsWith("/rpc/reconcile_bank_line")).map((call) => call.body);
 
 beforeEach(() => {
@@ -122,6 +129,41 @@ describe("confirmMatch", () => {
     role = "owner";
     expect(await confirmMatch({ companyId: COMPANY, lineId: SAFE, invoiceId: INV_A, entryId: null })).toEqual({ ok: false, code: "unauthorized" });
     expect(reconcileCalls()).toEqual([]);
+  });
+});
+
+describe("postLineToAccount (#237)", () => {
+  const input = { companyId: COMPANY, lineId: NONE, accountId: FEES };
+
+  it("writes the line against the picked account through reconcile_bank_line, once", async () => {
+    expect(await postLineToAccount(input)).toEqual({ ok: true });
+    expect(await postLineToAccount(input)).toEqual({ ok: false, code: "alreadyMatched" });
+    expect(reconcileCalls()[0]).toEqual({ p_bank_line_id: NONE, p_invoice_id: null, p_entry_id: null, p_account_id: FEES });
+  });
+
+  it("says which VAT account to pick when the direction is wrong (KX031), not \"failed\"", async () => {
+    refusal = "KX031";
+    expect(await postLineToAccount(input)).toEqual({ ok: false, code: "vatAccount" });
+    expect(reconciled.size).toBe(0);
+  });
+
+  it("refuses an account the choice doesn't offer, the bank's own, and a sealed month, each with its reason", async () => {
+    expect(await postLineToAccount({ ...input, accountId: PAYABLES })).toEqual({ ok: false, code: "account" });
+    expect(await postLineToAccount({ ...input, accountId: "" })).toEqual({ ok: false, code: "account" });
+    expect(reconcileCalls()).toEqual([]);
+    expect(await postLineToAccount({ ...input, accountId: BANK })).toEqual({ ok: false, code: "account" });
+    sealed.add(NONE);
+    expect(await postLineToAccount(input)).toEqual({ ok: false, code: "monthSealed" });
+    expect(reconciled.size).toBe(0);
+  });
+
+  it("refuses the owner and another client's page, without calling the database", async () => {
+    role = "owner";
+    expect(await postLineToAccount(input)).toEqual({ ok: false, code: "unauthorized" });
+    role = "accountant";
+    companyId = id(99);
+    expect(await postLineToAccount(input)).toEqual({ ok: false, code: "companyChanged" });
+    expect(calls).toEqual([]);
   });
 });
 

@@ -6,7 +6,7 @@ const rejectDraft = vi.fn(async () => ({ ok: true as const, data: null }));
 vi.mock("../ledger", () => ({ postDraft, rejectDraft }));
 vi.mock("../../lib/supabase/server", () => ({ createClient: async () => ({}) }));
 
-const { addError, createSupabaseStore, parseCheck, toCard } = await import("./supabase-store");
+const { addError, createSupabaseStore, DRAFT_SELECT, parseCheck, toCard } = await import("./supabase-store");
 
 const C = "11111111-1111-4111-8111-111111111111";
 
@@ -67,6 +67,7 @@ describe("toCard", () => {
       confidence: 88,
       grp: "decide",
       hasLines: true,
+      canChange: true,
       lines: [
         { accountCode: "", accountNameSq: "", accountNameEn: null, debit: "101.69", credit: "0.00", vatCode: null },
         { accountCode: "", accountNameSq: "", accountNameEn: null, debit: "18.31", credit: "0.00", vatCode: null },
@@ -92,6 +93,20 @@ describe("toCard", () => {
     const card = toCard({ ...draftRow, partner: null, reason: null, lines: [{ debit: "5.00", confidence: null }] } as never);
     expect(card).toMatchObject({ partnerName: "Qiraja", reason: "", confidence: null, amount: "5.00", hasLines: true });
     expect(toCard({ ...draftRow, lines: [] } as never)).toMatchObject({ amount: "0.00", hasLines: false });
+    // A Z report has no lines either, but isn't a purchase the plain form could hold.
+    expect(toCard({ ...draftRow, lines: [], unbalanced_reason: "amounts_missing" } as never).canChange).toBe(true);
+    expect(toCard({ ...draftRow, lines: [], unbalanced_reason: "z_report_not_supported" } as never).canChange).toBe(false);
+    // Two rates in the VAT summary the AI read: the plain form would lose one.
+    expect(toCard({ ...draftRow, lines: [], unbalanced_reason: "totals_mismatch", rates: [{ vat_rate: "18" }, { vat_rate: "8" }] } as never).canChange).toBe(false);
+    // The same two rates on the bill's lines, when it has no summary.
+    expect(toCard({ ...draftRow, lines: [], unbalanced_reason: "totals_mismatch", rates: [], line_items: [{ vat_rate: "18" }, { vat_rate: "8" }] } as never).canChange).toBe(false);
+  });
+
+  it("reads why the AI left no lines and the rates it read, for Dokumentet and Për miratim alike", () => {
+    // The fields are optional in DraftRow, so only this test notices if the select loses them.
+    expect(DRAFT_SELECT).toContain("unbalanced_reason");
+    expect(DRAFT_SELECT).toContain("rates:ai_fields->fields->totals_by_rate");
+    expect(DRAFT_SELECT).toContain("line_items:ai_fields->fields->line_items");
   });
 });
 
@@ -195,11 +210,22 @@ describe("the Supabase documents store", () => {
   it("adds the document through add_document with the file's hash", async () => {
     const fake = fakeClient({ data: null, error: null }, { add_document: { data: "doc1", error: null } });
     const doc = { companyId: C, id: "doc1", fileName: "a.pdf", fileSha256: "a".repeat(64) };
-    expect(await createSupabaseStore({ client: fake.client }).addDocument(doc)).toEqual({ ok: true });
+    expect(await createSupabaseStore({ client: fake.client }).addDocument(doc)).toEqual({ ok: true, documentId: "doc1" });
+    // The same file as a failed document: add_document gives back that one (#389).
+    const again = fakeClient({ data: null, error: null }, { add_document: { data: "doc0", error: null } });
+    expect(await createSupabaseStore({ client: again.client }).addDocument(doc)).toEqual({ ok: true, documentId: "doc0" });
     expect(fake.calls).toContainEqual(["rpc", "add_document", { p_company_id: C, p_document_id: "doc1", p_file_name: "a.pdf", p_file_sha256: "a".repeat(64) }]);
 
     const dup = fakeClient({ data: null, error: null }, { add_document: { data: null, error: { code: "23505" } } });
     expect(await createSupabaseStore({ client: dup.client }).addDocument(doc)).toEqual({ ok: false, code: "duplicate" });
+  });
+
+  it("retries a failed document through retry_document, and says why it can't (#389)", async () => {
+    const retry = (error: unknown) => createSupabaseStore({ client: fakeClient({ data: null, error: null }, { retry_document: { data: null, error } }).client }).retryDocument("doc1");
+    expect(await retry(null)).toEqual({ ok: true });
+    expect(await retry({ code: "P0001", message: "KX010" })).toEqual({ ok: false, code: "notFailed" });
+    expect(await retry({ code: "P0001", message: "KX006" })).toEqual({ ok: false, code: "notFound" });
+    await expect(retry({ code: "57014", message: "timeout" })).rejects.toThrow("retry_document failed (57014)");
   });
 
   it("posts through the ledger's postDraft with the draft id only", async () => {

@@ -1,20 +1,23 @@
 // TVSH dhe librat and Periudhat for the open client (#236): the same components and server functions as
-// Muaji, on the company that freelance mode has open. The demo screens stay for a user with no client.
+// Muaji, on the company that freelance mode has open.
 // Relative imports, so vitest can load this file (it has no "@/" alias).
 import { PeriodPage } from "../business/data-page";
 import { GoToMonth } from "../business/go-to-month";
 import { monthName } from "../business/i18n";
 import { CloseChecklist, EntryWarningRows, SealedMonth, firstOpenBefore } from "../business/month-close";
+import { OpenDrafts } from "../business/open-drafts";
 import { List, Note, PageHeader, Row, Section } from "../business/parts";
 import { ReopenMonth } from "../business/reopen-month";
 import { SealMonth } from "../business/seal-month";
 import { VatSection } from "../business/vat-section";
+import { CloseDecember } from "../business/year-parts";
 import { MonthReports } from "../ceo/month-reports";
 import { StatusTag } from "../ui";
 import { getVatDue } from "../../modules/invoices/queries";
 import { periodKey } from "../../modules/periods/calendar";
 import { getMonthClose } from "../../modules/periods/close";
 import { getEntryWarnings } from "../../modules/periods/entry-checks";
+import { getOpenDrafts } from "../../modules/periods/open-drafts";
 import { getMonthReports } from "../../modules/periods/owner-queries";
 import { getReopenState } from "../../modules/periods/reopen";
 import { getBusinessSession } from "../../modules/tenancy/queries";
@@ -47,20 +50,23 @@ export function ClientPeriodsScreen() {
     const [close, warnings, reopen, reports] = await Promise.all([
       getMonthClose(context), period.status === "open" ? getEntryWarnings(context) : null,
       getReopenState({ ...context, userId: session?.user.id ?? "" }), getMonthReports(context)]);
+    const drafts = await getOpenDrafts(context, close);
     const firstOpen = firstOpenBefore(periods, period);
     const sent = reports.filter((report) => report.period_id === period.id);
     const year = periods.filter((p) => p.year === period.year);
     return (
       <>
         <PageHeader title={t("nav.periods")} lede={t("firm.periods.lede")}>
-          {close.status === "open" && <SealMonth periodId={period.id} month={month} ready={close.checklist.ready} canSeal={role !== "owner"} december={period.month === 12} />}
+          {close.status === "open" && (period.month === 12 && role === "admin" ? await CloseDecember({ context, t })
+            : <SealMonth periodId={period.id} month={month} ready={close.checklist.ready} canSeal={role !== "owner"} december={period.month === 12} />)}
         </PageHeader>
 
         {close.status === "open" ? <>
           <Section title={t("firm.periods.checklist", { month })}>
-            <CloseChecklist checklist={close.checklist} t={t} vatFix="/vat"
+            <CloseChecklist checklist={close.checklist} t={t} vatFix="/vat" bankFix="/reconciliation"
               earlierFix={firstOpen && <GoToMonth periodKey={periodKey(firstOpen)} label={t("business.month.goTo", { month: monthName(t, firstOpen) })} />} />
           </Section>
+          <OpenDrafts drafts={drafts} answerHref="/approve" canRemoveInvoice={role !== "owner"} />
           {warnings && <Section title={t("business.month.checks")}>
             <List><EntryWarningRows warnings={warnings} t={t} /></List>
             {(warnings.afterHours.length > 0 || warnings.round.length > 0) && <p className="mt-2 text-sm text-ink-2">{t("period.warn.help")}</p>}
