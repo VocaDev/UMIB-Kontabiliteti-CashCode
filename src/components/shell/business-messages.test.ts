@@ -8,3 +8,9 @@ it("localizes access, loading, and verification states in both supported languag
     expect(translations.every((message) => message.length > 0 && !message.includes("{seq}"))).toBe(true);
   }
 });
+
+it("localizes the empty client setup title in both languages", () => {
+  expect(translate("sq", "clientSetup.emptyTitle")).toBe("Hapat për klientin");
+  expect(translate("en", "clientSetup.emptyTitle")).toBe("Client setup");
+
+});

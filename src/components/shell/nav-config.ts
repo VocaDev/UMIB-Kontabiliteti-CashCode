@@ -29,6 +29,7 @@ export const SECTIONS = {
   vat: { label: "nav.vat", icon: "vat" }, // vat
   reports: { label: "nav.reports", icon: "reports" }, // reports
   "chart-of-accounts": { label: "nav.chartOfAccounts", icon: "accounts" }, // coa
+  "account-card": { label: "ceo.reports.card", icon: "accounts" },
   periods: { label: "nav.periods", icon: "lock" }, // periods
   "import-export": { label: "nav.importExport", icon: "importExport" }, // io
   "audit-trail": { label: "nav.auditTrail", icon: "audit" }, // audit
@@ -79,7 +80,7 @@ export const MENUS: Record<Mode, MenuGroup[]> = {
       title: "client",
       items: [
         "today",
-        { page: "journal", sub: ["chart-of-accounts", "audit-trail", "verification"] },
+        { page: "journal", sub: ["chart-of-accounts", "account-card", "audit-trail", "verification"] },
         { page: "invoices", sub: ["partners"] },
         { heading: "nav.heading.bank", icon: "bank", sub: ["bank", "reconciliation"] },
         { heading: "nav.heading.vatPeriods", icon: "vat", sub: ["vat", "periods"] },
@@ -99,10 +100,11 @@ export const MENUS: Record<Mode, MenuGroup[]> = {
         "business-bank",
         { page: "month", sub: ["vat-special-cases", "deadlines", "year-end"] },
         "business-reports",
+        "import-export",
         "accountant",
       ],
     },
-    { title: "nav.group.accountantView", items: [{ page: "journal", sub: ["chart-of-accounts", "audit-trail", "verification"] }] },
+    { title: "nav.group.accountantView", items: [{ page: "journal", sub: ["chart-of-accounts", "account-card", "audit-trail", "verification"] }] },
   ],
   owner: [{ title: "client", items: ["summary", "invoices", "reports", "send-documents", "verification"] }],
   admin: [{ title: "nav.group.platform", items: ["users", "companies", "background-jobs", "ai-usage"] }],
