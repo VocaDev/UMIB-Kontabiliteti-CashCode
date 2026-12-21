@@ -30,7 +30,7 @@ export function PeriodPicker({ showWarning, selected, periods }: {
         aria-haspopup="dialog" aria-expanded={open} onClick={toggle}>
         <Icon name="calendar" />
         <span className="shell-period-text">
-          {t("period.label")} <b>{name(selected.month, selected.year)}</b>
+          <span className="shell-period-label">{t("period.label")} </span><b>{name(selected.month, selected.year)}</b>
           {warning && <span className="shell-warn"> {t("period.olderOpen", { period: name(older.month, older.year) })}</span>}
         </span>
       </button>

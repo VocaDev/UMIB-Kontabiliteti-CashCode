@@ -154,6 +154,12 @@
   text-overflow: ellipsis;
 }
 
+/* The open client's title may take two lines, so a long name is read whole. */
+.shell-group-text {
+  overflow-wrap: anywhere;
+  white-space: normal;
+}
+
 .shell-badge {
   display: inline-grid;
   flex: none;
@@ -418,7 +424,7 @@ button.shell-context:hover {
   padding: 1px 6px;
   border-radius: 6px;
   background: var(--soft);
-  color: var(--ink-3);
+  color: var(--ink-2);
   font-size: 11.5px;
 }
 
@@ -760,7 +766,7 @@ html[data-theme="dark"] .shell-moon {
   border: 1px dashed var(--rule-2);
   border-radius: 999px;
   background: var(--soft);
-  color: var(--ink-3);
+  color: var(--ink-2);
   font-size: 12px;
   white-space: nowrap;
 }
@@ -881,6 +887,9 @@ html[data-theme="dark"] .shell-moon {
   html[data-sidebar="rail"] .shell-group:first-child {
     height: 24px;
   }
+  html[data-sidebar="rail"] .shell-group-text {
+    white-space: nowrap;
+  }
 
   html[data-sidebar="rail"] .shell-side:not(:hover, :has(:focus-visible), [data-flyout-open="true"]) .shell-group::before {
     content: "";
@@ -959,10 +968,33 @@ html[data-theme="dark"] .shell-moon {
     padding: 8px 12px;
   }
 
-  /* The company gets a full-width row under the buttons, so its name has room. */
-  .shell-context-row {
+  /* Two rows: the buttons first, then the company and the month side by side. A long company
+     name takes the whole row and the month goes under it, so neither is ever cut. */
+  .shell-top::after {
+    content: "";
     order: 1;
-    flex: 1 0 100%;
+    flex: 0 0 100%;
+  }
+
+  .shell-context-row {
+    order: 2;
+    flex: 1 0 auto;
+    max-width: 100%;
+  }
+
+  /* The tools stay in the first row and the month joins the company. */
+  .shell-tools {
+    display: contents;
+  }
+
+  .shell-pop-wrap:has(> .shell-period) {
+    order: 3;
+    margin-left: auto;
+  }
+
+  /* Next to the month there is no room for the NUI; the list of clients still shows it. */
+  .shell-top:has(.shell-period) .shell-context-sub {
+    display: none;
   }
 
   .shell-context-row > .shell-pop-wrap {
@@ -1017,23 +1049,27 @@ html[data-theme="dark"] .shell-moon {
     margin-left: auto;
   }
 
-  .shell-tools {
-    margin-left: 0;
-  }
-
   .shell-period {
-    padding: 0;
-    border: 0;
+    padding: 0 10px;
   }
 
-  /* Only the calendar icon shows; the period stays as the button's accessible name. */
-  .shell-period-text {
-    position: absolute;
-    width: 1px;
-    height: 1px;
+  /* Only the month shows. An earlier open month is a red dot; its words stay for a screen
+     reader, and the month list shows which one it is. */
+  .shell-period-label {
+    display: none;
+  }
+
+  .shell-warn {
+    display: inline-block;
+    width: 7px;
+    height: 7px;
+    margin-left: 4px;
     overflow: hidden;
-    clip-path: inset(50%);
-    white-space: nowrap;
+    border-radius: 50%;
+    background: var(--bad);
+    color: transparent;
+    font-size: 0;
+    vertical-align: middle;
   }
 
   .shell-page {
