@@ -21,7 +21,7 @@ import {
   type PostingDateCheck,
 } from "../ui";
 import { formatMoney, fromCents } from "../../lib/money";
-import { errorMessageKey } from "../../modules/ledger";
+import { SaveError, saveError } from "./save-error";
 import {
   FLOW_DIRECTION,
   billPreview,
@@ -227,20 +227,20 @@ function PlainForm({
         if (!issued.ok) {
           return (SALE_CODES as readonly string[]).includes(issued.code)
             ? setSaleError(`invoice.issue.error.${issued.code}` as MessageKey)
-            : setError(issued.code as LedgerErrorCode);
+            : setError(await saveError(issued.code as LedgerErrorCode));
         }
         return setDone(t("ledger.plain.doneSale", { number: issued.number, amount: formatMoney(issued.gross), partner: partner?.name ?? "" }));
       }
       if (unpaid) {
         // A purchase invoice, posted by post_invoice. A retry finds it by supplier and number.
         const saved = await saveUnpaidBill(toUnpaidBill(input, billNumber)).catch(() => ({ ok: false as const, code: "failed" as const }));
-        if (!saved.ok) return setError(saved.code);
+        if (!saved.ok) return setError(await saveError(saved.code));
         return setDone(t("ledger.plain.doneBill", { number: billNumber.trim(), partner: partner?.name ?? "" }));
       }
       const result = await saveAndPost(input, draftId, { savePlainDraft, postDraft });
       // Kept for the next click, so a retry after a failed post doesn't make a second draft.
       setDraftId(result.draftId);
-      if (!result.ok) return setError(result.code);
+      if (!result.ok) return setError(await saveError(result.code));
       setDone(t("ledger.plain.done", { category: category ? label(category) : "", amount: formatMoney(input.amount), date: formatDate(input.entryDate) }));
     });
   }
@@ -333,6 +333,7 @@ function PlainForm({
       )}
       {field(
         <DateField
+          reserveNotice
           label={t("ledger.plain.date")}
           placeholder={t("ledger.date.placeholder")}
           defaultValue={data.posting.today}
@@ -403,7 +404,7 @@ function PlainForm({
         </Button>
         {(error || saleError) && (
           <p role="alert" className="mt-2 text-sm text-bad">
-            {t(saleError ?? errorMessageKey(error!))}
+            {saleError ? t(saleError) : error && <SaveError code={error} />}
           </p>
         )}
       </div>
