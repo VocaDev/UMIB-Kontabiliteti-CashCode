@@ -646,6 +646,7 @@
   "bank.match.error.changed": "Fatura ose regjistrimi nuk përputhet më me këtë lëvizje. Rifreskoni faqen.",
   "bank.match.error.monthSealed": "Muaji i kësaj lëvizjeje është mbyllur, prandaj nuk mund të lidhet.",
   "bank.match.error.noPeriod": "Nuk ka periudhë kontabël për datën e kësaj lëvizjeje.",
+  "bank.match.error.vatAccount": "Kjo llogari e TVSH-së nuk i përshtatet lëvizjes. Për TVSH-në që i paguani ATK-së zgjidhni 4720; për TVSH-në që jua kthen ATK-ja zgjidhni 4710.",
   "bank.match.error.account": "Zgjidhni një llogari aktive, jo vetë llogarinë e bankës.",
   "bank.match.error.noChoice": "Zgjidhni faturën.",
   "bank.match.error.invalid": "Kjo lidhje nuk është e vlefshme.",
