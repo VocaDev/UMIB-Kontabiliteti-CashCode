@@ -1,5 +1,6 @@
 import { formatDate } from "../ui/postingDate";
 import type { T } from "@/components/business/i18n";
+import type { FirmWorkload } from "@/modules/tenancy/queries";
 
 export type WorkloadDeadline = { date: string; daysLeft: number };
 export type RealClient = {
@@ -20,11 +21,94 @@ export type RealClient = {
 
 export type ClientFilter = "all" | "action" | "deadline" | "drafts" | "bank" | "requests" | "months";
 
+export type FirmTodayTask = {
+  key: string;
+  companyId: string;
+  companyName: string;
+  title: string;
+  text: string;
+  when: string;
+  href: string;
+  action: string;
+};
+
 export function workloadDeadline(row: { next_vat_date: string | null; vat_days_left: number | null }): WorkloadDeadline | null {
   const { next_vat_date: date, vat_days_left: daysLeft } = row;
   if (date === null && daysLeft === null) return null;
   if (date === null || daysLeft === null) throw new Error("Incomplete VAT deadline");
   return { date, daysLeft };
+}
+
+export function firmTodayTasks(workloads: FirmWorkload[], t: T): FirmTodayTask[] {
+  return workloads.flatMap((workload) => {
+    const tasks: FirmTodayTask[] = [];
+    const deadline = workloadDeadline(workload);
+    const adjustedDeadline = adjustDeadline(deadline);
+    if (deadline && adjustedDeadline && adjustedDeadline.daysLeft <= 0) {
+      const due = deadlinePresentation(deadline, t);
+      tasks.push({
+        key: `${workload.company_id}:vat`,
+        companyId: workload.company_id,
+        companyName: workload.company_name,
+        title: t("firm.today.real.vat"),
+        text: due.weekendReason ?? "",
+        when: `${due.date} · ${due.status}`,
+        href: "/vat",
+        action: t("firm.today.real.vatAction"),
+      });
+    }
+    if (workload.drafts_waiting) tasks.push({
+      key: `${workload.company_id}:drafts`,
+      companyId: workload.company_id,
+      companyName: workload.company_name,
+      title: t("firm.today.real.drafts", { count: workload.drafts_waiting }),
+      text: t("firm.today.real.draftsText"),
+      when: t("firm.today.noDeadline"),
+      href: "/approve",
+      action: t("firm.today.real.draftsAction"),
+    });
+    if (workload.bank_lines_open) tasks.push({
+      key: `${workload.company_id}:bank`,
+      companyId: workload.company_id,
+      companyName: workload.company_name,
+      title: t("firm.today.real.bank", { count: workload.bank_lines_open }),
+      text: t("firm.today.real.bankText"),
+      when: t("firm.today.noDeadline"),
+      href: "/reconciliation",
+      action: t("firm.today.real.bankAction"),
+    });
+    if (workload.documents_open) tasks.push({
+      key: `${workload.company_id}:documents`,
+      companyId: workload.company_id,
+      companyName: workload.company_name,
+      title: t("firm.today.real.documents", { count: workload.documents_open }),
+      text: t("firm.today.real.documentsText"),
+      when: t("firm.today.noDeadline"),
+      href: "/documents",
+      action: t("firm.today.real.documentsAction"),
+    });
+    if (workload.requests_open) tasks.push({
+      key: `${workload.company_id}:requests`,
+      companyId: workload.company_id,
+      companyName: workload.company_name,
+      title: t("firm.today.real.requests", { count: workload.requests_open }),
+      text: t("firm.today.real.requestsText"),
+      when: t("firm.today.noDeadline"),
+      href: "/documents",
+      action: t("firm.today.real.requestsAction"),
+    });
+    if (workload.months_open_before) tasks.push({
+      key: `${workload.company_id}:months`,
+      companyId: workload.company_id,
+      companyName: workload.company_name,
+      title: t("firm.today.real.months", { count: workload.months_open_before }),
+      text: t("firm.today.real.monthsText"),
+      when: t("firm.today.noDeadline"),
+      href: "/periods",
+      action: t("firm.today.real.monthsAction"),
+    });
+    return tasks;
+  });
 }
 
 export function adjustDeadline(deadline: WorkloadDeadline | null) {

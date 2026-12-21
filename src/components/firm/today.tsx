@@ -10,9 +10,10 @@ import { periodKey } from "@/modules/periods/calendar";
 import { resolveBusinessPeriod } from "@/modules/periods";
 import { getReports } from "@/modules/reports";
 import { getFirmWorkload, resolveCompany } from "@/modules/tenancy/queries";
-import { deadlinePresentation, workloadDeadline } from "./workload";
+import { deadlinePresentation, firmTodayTasks, workloadDeadline } from "./workload";
 import { DemoBooksNote } from "./demo-note";
 import { readOpenClient } from "./open-client";
+import { TodayWorkloadList } from "./today-workload-list";
 
 export async function TodayScreen() {
   const context = await resolveCompany();
@@ -96,6 +97,7 @@ async function RealTodayScreen({ context }: { context: Extract<Awaited<ReturnTyp
       <PageHeader title={t("nav.today")} lede={t("firm.today.real.lede", { client: context.company.name })}>
         <LinkButton href="/journal">{t("firm.today.journal")}</LinkButton>
       </PageHeader>
+      <TodayWorkloadList tasks={firmTodayTasks(workloads, t)} />
       <Section title={t("firm.today.todo")} count={tasks.length}>
         {tasks.length ? (
           <List>

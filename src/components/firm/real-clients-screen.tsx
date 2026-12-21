@@ -1,30 +1,40 @@
 // Klientët when the freelance accountant has real clients (#226). The list is resolveCompany's: the
 // companies where the user is admin or accountant, read through row security, with the open one marked.
-import { serverT } from "@/components/business/i18n";
-import { LinkButton, PageHeader } from "@/components/business/parts";
 import { readMode } from "@/components/shell/server";
-import { resolveCompany } from "@/modules/tenancy/queries";
-import { RealClientList, type RealClient } from "./real-clients";
+import { getFirmWorkload, resolveCompany } from "@/modules/tenancy/queries";
+import { RealClientList } from "./real-clients";
+import { type RealClient, workloadDeadline } from "./workload";
 
 /** The real clients in freelance mode, or null: another mode, signed out, or no client yet (the demo shows). */
 export async function readRealClients(): Promise<RealClient[] | null> {
   if ((await readMode()) !== "firm") return null;
-  const context = await resolveCompany().catch(() => null);
-  if (context?.status !== "ready") return null;
-  return context.memberships.map(({ company, role }) => ({
-    id: company.id, name: company.name, nui: company.nui ?? "", color: company.color ?? "var(--link)",
-    role: role === "admin" ? "admin" : "accountant", open: company.id === context.company.id,
-  }));
+  const context = await resolveCompany();
+  if (context.status !== "ready") return null;
+  const workloads = await getFirmWorkload(context);
+  const byCompany = new Map(workloads.map((workload) => [workload.company_id, workload]));
+  return context.memberships.map(({ company, role }) => {
+    if (role === "owner") throw new Error("An owner membership cannot appear in the firm client list");
+    const workload = byCompany.get(company.id);
+    if (!workload) throw new Error(`firm_workload is missing company ${company.id}`);
+    const deadline = workloadDeadline(workload);
+    return {
+      id: company.id,
+      name: company.name,
+      nui: company.nui ?? "",
+      color: company.color ?? "var(--link)",
+      role,
+      open: company.id === context.company.id,
+      vatRegistered: company.vat_registered,
+      draftsWaiting: workload.drafts_waiting,
+      bankLinesOpen: workload.bank_lines_open,
+      documentsOpen: workload.documents_open,
+      requestsOpen: workload.requests_open,
+      monthsOpenBefore: workload.months_open_before,
+      deadline,
+    };
+  });
 }
 
-export async function RealClientsScreen({ clients }: { clients: RealClient[] }) {
-  const { t } = await serverT();
-  return (
-    <>
-      <PageHeader title={t("nav.clients")} lede={t("firm.real.lede", { count: clients.length })}>
-        <LinkButton href="/clients/new" variant="primary">{t("clientNew.cta")}</LinkButton>
-      </PageHeader>
-      <RealClientList clients={clients} />
-    </>
-  );
+export function RealClientsScreen({ clients }: { clients: RealClient[] }) {
+  return <RealClientList clients={clients} />;
 }

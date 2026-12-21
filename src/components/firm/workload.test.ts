@@ -1,7 +1,10 @@
 import { describe, expect, it } from "vitest";
 import { translate } from "../shell/messages";
-import { workloadDeadline, deadlinePresentation, filterAndSortClients, type RealClient } from "./workload";
+import {
+  workloadDeadline, deadlinePresentation, filterAndSortClients, firmTodayTasks, type RealClient,
+} from "./workload";
 import type { T } from "../business/i18n";
+import type { FirmWorkload } from "@/modules/tenancy/queries";
 
 const t: T = (key, vars) => translate("sq", key, vars);
 
@@ -68,5 +71,57 @@ describe("client workload filtering and ordering", () => {
     expect(filterAndSortClients(clients, "810000002", "requests").map(({ id }) => id)).toEqual(["c2"]);
     expect(filterAndSortClients(clients, "", "action").map(({ id }) => id)).toEqual(["c1", "c2"]);
     expect(clients.map(({ id }) => id)).toEqual(["c2", "c1", "c3"]);
+  });
+});
+
+describe("cross-client today workload", () => {
+  const workloads: FirmWorkload[] = [
+    {
+      company_id: "c-furra",
+      company_name: "Furra Dardania",
+      role: "accountant",
+      drafts_waiting: 2,
+      bank_lines_open: 3,
+      documents_open: 1,
+      requests_open: 4,
+      months_open_before: 5,
+      next_vat_date: "2026-11-20",
+      vat_days_left: -10,
+    },
+    {
+      company_id: "c-market",
+      company_name: "Market Fusha",
+      role: "admin",
+      drafts_waiting: 0,
+      bank_lines_open: 0,
+      documents_open: 0,
+      requests_open: 0,
+      months_open_before: 0,
+      next_vat_date: "2026-12-20",
+      vat_days_left: 10,
+    },
+  ];
+
+  it("maps actionable workload counts to each client's exact destination", () => {
+    const tasks = firmTodayTasks(workloads, t);
+    expect(tasks.map(({ companyId, key, href }) => [companyId, key, href])).toEqual([
+      ["c-furra", "c-furra:vat", "/vat"],
+      ["c-furra", "c-furra:drafts", "/approve"],
+      ["c-furra", "c-furra:bank", "/reconciliation"],
+      ["c-furra", "c-furra:documents", "/documents"],
+      ["c-furra", "c-furra:requests", "/documents"],
+      ["c-furra", "c-furra:months", "/periods"],
+    ]);
+    expect(tasks.every(({ companyName }) => companyName === "Furra Dardania")).toBe(true);
+    expect(tasks[1].title).toBe("Draftet që presin miratim: 2");
+    expect(firmTodayTasks([workloads[1]], t)).toEqual([]);
+  });
+
+  it("uses localized task copy in Albanian and English", () => {
+    const english = firmTodayTasks(workloads, (key, vars) => translate("en", key, vars));
+    expect(english[0].title).toBe("Next VAT filing deadline");
+    expect(english[1].title).toBe("Drafts waiting for approval: 2");
+    expect(english[1].action).toBe("Review drafts");
+    expect(firmTodayTasks(workloads, t)[1].action).toBe("Shqyrto draftet");
   });
 });
