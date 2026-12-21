@@ -1,0 +1,285 @@
+{
+  "hapat-e-pare": {
+    "title": "First steps",
+    "summary": "From the account to open books, with the balances of the first day.",
+    "needs": [
+      "An email address you can open.",
+      "The business’s NUI: 9 digits, on the registration certificate.",
+      "How much you have in the bank and the till, and your debts, on the day the books start."
+    ],
+    "steps": [
+      "Open {auth.signUp.pageTitle}, choose {auth.mode.business} and type your name, email and password.",
+      "Press {auth.signUp.submit}. Open the email we sent you and press the button to confirm it.",
+      "Fill in {company.name}, {company.nui}, {company.kind} and whether you are registered for VAT.",
+      "Press {company.new.submit}. Kontix prepares the chart of accounts and the months.",
+      "In {nav.month} press {opening.link} and type the amounts for bank, till and debts. Leave empty what you don’t need.",
+      "Check the amounts and press {opening.submit}. The books are now open."
+    ],
+    "fails": [
+      "The email didn’t come: look in Spam. After a moment press {auth.sent.resend}.",
+      "The NUI isn’t accepted: it needs exactly 9 digits.",
+      "A mistake in the opening balances: press {storno.button} in {nav.journal} and type them again."
+    ]
+  },
+  "fature-me-foto": {
+    "title": "Photograph a bill",
+    "summary": "The AI reads it, you say “Yes”.",
+    "needs": [
+      "The bill or receipt, somewhere with good light.",
+      "Or the file: JPEG, PNG, WebP or PDF, up to 10 MB and 10 pages."
+    ],
+    "steps": [
+      "In {nav.summary} press {business.photo}, or open {nav.businessDocuments} and press {business.documents.chooseFile}.",
+      "Wait a moment. The document shows under {business.documents.recent} as {business.documents.status.reading}.",
+      "When the AI is done, the draft appears under {business.summary.attention}. Check the supplier, the date and the amount.",
+      "Open {business.why} to see the reason for the proposal.",
+      "Something isn’t right? Open {business.change}, press {business.documents.change.link}, fix it and press {business.documents.change.save}.",
+      "Press {business.yes}. Only then does the bill go into the books. With {business.no} the draft is rejected."
+    ],
+    "fails": [
+      "The file isn’t accepted: check its type and size. The same document can’t be uploaded twice.",
+      "The AI didn’t read it well: photograph it again, close and straight.",
+      "You don’t want to wait: type it yourself in {nav.expenses}, with {business.expenses.manual}."
+    ]
+  },
+  "shpenzim-ose-shitje": {
+    "title": "Type an expense or a sale",
+    "summary": "When there is no photo, or when you issue the invoice yourself.",
+    "needs": [
+      "For an expense: the amount with VAT and how you paid.",
+      "For a sales invoice: the customer, a description and the amount without VAT."
+    ],
+    "steps": [
+      "For an expense open {nav.expenses} and press {business.expenses.manual}.",
+      "Answer the questions {ledger.plain.category.out} {ledger.plain.amount.out} {ledger.plain.vat} and {ledger.plain.paidBy}",
+      "Haven’t paid it yet? Choose {ledger.plain.paidBy.unpaid} and type the supplier and the bill number.",
+      "Press {ledger.plain.submit}. The expense goes into the books at once.",
+      "For a sale open {nav.sales} and press {business.sales.issue}.",
+      "Choose the customer, fill in the lines and press {invoice.issue.submit}. Kontix gives the number.",
+      "For a sale without an invoice, for example in cash, press {business.sales.manual} in {nav.sales}."
+    ],
+    "fails": [
+      "The button can’t be pressed: the text next to it says what is missing.",
+      "The date isn’t accepted: its month is sealed. Choose a date in an open month.",
+      "The supplier or customer isn’t in the list: add them with {ledger.supplier.add} or {ledger.customer.add}."
+    ]
+  },
+  "arketo-dhe-paguaj": {
+    "title": "Collect an invoice, pay a bill",
+    "summary": "When a customer pays you, or when you pay.",
+    "needs": [
+      "A sales invoice or a bill that is still open.",
+      "The payment date, and whether it went through the bank or the till."
+    ],
+    "steps": [
+      "A customer paid? Open {nav.sales} and find the invoice under {business.sales.issued}.",
+      "Press {payment.button} and type the amount they paid. It can be only a part.",
+      "Choose the date and {payment.method}, then press {payment.confirm}.",
+      "Are you paying? Open {nav.expenses} and find the bill under {business.bills.title}.",
+      "Press {business.bills.pay} and check the date and the amount.",
+      "Press {ledger.plain.paidBy.cash} or {ledger.plain.paidBy.bank}, the way you paid. The payment is recorded at once."
+    ],
+    "fails": [
+      "The money went through the bank and you import the statement: don’t record it twice. Match it in {nav.businessBank}.",
+      "The date isn’t accepted: it can’t be before the invoice date or in a sealed month.",
+      "The invoice isn’t in the list: it is paid already, or it isn’t recorded yet."
+    ]
+  },
+  "banka": {
+    "title": "Import the bank statement",
+    "summary": "Every payment finds its invoice.",
+    "needs": [
+      "The statement from your bank as CSV. Save an Excel file as CSV first.",
+      "The file needs the date, the amount and the balance after each row."
+    ],
+    "steps": [
+      "Open {nav.businessBank} and press {business.bank.import}. An accountant does it in {nav.bank}, for the open client.",
+      "The first time, type the bank’s name and press {bankAccount.save}.",
+      "Choose the bank account and the file, then press {io.read}.",
+      "Check the rows and press {io.confirm}. Nothing goes into the books yet.",
+      "Go back to the bank movements and press {bank.match.acceptSafe} for the payments that match an invoice.",
+      "For the others press {bank.match.pick}, or {bank.match.write.out} when there is no invoice, for example for a bank fee.",
+      "When the difference between the statement and the books is zero, the bank is in order."
+    ],
+    "fails": [
+      "The file has errors: Kontix names the row. Fix the file and try again.",
+      "Not sure how the file should look: press {io.guide.download} on the import page.",
+      "You imported it twice: no harm done, rows already there aren’t added again."
+    ]
+  },
+  "tvsh-ne-edi": {
+    "title": "File the VAT in four steps",
+    "summary": "Kontix prepares the books, you file them in EDI.",
+    "needs": [
+      "The company is registered for VAT and the month has ended.",
+      "The month’s invoices are recorded.",
+      "Your access to ATK’s EDI."
+    ],
+    "steps": [
+      "Open {nav.month} and choose the month at the top. An accountant opens {nav.vat}.",
+      "Under {business.vat.step1} see if anything is missing. If a supplier has no NUI, type it there and press {business.vat.nui.add}.",
+      "Under {business.vat.step2} download the sales book and the purchase book, then press {business.vat.downloaded}.",
+      "Open EDI, file them yourself and come back to Kontix. Press {business.vat.submitted}.",
+      "Type the confirmation number from EDI and press {business.vat.save}. The number is kept with the month.",
+      "Pay the VAT to ATK by the deadline shown at the top."
+    ],
+    "fails": [
+      "The steps don’t open: the month hasn’t ended yet, or step 1 has problems.",
+      "A purchase has no supplier: press {storno.button} in {nav.journal} and record it again with the supplier.",
+      "Kontix doesn’t file the return for you. Until you file in EDI, the month isn’t filed."
+    ]
+  },
+  "mbyll-muajin": {
+    "title": "Close the month",
+    "summary": "A checklist shows what is missing, then the month is sealed.",
+    "needs": [
+      "The month has ended and the months before it are sealed.",
+      "The bank statement is imported.",
+      "The month’s VAT is filed, if you are registered."
+    ],
+    "steps": [
+      "Open {nav.month} and choose the month at the top.",
+      "Look at {business.month.checklist}. Every item is {business.month.ok} or {business.month.missing}.",
+      "At a missing item press {business.month.fix}: it takes you to the right page.",
+      "Read {business.month.checks}. They are only warnings and don’t block the close.",
+      "When everything is done, press {period.seal.button}.",
+      "Type the reason, for example “VAT was filed in EDI”, and press {period.seal.confirm}."
+    ],
+    "fails": [
+      "The button can’t be pressed: an item is still missing, or the month hasn’t ended.",
+      "December is sealed together with the year, in {nav.yearEnd}.",
+      "You found a bill after the seal: open the last month with {period.reopen.button}. If the accountant sealed it, they have to approve."
+    ]
+  },
+  "ndreq-nje-gabim": {
+    "title": "Fix a mistake",
+    "summary": "An entry isn’t deleted: it is reversed.",
+    "needs": [
+      "The date or the amount of the entry you want to fix.",
+      "To be the company’s admin or accountant."
+    ],
+    "steps": [
+      "Open {nav.journal} and choose the entry’s month at the top.",
+      "Find the entry by date, description or amount.",
+      "Press {storno.button}.",
+      "Choose the date of the reversal and type the reason, for example “The amount was wrong”.",
+      "Press {storno.confirm}. An opposite entry is created and both stay in the books.",
+      "Type it again the right way, in {nav.expenses} or {nav.sales}."
+    ],
+    "fails": [
+      "The draft isn’t approved yet: there is nothing to reverse. Press {business.no} in {nav.businessDocuments}.",
+      "The month is sealed: choose a reversal date in an open month.",
+      "The entry is marked {storno.reversed}: it has been fixed already."
+    ]
+  },
+  "drejtori-dhe-kontabilisti": {
+    "title": "When your accountant keeps the books",
+    "summary": "For the CEO: the invitation, the figures, documents and answers.",
+    "needs": [
+      "The invitation link from your accountant.",
+      "The email address the invitation was made for."
+    ],
+    "steps": [
+      "Open the link and sign up or sign in with that same email.",
+      "Press {invite.accept.button}. Your company opens, read-only.",
+      "In {nav.summary} you see profit, cash, who owes you and what has to be paid.",
+      "When the accountant asks about a payment, the question shows at the top. Type the answer and press {bank.question.answer.send}.",
+      "In {nav.sendDocuments} photograph the bills, or upload the file.",
+      "Under {ceo.requests.title} open {ceo.requests.upload} and upload what is asked for.",
+      "In {nav.reports} you find the reports your accountant sends after closing the month."
+    ],
+    "fails": [
+      "The invitation doesn’t open: it expired after 7 days, or you are signed in with another email. Ask for a new one.",
+      "The figures change: the accountant hasn’t closed that month yet.",
+      "You can’t find where to type an expense: your accountant does that."
+    ]
+  },
+  "shto-nje-klient": {
+    "title": "Add a client and invite the CEO",
+    "summary": "The client’s books open in four steps.",
+    "needs": [
+      "The client’s name, NUI and kind of business.",
+      "The bank, till and debt balances on the first day.",
+      "The CEO’s email."
+    ],
+    "steps": [
+      "Open {nav.clients} and press {clientNew.cta}.",
+      "Fill in the company data and press {clientNew.save}. This becomes the open client.",
+      "On the steps page press {clientSetup.openingDo}, type the amounts and press {opening.submit}.",
+      "Go back to {nav.clients} and press {firm.real.setup} at the client.",
+      "Type the CEO’s email and press {people.invite.send}.",
+      "Press {people.invite.copy} and send it to the CEO, for example in a message.",
+      "To move to another client, press the client’s name at the top, or {firm.real.open} in {nav.clients}."
+    ],
+    "fails": [
+      "The invitation expired: under {people.open} press {people.revoke} and send a new one.",
+      "The CEO says the link doesn’t open: they have to sign in with the email you typed.",
+      "The NUI and the VAT registration can’t change once there are entries: check them before step 3."
+    ]
+  },
+  "miratoni-draftet": {
+    "title": "Approve your clients’ drafts",
+    "summary": "The safe ones with one click, the others one by one.",
+    "needs": [
+      "At least one client who has sent documents.",
+      "A few minutes for the drafts that need your decision."
+    ],
+    "steps": [
+      "Open {nav.approve}. It holds the drafts of all your clients. Under {approve.client} you can pick just one.",
+      "Under {approve.group.safe} open {business.why} to see the reason for the proposal.",
+      "Press {approve.safeOfAll}, or {approve.one} on a single draft.",
+      "You have 5 seconds: press {approve.undo} if you change your mind.",
+      "Under {approve.group.decide} press {approve.open}: the document on one side, the draft on the other.",
+      "Decide with {business.yes} or {business.no}.",
+      "Don’t know what it is for? Press {approve.ask}, type the question and press {approve.ask.send}."
+    ],
+    "fails": [
+      "The draft has a warning: read it before you approve. It may be a duplicate bill or a wrong VAT rate.",
+      "You closed the page before the 5 seconds passed: nothing was posted. Approve them again.",
+      "The list is empty: the AI is still reading the documents, or everything is approved."
+    ]
+  },
+  "kerkoni-nje-dokument": {
+    "title": "Ask a client for a document",
+    "summary": "The client sees the request and uploads it right there.",
+    "needs": [
+      "The client’s CEO has accepted the invitation.",
+      "To know which document you need and for which month."
+    ],
+    "steps": [
+      "Choose the client at the top, then open {nav.documents}.",
+      "At the end of the page find {firm.requests.title} with the client’s name.",
+      "Choose {firm.requests.kind}, {firm.requests.month} and {firm.requests.due}.",
+      "Under {firm.requests.note} write what you need, for example “The electricity bill for November”.",
+      "Press {firm.requests.title}. The CEO sees it in {nav.sendDocuments}.",
+      "If it is late, press {firm.requests.remind}. When the document arrives, the request is marked {ceo.requests.done}."
+    ],
+    "fails": [
+      "The request went to the wrong client: press {firm.requests.cancel}, change the client at the top and write it again.",
+      "The client doesn’t see it: in {nav.clients} press {firm.real.setup} and check that they accepted the invitation.",
+      "The reminder shows only inside Kontix. If it is urgent, call."
+    ]
+  },
+  "mbyll-muajin-e-klientit": {
+    "title": "Close a client’s month and send the report",
+    "summary": "From the close checklist to the report on the CEO’s phone.",
+    "needs": [
+      "The month has ended and its drafts are approved.",
+      "The bank statement is imported and reconciled.",
+      "The VAT is filed in EDI, if the client is registered."
+    ],
+    "steps": [
+      "Choose the client and the month at the top, then open {nav.periods}.",
+      "Look at the close checklist. At a missing item press {business.month.fix}.",
+      "Bank movements are settled in {nav.reconciliation}, the VAT in {nav.vat}.",
+      "When the list is done, press {period.seal.button}, type the reason and press {period.seal.confirm}.",
+      "Press {firm.report.button} and, if you like, write a note in plain words.",
+      "Press {firm.report.send}. The CEO finds the report in {nav.reports}."
+    ],
+    "fails": [
+      "The seal button can’t be pressed: an item is missing, or an earlier month is still open.",
+      "A month’s report is sent only once: read it before you send it.",
+      "Something has to change after the seal: open the last month with {period.reopen.button} and seal it again."
+    ]
+  }
+}

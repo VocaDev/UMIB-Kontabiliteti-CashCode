@@ -1,0 +1,285 @@
+{
+  "hapat-e-pare": {
+    "title": "Hapat e parë",
+    "summary": "Nga llogaria te librat e hapur, me gjendjen e ditës së parë.",
+    "needs": [
+      "Një email që e hapni vetë.",
+      "NUI-në e biznesit: 9 shifra, në certifikatën e regjistrimit.",
+      "Sa para keni në bankë dhe në arkë, dhe borxhet, në ditën kur i filloni librat."
+    ],
+    "steps": [
+      "Hapni faqen {auth.signUp.pageTitle}, zgjidhni {auth.mode.business} dhe shkruani emrin, emailin dhe fjalëkalimin.",
+      "Shtypni {auth.signUp.submit}. Hapeni emailin që ju dërguam dhe shtypni butonin për ta konfirmuar.",
+      "Plotësoni {company.name}, {company.nui}, {company.kind} dhe a jeni të regjistruar për TVSH.",
+      "Shtypni {company.new.submit}. Planin kontabël dhe muajt i përgatit Kontix.",
+      "Te {nav.month} shtypni {opening.link} dhe shkruani shumat për bankën, arkën dhe borxhet. Fushat që nuk ju duhen lërini bosh.",
+      "Kontrolloni shumat dhe shtypni {opening.submit}. Tani librat janë të hapur."
+    ],
+    "fails": [
+      "Emaili nuk erdhi: shikoni te Spam. Pas pak shtypni {auth.sent.resend}.",
+      "NUI nuk pranohet: duhet të ketë saktësisht 9 shifra.",
+      "Keni gabuar te gjendja fillestare: shtypni {storno.button} te {nav.journal} dhe shkruajeni përsëri."
+    ]
+  },
+  "fature-me-foto": {
+    "title": "Fotografoni një faturë",
+    "summary": "AI-ja e lexon, ju thoni “Po”.",
+    "needs": [
+      "Faturën ose kuponin, në një vend me dritë.",
+      "Ose skedarin: JPEG, PNG, WebP ose PDF, deri në 10 MB dhe 10 faqe."
+    ],
+    "steps": [
+      "Te {nav.summary} shtypni {business.photo}, ose hapni {nav.businessDocuments} dhe shtypni {business.documents.chooseFile}.",
+      "Prisni pak. Dokumenti shfaqet te {business.documents.recent} me shënimin {business.documents.status.reading}.",
+      "Kur AI-ja mbaron, drafti del te {business.summary.attention}. Kontrolloni furnitorin, datën dhe shumën.",
+      "Hapni {business.why} për të parë arsyen e propozimit.",
+      "Diçka nuk është në rregull? Hapni {business.change}, shtypni {business.documents.change.link}, ndreqeni dhe shtypni {business.documents.change.save}.",
+      "Shtypni {business.yes}. Vetëm atëherë fatura hyn në libra. Me {business.no} drafti refuzohet."
+    ],
+    "fails": [
+      "Skedari nuk pranohet: kontrolloni llojin dhe madhësinë. I njëjti dokument nuk ngarkohet dy herë.",
+      "AI-ja nuk e lexoi mirë: fotografojeni përsëri nga afër dhe drejt.",
+      "Nuk doni të prisni: shkruajeni vetë te {nav.expenses}, me {business.expenses.manual}."
+    ]
+  },
+  "shpenzim-ose-shitje": {
+    "title": "Shkruani një shpenzim ose një shitje",
+    "summary": "Kur nuk ka foto, ose kur e lëshoni vetë faturën.",
+    "needs": [
+      "Për shpenzimin: shumën me TVSH dhe si e paguat.",
+      "Për faturën e shitjes: klientin, përshkrimin dhe vlerën pa TVSH."
+    ],
+    "steps": [
+      "Për një shpenzim hapni {nav.expenses} dhe shtypni {business.expenses.manual}.",
+      "Përgjigjuni pyetjeve {ledger.plain.category.out} {ledger.plain.amount.out} {ledger.plain.vat} dhe {ledger.plain.paidBy}",
+      "Nuk e keni paguar ende? Zgjidhni {ledger.plain.paidBy.unpaid} dhe shkruani furnitorin e numrin e faturës.",
+      "Shtypni {ledger.plain.submit}. Shpenzimi hyn menjëherë në libra.",
+      "Për një shitje hapni {nav.sales} dhe shtypni {business.sales.issue}.",
+      "Zgjidhni klientin, plotësoni rreshtat dhe shtypni {invoice.issue.submit}. Numrin e jep Kontix.",
+      "Për një shitje pa faturë, p.sh. me para në dorë, te {nav.sales} shtypni {business.sales.manual}."
+    ],
+    "fails": [
+      "Butoni nuk shtypet: pranë tij shkruan çka mungon.",
+      "Data nuk pranohet: muaji i saj është i vulosur. Zgjidhni një datë në një muaj të hapur.",
+      "Furnitori ose klienti nuk është në listë: shtojeni me {ledger.supplier.add} ose {ledger.customer.add}."
+    ]
+  },
+  "arketo-dhe-paguaj": {
+    "title": "Arkëtoni një faturë, paguani një borxh",
+    "summary": "Kur klienti ju paguan, ose kur paguani ju.",
+    "needs": [
+      "Një faturë shitjeje ose blerjeje që është ende e hapur.",
+      "Datën e pagesës, dhe a kaloi nga banka apo nga arka."
+    ],
+    "steps": [
+      "Klienti ju pagoi? Hapni {nav.sales} dhe gjeni faturën te {business.sales.issued}.",
+      "Shtypni {payment.button} dhe shkruani shumën që ju pagoi. Mund të jetë vetëm një pjesë.",
+      "Zgjidhni datën dhe {payment.method}, pastaj shtypni {payment.confirm}.",
+      "Po paguani ju? Hapni {nav.expenses} dhe gjeni faturën te {business.bills.title}.",
+      "Shtypni {business.bills.pay} dhe kontrolloni datën dhe shumën.",
+      "Shtypni {ledger.plain.paidBy.cash} ose {ledger.plain.paidBy.bank}, sipas mënyrës si paguat. Pagesa regjistrohet menjëherë."
+    ],
+    "fails": [
+      "Paratë kaluan nga banka dhe e importoni ekstraktin: mos e shkruani dy herë. Lidheni te {nav.businessBank}.",
+      "Data nuk pranohet: nuk mund të jetë para datës së faturës dhe as në një muaj të vulosur.",
+      "Fatura nuk është në listë: është paguar tashmë, ose nuk është regjistruar ende."
+    ]
+  },
+  "banka": {
+    "title": "Importoni ekstraktin e bankës",
+    "summary": "Çdo pagesë e gjen faturën e vet.",
+    "needs": [
+      "Ekstraktin nga banka si CSV. Një Excel ruajeni së pari si CSV.",
+      "Në skedar duhen data, shuma dhe gjendja pas çdo rreshti."
+    ],
+    "steps": [
+      "Hapni {nav.businessBank} dhe shtypni {business.bank.import}. Kontabilisti e bën te {nav.bank}, për klientin e hapur.",
+      "Herën e parë shkruani emrin e bankës dhe shtypni {bankAccount.save}.",
+      "Zgjidhni llogarinë bankare dhe skedarin, pastaj shtypni {io.read}.",
+      "Kontrolloni rreshtat dhe shtypni {io.confirm}. Në libra nuk hyn ende asgjë.",
+      "Kthehuni te lëvizjet e bankës dhe shtypni {bank.match.acceptSafe} për pagesat që përputhen me një faturë.",
+      "Për të tjerat shtypni {bank.match.pick}, ose {bank.match.write.out} kur nuk ka faturë, p.sh. për një tarifë të bankës.",
+      "Kur diferenca mes ekstraktit dhe librave është zero, banka është në rregull."
+    ],
+    "fails": [
+      "Skedari ka gabime: Kontix e tregon rreshtin. Ndreqeni skedarin dhe provoni përsëri.",
+      "Nuk e dini si duhet të duket skedari: te importi shtypni {io.guide.download}.",
+      "E importuat dy herë: asgjë e keqe, rreshtat që ekzistojnë nuk shtohen përsëri."
+    ]
+  },
+  "tvsh-ne-edi": {
+    "title": "Deklaroni TVSH-në në katër hapa",
+    "summary": "Kontix i përgatit librat, ju i dorëzoni në EDI.",
+    "needs": [
+      "Kompania është e regjistruar për TVSH dhe muaji ka përfunduar.",
+      "Faturat e muajit janë regjistruar.",
+      "Qasjen tuaj në EDI të ATK-së."
+    ],
+    "steps": [
+      "Hapni {nav.month} dhe zgjidhni muajin lart. Kontabilisti hap {nav.vat}.",
+      "Te {business.vat.step1} shihni a mungon diçka. Nëse një furnitor nuk ka NUI, shkruajeni aty dhe shtypni {business.vat.nui.add}.",
+      "Te {business.vat.step2} shkarkoni librin e shitjeve dhe librin e blerjeve, pastaj shtypni {business.vat.downloaded}.",
+      "Hapni EDI-në, dorëzojini vetë dhe kthehuni në Kontix. Shtypni {business.vat.submitted}.",
+      "Shkruani numrin e konfirmimit nga EDI dhe shtypni {business.vat.save}. Numri ruhet bashkë me muajin.",
+      "Paguani TVSH-në në ATK deri në afatin që shkruan në krye."
+    ],
+    "fails": [
+      "Hapat nuk hapen: muaji ende nuk ka përfunduar, ose hapi 1 ka probleme.",
+      "Një blerje është pa furnitor: shtypni {storno.button} te {nav.journal} dhe regjistrojeni përsëri me furnitorin.",
+      "Kontix nuk e dorëzon deklaratën për ju. Pa dorëzimin tuaj në EDI, muaji nuk është i deklaruar."
+    ]
+  },
+  "mbyll-muajin": {
+    "title": "Mbyllni muajin",
+    "summary": "Një listë tregon çka mungon, pastaj muaji vuloset.",
+    "needs": [
+      "Muaji ka përfunduar dhe muajt para tij janë të vulosur.",
+      "Ekstrakti i bankës është importuar.",
+      "TVSH-ja e muajit është deklaruar, nëse jeni të regjistruar."
+    ],
+    "steps": [
+      "Hapni {nav.month} dhe zgjidhni muajin lart.",
+      "Shikoni {business.month.checklist}. Çdo pikë është {business.month.ok} ose {business.month.missing}.",
+      "Te pika që mungon shtypni {business.month.fix}: ju çon te faqja e duhur.",
+      "Lexoni {business.month.checks}. Janë vetëm vërejtje dhe nuk e ndalin mbylljen.",
+      "Kur gjithçka është në rregull, shtypni {period.seal.button}.",
+      "Shkruani arsyen, p.sh. “TVSH-ja u dorëzua në EDI”, dhe shtypni {period.seal.confirm}."
+    ],
+    "fails": [
+      "Butoni nuk shtypet: një pikë në listë ende mungon, ose muaji nuk ka përfunduar.",
+      "Dhjetori vuloset bashkë me vitin, te {nav.yearEnd}.",
+      "Gjetët një faturë pas vulosjes: hapeni muajin e fundit me {period.reopen.button}. Nëse e ka vulosur kontabilisti, ai duhet ta miratojë."
+    ]
+  },
+  "ndreq-nje-gabim": {
+    "title": "Ndreqni një gabim",
+    "summary": "Një regjistrim nuk fshihet: stornohet.",
+    "needs": [
+      "Datën ose shumën e regjistrimit që doni ta ndreqni.",
+      "Të jeni administrator ose kontabilist i kompanisë."
+    ],
+    "steps": [
+      "Hapni {nav.journal} dhe zgjidhni muajin e regjistrimit lart.",
+      "Gjeni regjistrimin sipas datës, përshkrimit ose shumës.",
+      "Shtypni {storno.button}.",
+      "Zgjidhni datën e stornimit dhe shkruani arsyen, p.sh. “Shuma ishte gabim”.",
+      "Shtypni {storno.confirm}. Krijohet një regjistrim i kundërt dhe të dy mbeten në libra.",
+      "Shkruajeni përsëri si duhet, te {nav.expenses} ose te {nav.sales}."
+    ],
+    "fails": [
+      "Drafti nuk është miratuar ende: nuk ka çka të stornohet. Shtypni {business.no} te {nav.businessDocuments}.",
+      "Muaji është i vulosur: zgjidhni një datë stornimi në një muaj të hapur.",
+      "Regjistrimi e ka shënimin {storno.reversed}: është ndrequr tashmë."
+    ]
+  },
+  "drejtori-dhe-kontabilisti": {
+    "title": "Kur librat i mban kontabilisti",
+    "summary": "Për drejtorin: ftesa, shifrat, dokumentet dhe përgjigjet.",
+    "needs": [
+      "Lidhjen e ftesës nga kontabilisti juaj.",
+      "Emailin për të cilin është bërë ftesa."
+    ],
+    "steps": [
+      "Hapni lidhjen dhe regjistrohuni ose kyçuni me të njëjtin email.",
+      "Shtypni {invite.accept.button}. Hapet kompania juaj, vetëm për lexim.",
+      "Te {nav.summary} shihni fitimin, paratë, kush ju ka borxh dhe çka duhet paguar.",
+      "Kur kontabilisti ju pyet për një pagesë, pyetja del në krye. Shkruani përgjigjen dhe shtypni {bank.question.answer.send}.",
+      "Te {nav.sendDocuments} fotografoni faturat, ose ngarkoni skedarin.",
+      "Te {ceo.requests.title} hapni {ceo.requests.upload} dhe ngarkoni atë që ju kërkohet.",
+      "Te {nav.reports} gjeni raportet që ju dërgon kontabilisti pas mbylljes së muajit."
+    ],
+    "fails": [
+      "Ftesa nuk hapet: ka skaduar pas 7 ditësh, ose jeni kyçur me një email tjetër. Kërkoni një ftesë të re.",
+      "Shifrat ndryshojnë: kontabilisti ende nuk e ka mbyllur atë muaj.",
+      "Nuk gjeni ku të shkruani një shpenzim: këtë e bën kontabilisti juaj."
+    ]
+  },
+  "shto-nje-klient": {
+    "title": "Shtoni një klient dhe ftoni drejtorin",
+    "summary": "Librat e klientit hapen në katër hapa.",
+    "needs": [
+      "Emrin, NUI-në dhe llojin e biznesit të klientit.",
+      "Gjendjen e bankës, të arkës dhe të borxheve në ditën e parë.",
+      "Emailin e drejtorit."
+    ],
+    "steps": [
+      "Hapni {nav.clients} dhe shtypni {clientNew.cta}.",
+      "Plotësoni të dhënat e kompanisë dhe shtypni {clientNew.save}. Ky bëhet klienti i hapur.",
+      "Te hapat shtypni {clientSetup.openingDo}, shkruani shumat dhe shtypni {opening.submit}.",
+      "Kthehuni te {nav.clients} dhe te klienti shtypni {firm.real.setup}.",
+      "Shkruani emailin e drejtorit dhe shtypni {people.invite.send}.",
+      "Shtypni {people.invite.copy} dhe dërgojani drejtorit, p.sh. me mesazh.",
+      "Për të kaluar te një klient tjetër, shtypni emrin e klientit lart, ose {firm.real.open} te {nav.clients}."
+    ],
+    "fails": [
+      "Ftesa skadoi: te {people.open} shtypni {people.revoke} dhe dërgoni një të re.",
+      "Drejtori thotë se lidhja nuk hapet: duhet të kyçet me emailin që shkruat ju.",
+      "NUI dhe TVSH-ja nuk ndryshohen pasi ka regjistrime: kontrollojini para hapit 3."
+    ]
+  },
+  "miratoni-draftet": {
+    "title": "Miratoni draftet e klientëve",
+    "summary": "Të sigurtat me një klik, të tjerat një nga një.",
+    "needs": [
+      "Të paktën një klient që ka dërguar dokumente.",
+      "Pak minuta për draftet që kërkojnë vendimin tuaj."
+    ],
+    "steps": [
+      "Hapni {nav.approve}. Aty janë draftet e të gjithë klientëve. Te {approve.client} mund të zgjidhni vetëm një.",
+      "Te {approve.group.safe} hapni {business.why} dhe shihni arsyen e propozimit.",
+      "Shtypni {approve.safeOfAll}, ose {approve.one} te një draft i vetëm.",
+      "Keni 5 sekonda: shtypni {approve.undo} nëse ndërruat mendje.",
+      "Te {approve.group.decide} shtypni {approve.open}: dokumenti del në një anë, drafti në anën tjetër.",
+      "Vendosni me {business.yes} ose {business.no}.",
+      "Nuk e dini për çka është? Shtypni {approve.ask}, shkruani pyetjen dhe shtypni {approve.ask.send}."
+    ],
+    "fails": [
+      "Drafti ka një paralajmërim: lexojeni para se ta miratoni. Mund të jetë faturë e dyfishtë ose normë e gabuar e TVSH-së.",
+      "E mbyllët faqen para se të kalojnë 5 sekondat: nuk u postua asgjë. Miratojini përsëri.",
+      "Lista është bosh: AI-ja ende po i lexon dokumentet, ose janë miratuar të gjitha."
+    ]
+  },
+  "kerkoni-nje-dokument": {
+    "title": "Kërkoni një dokument nga klienti",
+    "summary": "Klienti e sheh kërkesën dhe e ngarkon aty.",
+    "needs": [
+      "Drejtori i klientit e ka pranuar ftesën.",
+      "Të dini cilin dokument kërkoni dhe për cilin muaj."
+    ],
+    "steps": [
+      "Zgjidhni klientin lart, pastaj hapni {nav.documents}.",
+      "Në fund të faqes gjeni {firm.requests.title} me emrin e klientit.",
+      "Zgjidhni {firm.requests.kind}, {firm.requests.month} dhe {firm.requests.due}.",
+      "Te {firm.requests.note} shkruani çka ju duhet, p.sh. “Fatura e rrymës për nëntor”.",
+      "Shtypni {firm.requests.title}. Drejtori e sheh te {nav.sendDocuments}.",
+      "Nëse vonohet, shtypni {firm.requests.remind}. Kur dokumenti ngarkohet, kërkesa e merr shënimin {ceo.requests.done}."
+    ],
+    "fails": [
+      "Kërkesa shkoi te klienti i gabuar: shtypni {firm.requests.cancel}, ndryshoni klientin lart dhe shkruajeni përsëri.",
+      "Klienti nuk e sheh: te {nav.clients} shtypni {firm.real.setup} dhe shihni a e ka pranuar ftesën.",
+      "Kujtimi shfaqet vetëm brenda Kontix. Nëse është urgjente, telefononi."
+    ]
+  },
+  "mbyll-muajin-e-klientit": {
+    "title": "Mbyllni muajin e klientit dhe dërgoni raportin",
+    "summary": "Nga lista e mbylljes te raporti në telefonin e drejtorit.",
+    "needs": [
+      "Muaji ka përfunduar dhe draftet e tij janë miratuar.",
+      "Ekstrakti i bankës është importuar dhe i pajtuar.",
+      "TVSH-ja është dorëzuar në EDI, nëse klienti është i regjistruar."
+    ],
+    "steps": [
+      "Zgjidhni klientin dhe muajin lart, pastaj hapni {nav.periods}.",
+      "Shikoni listën e mbylljes. Te pika që mungon shtypni {business.month.fix}.",
+      "Lëvizjet e bankës i kryeni te {nav.reconciliation}, TVSH-në te {nav.vat}.",
+      "Kur lista është në rregull, shtypni {period.seal.button}, shkruani arsyen dhe shtypni {period.seal.confirm}.",
+      "Shtypni {firm.report.button} dhe, nëse doni, shkruani një shënim me fjalë të thjeshta.",
+      "Shtypni {firm.report.send}. Drejtori e gjen raportin te {nav.reports}."
+    ],
+    "fails": [
+      "Butoni i vulosjes nuk shtypet: një pikë mungon, ose një muaj më i hershëm është ende i hapur.",
+      "Raporti i një muaji dërgohet vetëm një herë: lexojeni para se ta dërgoni.",
+      "Duhet një ndryshim pas vulosjes: hapeni muajin e fundit me {period.reopen.button} dhe vuloseni përsëri."
+    ]
+  }
+}

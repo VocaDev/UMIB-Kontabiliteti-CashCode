@@ -260,6 +260,22 @@
   padding-left: 34px;
 }
 
+.shell-help {
+  display: flex;
+  flex: none;
+  align-items: center;
+  gap: 10px;
+  height: 36px;
+  margin: 6px 10px 0;
+  padding: 0 8px;
+  border-radius: var(--r);
+  color: var(--ink-2);
+  white-space: nowrap;
+}
+.shell-help:hover {
+  background: var(--soft);
+  color: var(--ink);
+}
 .shell-me {
   display: flex;
   flex: none;
