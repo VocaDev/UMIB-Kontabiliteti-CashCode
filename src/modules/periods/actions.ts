@@ -4,7 +4,9 @@
 // order of the months and the checklist. This action only checks the input and passes on its code.
 // Relative imports, so vitest can load this file (it has no "@/" alias).
 import { revalidatePath } from "next/cache";
+import { after } from "next/server";
 import { createClient } from "../../lib/supabase/server";
+import { wakeWorker } from "../ai/wake";
 import { reopenErrorCode, reportErrorCode, sealErrorCode, type ReopenErrorCode, type ReportErrorCode, type SealErrorCode } from "./errors";
 import { parseMonthReport, isRequestId, parseSeal } from "./schema";
 
@@ -85,6 +87,8 @@ export async function sendMonthReport(periodId: unknown, note?: unknown): Promis
     const { data, error } = await supabase.rpc("send_month_report", { p_period_id: parsed.data.periodId, p_note: parsed.data.note });
     if (error) return { ok: false, code: reportErrorCode(error) };
     if (typeof data !== "string") return { ok: false, code: "failed" };
+    // After the response, as for every other PDF: the report is ready without another job starting first (#390).
+    after(() => wakeWorker());
     REPORT_PAGES.forEach((path) => revalidatePath(path));
     return { ok: true, reportId: data };
   } catch (error) {

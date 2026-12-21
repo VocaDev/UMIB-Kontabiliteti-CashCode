@@ -98,6 +98,11 @@ def test_reports_have_the_three_statements_with_the_screen_s_figures() -> None:
     assert "Bilanci vërtetues, tetor 2026" in text
 
 
+def test_reports_say_from_when_their_figures_are() -> None:
+    assert "Shifrat janë të datës 05.11.2026, ora 10:30." in text_of(reports_pdf(dict(REPORTS, read_at="05.11.2026 10:30")))
+    assert "Shifrat janë" not in text_of(reports_pdf(REPORTS))
+
+
 def test_the_trial_balance_adds_up() -> None:
     text = text_of(reports_pdf(REPORTS)).splitlines()
     total = next(line for line in reversed(text) if line.strip().startswith("Gjithsej"))
