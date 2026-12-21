@@ -51,6 +51,10 @@ with companies as (
   left join public.posting_accounts po on po.company_id = e.company_id and po.purpose = 'vat_output' and po.account_id = l.account_id
   left join public.posting_accounts pi on pi.company_id = e.company_id and pi.purpose = 'vat_input' and pi.account_id = l.account_id
   where c.vat_registered and l.vat_role = 'tax' and v.code <> 'in_no_credit'
+    -- A purchase with no supplier that was reversed is in no VAT book, and neither is its Storno (#387)
+    and not (v.kind = 'input'
+      and exists (select 1 from public.journal_entries r where r.reversal_of = coalesce(e.reversal_of, e.id))
+      and not exists (select 1 from public.journal_lines s where s.entry_id = e.id and s.partner_id is not null))
 ), vat_checks as (
   select p.company_id, p.id as period_id, v.check_name, coalesce(v.expected, 0) as expected, coalesce(v.actual, 0) as actual
   from companies c join public.periods p on p.company_id = c.id

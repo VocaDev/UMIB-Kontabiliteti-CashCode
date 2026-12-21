@@ -1,9 +1,9 @@
 import { toCents } from "../../lib/money";
 import { readRows } from "../../lib/supabase/read";
-import { getPostingAccounts } from "../ledger/queries";
 import { periodEnd, periodStart, vatDeadline } from "../periods/calendar";
 import type { PeriodContext } from "../periods/queries";
 import type { CompanyContext } from "../tenancy/queries";
+import { getVatReturn } from "../vat/queries";
 
 type InvoiceKind = "sales" | "purchase";
 const ZERO = BigInt(0);
@@ -115,26 +115,18 @@ export async function getSalesInvoice(context: CompanyContext, invoiceId: string
   return data ? fromOpenRow(data) : null;
 }
 
-type TaxLine = { debit: string; credit: string; account_id: string; vat_codes: { kind: string; code: string } };
-
+/**
+ * The VAT of the month, the one number every screen shows (#384): vat_return_preview's, so Muaji, Përmbledhja, TVSH
+ * dhe librat and the CEO's page can't differ. `amount` is what is paid, after the credit of the months before; it is
+ * never below zero. `result` is the month's own VAT: below zero it is a credit.
+ */
 export async function getVatDue(context: PeriodContext) {
-  const { db, company, period } = context;
-  if (!company.vat_registered) return null;
-  const [lines, posting] = await Promise.all([
-    readRows<TaxLine>((from, to) => db.from("journal_lines")
-      .select("account_id,debit::text,credit::text,vat_codes!inner(kind,code),journal_entries!inner(period_id)")
-      .eq("company_id", company.id).eq("journal_entries.period_id", period.id).eq("vat_role", "tax")
-      .order("id").range(from, to).overrideTypes<TaxLine[], { merge: false }>()),
-    getPostingAccounts(context),
-  ]);
-  let amount = BigInt(0);
-  for (const line of lines) {
-    const { code, kind } = line.vat_codes;
-    if (code === "in_no_credit") continue;
-    if (kind === "output" || kind === "input" || kind === "import" ||
-        (kind === "reverse_charge" && (line.account_id === posting.get("vat_output") || line.account_id === posting.get("vat_input")))) {
-      amount += toCents(line.credit) - toCents(line.debit);
-    }
-  }
-  return { amount, dueDate: vatDeadline(period) };
+  const vat = await getVatReturn(context);
+  if (!vat) return null;
+  return {
+    amount: toCents(vat.toPay), result: toCents(vat.vatDue), creditBefore: toCents(vat.creditBefore),
+    creditLeft: toCents(vat.creditLeft), waitsFor: vat.creditWaitsFor, dueDate: vatDeadline(context.period),
+  };
 }
+
+export type VatDue = NonNullable<Awaited<ReturnType<typeof getVatDue>>>;

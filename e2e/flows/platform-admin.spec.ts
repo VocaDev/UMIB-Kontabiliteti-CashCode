@@ -80,8 +80,7 @@ test("S12 · the platform admin sees the four pages, never an amount, and retrie
 for (const { role, home } of [{ role: "accountant", home: "/clients" }, { role: "owner", home: "/summary" }] as const) {
   test(`S12 · the local ${role} fixture can't open the admin pages, also with the admin mode cookie`, async ({ page, context, kontix }) => {
     await kontix.signIn(role);
-    await page.getByRole("button", { name: /Shiko si/ }).click();
-    await expect(page.getByRole("dialog").getByText("CEO i klientit", { exact: true })).toBeVisible();
+    await expect(page.getByRole("button", { name: /Shiko si/ })).toHaveCount(0);
     await expect(page.getByText("Admin i platformës", { exact: true })).toHaveCount(0);
 
     for (const { path, title } of PAGES) {

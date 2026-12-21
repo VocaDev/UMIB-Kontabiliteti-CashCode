@@ -8,15 +8,19 @@ const company = { id: "company-a", name: "Furra A", nui: null, color: null, vat_
 const REQUEST = { id: "r1", reason: "Mungon një faturë" };
 
 /** The state for a user, given who sealed the month, that person's role now, and the waiting request. */
-function state({ role = "admin", userId = "genti", sealedBy = "genti", sealerRole = null, request = null, status = "sealed", periods }: {
+function state({ role = "admin", userId = "genti", sealedBy = "genti", sealerRole = null, request = null, status = "sealed", periods, closed = false }: {
   role?: "admin" | "accountant" | "owner"; userId?: string; sealedBy?: string | null; sealerRole?: string | null;
-  request?: typeof REQUEST | null; status?: AccountingPeriod["status"]; periods?: AccountingPeriod[];
+  request?: typeof REQUEST | null; status?: AccountingPeriod["status"]; periods?: AccountingPeriod[]; closed?: boolean;
 }) {
   const db = createClient("https://test.kontix.invalid", "test-key", { global: { fetch: async (url) => {
     const { pathname, searchParams } = new URL(String(url));
     expect(searchParams.get("company_id")).toBe("eq.company-a");
     if (pathname.endsWith("/periods")) return Response.json({ sealed_by: sealedBy });
     if (pathname.endsWith("/period_reopen_requests")) return Response.json(request ? [request] : []);
+    if (pathname.endsWith("/fiscal_years")) {
+      expect(searchParams.get("year")).toBe("eq.2026");
+      return Response.json(closed ? [{ year: 2026 }] : []);
+    }
     expect(searchParams.get("user_id")).toBe(`eq.${sealedBy}`);
     return Response.json(sealerRole ? [{ role: sealerRole }] : []);
   } } });
@@ -53,4 +57,10 @@ it("hides it from the owner and on an open month", async () => {
 it("names the last sealed month when it is a later one", async () => {
   const periods = [month(4, "sealed"), month(3, "sealed"), month(2, "sealed"), month(1, "sealed")];
   expect(await state({ periods })).toEqual({ kind: "admin", needsApproval: false, laterSealed: month(4, "sealed") });
+});
+
+it("says that a closed year's months never open again, instead of a button that would be refused (KX025)", async () => {
+  expect(await state({ closed: true })).toEqual({ kind: "yearClosed" });
+  expect(await state({ closed: true, role: "accountant", userId: "accountant", sealedBy: "accountant" })).toEqual({ kind: "yearClosed" });
+  expect(await state({ closed: true, role: "owner" })).toEqual({ kind: "hidden" });
 });

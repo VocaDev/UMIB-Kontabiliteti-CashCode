@@ -27,6 +27,10 @@ create function pg_temp.line(p_code text, p_debit text, p_credit text) returns j
   select case when p_debit is not null then jsonb_build_object('account_id', pg_temp.acc(p_code), 'debit', p_debit)
               else jsonb_build_object('account_id', pg_temp.acc(p_code), 'credit', p_credit) end;
 $$;
+-- A sale's lines carry their VAT code: VAT without one is refused (#385)
+create function pg_temp.vat(p_role text) returns jsonb language sql as $$
+  select jsonb_build_object('vat_code_id', (select id from public.vat_codes where code = 'out_18'), 'vat_role', p_role);
+$$;
 -- A statement as text, one row per item: kind:code:amount/prior ('-' for no code).
 create function pg_temp.sheet(p_fn text, p_company text, p_year int) returns text language plpgsql as $$
 declare v text;
@@ -51,7 +55,7 @@ select public.post_entry(current_setting('test.furra')::uuid, '2025-01-01', 'Gje
   pg_temp.line('2610', '5000.00', null), pg_temp.line('2410', '1000.00', null),
   pg_temp.line('4010', null, '500.00'), pg_temp.line('3010', null, '5500.00')), 'opening');
 select public.post_entry(current_setting('test.furra')::uuid, '2025-03-10', 'Shitje', jsonb_build_array(
-  pg_temp.line('2610', '1180.00', null), pg_temp.line('7010', null, '1000.00'), pg_temp.line('4720', null, '180.00')));
+  pg_temp.line('2610', '1180.00', null), pg_temp.line('7010', null, '1000.00') || pg_temp.vat('base'), pg_temp.line('4720', null, '180.00') || pg_temp.vat('tax')));
 select public.post_entry(current_setting('test.furra')::uuid, '2025-04-05', 'Qiraja', jsonb_build_array(
   pg_temp.line('6020', '300.00', null), pg_temp.line('2610', null, '300.00')));
 select public.post_entry(current_setting('test.furra')::uuid, '2025-05-01', 'Kapital i ri', jsonb_build_array(
@@ -62,7 +66,7 @@ select public.ledger_post_entry(current_setting('test.furra')::uuid, '2025-12-31
   pg_temp.line('7010', '1000.00', null), pg_temp.line('6020', null, '300.00'), pg_temp.line('3400', null, '700.00')), 'closing');
 -- 2026, not closed: a sale of 500 + 18% on credit, electricity 120 not paid yet, a withdrawal of 100.
 select public.post_entry(current_setting('test.furra')::uuid, '2026-02-10', 'Shitje me afat', jsonb_build_array(
-  pg_temp.line('2410', '590.00', null), pg_temp.line('7020', null, '500.00'), pg_temp.line('4720', null, '90.00')));
+  pg_temp.line('2410', '590.00', null), pg_temp.line('7020', null, '500.00') || pg_temp.vat('base'), pg_temp.line('4720', null, '90.00') || pg_temp.vat('tax')));
 select public.post_entry(current_setting('test.furra')::uuid, '2026-03-10', 'Rryma', jsonb_build_array(
   pg_temp.line('6200', '120.00', null), pg_temp.line('4010', null, '120.00')));
 select public.post_entry(current_setting('test.furra')::uuid, '2026-04-01', 'Tërheqje e pronarit', jsonb_build_array(

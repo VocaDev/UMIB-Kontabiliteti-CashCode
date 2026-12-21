@@ -40,7 +40,6 @@ vi.mock("@/modules/periods/calendar", async () => await import("../../modules/pe
 vi.mock("@/components/business/data-page", () => ({ CompanyPage: () => null }));
 vi.mock("@/components/business/i18n", async () => await import("../business/i18n"));
 vi.mock("@/components/business/parts", async () => await import("../business/parts"));
-vi.mock("@/lib/demo", () => ({ getHashChain: vi.fn() }));
 vi.mock("@/modules/audit/queries", async () => await import("../../modules/audit/queries"));
 vi.mock("../../modules/audit/queries", () => ({ getVerification: vi.fn() }));
 vi.mock("../../modules/audit/owner-queries", () => ({ getOwnerHashedEntry: vi.fn() }));
@@ -131,7 +130,7 @@ beforeEach(() => {
   }));
   vi.mocked(getBookCash).mockResolvedValue(cents(10000));
   vi.mocked(getPostingAccounts).mockResolvedValue(new Map([["receivables", "ar"], ["payables", "ap"]]));
-  vi.mocked(getVatDue).mockResolvedValue({ amount: cents(1200), dueDate: "2027-02-20" });
+  vi.mocked(getVatDue).mockResolvedValue({ amount: cents(1200), result: cents(1200), creditBefore: cents(0), creditLeft: cents(0), waitsFor: null, dueDate: "2027-02-20" });
   vi.mocked(getOwnerVatReturn).mockResolvedValue(null);
   vi.mocked(getOwnerBankQuestions).mockResolvedValue([
     { id: "b", booking_date: "2027-01-20", counterparty: "Bank", reference: "BANK-1", amount: cents(-10000),
@@ -309,11 +308,11 @@ describe.each(["owner", "admin"] as const)("CEO summary for %s membership", (rol
       "Gjendja në libra në fund të muajit, më 31.01.2027", "SALE-0", "Me vonesë",
       "20.02.2027", "RK-1", "Draft 2", "Te kontabilisti", 'href="/send-documents"']) expect(html).toContain(label);
     for (const label of ["Hidden question?", "SALE-4", "PURCHASE-1"]) expect(html).not.toContain(label);
-    // The question is at the top, with a field for the answer (#355). Everything else on the page is read only.
+    // The questions are at the top, each with a field for the answer (#355, #389). Everything else on the page is read only.
     expect(html.indexOf("Për çfarë ishte kjo pagesë?")).toBeLessThan(html.indexOf("Fitimi"));
     expect(html).toContain("Përgjigjja juaj");
-    expect(html.match(/<form/g)).toHaveLength(1);
-    expect(html.match(/<button/g)).toHaveLength(1);
+    expect(html.match(/<form/g)).toHaveLength(2);
+    expect(html.match(/<button/g)).toHaveLength(2);
     expect(getBookCash).toHaveBeenCalledWith(expect.objectContaining({ role }), expect.anything(), true);
   });
 
@@ -390,7 +389,7 @@ it.each([
 ] as const)("shows one %s filing note for %i cents and omits the VAT deadline", async (lang, amount, note) => {
   vi.mocked(todayInKosovo).mockReturnValue("2027-02-21");
   vi.mocked(getOwnerInvoices).mockResolvedValue([]);
-  vi.mocked(getOwnerVatReturn).mockResolvedValue({ amount: cents(amount), ref: "EDI-17" });
+  vi.mocked(getOwnerVatReturn).mockResolvedValue({ toPay: cents(Math.max(amount, 0)), creditLeft: cents(Math.max(-amount, 0)), ref: "EDI-17" });
   const selected = context("owner");
   const html = await render(OwnerSummaryScreen, selected, lang);
   expect(html.split(note)).toHaveLength(2);

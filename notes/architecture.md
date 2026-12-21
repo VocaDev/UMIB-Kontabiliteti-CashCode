@@ -253,7 +253,7 @@ It runs **in one transaction** and does these steps in this order. If any step f
 | 6b | Not posted before: `(company_id, source, source_id)` is unique when `source_id` is set, so a double click or a retry can't post twice | `KX010` |
 | 7 | Lock the company's chain head (`SELECT … FOR UPDATE`) | waits |
 | 8 | Next sequence number and entry number, such as `RK-2026-0182`, without gaps | |
-| 9 | Insert the entry and its lines | |
+| 9 | Insert the entry and its lines. A VAT line needs its VAT code, one that fits, with its taxable amount (a trigger, #385) | `KX031`, `KX032` |
 | 10 | Hash = SHA-256 of the entry plus the previous hash (format `v2`, section 7). Store it, move the chain head | |
 | 11 | Add the amounts to `account_balances` for each account and period | |
 | 12 | Write one row in `audit_log` | |
@@ -571,6 +571,8 @@ The database raises errors with a code as the message. The server action turns t
 | `KX014` | The draft isn't `safe`, so it is approved only on its own (`approve_drafts`, #108) |
 | `KX015` | The import isn't ready to confirm: not read yet, a bad row, or a statement's lines don't add up to its closing balance (`confirm_import`, #122) |
 | `KX029` | A reversal can't be reversed. To bring the amount back, post a new entry (`reverse_entry`, #231) |
+| `KX031` | A line on a VAT account has no VAT code, and the entry isn't a VAT payment or settlement (#385) |
+| `KX032` | The VAT code doesn't fit the VAT account, or its taxable amount is missing (#385) |
 
 New codes are added here first, then in the code.
 

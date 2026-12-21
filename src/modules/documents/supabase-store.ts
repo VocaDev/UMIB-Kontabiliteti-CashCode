@@ -6,6 +6,8 @@ import { createClient } from "../../lib/supabase/server";
 import { fromCents, toCents } from "../../lib/money";
 import { postDraft, rejectDraft } from "../ledger";
 import { isChangeable } from "./change";
+import { readFailures } from "./failure";
+import { DRAFT_REQUESTS, draftQuestions, type DraftRequestRow } from "./questions";
 import type { AddResult, DocumentsStore } from "./store";
 import type { DocumentItem, DraftCard, DraftGroup, DraftWarning, PastEntry, VatRateCode } from "./types";
 
@@ -37,13 +39,16 @@ export type DraftRow = {
     account?: { code: string; name_sq: string; name_en: string | null } | null;
     vat?: { code: string } | null;
   }[];
+  /** The questions to the owner about it (#389). */
+  requests?: DraftRequestRow[] | null;
 };
 
 /** The columns of a draft card, for every read of drafts (Dokumentet, Për miratim). */
 export const DRAFT_SELECT =
   "id, company_id, document_id, entry_date, description, question, changed, reason, unbalanced_reason, grp, " +
   "rates:ai_fields->fields->totals_by_rate, line_items:ai_fields->fields->line_items, partner:partners(name), " +
-  "lines:entry_draft_lines(line_no, debit::text, credit::text, confidence::text, account:accounts(code, name_sq, name_en), vat:vat_codes(code))";
+  "lines:entry_draft_lines(line_no, debit::text, credit::text, confidence::text, account:accounts(code, name_sq, name_en), vat:vat_codes(code)), " +
+  DRAFT_REQUESTS;
 
 /** What draft_check returns for a draft (20261208100000_draft_replies.sql). */
 export type DraftCheck = { warnings: DraftWarning[]; lastEntries: PastEntry[] };
@@ -81,6 +86,7 @@ export function parseCheck(data: unknown): DraftCheck {
 /** One draft as the card shows it: the total is the sum of the debits; the confidence is the least sure line. */
 export function toCard(d: DraftRow, check: DraftCheck = { warnings: [], lastEntries: [] }): DraftCard {
   const total = d.lines.reduce((sum, l) => sum + toCents(l.debit), BigInt(0));
+  const asked = draftQuestions(d.requests);
   const sure = d.lines.map((l) => l.confidence).filter((c): c is string => c !== null).map(Number);
   return {
     id: d.id,
@@ -108,11 +114,12 @@ export function toCard(d: DraftRow, check: DraftCheck = { warnings: [], lastEntr
       })),
     warnings: check.warnings,
     lastEntries: check.lastEntries,
+    ...(asked.length ? { asked } : {}),
   };
 }
 
 /** What add_document's errors mean (see its comment in the migration). */
-export function addError(error: { code?: string; message?: string }): AddResult {
+export function addError(error: { code?: string; message?: string }): Extract<AddResult, { ok: false }> {
   if (error.code === "23505") return { ok: false, code: "duplicate" };
   if (error.code === "23514") return { ok: false, code: "fileType" };
   if (error.code === "P0002" || /\bKX006\b/.test(error.message ?? "")) return { ok: false, code: "notFound" };
@@ -139,7 +146,9 @@ export function createSupabaseStore({ client = createClient } = {}): DocumentsSt
         .order("created_at", { ascending: false })
         .limit(LIST_LIMIT);
       if (error) throw new Error(`documents read failed (${error.code})`);
-      return ((data ?? []) as DocumentRow[]).map((d) => ({
+      const rows = (data ?? []) as DocumentRow[];
+      const failures = await readFailures(db, rows);
+      return rows.map((d) => ({
         id: d.id,
         companyId: d.company_id,
         fileName: d.file_name,
@@ -147,6 +156,7 @@ export function createSupabaseStore({ client = createClient } = {}): DocumentsSt
         sizeBytes: Number(d.size_bytes),
         status: d.status,
         uploadedAt: d.created_at,
+        ...(failures.has(d.id) ? { failure: failures.get(d.id) } : {}),
       }));
     },
 
@@ -183,13 +193,24 @@ export function createSupabaseStore({ client = createClient } = {}): DocumentsSt
 
     async addDocument(doc) {
       const db = await client();
-      const { error } = await db.rpc("add_document", {
+      const { data, error } = await db.rpc("add_document", {
         p_company_id: doc.companyId,
         p_document_id: doc.id,
         p_file_name: doc.fileName,
         p_file_sha256: doc.fileSha256,
       });
-      return error ? addError(error) : { ok: true };
+      if (error) return addError(error);
+      // The same file as a document that failed gives back that document, which is read again.
+      return { ok: true, documentId: typeof data === "string" ? data : doc.id };
+    },
+
+    async retryDocument(documentId) {
+      const db = await client();
+      const { error } = await db.rpc("retry_document", { p_document_id: documentId });
+      if (!error) return { ok: true };
+      if (/\bKX006\b/.test(error.message ?? "")) return { ok: false, code: "notFound" };
+      if (/\bKX010\b/.test(error.message ?? "")) return { ok: false, code: "notFailed" };
+      throw new Error(`retry_document failed (${error.code ?? "unknown"})`);
     },
 
     async postDraft(draftId) {

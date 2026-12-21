@@ -15,7 +15,6 @@ vi.mock("@/components/shell/messages", async () => await import("../shell/messag
 vi.mock("@/components/shell/server", () => ({ readLang: () => "sq" }));
 vi.mock("@/components/ui", async () => await import("../ui"));
 vi.mock("@/lib/money", async () => await import("../../lib/money"));
-vi.mock("@/lib/demo", () => ({ getHashChain: vi.fn() }));
 vi.mock("@/components/business/i18n", async () => await import("../business/i18n"));
 vi.mock("@/components/business/parts", async () => await import("../business/parts"));
 vi.mock("@/components/business/data-page", () => ({ CompanyPage: () => null }));

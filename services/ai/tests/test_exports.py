@@ -17,7 +17,7 @@ import pypdf
 import pytest
 
 from kontix_ai.config import Settings
-from kontix_ai.exports import VAT_BOOKS, date_sq, invoice_pdf, money, number, process_export, reports_pdf, vat_book_pdf
+from kontix_ai.exports import POLICIES, VAT_BOOKS, annual_pack_pdf, date_sq, invoice_pdf, money, number, process_export, reports_pdf, vat_book_pdf
 from kontix_ai.jobs import run_pass
 from kontix_ai.pdf import Document, encode
 from kontix_ai.repository import MAX_ATTEMPTS, Job
@@ -96,6 +96,11 @@ def test_reports_have_the_three_statements_with_the_screen_s_figures() -> None:
     assert "Pasuritë gjithsej 1 118,00" in lines and "Detyrimet gjithsej 48,00" in lines
     assert "Fitimi i pambyllur në kapital 120,00" in lines and "Kapitali gjithsej 1 070,00" in lines
     assert "Bilanci vërtetues, tetor 2026" in text
+
+
+def test_reports_say_from_when_their_figures_are() -> None:
+    assert "Shifrat janë të datës 05.11.2026, ora 10:30." in text_of(reports_pdf(dict(REPORTS, read_at="05.11.2026 10:30")))
+    assert "Shifrat janë" not in text_of(reports_pdf(REPORTS))
 
 
 def test_the_trial_balance_adds_up() -> None:
@@ -222,6 +227,58 @@ def test_every_column_of_a_vat_book_can_be_printed() -> None:
     assert all(words.count(f"{i + 1},01") == 2 for i in range(len(columns)))  # its row and the total
 
 
+# ---- The annual pack (#238). The same rows and totals are checked against the screen's in
+# src/modules/reports/statements.test.ts.
+PACK = json.loads((Path(__file__).parent / "fixtures" / "annual-pack.json").read_text(encoding="utf-8"))
+STATEMENTS = ["1. Bilanci i gjendjes", "2. Pasqyra e të ardhurave", "3. Pasqyra e rrjedhës së parasë",
+              "4. Pasqyra e ndryshimeve në kapital", "5. Shënimet"]
+
+
+def test_the_annual_pack_has_the_five_statements_each_with_the_company_and_a_page_number() -> None:
+    pages = [page.extract_text(extraction_mode="layout") for page in pypdf.PdfReader(io.BytesIO(annual_pack_pdf(PACK["data"]))).pages]
+    assert len(pages) == 5
+    for number, (page, title) in enumerate(zip(pages, STATEMENTS), start=1):
+        assert title in page and page.count("Furra Dardania Sh.p.k.") == 2 and "NUI 810000238" in page
+        assert "Pasqyrat vjetore 2026" in page and f"Faqja {number} nga 5" in page
+    assert "Drejtori (emri dhe mbiemri)" in pages[4] and "Nënshkrimi" in pages[4]
+
+
+@pytest.mark.parametrize(("label", "key"), [
+    ("Pasuritë gjithsej", "total_assets"), ("Detyrimet gjithsej", "total_liabilities"), ("Kapitali gjithsej", "total_equity"),
+    ("Detyrimet dhe kapitali gjithsej", "total_assets"), ("Të ardhurat gjithsej", "total_revenue"),
+    ("Shpenzimet gjithsej", "total_expenses"), ("Fitimi (humbja) i vitit", "profit"),
+    ("Gjithsej: veprimtaritë operative", "operating"), ("Gjithsej: veprimtaritë investuese", "investing"),
+    ("Gjithsej: veprimtaritë financuese", "financing"), ("Paraja në fund të vitit (banka dhe arka)", "money"),
+    ("Kapitali në fund të vitit", "total_equity"),
+])
+def test_the_annual_pack_s_totals_are_this_year_s_beside_last_year_s(label: str, key: str) -> None:
+    rows = [" ".join(line.split()) for line in text_of(annual_pack_pdf(PACK["data"])).splitlines()]
+    this_year, last_year = (money(Decimal(value)) for value in PACK["expected"][key])
+    assert f"{label} {this_year} {last_year}" in rows
+
+
+def test_the_annual_pack_says_whether_the_year_is_closed() -> None:
+    assert "Projekt: viti 2026 nuk është mbyllur ende" in text_of(annual_pack_pdf(PACK["data"]))
+    closed = text_of(annual_pack_pdf(dict(PACK["data"], closed_on="2027-01-12")))
+    assert "Viti 2026 u mbyll më 12.01.2027." in closed and "Projekt" not in closed
+
+
+def test_an_empty_year_still_has_five_statements_and_a_signature() -> None:
+    zero = {"amount": "0.00", "prior": "0.00"}
+    data = dict(PACK["data"], balance=[dict(zero, kind="result")], income=[dict(zero, kind="result")],
+                cash=[dict(zero, kind="opening"), dict(zero, kind="closing")],
+                equity=[dict(zero, kind=row["kind"]) for row in PACK["data"]["equity"]],
+                notes=[row for row in PACK["data"]["notes"] if row["section"] == "policy"])
+    text = text_of(annual_pack_pdf(data))
+    assert "Faqja 5 nga 5" in text and text.count("Nuk ka asnjë shumë në këto dy vite.") == 3 and "Nënshkrimi" in text
+
+
+def test_the_policies_are_the_ones_on_the_screen() -> None:
+    messages = json.loads((Path(__file__).parents[3] / "src" / "messages" / "sq.json").read_text(encoding="utf-8"))
+    assert POLICIES == {key: messages[f"year.statement.policy.{key.rsplit('.', 1)[1]}"] for key in POLICIES}
+    assert {row["key"] for row in PACK["data"]["notes"] if row["section"] == "policy"} == set(POLICIES)
+
+
 class Repo:
     def __init__(self, data: dict[str, Any] | Exception) -> None:
         self.data, self.done, self.failed = data, [], []
@@ -286,6 +343,12 @@ def test_a_vat_book_job_saves_its_pdf(kind: str) -> None:
     process_export(replace(JOB, export_kind=kind), repo, store)
     assert repo.done == ["job-1"] and store.saved["exports/company-1/job-1"][0].startswith(b"%PDF")
     assert BOOK_TITLES[kind] in text_of(store.saved["exports/company-1/job-1"][0])
+
+
+def test_an_annual_pack_job_saves_its_pdf() -> None:
+    repo, store = Repo(PACK["data"]), Store()
+    process_export(replace(JOB, export_kind="annual_pack"), repo, store)
+    assert repo.done == ["job-1"] and "Faqja 5 nga 5" in text_of(store.saved["exports/company-1/job-1"][0])
 
 
 def test_the_loop_sends_an_export_job_to_the_export_and_spends_no_ai_read() -> None:

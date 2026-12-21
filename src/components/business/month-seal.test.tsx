@@ -6,6 +6,7 @@ import en from "../../messages/en.json";
 import sq from "../../messages/sq.json";
 import type { Checklist, MonthClose } from "../../modules/periods/close";
 import type { EntryWarnings } from "../../modules/periods/entry-checks";
+import type { OpenDraft } from "../../modules/periods/open-drafts";
 import { REOPEN_ERROR_KEYS, SEAL_ERROR_KEYS } from "../../modules/periods/errors";
 import type { ReopenState } from "../../modules/periods/reopen";
 import { I18nProvider } from "../shell/i18n";
@@ -18,18 +19,25 @@ let close: MonthClose;
 let warnings: EntryWarnings;
 let reopen: ReopenState;
 let ledgerPurchases = 0;
+let yearReady = false;
+let drafts: OpenDraft[] = [];
 const zero = vi.hoisted(() => BigInt(0));
 // The PDF buttons of the VAT books (#353) have their own tests; this one is about the seal.
 vi.mock("./pdf-export", () => ({ PdfButton: () => null, PdfStatus: () => null }));
 vi.mock("./data-page", () => ({ PeriodPage: (props: { render: typeof render }) => { render = props.render; return null; } }));
 vi.mock("./i18n", () => ({ formatDate: (date: string) => date, monthName: () => "tetor 2026" }));
 vi.mock("next/navigation", () => ({ useRouter: () => ({ refresh: () => {} }) }));
-vi.mock("../../modules/periods/actions", () => ({ sealMonth: vi.fn(), reopenMonth: vi.fn(), approveReopen: vi.fn() }));
+vi.mock("../../modules/periods/actions", () => ({ sealMonth: vi.fn(), reopenMonth: vi.fn(), approveReopen: vi.fn(), closeYear: vi.fn() }));
+vi.mock("../../modules/reports/year-close", () => ({ getYearClose: async (_: unknown, year: number) => ({ year, closed: null, ready: yearReady,
+  items: [{ kind: "ended", state: "done" }], warnings: [], result: BigInt(70000), hasActivity: true }) }));
 vi.mock("@/modules/periods/close", () => ({ getMonthClose: async () => close }));
+vi.mock("../../modules/periods/open-drafts", () => ({ getOpenDrafts: async () => drafts }));
+vi.mock("../../modules/ledger", () => ({ rejectDraft: vi.fn(), errorMessageKey: (code: string) => `ledger.error.${code}` }));
+vi.mock("../../modules/invoices/draft-actions", () => ({ removeDraftInvoice: vi.fn() }));
 vi.mock("@/modules/periods/entry-checks", () => ({ getEntryWarnings: async () => warnings }));
 vi.mock("@/modules/periods/reopen", () => ({ getReopenState: async () => reopen }));
 vi.mock("@/modules/tenancy/queries", () => ({ getBusinessSession: async () => ({ user: { id: "user-1" } }) }));
-vi.mock("@/modules/invoices/queries", () => ({ getVatDue: async () => ({ amount: zero, dueDate: "2026-11-20" }), getInvoices: async () => [] }));
+vi.mock("@/modules/invoices/queries", () => ({ getVatDue: async () => ({ amount: zero, result: zero, creditBefore: zero, creditLeft: zero, waitsFor: null, dueDate: "2026-11-20" }), getInvoices: async () => [] }));
 vi.mock("@/modules/ledger/opening-queries", () => ({ getActiveOpening: async () => ({ id: "opening" }) }));
 // The VAT return of #182 has its own tests (vat-filing.test.tsx); here the steps stay as text.
 vi.mock("@/modules/vat/queries", () => ({ getVatReturn: async () => null, countLedgerPurchaseRows: async () => ledgerPurchases }));
@@ -56,7 +64,7 @@ async function screen(role: "admin" | "accountant" | "owner" = "admin", lang: La
 const button = (html: string, label: string) => html.match(new RegExp(`<button[^>]*>${label}</button>`))?.[0];
 
 beforeEach(() => {
-  close = { status: "open", checklist: checklist() }; ledgerPurchases = 0;
+  close = { status: "open", checklist: checklist() }; ledgerPurchases = 0; yearReady = false; drafts = [];
   warnings = { afterHours: [], round: [] }; reopen = { kind: "hidden" };
 });
 
@@ -104,6 +112,7 @@ describe("Muaji, an open month", () => {
   it("disables the seal and says what is missing", async () => {
     close = { status: "open", checklist: checklist({ openDrafts: 2, draftInvoices: 1, earlierOpen: 9, trialBalanceOk: false,
       chainOk: false, credit: "1000.00", ready: false }) };
+    drafts = [{ id: "d1", kind: "entry", date: "2026-10-05", text: "Rryma e muajit", amount: BigInt(11800) }];
     const html = await screen();
     expect(button(html, sq["period.seal.button"])).toContain('disabled=""');
     expect(html).toContain(sq["period.seal.notReady"]);
@@ -112,7 +121,10 @@ describe("Muaji, an open month", () => {
     expect(html).toContain("Muaj të mëparshëm ende të hapur: 9");
     expect(html).toContain("debi 1 180,00 €, kredi 1 000,00 €");
     expect(html).toContain(sq["period.close.chain.open"]);
-    expect(html).toContain('href="/business-documents"');
+    // "Rregullo" leads to the list of the open drafts, each with its date, text, amount and "Hiqe" (#388).
+    expect(html).toContain('href="#open-drafts"');
+    expect(html).toContain('id="open-drafts"');
+    for (const text of ["Rryma e muajit", "05.10.2026", "118,00 €", sq["period.drafts.kind.entry"], "Hiqe: Rryma e muajit"]) expect(html).toContain(text);
     expect(html).not.toContain("<dialog");
     // B17: the way to the earlier month that is still open.
     expect(button(html, "Shko te tetor 2026")).toBeTruthy();
@@ -147,10 +159,20 @@ describe("Muaji, an open month", () => {
   });
 
   it("leaves December to the year close, even when its list is ready", async () => {
-    const html = await screen("admin", "sq", 12);
-    expect(button(html, sq["period.seal.button"])).toContain('disabled=""');
-    expect(html).toContain("Dhjetori vuloset bashkë me vitin");
-    expect(html).not.toContain("<dialog");
+    const accountant = await screen("accountant", "sq", 12);
+    expect(button(accountant, sq["period.seal.button"])).toContain('disabled=""');
+    expect(accountant).toContain("Dhjetori vuloset bashkë me vitin");
+    expect(accountant).not.toContain("<dialog");
+    // The admin closes the year from here (#238), once year_close_check has nothing left.
+    let html = await screen("admin", "sq", 12);
+    expect(button(html, sq["period.seal.button"])).toBeUndefined();
+    expect(button(html, sq["year.close.button"])).toContain('disabled=""');
+    expect(html).toContain(sq["year.close.notReady"]);
+    expect(html).toContain('href="/year-end"');
+    yearReady = true;
+    html = await screen("admin", "sq", 12);
+    expect(button(html, sq["year.close.button"])).not.toContain("disabled=");
+    expect(html).toContain("<dialog");
     expect(await screen("owner", "sq", 12)).toContain(sq["period.seal.noRole"]);
     expect(await screen("admin", "sq", 11)).toContain("<dialog");
   });

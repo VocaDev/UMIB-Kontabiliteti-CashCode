@@ -15,6 +15,7 @@ const base = {
   period_id: "11111111-1111-4111-8111-111111111111",
   sales: { c12: "100.00", k1: "18.00", c30: "18.00" }, purchases: { c45: "50.00", k1: "4.00", c67: "4.00" },
   sales_vat: "18.00", purchase_vat: "4.00", vat_due: "14.00",
+  credit_before: "0.00", to_pay: "14.00", credit_left: "0.00", credit_waits_for: null,
   problems: [], month_ended: true, filed: false, edi_ref: null, filed_at: null, ready: true,
 };
 const draw = (over: Record<string, unknown> = {}, canFile = true) => renderToStaticMarkup(
@@ -73,5 +74,26 @@ it("lists the boxes that aren't zero by book, so the two K1 boxes stay apart", (
 it("a purchase with no supplier says so, instead of a blank name", () => {
   const html = draw({ ready: false, problems: [{ problem: "missing_supplier_nui", entry_id: "e2", entry_date: "2026-10-20", document_no: "RK-2026-0007", partner_name: null }] });
   expect(html).toContain("RK-2026-0007 (20.10.2026) është blerje pa furnitor");
+  expect(html).toContain("bëjeni Storno dhe regjistrojeni sërish me furnitorin.");
+  expect(html).toContain('href="/journal#entry-e2"');
   expect(html).not.toContain('href="/partners"');
+});
+
+it("names an entry with VAT that has no code, with a link to it, and says who corrects it (#385, #387)", () => {
+  const problems = [{ problem: "missing_vat_code", entry_id: "e3", entry_date: "2026-10-05", document_no: "RK-2026-0001", partner_name: null }];
+  const html = draw({ ready: false, problems });
+  expect(html).toContain("RK-2026-0001 (05.10.2026) ka TVSH pa kod, ndaj mungon në librat e TVSH-së.");
+  expect(html).toContain("regjistrojeni sërish me kodin e TVSH-së.");
+  expect(html).toContain('href="/journal#entry-e3"');
+  expect(html).not.toContain("I shkarkova");
+  const owner = draw({ ready: false, problems }, false);
+  expect(owner).toContain("E korrigjon kontabilisti ose administratori.");
+  expect(owner).not.toContain("bëjeni Storno");
+});
+
+it("a declared month with VAT to pay offers to record the payment; one with nothing to pay doesn't", () => {
+  const filed = { filed: true, ready: false, edi_ref: "EDI-1", filed_at: "2026-11-05T09:00:00+00:00" };
+  expect(draw(filed)).toContain('href="/journal/new?vat=payment"');
+  expect(draw(filed, false)).not.toContain("/journal/new");
+  expect(draw({ ...filed, to_pay: "0.00", credit_before: "20.00", credit_left: "6.00" })).not.toContain("/journal/new");
 });

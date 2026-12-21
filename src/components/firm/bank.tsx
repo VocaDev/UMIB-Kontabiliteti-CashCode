@@ -14,7 +14,8 @@ import { readMode } from "@/components/shell/server";
 import { StatusTag } from "@/components/ui";
 import { getBankView } from "@/modules/bank";
 import { getBusinessSession } from "@/modules/tenancy/queries";
-import { RealBooksNote } from "./demo-note";
+import { NoClients } from "./no-clients";
+import { RealBooksNote } from "./real-books-note";
 
 /**
  * A bank page of freelance mode: the open client's, or "Klient i ri" when there is none. The own business has the
@@ -28,18 +29,8 @@ export async function ClientBankPage({ titleKey, ownBusiness = "/business-bank",
   if (mode !== "firm") return <PlaceholderPage titleKey={titleKey} />;
   const client = await openRealClient();
   // Signed out, or the client can't be read now: the page inside says so.
-  if (!client && await getBusinessSession().catch(() => null)) return <NoClient titleKey={titleKey} />;
+  if (!client && await getBusinessSession().catch(() => null)) return <NoClients title={(await serverT()).t(titleKey)} />;
   return <>{client && <RealBooksNote company={client} />}{children}</>;
-}
-
-async function NoClient({ titleKey }: { titleKey: MessageKey }) {
-  const { t } = await serverT();
-  return (
-    <>
-      <PageHeader title={t(titleKey)} lede={t("firm.bank.noClient")} />
-      <LinkButton href="/clients/new" variant="primary">{t("clientNew.cta")}</LinkButton>
-    </>
-  );
 }
 
 export function ClientBankScreen() {

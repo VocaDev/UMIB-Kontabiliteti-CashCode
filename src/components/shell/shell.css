@@ -792,32 +792,40 @@ html[data-theme="dark"] .shell-moon {
     grid-template-columns: 52px minmax(0, 1fr);
   }
 
+  html[data-sidebar="rail"] .shell:has(.shell-side:is(:hover, :has(:focus-visible))) {
+    grid-template-columns: 232px minmax(0, 1fr);
+  }
+
+  html[data-sidebar="rail"] .shell:has(.shell-side[data-flyout-open="true"]) {
+    grid-template-columns: 456px minmax(0, 1fr);
+  }
+
   html[data-sidebar="rail"] .shell-side {
     width: 52px;
     transition: width 0.14s ease;
   }
 
-  html[data-sidebar="rail"] .shell-side:is(:hover, :has(:focus-visible)) {
+  html[data-sidebar="rail"] .shell-side:is(:hover, :has(:focus-visible), [data-flyout-open="true"]) {
     width: 232px;
     box-shadow: 0 0 0 1px var(--rule-2);
   }
 
-  html[data-sidebar="rail"] .shell-side:not(:hover, :has(:focus-visible)) :is(.shell-brand-name, .shell-pin, .shell-group > *, .shell-label, .shell-me-text) {
+  html[data-sidebar="rail"] .shell-side:not(:hover, :has(:focus-visible), [data-flyout-open="true"]) :is(.shell-brand-name, .shell-pin, .shell-group > *, .shell-label, .shell-me-text) {
     display: none;
   }
 
   /* Keep the absolutely positioned chevron in the tab order so it can hold the rail open. */
-  html[data-sidebar="rail"] .shell-side:not(:hover, :has(:focus-visible)) .shell-fold {
+  html[data-sidebar="rail"] .shell-side:not(:hover, :has(:focus-visible), [data-flyout-open="true"]) .shell-fold {
     opacity: 0;
     pointer-events: none;
   }
 
-  html[data-sidebar="rail"] .shell-side:not(:hover, :has(:focus-visible)) .shell-branch > .shell-link {
+  html[data-sidebar="rail"] .shell-side:not(:hover, :has(:focus-visible), [data-flyout-open="true"]) .shell-branch > .shell-link {
     padding-right: 8px;
   }
 
   /* In the collapsed rail a dot on the icon stands for the badge. */
-  html[data-sidebar="rail"] .shell-side:not(:hover, :has(:focus-visible)) .shell-badge {
+  html[data-sidebar="rail"] .shell-side:not(:hover, :has(:focus-visible), [data-flyout-open="true"]) .shell-badge {
     position: absolute;
     top: 6px;
     right: 5px;
@@ -830,7 +838,7 @@ html[data-theme="dark"] .shell-moon {
     font-size: 0;
   }
 
-  html[data-sidebar="rail"] .shell-side:not(:hover, :has(:focus-visible)) .shell-badge-bad {
+  html[data-sidebar="rail"] .shell-side:not(:hover, :has(:focus-visible), [data-flyout-open="true"]) .shell-badge-bad {
     background: var(--bad);
   }
 
@@ -842,7 +850,7 @@ html[data-theme="dark"] .shell-moon {
 
   .shell-fly {
     position: fixed;
-    left: 226px;
+    left: 232px;
     z-index: 30;
     width: 224px;
     max-height: calc(100vh - 16px);
@@ -866,20 +874,23 @@ html[data-theme="dark"] .shell-moon {
 
   /* In the collapsed rail a group title becomes a thin divider. The first group
      has nothing above it to divide from, so it doesn't get one. */
-  html[data-sidebar="rail"] .shell-side:not(:hover, :has(:focus-visible)) .shell-group {
-    height: 17px;
-    padding: 8px 4px;
+  html[data-sidebar="rail"] .shell-group {
+    height: 36px;
+    flex: none;
+  }
+  html[data-sidebar="rail"] .shell-group:first-child {
+    height: 24px;
   }
 
-  html[data-sidebar="rail"] .shell-side:not(:hover, :has(:focus-visible)) .shell-group::before {
+  html[data-sidebar="rail"] .shell-side:not(:hover, :has(:focus-visible), [data-flyout-open="true"]) .shell-group::before {
     content: "";
     flex: 1;
     height: 1px;
     background: var(--rule-2);
   }
 
-  html[data-sidebar="rail"] .shell-side:not(:hover, :has(:focus-visible)) .shell-group:first-child {
-    display: none;
+  html[data-sidebar="rail"] .shell-side:not(:hover, :has(:focus-visible), [data-flyout-open="true"]) .shell-group:first-child::before {
+    visibility: hidden;
   }
 }
 

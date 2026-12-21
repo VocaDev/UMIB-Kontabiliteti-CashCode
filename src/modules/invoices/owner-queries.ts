@@ -2,6 +2,7 @@ import { toCents } from "../../lib/money";
 import { readRows } from "../../lib/supabase/read";
 import { periodEnd } from "../periods/calendar";
 import type { PeriodContext } from "../periods/queries";
+import { settleVat } from "../vat/return";
 
 type OpenRow = {
   invoice_id: string; partner_id: string; kind: "sales" | "purchase"; number: string; issue_date: string;
@@ -61,10 +62,11 @@ export async function getOwnerInvoices({ db, company, period }: PeriodContext, l
 
 export type OwnerInvoice = Awaited<ReturnType<typeof getOwnerInvoices>>[number];
 
+/** The month's declared return: its EDI number, what was paid and the credit that went on (#384). null: not declared. */
 export async function getOwnerVatReturn({ db, company, period }: PeriodContext) {
-  const { data, error } = await db.from("vat_returns").select("edi_ref,vat_due::text")
+  const { data, error } = await db.from("vat_returns").select("edi_ref,vat_due::text,credit_before::text")
     .eq("company_id", company.id).eq("period_id", period.id)
-    .maybeSingle().overrideTypes<{ edi_ref: string; vat_due: string }, { merge: false }>();
+    .maybeSingle().overrideTypes<{ edi_ref: string; vat_due: string; credit_before: string }, { merge: false }>();
   if (error) throw error;
-  return data ? { ref: data.edi_ref, amount: toCents(data.vat_due) } : null;
+  return data ? { ref: data.edi_ref, ...settleVat(toCents(data.vat_due), toCents(data.credit_before)) } : null;
 }

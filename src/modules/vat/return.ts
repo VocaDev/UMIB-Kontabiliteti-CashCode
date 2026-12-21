@@ -5,7 +5,12 @@
 import type { MessageKey } from "../../components/shell/messages";
 import { toCents } from "../../lib/money";
 
-/** A problem that blocks filing. For now the database knows one: a domestic purchase whose supplier has no NUI. */
+const ZERO = BigInt(0);
+
+/**
+ * A problem that blocks filing: a domestic purchase whose supplier has no NUI (missing_supplier_nui), or an old
+ * entry with VAT that has no VAT code, so no book shows it (missing_vat_code, #385).
+ */
 export type VatProblem = { problem: string; entryId: string; entryDate: string; documentNo: string; partnerName: string };
 
 export type VatPreview = {
@@ -14,6 +19,14 @@ export type VatPreview = {
   salesVat: string;
   purchaseVat: string;
   vatDue: string;
+  /** Box 68: the credit of the months declared before this one (#384). */
+  creditBefore: string;
+  /** Box 72: what is paid, the month's result after the credit. Never below zero. */
+  toPay: string;
+  /** Box 71: the credit that goes on to the next month. */
+  creditLeft: string;
+  /** "2026-10": the earlier month with VAT that isn't declared yet, so its credit isn't counted here. */
+  creditWaitsFor: string | null;
   /** Every box of both books, by column name ("c30", "k1"…), as decimal strings. */
   sales: Record<string, string>;
   purchases: Record<string, string>;
@@ -26,6 +39,7 @@ export type VatPreview = {
 };
 
 const UUID = /^[\da-f]{8}-(?:[\da-f]{4}-){3}[\da-f]{12}$/i;
+const MONTH = /^\d{4}-\d{2}$/;
 const AMOUNT = /^-?\d{1,16}(\.\d{1,2})?$/;
 const isObject = (v: unknown): v is Record<string, unknown> => typeof v === "object" && v !== null && !Array.isArray(v);
 // #186 sends every amount as text with two decimals, never as a JSON number (a float).
@@ -51,18 +65,32 @@ export function parsePreview(raw: unknown): VatPreview | null {
   const salesVat = amount(raw.sales_vat);
   const purchaseVat = amount(raw.purchase_vat);
   const vatDue = amount(raw.vat_due);
-  if (!sales || !purchases || salesVat === null || purchaseVat === null || vatDue === null || !Array.isArray(raw.problems)) return null;
+  const creditBefore = amount(raw.credit_before);
+  const toPay = amount(raw.to_pay);
+  const creditLeft = amount(raw.credit_left);
+  if (!sales || !purchases || salesVat === null || purchaseVat === null || vatDue === null || creditBefore === null || toPay === null
+    || creditLeft === null || !Array.isArray(raw.problems)) return null;
   const problems = raw.problems.filter(isObject).map((p) => ({
     problem: String(p.problem ?? ""), entryId: String(p.entry_id ?? ""), entryDate: String(p.entry_date ?? ""),
     documentNo: String(p.document_no ?? ""), partnerName: String(p.partner_name ?? ""),
   }));
   return {
-    periodId: raw.period_id, salesVat, purchaseVat, vatDue, sales, purchases, problems,
+    periodId: raw.period_id, salesVat, purchaseVat, vatDue, creditBefore, toPay, creditLeft,
+    creditWaitsFor: typeof raw.credit_waits_for === "string" && MONTH.test(raw.credit_waits_for) ? raw.credit_waits_for : null, sales, purchases, problems,
     monthEnded: raw.month_ended === true, filed: raw.filed === true,
     ediRef: typeof raw.edi_ref === "string" ? raw.edi_ref : null,
     filedAt: typeof raw.filed_at === "string" ? raw.filed_at : null,
     ready: raw.ready === true,
   };
+}
+
+/**
+ * What is paid and what credit is left, from a month's result and the credit before it: boxes 72 and 71 of ATK's
+ * form. The database counts it the same way (vat_credit_data); this is for a declared return read from vat_returns.
+ */
+export function settleVat(result: bigint, creditBefore: bigint) {
+  const rest = result - creditBefore;
+  return { toPay: rest > ZERO ? rest : ZERO, creditLeft: rest < ZERO ? -rest : ZERO };
 }
 
 /**
@@ -86,7 +114,7 @@ export function currentStep(p: Pick<VatPreview, "filed" | "problems" | "monthEnd
 }
 
 /** The boxes worth listing: the ones that aren't zero, in the books' column order. */
-export const nonZero = (b: Record<string, string>) => Object.entries(b).filter(([, v]) => toCents(v) !== BigInt(0));
+export const nonZero = (b: Record<string, string>) => Object.entries(b).filter(([, v]) => toCents(v) !== ZERO);
 
 export const EDI_REF_MAX = 100;
 

@@ -8,7 +8,7 @@
 import { revalidatePath } from "next/cache";
 import { fromCents, toCents } from "../../lib/money";
 import { resolveCompany } from "../tenancy/queries";
-import { fromDbError, type LedgerErrorCode } from "../ledger/errors";
+import { fromDbError, isFinalRefusal, type LedgerErrorCode } from "../ledger/errors";
 import { issueTotals, parseIssue, type IssueErrorCode } from "./issue";
 
 export type IssueResult =
@@ -80,7 +80,12 @@ export async function issueInvoice(input: unknown): Promise<IssueResult> {
     if (lines.error) return { ok: false, code: fromDbError(lines.error) };
 
     const posted = await db.rpc("post_invoice", { p_invoice_id: invoiceId });
-    if (posted.error) return { ok: false, code: fromDbError(posted.error) };
+    if (posted.error) {
+      const code = fromDbError(posted.error);
+      // Refused for good (a sealed or a declared month): no draft invoice stays to block the month's close (#388).
+      if (isFinalRefusal(code)) await db.from("invoices").delete().eq("id", invoiceId).eq("status", "draft");
+      return { ok: false, code };
+    }
     const saved = await db.from("invoices").select("number, gross_total::text").eq("id", invoiceId).single();
     if (saved.error || !saved.data) return { ok: false, code: "failed" };
     PAGES.forEach((path) => revalidatePath(path));

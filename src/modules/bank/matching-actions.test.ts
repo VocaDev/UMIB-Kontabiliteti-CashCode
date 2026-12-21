@@ -59,6 +59,7 @@ function respond(path: string, body: Record<string, unknown> | null) {
   if (path.endsWith("/rpc/reconcile_bank_line")) {
     const lineId = String(body?.p_bank_line_id);
     if (reconciled.has(lineId)) return Response.json({ message: "KX010", code: "P0001" }, { status: 400 });
+    if (refusal) return Response.json({ message: refusal, code: "P0001" }, { status: 400 });
     if (body?.p_account_id === BANK) return Response.json({ message: "KX007", code: "P0001" }, { status: 400 });
     if (sealed.has(lineId)) return Response.json({ message: "KX004", code: "P0001" }, { status: 400 });
     if (noPeriod.has(lineId)) return Response.json({ message: "KX005", code: "P0001" }, { status: 400 });
@@ -138,6 +139,12 @@ describe("postLineToAccount (#237)", () => {
     expect(await postLineToAccount(input)).toEqual({ ok: true });
     expect(await postLineToAccount(input)).toEqual({ ok: false, code: "alreadyMatched" });
     expect(reconcileCalls()[0]).toEqual({ p_bank_line_id: NONE, p_invoice_id: null, p_entry_id: null, p_account_id: FEES });
+  });
+
+  it("says which VAT account to pick when the direction is wrong (KX031), not \"failed\"", async () => {
+    refusal = "KX031";
+    expect(await postLineToAccount(input)).toEqual({ ok: false, code: "vatAccount" });
+    expect(reconciled.size).toBe(0);
   });
 
   it("refuses an account the choice doesn't offer, the bank's own, and a sealed month, each with its reason", async () => {

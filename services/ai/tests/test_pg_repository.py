@@ -212,11 +212,14 @@ def test_claim_takes_an_export_job_with_its_kind() -> None:
 
 def test_an_export_job_reads_only_through_export_pdf_data_and_never_rejects_a_document() -> None:
     conn = Conn({"export_pdf_data": [('{"kind": "invoice"}',)]})
-    repo = PgRepository(conn)
-    assert repo.export_data(EXPORT_JOB) == {"kind": "invoice"}  # a driver that returns jsonb as text
-    assert conn.statements[0] == ("select public.export_pdf_data(%s)", ("j2",)) and conn.commits == 1
+    invoice_job = Job("j5", "c1", "i1", 1, "export_pdf", "invoice")
+    assert PgRepository(conn).export_data(invoice_job) == {"kind": "invoice"}  # a driver that returns jsonb as text
+    assert conn.statements[0] == ("select public.export_pdf_data(%s)", ("j5",)) and conn.commits == 1
     conn = Conn({"export_pdf_data": [({"kind": "reports"},)]})
     assert PgRepository(conn).export_data(EXPORT_JOB) == {"kind": "reports"}
+    # The reports carry the time of the read (#390), from the same statement as the figures.
+    (sql, params), = conn.statements
+    assert sql.startswith("select public.export_pdf_data(%s) || jsonb_build_object('read_at'") and params == ("j2",)
     conn = Conn()
     PgRepository(conn).fail_job(EXPORT_JOB, "render_failed", retry=False)
     assert len(conn.statements) == 1 and conn.statements[0][1] == ("failed", "render_failed", "j2")
@@ -232,6 +235,12 @@ def test_a_vat_book_job_reads_only_through_vat_book_pdf_data(kind: str) -> None:
     job = Job("j4", "c1", "p1", 1, "export_pdf", kind)
     assert PgRepository(conn).export_data(job) == {"kind": kind, "rows": []}
     assert conn.statements == [("select public.vat_book_pdf_data(%s)", ("j4",))]
+
+
+def test_an_annual_pack_job_reads_only_through_annual_pack_pdf_data() -> None:
+    conn = Conn({"annual_pack_pdf_data": [({"kind": "annual_pack"},)]})
+    assert PgRepository(conn).export_data(Job("j5", "c1", "p12", 1, "export_pdf", "annual_pack")) == {"kind": "annual_pack"}
+    assert conn.statements == [("select public.annual_pack_pdf_data(%s)", ("j5",))]
 
 
 def test_storage_upload_posts_the_pdf_with_upsert(monkeypatch: pytest.MonkeyPatch) -> None:

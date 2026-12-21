@@ -19,6 +19,8 @@ export type UnpaidBillInput = {
   /** One of the plain VAT choices (vat_codes.id), or null for none. */
   vatCodeId: string | null;
   description: string;
+  /** The document the bill is typed from (#389). */
+  documentId?: string | null;
 };
 
 export type BillMethod = "cash" | "bank";
@@ -51,10 +53,11 @@ export function parseUnpaidBill(input: unknown): Parsed<UnpaidBillInput> {
   const number = text(input.number, MAX_NUMBER);
   const description = text(input.description, MAX_TEXT);
   const issueDate = date(input.issueDate);
-  if (!companyId || !categoryId || !partnerId || vatCodeId === undefined || !number || !description || !issueDate) return bad;
+  const documentId = input.documentId == null ? null : uuid(input.documentId) ?? undefined;
+  if (!companyId || !categoryId || !partnerId || vatCodeId === undefined || documentId === undefined || !number || !description || !issueDate) return bad;
   const raw = typeof input.gross === "string" ? input.gross.trim() : "";
   if (!AMOUNT.test(raw) || toCents(raw) <= BigInt(0)) return { ok: false, code: "KX007" };
-  return { ok: true, data: { companyId, categoryId, partnerId, number, issueDate, gross: fromCents(toCents(raw)), vatCodeId, description } };
+  return { ok: true, data: { companyId, categoryId, partnerId, number, issueDate, gross: fromCents(toCents(raw)), vatCodeId, description, ...(documentId ? { documentId } : {}) } };
 }
 
 export function parseBillPayment(input: unknown): Parsed<BillPaymentInput> {

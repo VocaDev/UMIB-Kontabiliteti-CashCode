@@ -3,7 +3,7 @@
 import { DraftForm } from "@/components/ledger/draft-form";
 import { Button } from "@/components/ui";
 import { getBankView } from "@/modules/bank";
-import { postDraft, savePlainDraft } from "@/modules/ledger";
+import { recordPlainDraft } from "@/modules/ledger";
 import { getPlainFormData } from "@/modules/ledger/queries";
 import { BankMatchingView } from "./bank-matching";
 import { CompanyPage, PeriodPage } from "./data-page";
@@ -37,7 +37,7 @@ export function BankScreen() {
 
 /**
  * "Para në dorë" (#118): cash in or out of the till, with the plain form. Posting is for admins and accountants
- * (post_draft), so the owner role sees no form.
+ * (record_draft), so the owner role sees no form.
  */
 export function CashEntryScreen({ backHref }: { backHref: "/business-bank" | "/bank" }) {
   return <CompanyPage titleKey="ledger.plain.titleCash" render={async (context, { t }) => (
@@ -46,7 +46,7 @@ export function CashEntryScreen({ backHref }: { backHref: "/business-bank" | "/b
       {context.role === "owner"
         ? <p className="text-ink-2">{t("ledger.plain.noRole")}</p>
         : <DraftForm layout="plain" mode="cash" data={await getPlainFormData(context, ["in", "out"])}
-            savePlainDraft={savePlainDraft} postDraft={postDraft} backHref={backHref} />}
+            recordPlainDraft={recordPlainDraft} backHref={backHref} />}
     </>
   )} />;
 }

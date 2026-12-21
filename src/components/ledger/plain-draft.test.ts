@@ -1,5 +1,5 @@
 import { describe as group, expect, it } from "vitest";
-import { FLOW_DIRECTION, checkPlainDraft, billPreview, checkUnpaidBill, checkUnpaidSale, defaultVat, describe, isCustomer, saveAndPost, toUnpaidBill, toUnpaidSale, vatChoices, type FormCategory, type PlainDraftInput } from "./plain-draft";
+import { FLOW_DIRECTION, checkPlainDraft, billPreview, checkUnpaidBill, checkUnpaidSale, defaultVat, describe, isCustomer, needsSupplier, toUnpaidBill, toUnpaidSale, vatChoices, type FormCategory, type PlainDraftInput } from "./plain-draft";
 
 const vatCodes = ["in_18", "in_8", "in_vat_free", "in_invest_18", "in_invest_8", "out_18", "out_8", "out_exempt"].map((code) => ({ id: `v-${code}`, code }));
 // As in the database: "in" is a purchase or an expense, "out" is a sale or income.
@@ -111,46 +111,6 @@ group("checkPlainDraft", () => {
   });
 });
 
-group("saveAndPost", () => {
-  function actions(postResults: ("ok" | "KX004" | "throw")[]) {
-    const saves: (string | null)[] = [];
-    let n = 0;
-    return {
-      saves,
-      savePlainDraft: async (input: PlainDraftInput) => {
-        saves.push(input.id);
-        return { ok: true as const, data: { draftId: input.id ?? `d${++n}` } };
-      },
-      postDraft: async () => {
-        const r = postResults.shift();
-        if (r === "throw") throw new Error("offline");
-        return r === "ok" ? { ok: true as const, data: { entryId: "e1" } } : { ok: false as const, code: "KX004" as const };
-      },
-    };
-  }
-
-  it("saves and posts", async () => {
-    const a = actions(["ok"]);
-    expect(await saveAndPost(rent, null, a)).toEqual({ ok: true, draftId: "d1", entryId: "e1" });
-    expect(a.saves).toEqual([null]);
-  });
-
-  it("keeps the draft id when the post fails, and the retry saves into the same draft", async () => {
-    const a = actions(["KX004", "throw", "ok"]);
-    const first = await saveAndPost(rent, null, a);
-    expect(first).toEqual({ ok: false, code: "KX004", draftId: "d1" });
-    const second = await saveAndPost(rent, first.draftId, a);
-    expect(second).toEqual({ ok: false, code: "failed", draftId: "d1" });
-    expect(await saveAndPost(rent, second.draftId, a)).toEqual({ ok: true, draftId: "d1", entryId: "e1" });
-    expect(a.saves).toEqual([null, "d1", "d1"]);
-  });
-
-  it("has no draft id when the first save fails", async () => {
-    const a = { savePlainDraft: async () => ({ ok: false as const, code: "KX005" as const }), postDraft: async () => ({ ok: true as const, data: { entryId: "e" } }) };
-    expect(await saveAndPost(rent, null, a)).toEqual({ ok: false, code: "KX005", draftId: null });
-  });
-});
-
 group("an unpaid bill (#157, part C)", () => {
   const bill = { ...rent, paidBy: "unpaid" as const, partnerId: "p1" };
   it("needs the supplier and the bill number", () => {
@@ -163,6 +123,10 @@ group("an unpaid bill (#157, part C)", () => {
       companyId: bill.companyId, categoryId: bill.categoryId, partnerId: "p1", number: "F-77",
       issueDate: bill.entryDate, gross: bill.amount, vatCodeId: bill.vatCodeId, description: bill.description,
     });
+  });
+
+  it("takes the document it is typed from along (#389)", () => {
+    expect(toUnpaidBill({ ...bill, documentId: "doc-1" }, "F-77")).toMatchObject({ documentId: "doc-1" });
   });
 
   it("shows 118.00 at 18% as net 100.00, VAT 18.00, total 118.00, and blocks a total no net can give", () => {
@@ -206,5 +170,18 @@ group("a manual sale not paid yet (B95)", () => {
 
   it("lists customers and partners that are both, not suppliers", () => {
     expect(["customer", "both", "supplier", undefined].map((kind) => isCustomer({ id: "p", name: "P", kind }))).toEqual([true, true, false, true]);
+  });
+});
+
+group("needsSupplier (#387)", () => {
+  it("asks for the supplier as soon as the expense has VAT to deduct, and not without VAT or for a sale", () => {
+    const needs = (categoryId: string, vatCodeId: string | null) => needsSupplier({ categoryId, vatCodeId }, data);
+    expect(needs(rent.categoryId, "v-in_18")).toBe(true);
+    expect(needs(rent.categoryId, "v-in_8")).toBe(true);
+    expect(needs("equipment", "v-in_invest_18")).toBe(true);
+    expect(needs(rent.categoryId, "v-in_vat_free")).toBe(false);
+    expect(needs(rent.categoryId, null)).toBe(false);
+    expect(needs("sales", "v-out_18")).toBe(false);
+    expect(needs("", "v-in_18")).toBe(false);
   });
 });

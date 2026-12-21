@@ -3,8 +3,8 @@ import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it, vi } from "vitest";
 import { I18nProvider } from "./i18n";
 import type { Lang } from "./messages";
-import { CLIENTS } from "./mock-data";
-import type { Mode } from "./nav-config";
+import type { Client } from "./client";
+import type { Badges, Mode } from "./nav-config";
 import { Sidebar } from "./sidebar";
 
 // The sidebar reads the page from the URL. Outside Next.js the test sets it here.
@@ -23,11 +23,14 @@ vi.mock("@/messages/en.json", async () => ({ default: (await import("../../messa
 
 // The HTML the server sends: the pinned sidebar, before any click. The rail's flyout, the
 // chevron's clicks and the phone drawer need a browser and are checked there (see the PR).
-function render(mode: Mode, pathname: string, lang: Lang = "sq") {
+const client: Client = { id: "c1", name: "Arberia Tech SH.P.K.", short: "Arberia Tech", nui: "811234567", color: "#1f3a70" };
+const badges: Badges = { clients: 3, approve: 12, reconciliation: 5, vat: "today" };
+
+function render(mode: Mode, pathname: string, lang: Lang = "sq", opened: Client | null = client, counts = badges) {
   url.pathname = pathname;
   return renderToStaticMarkup(
     <I18nProvider initialLang={lang}>
-      <Sidebar mode={mode} client={CLIENTS[0]} open={false} onNavigate={() => {}} />
+      <Sidebar badges={mode === "firm" ? counts : {}} user={{ name: "Test User", initials: "TU", role: "people.role.admin" }} mode={mode} client={opened} open={false} onNavigate={() => {}} />
     </I18nProvider>,
   );
 }
@@ -54,6 +57,14 @@ const chevrons = (html: string) =>
 const hiddenSubmenus = (html: string) => [...html.matchAll(/<ul\b[^>]*id="shell-sub-([^"]*)"[^>]*>/g)].filter(([tag]) => /\shidden=""/.test(tag)).map(([, id]) => id);
 
 describe("Sidebar", () => {
+  it("shows the signed-in person, and says when no client is open (#357)", () => {
+    expect(render("firm", "/clients")).toContain("Klienti i hapur: Arberia Tech");
+    const html = render("firm", "/clients", "sq", null);
+    expect(html).toContain("Asnjë klient i hapur");
+    expect(html).not.toContain("shell-dot");
+    expect(html).toContain("Test User");
+  });
+
   it("shows only the main items on a page without a submenu", () => {
     const html = render("firm", "/clients");
     expect(chevrons(html)).toEqual({ journal: false, invoices: false, bank: false, vat: false });
@@ -116,6 +127,12 @@ describe("Sidebar", () => {
     const open = links(render("firm", "/reconciliation"));
     expect(open.filter((link) => link.href === "/bank").map((link) => link.text)).toEqual(["Banka", "Banka dhe arka"]);
     expect(open.find((link) => link.href === "/reconciliation")?.text).toBe("Pajtimi bankar|5");
+  });
+
+  it("shows no badge for a count of zero", () => {
+    const html = render("firm", "/reconciliation", "sq", client, { clients: 1, approve: 0, documents: 0, reconciliation: 0 });
+    expect(links(html).find((link) => link.href === "/reconciliation")?.text).toBe("Pajtimi bankar");
+    expect(html.match(/shell-badge/g)).toHaveLength(1);
   });
 
   it("keeps every page of the menu in the HTML, so none is lost when a submenu is folded", () => {

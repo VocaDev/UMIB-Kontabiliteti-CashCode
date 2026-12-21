@@ -8,6 +8,7 @@ import { periodKey, type AccountingPeriod } from "../../modules/periods/calendar
 import type { Checklist, MonthClose } from "../../modules/periods/close";
 import { ROUND_AMOUNT, WORKING_HOURS, type EntryWarnings } from "../../modules/periods/entry-checks";
 import type { T } from "./i18n";
+import { OPEN_DRAFTS_ID } from "./open-drafts-id";
 import { List, Row } from "./parts";
 
 type Item = {
@@ -20,8 +21,8 @@ type Item = {
 function items(checklist: Checklist, bankFix: string, vatFix?: string): Item[] {
   return [
     { id: "earlier", key: "earlier", done: checklist.earlierOpen === 0, vars: { count: checklist.earlierOpen } },
-    { id: "drafts", key: "drafts", done: checklist.openDrafts === 0, vars: { count: checklist.openDrafts }, fix: "/business-documents" },
-    { id: "invoices", key: "invoices", done: checklist.draftInvoices === 0, vars: { count: checklist.draftInvoices }, fix: "/sales" },
+    { id: "drafts", key: "drafts", done: checklist.openDrafts === 0, vars: { count: checklist.openDrafts }, fix: `#${OPEN_DRAFTS_ID}` },
+    { id: "invoices", key: "invoices", done: checklist.draftInvoices === 0, vars: { count: checklist.draftInvoices }, fix: `#${OPEN_DRAFTS_ID}` },
     { id: "trial", key: "trial", done: checklist.trialBalanceOk,
       vars: { debit: formatMoney(checklist.debit), credit: formatMoney(checklist.credit) } },
     { id: "chain", key: "chain", done: checklist.chainOk },

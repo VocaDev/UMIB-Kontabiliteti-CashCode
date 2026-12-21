@@ -3,11 +3,12 @@
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { Fragment, useEffect, useLayoutEffect, useRef, useState, type MouseEventHandler } from "react";
+import type { Client } from "./client";
 import { helpHref } from "./help";
 import { useIsWide, useSidebar } from "./hooks";
 import { useT } from "./i18n";
 import { Icon, LogoMark, type IconName } from "./icons";
-import { BADGES, USERS, type Client } from "./mock-data";
+import type { MessageKey } from "./messages";
 import {
   HAS_SETTINGS,
   MENUS,
@@ -17,6 +18,7 @@ import {
   sectionFromPath,
   submenuOf,
   type Badge,
+  type Badges,
   type MenuGroup,
   type MenuNode,
   type Mode,
@@ -24,17 +26,20 @@ import {
 } from "./nav-config";
 import { toggleSidebar } from "./preferences";
 
+export type ShellUser = { name: string; initials: string; role: MessageKey };
+
 type Props = {
+  user?: ShellUser | null;
+  badges?: Badges;
   mode: Mode;
-  client: Client;
+  client: Client | null;
   open: boolean;
   onNavigate: () => void;
-  documentBadge?: number | null;
 };
 
 const subId = (href: Section) => `shell-sub-${href}`;
 
-export function Sidebar({ mode, client, open, onNavigate, documentBadge = null }: Props) {
+export function Sidebar({ mode, client, open, onNavigate, user = null, badges = {} }: Props) {
   const t = useT();
   const pathname = usePathname();
   const section = sectionFromPath(pathname);
@@ -43,14 +48,16 @@ export function Sidebar({ mode, client, open, onNavigate, documentBadge = null }
   // In the collapsed rail only icons show, so links carry their label as aria-label
   // and a group title becomes a divider with the title as tooltip and aria-label.
   const collapsed = rail && wide;
-  const badges = mode === "firm" ? { ...BADGES[mode], documents: documentBadge ?? undefined } : BADGES[mode];
-
-  // The open submenu is the one the current page is in, until a chevron says otherwise.
-  // Going to a page, or switching between the menu and the rail, forgets the chevron.
-  // In the rail a submenu is a flyout beside the menu, so it never opens by itself.
-  const here = `${mode} ${pathname} ${collapsed}`;
-  const [folded, setFolded] = useState<{ here: string; submenu: Section | null } | null>(null);
-  const submenu = folded?.here === here ? folded.submenu : collapsed ? null : submenuOf(mode, section);
+  // An opened branch stays open on the pages outside every branch; a page inside one opens its own.
+  // Hover is temporary; a flyout opened from the keyboard stays open until Escape.
+  type Choice = { mode: Mode; submenu: Section | null; at?: Section | null };
+  const [chosen, setChosen] = useState<Choice | null>(null);
+  const [hovered, setHovered] = useState<Choice | null>(null);
+  const [keyboard, setKeyboard] = useState<Choice | null>(null);
+  const locked = keyboard?.mode === mode ? keyboard.submenu : null;
+  const ownBranch = submenuOf(mode, section);
+  const selected = chosen?.mode === mode && (chosen.at === section || !ownBranch) ? chosen.submenu : ownBranch;
+  const submenu = collapsed ? locked ?? (hovered?.mode === mode ? hovered.submenu : null) : selected;
   const flyout = collapsed ? submenu : null;
   const flyoutRef = useRef<HTMLUListElement>(null);
 
@@ -58,50 +65,43 @@ export function Sidebar({ mode, client, open, onNavigate, documentBadge = null }
   useLayoutEffect(() => {
     const panel = flyoutRef.current;
     if (!flyout || !panel?.parentElement) return;
-    const row = panel.parentElement.getBoundingClientRect();
-    panel.style.top = `${Math.max(8, Math.min(row.top - 6, window.innerHeight - panel.offsetHeight - 8))}px`;
+    const position = () => {
+      const row = panel.parentElement?.getBoundingClientRect();
+      if (row) panel.style.top = Math.max(8, Math.min(row.top - 6, window.innerHeight - panel.offsetHeight - 8)) + "px";
+    };
+    position();
+    window.addEventListener("resize", position);
+    document.addEventListener("scroll", position, true);
+    return () => { window.removeEventListener("resize", position); document.removeEventListener("scroll", position, true); };
   }, [flyout]);
 
-  // Escape, a click outside or focus moving away closes the flyout; Escape also returns focus to the chevron.
   useEffect(() => {
     if (!flyout) return;
-    const close = () => setFolded({ here, submenu: null });
-    const isInside = (target: EventTarget | null) => target instanceof Node && flyoutRef.current?.parentElement?.contains(target);
     const onKeyDown = (event: KeyboardEvent) => {
       if (event.key !== "Escape") return;
       event.preventDefault();
-      close();
-      document.querySelector<HTMLElement>(`[aria-controls="${subId(flyout)}"]`)?.focus();
+      setKeyboard(null); setHovered(null);
+      document.querySelector<HTMLElement>('[aria-controls="' + subId(flyout) + '"]')?.focus();
     };
-    const onOutside = (event: Event) => {
-      if (!isInside(event.target)) close();
-    };
-
     document.addEventListener("keydown", onKeyDown, true);
-    document.addEventListener("pointerdown", onOutside);
-    document.addEventListener("focusin", onOutside);
-    return () => {
-      document.removeEventListener("keydown", onKeyDown, true);
-      document.removeEventListener("pointerdown", onOutside);
-      document.removeEventListener("focusin", onOutside);
-    };
-  }, [flyout, here]);
+    return () => document.removeEventListener("keydown", onKeyDown, true);
+  }, [flyout]);
 
   const groupTitle = (group: MenuGroup) => {
     if (group.title !== "client") return t(group.title);
-    return mode === "firm" ? t("nav.group.openClient", { client: client.short }) : client.short;
+    if (mode !== "firm") return client?.short ?? "";
+    return client ? t("nav.group.openClient", { client: client.short }) : t("nav.group.noClient");
   };
 
-  const goTo = () => {
-    setFolded(null);
-    onNavigate();
-  };
+  const goTo = () => onNavigate();
 
   const branch = (node: MenuNode) => {
     const label = t(node.label);
     const isOpen = submenu === node.href;
     return (
-      <div key={node.href} className="shell-branch">
+      <div key={node.href} className="shell-branch" onMouseEnter={() => {
+        if (collapsed && !locked) setHovered({ mode, submenu: node.href });
+      }}>
         <MenuLink
           href={node.href}
           label={label}
@@ -111,7 +111,7 @@ export function Sidebar({ mode, client, open, onNavigate, documentBadge = null }
           current={node.page !== null && node.page === section}
           within={section !== null && node.sub.includes(section)}
           collapsed={collapsed}
-          onClick={goTo}
+          onClick={() => { setChosen({ mode, submenu: node.href, at: section }); goTo(); }}
         />
         <button
           type="button"
@@ -119,7 +119,13 @@ export function Sidebar({ mode, client, open, onNavigate, documentBadge = null }
           aria-expanded={isOpen}
           aria-controls={subId(node.href)}
           aria-label={t("nav.submenu", { page: label })}
-          onClick={() => setFolded({ here, submenu: isOpen ? null : node.href })}
+          onClick={(event) => {
+            setChosen({ mode, submenu: isOpen && !collapsed ? null : node.href, at: section });
+            if (collapsed) {
+              if (event.detail === 0) setKeyboard({ mode, submenu: locked === node.href ? null : node.href });
+              else if (!locked) setHovered({ mode, submenu: isOpen ? null : node.href });
+            }
+          }}
         >
           <Icon name="chevronDown" />
         </button>
@@ -135,10 +141,12 @@ export function Sidebar({ mode, client, open, onNavigate, documentBadge = null }
               <MenuLink
                 href={page}
                 label={t(SECTIONS[page].label)}
-                badge={badges[page] ?? null}
+                badge={badges[page] || null}
                 current={page === section}
                 onClick={(event) => {
                   // The flyout closes behind the chosen page, so the focus moves to its main item instead of being lost.
+                  setChosen({ mode, submenu: node.href, at: section });
+                  if (collapsed && !locked) setHovered(null);
                   if (collapsed) event.currentTarget.closest(".shell-branch")?.querySelector("a")?.focus();
                   goTo();
                 }}
@@ -155,8 +163,8 @@ export function Sidebar({ mode, client, open, onNavigate, documentBadge = null }
       id="sidebar"
       className={`shell-side ${open ? "shell-open" : ""}`}
       aria-label={t("shell.sidebar")}
-      // The rail folds when the pointer leaves it, and takes its flyout with it.
-      onMouseLeave={flyout ? () => setFolded({ here, submenu: null }) : undefined}
+      data-flyout-open={!!flyout}
+      onMouseLeave={() => setHovered(null)}
     >
       <div className="shell-brand">
         <LogoMark />
@@ -165,7 +173,7 @@ export function Sidebar({ mode, client, open, onNavigate, documentBadge = null }
           type="button"
           className="shell-pin"
           aria-pressed={!rail}
-          aria-label={t("sidebar.pin")}
+          aria-label={t(rail ? "sidebar.pin" : "sidebar.unpin")}
           title={t("sidebar.pinHint")}
           onClick={toggleSidebar}
         >
@@ -184,7 +192,7 @@ export function Sidebar({ mode, client, open, onNavigate, documentBadge = null }
                 aria-label={collapsed ? title : undefined}
                 title={collapsed ? title : undefined}
               >
-                {mode === "firm" && group.title === "client" && <span className="shell-dot" style={{ backgroundColor: client.color }} />}
+                {client && mode === "firm" && group.title === "client" && <span className="shell-dot" style={{ backgroundColor: client.color }} />}
                 <span className="shell-group-text">{title}</span>
               </div>
               {group.items.map((item) => {
@@ -214,7 +222,7 @@ export function Sidebar({ mode, client, open, onNavigate, documentBadge = null }
         <span className="shell-label">{t("site.nav.help")}</span>
       </a>
 
-      <UserButton mode={mode} collapsed={collapsed} onNavigate={onNavigate} />
+      <UserButton user={user} mode={mode} collapsed={collapsed} onNavigate={onNavigate} />
     </aside>
   );
 }
@@ -253,10 +261,10 @@ function MenuLink({ href, label, icon, badge, current, within = false, collapsed
 }
 
 // The signed-in user. In firm and business mode it opens Cilësimet, which has no menu item.
-function UserButton({ mode, collapsed, onNavigate }: { mode: Mode; collapsed: boolean; onNavigate: () => void }) {
+function UserButton({ mode, collapsed, onNavigate, user }: { mode: Mode; collapsed: boolean; onNavigate: () => void; user: ShellUser | null }) {
   const t = useT();
   const pathname = usePathname();
-  const user = USERS[mode];
+  if (!user) return null;
   const content = (
     <>
       <span className="shell-avatar" aria-hidden="true">

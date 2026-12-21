@@ -47,6 +47,16 @@ class Document:
     def rule(self, x1: float, y1: float, x2: float, y2: float) -> None:
         self.pages[-1].append(b"0.5 w %.2f %.2f m %.2f %.2f l S" % (x1, y1, x2, y2))
 
+    def footers(self, text: str) -> None:
+        """`text` and "Faqja 2 nga 5" at the bottom of every page. Call it last, when the pages are known."""
+        last = len(self.pages)
+        for number, operations in enumerate(self.pages, start=1):
+            self.pages.append(operations)  # text() writes on the last page
+            page = f"Faqja {number} nga {last}"
+            self.text(MARGIN, MARGIN - 22, text, 7.5)
+            self.amount(self.width - MARGIN, MARGIN - 22, page, 7.5)
+            self.pages.pop()
+
     def to_bytes(self) -> bytes:
         objects: list[bytes] = [b"", b""]  # 1 the catalog, 2 the page tree: filled in at the end
 
