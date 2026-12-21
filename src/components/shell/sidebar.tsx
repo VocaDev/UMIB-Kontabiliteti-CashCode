@@ -140,7 +140,7 @@ export function Sidebar({ mode, client, open, onNavigate, user = null, badges = 
               <MenuLink
                 href={page}
                 label={t(SECTIONS[page].label)}
-                badge={badges[page] ?? null}
+                badge={badges[page] || null}
                 current={page === section}
                 onClick={(event) => {
                   // The flyout closes behind the chosen page, so the focus moves to its main item instead of being lost.

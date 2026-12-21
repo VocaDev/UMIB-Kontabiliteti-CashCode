@@ -26,11 +26,11 @@ vi.mock("@/messages/en.json", async () => ({ default: (await import("../../messa
 const client: Client = { id: "c1", name: "Arberia Tech SH.P.K.", short: "Arberia Tech", nui: "811234567", color: "#1f3a70" };
 const badges: Badges = { clients: 3, approve: 12, reconciliation: 5, vat: "today" };
 
-function render(mode: Mode, pathname: string, lang: Lang = "sq", opened: Client | null = client) {
+function render(mode: Mode, pathname: string, lang: Lang = "sq", opened: Client | null = client, counts = badges) {
   url.pathname = pathname;
   return renderToStaticMarkup(
     <I18nProvider initialLang={lang}>
-      <Sidebar badges={mode === "firm" ? badges : {}} user={{ name: "Test User", initials: "TU", role: "people.role.admin" }} mode={mode} client={opened} open={false} onNavigate={() => {}} />
+      <Sidebar badges={mode === "firm" ? counts : {}} user={{ name: "Test User", initials: "TU", role: "people.role.admin" }} mode={mode} client={opened} open={false} onNavigate={() => {}} />
     </I18nProvider>,
   );
 }
@@ -127,6 +127,12 @@ describe("Sidebar", () => {
     const open = links(render("firm", "/reconciliation"));
     expect(open.filter((link) => link.href === "/bank").map((link) => link.text)).toEqual(["Banka", "Banka dhe arka"]);
     expect(open.find((link) => link.href === "/reconciliation")?.text).toBe("Pajtimi bankar|5");
+  });
+
+  it("shows no badge for a count of zero", () => {
+    const html = render("firm", "/reconciliation", "sq", client, { clients: 1, approve: 0, documents: 0, reconciliation: 0 });
+    expect(links(html).find((link) => link.href === "/reconciliation")?.text).toBe("Pajtimi bankar");
+    expect(html.match(/shell-badge/g)).toHaveLength(1);
   });
 
   it("keeps every page of the menu in the HTML, so none is lost when a submenu is folded", () => {
