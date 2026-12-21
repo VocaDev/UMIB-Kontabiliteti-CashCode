@@ -118,9 +118,12 @@ export function bankBookCents(): number {
  * (src/modules/io/fixtures/bank-statement.parsed.json), the batch "ready" with its summary and the file's
  * hash, and the job "done". The screen then shows the preview, and "Konfirmo" runs confirm_import.
  */
-export function finishImport({ fileName, csv, lines, openingCents }: {
+export function finishImport({ fileName, csv, lines, openingCents, companyNui = ARBERIA_NUI }: {
   fileName: string; csv: string; lines: StatementLine[]; openingCents: number;
+  /** The company of the statement, when it isn't Arberia Tech (a freelancer's client). */
+  companyNui?: string;
 }) {
+  if (!/^\d{9}$/.test(companyNui)) throw new Error("Invalid local test NUI");
   const sha = createHash("sha256").update(csv, "utf8").digest("hex");
   let balance = openingCents;
   const rows = lines.map((line, index) => {
@@ -141,7 +144,7 @@ export function finishImport({ fileName, csv, lines, openingCents }: {
     from_date: dates[0], to_date: dates.at(-1), line_count: lines.length, order: "oldest_first",
   };
   const id = ids("Finding the uploaded statement", ["company", "batch", "job"] as const, `
-    with c as (select id from public.companies where nui = '${ARBERIA_NUI}'),
+    with c as (select id from public.companies where nui = '${companyNui}'),
     b as (select b.id from public.import_batches b, c where b.company_id = c.id and b.file_name = ${text(fileName)}
           and b.status in ('uploading', 'reading') order by b.created_at desc limit 1)
     select concat_ws('|', c.id, b.id,
