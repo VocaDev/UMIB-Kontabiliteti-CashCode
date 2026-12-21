@@ -5,6 +5,7 @@
 import { createClient } from "../../lib/supabase/server";
 import { fromCents, toCents } from "../../lib/money";
 import { postDraft, rejectDraft } from "../ledger";
+import { isChangeable } from "./change";
 import type { AddResult, DocumentsStore } from "./store";
 import type { DocumentItem, DraftCard, DraftGroup, DraftWarning, PastEntry, VatRateCode } from "./types";
 
@@ -21,6 +22,9 @@ export type DraftRow = {
   question: string | null;
   changed: boolean;
   reason: string | null;
+  unbalanced_reason?: string | null;
+  /** The VAT summary the AI read (ai_fields.fields.totals_by_rate), to count its rates. */
+  rates?: unknown;
   grp: DraftGroup;
   partner: { name: string } | null;
   lines: {
@@ -35,7 +39,8 @@ export type DraftRow = {
 
 /** The columns of a draft card, for every read of drafts (Dokumentet, Për miratim). */
 export const DRAFT_SELECT =
-  "id, company_id, document_id, entry_date, description, question, changed, reason, grp, partner:partners(name), " +
+  "id, company_id, document_id, entry_date, description, question, changed, reason, unbalanced_reason, grp, " +
+  "rates:ai_fields->fields->totals_by_rate, partner:partners(name), " +
   "lines:entry_draft_lines(line_no, debit::text, credit::text, confidence::text, account:accounts(code, name_sq, name_en), vat:vat_codes(code))";
 
 /** What draft_check returns for a draft (20261208100000_draft_replies.sql). */
@@ -88,6 +93,7 @@ export function toCard(d: DraftRow, check: DraftCheck = { warnings: [], lastEntr
     confidence: sure.length ? Math.round(Math.min(...sure) * 100) : null,
     grp: d.grp,
     hasLines: d.lines.length > 0,
+    canChange: isChangeable(d.unbalanced_reason, d.lines.map((l) => l.vat?.code ?? null), d.rates),
     lines: [...d.lines]
       .sort((a, b) => (a.line_no ?? 0) - (b.line_no ?? 0))
       .map((l) => ({

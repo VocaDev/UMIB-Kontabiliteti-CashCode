@@ -53,7 +53,7 @@ vi.mock("@/messages/en.json", async () => ({ default: (await import("../../messa
 const draft = (id: string, partnerName: string, amount: string): DraftCard => ({
   id, companyId: "company-a", documentId: `doc-${id}`, partnerName, amount, entryDate: "2026-10-05",
   question: `Fatura e ${partnerName}, ${amount} €?`, changed: false, reason: "Furnitori i njohur.", confidence: null,
-  grp: "decide", hasLines: true, lines: [], warnings: [], lastEntries: [],
+  grp: "decide", hasLines: true, canChange: true, lines: [], warnings: [], lastEntries: [],
 });
 
 async function screen({ role = "admin", lang = "sq", status = "sealed" }: { role?: string; lang?: Lang; status?: string } = {}) {

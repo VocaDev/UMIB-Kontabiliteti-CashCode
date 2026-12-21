@@ -6,7 +6,7 @@ const rejectDraft = vi.fn(async () => ({ ok: true as const, data: null }));
 vi.mock("../ledger", () => ({ postDraft, rejectDraft }));
 vi.mock("../../lib/supabase/server", () => ({ createClient: async () => ({}) }));
 
-const { addError, createSupabaseStore, parseCheck, toCard } = await import("./supabase-store");
+const { addError, createSupabaseStore, DRAFT_SELECT, parseCheck, toCard } = await import("./supabase-store");
 
 const C = "11111111-1111-4111-8111-111111111111";
 
@@ -67,6 +67,7 @@ describe("toCard", () => {
       confidence: 88,
       grp: "decide",
       hasLines: true,
+      canChange: true,
       lines: [
         { accountCode: "", accountNameSq: "", accountNameEn: null, debit: "101.69", credit: "0.00", vatCode: null },
         { accountCode: "", accountNameSq: "", accountNameEn: null, debit: "18.31", credit: "0.00", vatCode: null },
@@ -92,6 +93,17 @@ describe("toCard", () => {
     const card = toCard({ ...draftRow, partner: null, reason: null, lines: [{ debit: "5.00", confidence: null }] } as never);
     expect(card).toMatchObject({ partnerName: "Qiraja", reason: "", confidence: null, amount: "5.00", hasLines: true });
     expect(toCard({ ...draftRow, lines: [] } as never)).toMatchObject({ amount: "0.00", hasLines: false });
+    // A Z report has no lines either, but isn't a purchase the plain form could hold.
+    expect(toCard({ ...draftRow, lines: [], unbalanced_reason: "amounts_missing" } as never).canChange).toBe(true);
+    expect(toCard({ ...draftRow, lines: [], unbalanced_reason: "z_report_not_supported" } as never).canChange).toBe(false);
+    // Two rates in the VAT summary the AI read: the plain form would lose one.
+    expect(toCard({ ...draftRow, lines: [], unbalanced_reason: "totals_mismatch", rates: [{ vat_rate: "18" }, { vat_rate: "8" }] } as never).canChange).toBe(false);
+  });
+
+  it("reads why the AI left no lines and the rates it read, for Dokumentet and Për miratim alike", () => {
+    // The fields are optional in DraftRow, so only this test notices if the select loses them.
+    expect(DRAFT_SELECT).toContain("unbalanced_reason");
+    expect(DRAFT_SELECT).toContain("rates:ai_fields->fields->totals_by_rate");
   });
 });
 
