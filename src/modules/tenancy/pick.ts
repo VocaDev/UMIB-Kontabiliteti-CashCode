@@ -8,7 +8,7 @@ type Role = "admin" | "accountant" | "owner";
  * Own business: the company picked in the company switcher, else the first membership.
  * Freelance (#226): the open client, among the companies where the user is admin or accountant; a company
  * the user only owns (the CEO view) is never a client. With no such company there is nothing to open, and
- * the freelance pages keep their demo data.
+ * the freelance pages show how to add the first client.
  */
 export function pickMembership<M extends { role: Role; company: { id: string } }>(
   memberships: M[], mode: Mode, businessCompanyId: string | undefined, clientId: string | undefined,
