@@ -78,6 +78,8 @@
 | `KX028` | `dispose_asset`: a month after the date has depreciation posted for this asset. Reverse it first, or use a later date (#233) |
 | `KX029` | `reverse_entry`, `correct_entry`: the entry is itself a reversal. Reversing it would bring the original back while every "was it reversed?" check still says yes (#231) |
 | `KX030` | `reverse_entry`, `correct_entry`: the entry is a year's closing entry. Reversing it would move the year's result into the next year and leave the closed year with no way back (#229) |
+| `KX031` | A line on a VAT account (`vat_input`, `vat_output`) without a VAT code, in a VAT-registered company. Only a VAT payment or settlement, opening balances, a Storno and the closing entry may have one (#385) |
+| `KX032` | The VAT code doesn't fit the VAT account, or its taxable amount is missing in the entry (#385) |
 
 `KX010` (already posted) from `architecture.md` is used for posted invoices. **To do (Genti):** add `KX011` and `KX012` to `architecture.md`, section 13.
 
@@ -487,6 +489,9 @@ Two views, both `security_invoker`, so a reader sees only the companies RLS lets
 - A reverse charge (`rc_services_abroad`, `LSH 28, LB 65`) is in both books: its base in `c28` and `c65`, the tax line on the output VAT account in the sales book and the one on the input VAT account in the purchase book.
 - `document_no` is the invoice number for an invoice's entry, else the entry number. The partner is the first line's partner. The seed's demo entries are posted with source `import`, so they show their entry number.
 - Two helper views, `vat_book_lines` (one row per VAT line and box) and `vat_book_documents`, are `security_invoker` too.
+- **A reversed purchase without a supplier NUI (`20261221100200_vat_reversed_purchases.sql`, #387).** Neither the entry nor its Storno is in the book when both are in one month. With the Storno in a later month the same holds for a purchase that names no supplier at all and whose month wasn't declared before the Storno: its VAT was never deducted, so there is nothing to take back. Every other Storno is a negative row in its own month. The ledger keeps every entry; only `vat_book_lines` leaves these out.
+- **VAT without a code (`20261221100100_vat_code_required.sql`, #385).** The trigger `journal_lines_vat_code` checks each entry as it is written (`KX031`, `KX032`), whichever function posts it. A payment or settlement passes without a code when it has only VAT accounts (4720 debit, 4710 credit) and money accounts (group 26 or a bank account). `vat_return_preview` lists the entries posted before this rule as `missing_vat_code`; they block `file_vat_return` (`KX009`) and make the return required in `period_checklist`, until they are reversed.
+- **The credit of earlier months (`20261221100000_vat_credit.sql`, #384).** `vat_returns.credit_before` is box 68 of ATK's form. Box 72, to pay, is `greatest(vat_due - credit_before, 0)`; box 71, the credit left, is `greatest(credit_before - vat_due, 0)`. `vat_due` stays the month's own result. Only filed returns give credit. While a month with VAT after the last filed return isn't declared, `credit_before` is 0 and `credit_waits_for` names that month. The preview, the filing and every screen use these amounts. A refund claimed from ATK (box 70) isn't recorded in Kontix yet.
 - An empty month has no rows; the export writes ATK's `0` row. The books of a company that isn't VAT-registered (other columns, quarterly) are not built yet.
 
 ## 10. PDF exports (`20261126160000_export_pdf.sql`, #125)
