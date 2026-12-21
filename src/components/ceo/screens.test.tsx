@@ -40,7 +40,6 @@ vi.mock("@/modules/periods/calendar", async () => await import("../../modules/pe
 vi.mock("@/components/business/data-page", () => ({ CompanyPage: () => null }));
 vi.mock("@/components/business/i18n", async () => await import("../business/i18n"));
 vi.mock("@/components/business/parts", async () => await import("../business/parts"));
-vi.mock("@/lib/demo", () => ({ getHashChain: vi.fn() }));
 vi.mock("@/modules/audit/queries", async () => await import("../../modules/audit/queries"));
 vi.mock("../../modules/audit/queries", () => ({ getVerification: vi.fn() }));
 vi.mock("../../modules/audit/owner-queries", () => ({ getOwnerHashedEntry: vi.fn() }));

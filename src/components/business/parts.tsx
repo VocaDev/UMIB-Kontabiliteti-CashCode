@@ -4,9 +4,7 @@ import Link from "next/link";
 import { useId, type ReactNode } from "react";
 import type { Lang } from "@/components/shell/messages";
 import { Button, Money, buttonClass } from "@/components/ui";
-import type { Why as WhyData } from "@/lib/demo";
 import type { AmountLine } from "@/modules/ledger/figures";
-import type { T } from "./i18n";
 
 // The currency symbol is the same in both languages, like the minus sign in MONEY_FORMAT.
 // TODO: a currency option on <Money> (Albatriti, src/components/ui).
@@ -139,19 +137,6 @@ export function AccountLines({ lines, lang }: { lines: AmountLine[]; lang: Lang 
         </li>
       ))}
     </ul>
-  );
-}
-
-const WHY_KIND ={ rule: "business.why.rule", history: "business.why.history", confidence: "business.why.confidence" } as const;
-
-export function Why({ why, text, t }: { why: WhyData; text: string; t: T }) {
-  return (
-    <Disclosure label={t("business.why")}>
-      <b className="block text-ink">{t(WHY_KIND[why.kind])}</b>
-      <span className="block">{text}</span>
-      {why.confidence !== null && <span className="mt-1 block">{t("business.why.score", { value: why.confidence })}</span>}
-      <small className="mt-1 block">{t("business.why.log")}</small>
-    </Disclosure>
   );
 }
 

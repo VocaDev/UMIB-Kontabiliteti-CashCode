@@ -5,11 +5,11 @@ import type { AccountingPeriod } from "@/modules/periods/calendar";
 import { usePathname } from "next/navigation";
 import { SearchBox } from "./search-box";
 import type { RefObject } from "react";
+import type { Client } from "./client";
 import { ClientSwitcher } from "./client-switcher";
 import { useTheme } from "./hooks";
 import { useI18n, useT } from "./i18n";
 import { Icon } from "./icons";
-import type { Client } from "./mock-data";
 import { FIRM_LEVEL, sectionFromPath, type Mode } from "./nav-config";
 import { PeriodPicker } from "./period-picker";
 import { setTheme } from "./preferences";
@@ -18,7 +18,7 @@ import { signOut } from "@/modules/tenancy/actions";
 type Props = {
   mode: Mode;
   business: { role: string; companies: { id: string; name: string }[]; period: AccountingPeriod | null; periods: AccountingPeriod[] } | null;
-  client: Client;
+  client: Client | null;
   clients?: Client[];
   firmPeriods?: { period: AccountingPeriod; periods: AccountingPeriod[] } | null;
   platformCounts: PlatformCounts | null;
@@ -50,14 +50,12 @@ export function TopBar({ mode, business, client, clients, firmPeriods, platformC
       <div className="shell-context-row">
         <ClientSwitcher mode={mode} client={client} firmLevel={firmLevel} readOnly={business?.role === "owner"} companies={business?.companies} clients={clients} platformCounts={platformCounts} onChange={onClientChange} />
       </div>
-      <SearchBox key={mode + client.id} mode={mode} />
+      <SearchBox key={mode + (client?.id ?? "")} mode={mode} />
       <div className="shell-tools">
         {/* The platform admin can't see anyone's books, so there is no period to pick. */}
         {mode === "business" || mode === "owner"
           ? business?.period && <PeriodPicker showWarning={mode === "business" && business.role !== "owner"} selected={business.period} periods={business.periods} />
-          : !firmLevel && mode !== "admin" && (firmPeriods
-            ? <PeriodPicker showWarning selected={firmPeriods.period} periods={firmPeriods.periods} />
-            : <PeriodPicker showWarning />)}
+          : !firmLevel && firmPeriods && <PeriodPicker showWarning selected={firmPeriods.period} periods={firmPeriods.periods} />}
         <ThemeButton />
         <LanguageButton />
         <SignOutButton />

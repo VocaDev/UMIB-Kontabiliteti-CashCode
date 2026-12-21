@@ -2,7 +2,9 @@ import { headers } from "next/headers";
 import Link from "next/link";
 import { unstable_rethrow } from "next/navigation";
 import { Suspense, type ReactNode } from "react";
+import { NoClients } from "@/components/firm/no-clients";
 import type { MessageKey } from "@/components/shell/messages";
+import { readMode } from "@/components/shell/server";
 import { resolveBusinessPeriod, type PeriodContext } from "@/modules/periods";
 import { BUSINESS_RETURN_TO_HEADER, COMPANY_SETUP_PATH, safeNext, SIGN_IN_PATH } from "@/modules/tenancy/home";
 import { resolveCompany, type CompanyContext } from "@/modules/tenancy/queries";
@@ -51,6 +53,8 @@ async function Content<Context>({
     console.error("Could not load business data", typeof error === "object" && error && "code" in error ? error.code : undefined);
     status = "error";
   }
+  // In freelance mode the missing company is the first client (#357).
+  if (status === "noCompany" && await readMode() === "firm") return <NoClients title={title} />;
   const next = status === "signedOut" ? safeNext((await headers()).get(BUSINESS_RETURN_TO_HEADER)) : undefined;
   const signIn = next ? { pathname: SIGN_IN_PATH, query: { next } } : SIGN_IN_PATH;
   return (

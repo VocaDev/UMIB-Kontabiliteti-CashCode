@@ -6,6 +6,7 @@ import { buttonClass, StatusTag, type Tone } from "@/components/ui";
 import { getAccountantInbox, inboxStatuses } from "@/modules/documents/inbox";
 import { resolveCompany } from "@/modules/tenancy/queries";
 import { getDocumentRequests } from "@/modules/documents/requests";
+import { NoClients } from "@/components/firm/no-clients";
 import { RequestPanel } from "@/components/firm/request-panel";
 import type { DocumentStatus } from "@/modules/documents";
 
@@ -24,6 +25,7 @@ export default async function DocumentsPage({ searchParams }: PageProps<"/docume
   if (mode !== "firm") return <><PageHeader title={title} /><p>{t("data.companyUnavailable")}</p></>;
   const [groups, context] = await Promise.all([getAccountantInbox().catch(() => null), resolveCompany()]);
   const requests = context.status === "ready" && context.role !== "owner" ? await getDocumentRequests(context) : [];
+  if (context.status === "noCompany") return <NoClients title={title} />;
   if (!groups) return <><PageHeader title={title} /><p role="alert" className="text-bad">{t("data.error")}</p></>;
   const selected = inboxStatuses.find((value) => value === status);
   const allDocuments = groups.flatMap(({ documents }) => documents);
