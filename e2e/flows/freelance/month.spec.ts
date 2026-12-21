@@ -55,7 +55,7 @@ test("A12–A13 · the accountant fixes the NUI, files the VAT, seals the month 
 
   // Periudhat says that the VAT is missing, and its link opens TVSH dhe librat.
   await page.goto("/periods");
-  await expect(page.getByText("Librat e vërteta të Klienti A SH.P.K.")).toBeVisible();
+  await expect(page.getByText("Po shihni librat e Klienti A SH.P.K.")).toBeVisible();
   const seal = page.getByRole("button", { name: "Vulos muajin", exact: true });
   await expect(seal).toBeDisabled();
   await expectPhone(page);
@@ -118,7 +118,7 @@ test("A12–A13 · the accountant fixes the NUI, files the VAT, seals the month 
   // B's months are all still open.
   await setCookie(page, "kontix-client", clientB);
   await page.goto("/periods");
-  await expect(page.getByText("Librat e vërteta të Klienti B SH.P.K.")).toBeVisible();
+  await expect(page.getByText("Po shihni librat e Klienti B SH.P.K.")).toBeVisible();
   const months = page.getByRole("region", { name: `Periudhat e ${year}` });
   await expect(months.getByText("E hapur", { exact: true })).toHaveCount(12);
   await expect(months.getByText("E vulosur", { exact: true })).toHaveCount(0);

@@ -886,7 +886,7 @@
   "assets.post.explain": "Kontix makes one entry in the books for {count} assets, {total} € of depreciation in all. After that the month's depreciation doesn't change; a mistake is corrected with a reversal.",
   "assets.post.confirm": "Book",
   "firm.real.office": "My clients",
-  "firm.realBooks": "{company}'s real books, from the database.",
+  "firm.realBooks": "You are viewing the books of {company}.",
   "firm.noClients": "You have no client yet. Create the first one and its books open here.",
   "firm.real.lede": "Clients shown: {count}.",
   "firm.real.admin": "Admin",

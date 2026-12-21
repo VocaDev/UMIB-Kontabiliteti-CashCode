@@ -49,7 +49,7 @@ test("the payroll and depreciation rows of the open client lead to its Pagat and
 
   const open = { payroll: "Pagat e muajit nuk janë regjistruar ende.", depreciation: "Amortizimi i muajit nuk është regjistruar ende." };
   await page.goto("/periods");
-  await expect(page.getByText("Librat e vërteta të Klienti Me Punonjës SH.P.K.")).toBeVisible();
+  await expect(page.getByText("Po shihni librat e Klienti Me Punonjës SH.P.K.")).toBeVisible();
   for (const text of Object.values(open)) await expect(page.getByText(text)).toBeVisible();
 
   // Payroll: the row's link opens Pagat of this client and month, and posting it ticks the row.
@@ -75,7 +75,7 @@ test("the payroll and depreciation rows of the open client lead to its Pagat and
   // Client B has no employee and no asset: neither row.
   await context.addCookies([{ name: "kontix-client", value: clientB, url: APP_URL }]);
   await page.goto("/periods");
-  await expect(page.getByText("Librat e vërteta të Klienti Pa Punonjës SH.P.K.")).toBeVisible();
+  await expect(page.getByText("Po shihni librat e Klienti Pa Punonjës SH.P.K.")).toBeVisible();
   await expect(page.getByText(/^Pagat e muajit/)).toHaveCount(0);
   await expect(page.getByText(/^Amortizimi i muajit/)).toHaveCount(0);
 });

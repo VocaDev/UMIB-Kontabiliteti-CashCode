@@ -886,7 +886,7 @@
   "assets.post.explain": "Kontix bën një regjistrim në libra për {count} pajisje, amortizim gjithsej {total} €. Pas kësaj amortizimi i muajit nuk ndryshon; një gabim korrigjohet me stornim.",
   "assets.post.confirm": "Regjistro",
   "firm.real.office": "Klientët e mi",
-  "firm.realBooks": "Librat e vërteta të {company}, nga baza e të dhënave.",
+  "firm.realBooks": "Po shihni librat e {company}.",
   "firm.noClients": "Nuk keni ende asnjë klient. Krijoni të parin dhe librat e tij hapen këtu.",
   "firm.real.lede": "Klientë të shfaqur: {count}.",
   "firm.real.admin": "Administrator",
