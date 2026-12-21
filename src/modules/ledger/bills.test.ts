@@ -122,9 +122,27 @@ describe("saveUnpaidBill", () => {
     expect(rpcCalls).toEqual([]);
   });
 
-  it("passes on the database's code when post_invoice refuses (a sealed month)", async () => {
-    answers["rpc.post_invoice"] = [{ error: { message: "KX004" } }];
-    expect(await saveUnpaidBill(bill())).toEqual({ ok: false, code: "KX004" });
+  it.each(["KX004", "KX013"])("a month that refuses the bill (%s) leaves no draft invoice behind (#388)", async (code) => {
+    answers["rpc.post_invoice"] = [{ error: { message: code } }];
+    expect(await saveUnpaidBill(bill())).toEqual({ ok: false, code });
+    expect(op("invoices", "delete").map((c) => c.filters)).toEqual([{ id: INVOICE, status: "draft" }]);
+  });
+
+  it.each(["connection lost", "KX010"])("keeps the invoice when the answer may be lost or it is posted already (%s)", async (message) => {
+    answers["rpc.post_invoice"] = [{ error: { message } }];
+    expect((await saveUnpaidBill(bill())).ok).toBe(false);
+    expect(op("invoices", "delete")).toEqual([]);
+  });
+
+  it("puts the document it is typed from on the bill, on a retry too (#389)", async () => {
+    const documentId = uid(76);
+    await saveUnpaidBill(bill({ documentId }));
+    expect(op("invoices", "insert")[0].payload).toMatchObject({ document_id: documentId });
+    script();
+    answers["invoices.insert"] = [{ error: { code: "23505", message: "duplicate key" } }];
+    answers["invoices.select"] = [{ data: { id: INVOICE, status: "draft" } }];
+    await saveUnpaidBill(bill({ documentId }));
+    expect(op("invoices", "update")[0].payload).toEqual({ issue_date: "2026-11-26", document_id: documentId });
   });
 });
 

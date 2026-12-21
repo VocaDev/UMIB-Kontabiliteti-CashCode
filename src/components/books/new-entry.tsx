@@ -3,7 +3,7 @@
 import { PeriodPage } from "@/components/business/data-page";
 import { LinkButton, Note, PageHeader } from "@/components/business/parts";
 import { readRows } from "@/lib/supabase/read";
-import { postDraft, rejectDraft, saveDraft } from "@/modules/ledger";
+import { recordDraft } from "@/modules/ledger";
 import { kosovoToday } from "@/modules/ledger/queries";
 import { periodKey } from "@/modules/periods/calendar";
 import { EntryForm } from "./entry-form";
@@ -29,7 +29,7 @@ export function NewEntryScreen() {
         today={kosovoToday()}
         openMonths={periods.filter((p) => p.status === "open").map(periodKey)}
         sealedMonths={periods.filter((p) => p.status === "sealed").map(periodKey)}
-        actions={{ saveDraft, postDraft, rejectDraft }}
+        actions={{ recordDraft }}
       />
     </>;
   }} />;

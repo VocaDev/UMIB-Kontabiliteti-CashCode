@@ -34,7 +34,7 @@ vi.mock("../../lib/supabase/server", () => ({
   }),
 }));
 
-const { approveDrafts, postDraft, rejectDraft, reverseEntry, saveDraft, savePlainDraft } = await import("./actions");
+const { approveDrafts, postDraft, recordDraft, recordPlainDraft, rejectDraft, reverseEntry, saveDraft, savePlainDraft } = await import("./actions");
 const { revalidatePath } = await import("next/cache");
 
 const DRAFT = uid(500);
@@ -165,6 +165,39 @@ describe("savePlainDraft", () => {
   it("refuses a posting account that the company has not mapped (KX003)", async () => {
     tables.posting_accounts = POSTING_ROWS.filter((r) => r.purpose !== "bank");
     expect(await savePlainDraft(plain())).toEqual({ ok: false, code: "KX003" });
+    expect(rpcCalls).toEqual([]);
+  });
+});
+
+describe("recordDraft and recordPlainDraft (#388): one call to the database, so a refusal leaves nothing", () => {
+  const plain = (over: Record<string, unknown> = {}) => ({
+    id: DRAFT, companyId: COMPANY, entryDate: "2026-11-18", description: "Qiraja", categoryId: uid(5), amount: "118.00", vatCodeId: IN_18, paidBy: "bank", ...over,
+  });
+
+  it("sends the form's id and the whole entry to record_draft, and nothing else", async () => {
+    rpcAnswers.record_draft = [ok(ENTRY), ok(ENTRY)];
+    expect(await recordDraft(draft({ id: DRAFT }))).toEqual({ ok: true, data: { entryId: ENTRY } });
+    expect(await recordPlainDraft(plain())).toEqual({ ok: true, data: { entryId: ENTRY } });
+    expect(rpcCalls.map(({ fn, args }) => [fn, args.p_draft_id])).toEqual([["record_draft", DRAFT], ["record_draft", DRAFT]]);
+    expect(rpcCalls[1].args.p_draft).toMatchObject({ company_id: COMPANY, category_id: uid(5), source: "manual" });
+    expect(revalidatePath).toHaveBeenCalledWith("/journal");
+  });
+
+  it.each(["KX004", "KX005", "KX013", "KX010"])("passes on %s, and refreshes nothing", async (code) => {
+    rpcAnswers.record_draft = [fail(code), fail(code)];
+    expect(await recordDraft(draft({ id: DRAFT }))).toEqual({ ok: false, code });
+    expect(await recordPlainDraft(plain())).toEqual({ ok: false, code });
+    expect(rpcCalls.every(({ fn }) => fn === "record_draft")).toBe(true);
+    expect(revalidatePath).not.toHaveBeenCalled();
+  });
+
+  it("needs the form's id, a balance and the right VAT before it asks the database", async () => {
+    expect(await recordDraft(draft())).toEqual({ ok: false, code: "invalid" });
+    expect(await recordPlainDraft(plain({ id: null }))).toEqual({ ok: false, code: "invalid" });
+    expect(await recordDraft(draft({ id: DRAFT, lines: [line(), line({ accountId: CASH, debit: "0.00", credit: "1.00" })] }))).toEqual({ ok: false, code: "KX001" });
+    expect(await recordDraft(draft({ id: DRAFT, lines: [line({ vatCodeId: IN_18, vatRole: "base" }),
+      line({ accountId: VAT_IN, debit: "5.00", vatCodeId: IN_18, vatRole: "tax" }), line({ accountId: CASH, debit: "0.00", credit: "105.00" })] })))
+      .toEqual({ ok: false, code: "vat" });
     expect(rpcCalls).toEqual([]);
   });
 });

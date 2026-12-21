@@ -4,6 +4,7 @@ import { renderToStaticMarkup } from "react-dom/server";
 import { beforeEach, expect, it, vi } from "vitest";
 import sq from "../../messages/sq.json";
 import type { MonthClose } from "../../modules/periods/close";
+import type { OpenDraft } from "../../modules/periods/open-drafts";
 import { I18nProvider } from "../shell/i18n";
 import { translate, type MessageKey, type MessageVars } from "../shell/messages";
 import { ClientPeriodsScreen, ClientVatScreen } from "./client-month";
@@ -12,11 +13,15 @@ let render: (context: unknown, i18n: unknown) => Promise<ReactNode>;
 let close: MonthClose;
 let reports: object[];
 let vat: object | null;
+let drafts: OpenDraft[];
 vi.mock("../business/data-page", () => ({ PeriodPage: (props: { render: typeof render }) => { render = props.render; return null; } }));
 vi.mock("next/navigation", () => ({ useRouter: () => ({ refresh: () => {} }) }));
 vi.mock("../../modules/periods/actions", () => ({ sealMonth: vi.fn(), reopenMonth: vi.fn(), approveReopen: vi.fn(), sendMonthReport: vi.fn() }));
 vi.mock("../../modules/periods/close", () => ({ getMonthClose: async () => close }));
 vi.mock("../../modules/periods/entry-checks", async (original) => ({ ...(await original<object>()), getEntryWarnings: async () => ({ afterHours: [], round: [] }) }));
+vi.mock("../../modules/periods/open-drafts", () => ({ getOpenDrafts: async () => close.status === "open" ? drafts : [] }));
+vi.mock("../../modules/ledger", () => ({ rejectDraft: vi.fn(), errorMessageKey: (code: string) => `ledger.error.${code}` }));
+vi.mock("../../modules/invoices/draft-actions", () => ({ removeDraftInvoice: vi.fn() }));
 vi.mock("../../modules/periods/owner-queries", () => ({ getMonthReports: async () => reports }));
 vi.mock("../../modules/periods/reopen", () => ({ getReopenState: async () => ({ kind: "hidden" }) }));
 vi.mock("../../modules/tenancy/queries", () => ({ getBusinessSession: async () => ({ user: { id: "user-1" } }) }));
@@ -42,6 +47,8 @@ async function screen(Screen: () => ReactNode, role: "admin" | "owner" = "admin"
 beforeEach(() => {
   reports = [];
   vat = null;
+  drafts = [{ id: "d1", kind: "ai", date: "2026-10-04", text: "Druri Plus", amount: BigInt(11800) },
+    { id: "d2", kind: "entry", date: "2026-10-05", text: "Qiraja", amount: BigInt(5000) }, { id: "i1", kind: "sales", date: "2026-10-06", text: "Bjeshka", amount: null }];
   close = { status: "open", checklist: { earlierOpen: 1, openDrafts: 1, draftInvoices: 1, debit: "0.00", credit: "0.00", trialBalanceOk: true,
     chainOk: true, vatRequired: true, vatFiled: false, payrollRequired: true, payrollPosted: false, depreciationRequired: true,
     depreciationPosted: false, bankOk: false, bankIssues: [{ bankName: "TEB", difference: "1.00" }], ready: false } };
@@ -49,10 +56,17 @@ beforeEach(() => {
 
 it("links every open row to its page, the VAT one to TVSH dhe librat, and offers no report before the seal", async () => {
   const html = await screen(ClientPeriodsScreen);
-  for (const href of ["/business-documents", "/sales", "/vat", "/salaries", "/equipment", "/business-bank"]) expect(html).toContain(`href="${href}"`);
+  for (const href of ["#open-drafts", "/vat", "/salaries", "/equipment", "/business-bank"]) expect(html).toContain(`href="${href}"`);
   expect(html).toContain("Shko te shtator 2026");
   expect(html).toContain(sq["period.seal.notReady"]);
   expect(html).not.toContain(sq["firm.report.button"]);
+  // The drafts the first two rows lead to (#388): the AI's are answered on Për miratim, and each can be removed.
+  expect(html).toContain('id="open-drafts"');
+  for (const text of ["Druri Plus", "118,00 €", "Qiraja", "Bjeshka", 'href="/approve"', "Hiqe: Qiraja", "Hiqe: Bjeshka"]) expect(html).toContain(text);
+  // The CEO rejects an entry draft, but a draft invoice is the accountant's.
+  const owner = await screen(ClientPeriodsScreen, "owner");
+  expect(owner).toContain("Hiqe: Qiraja");
+  expect(owner).not.toContain("Hiqe: Bjeshka");
   // Only the months of the open year are listed.
   expect(html).not.toContain("dhjetor 2025");
 });
