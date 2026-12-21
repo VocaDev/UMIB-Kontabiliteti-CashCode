@@ -31,6 +31,7 @@ import {
   defaultVat,
   describe,
   isCustomer,
+  needsSupplier,
   saveAndPost,
   toUnpaidBill,
   toUnpaidSale,
@@ -216,11 +217,15 @@ function PlainForm({
   };
   const unpaid = mode === "expense" && paidBy === "unpaid" && !!saveUnpaidBill;
   const unpaidSale = mode === "income" && paidBy === "unpaid" && !!issueUnpaidSale;
+  // Deductible VAT needs the supplier's NUI in the purchase book (#387); without VAT the supplier stays optional.
+  const deductible = flow === "moneyOut" && needsSupplier(input, data);
+  const supplierRequired = unpaid || deductible;
   const check = checkPlainDraft(input, data);
   const bill = unpaid || unpaidSale ? billPreview(input, data.vatCodes) : null;
   const problem = !check.ok ? check.problem
     : unpaid ? checkUnpaidBill(input, billNumber, data.vatCodes)
-      : unpaidSale ? checkUnpaidSale(input, data.vatCodes) : null;
+      : unpaidSale ? checkUnpaidSale(input, data.vatCodes)
+        : supplierRequired && !input.partnerId ? "supplier" : null;
   const blocked = problem ? t(`ledger.plain.blocked.${problem}` as MessageKey) : undefined;
 
   function record() {
@@ -304,8 +309,9 @@ function PlainForm({
       {flow === "moneyOut" &&
         field(
           <SelectField
-            label={t(unpaid ? "ledger.plain.partnerRequired" : "ledger.plain.partner")}
-            placeholder={t(unpaid ? "ledger.plain.pick" : "ledger.plain.partnerNone")}
+            label={t(supplierRequired ? "ledger.plain.partnerRequired" : "ledger.plain.partner")}
+            hint={deductible ? t("ledger.plain.partnerVat") : undefined}
+            placeholder={t(supplierRequired ? "ledger.plain.pick" : "ledger.plain.partnerNone")}
             value={partnerId}
             onChange={(e) => setPartnerId(e.target.value)}
             options={data.partners.map((p) => ({ value: p.id, label: p.name }))}

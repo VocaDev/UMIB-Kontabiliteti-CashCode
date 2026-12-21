@@ -15,6 +15,7 @@ import { DraftCardView, PhotoButton, RefreshWhileReading } from "./documents-cli
 import { formatDate, monthName } from "./i18n";
 import { LedgerOpenAmounts, VatRow } from "./open-amounts";
 import { List, Note, PageHeader, Row, Section, Tile, Tiles } from "./parts";
+import { VatCreditNote } from "./vat-credit";
 
 export function SummaryScreen() {
   return <PeriodPage titleKey="nav.summary" render={async (context, { t }) => {
@@ -60,6 +61,7 @@ export function SummaryScreen() {
               <Link href="/month" className="font-medium text-link underline">{t("business.summary.monthLink")}</Link>
             </Note>
           )}
+          {vat && <VatCreditNote vat={vat} t={t} />}
           {openLines > 0 && (
             <Note>
               {t("business.summary.openLines", { count: openLines })}{" "}

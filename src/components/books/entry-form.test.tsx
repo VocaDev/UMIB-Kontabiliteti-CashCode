@@ -55,3 +55,46 @@ describe("EntryForm", () => {
     expect(html).toContain(en["ledger.form.accountPick"]);
   });
 });
+
+describe("EntryForm, VAT (#385)", () => {
+  const vat = { input: "4710", output: "4720", codes: [
+    { id: "out18", side: "output" as const, label: "Shitje 18%" }, { id: "in18", side: "input" as const, label: "Blerje vendore 18%" }] };
+  const vatAccounts = [{ id: "4710", label: "4710 TVSH e zbritshme" }, { id: "4720", label: "4720 TVSH e pagueshme" }, { id: "7010", label: "7010 Shitja" }, { id: "2650", label: "2650 Arka" }];
+  const draw = (lines: { account: string; debit: string | null; credit: string | null; vat?: string }[]) => renderToStaticMarkup(
+    <I18nProvider initialLang="sq">
+      <EntryForm companyId={COMPANY} accounts={vatAccounts} today="2026-12-07" openMonths={["2026-12"]} sealedMonths={[]} actions={actions}
+        vat={vat} partners={[{ id: "s1", name: "Furnitori", kind: "supplier" }, { id: "c1", name: "Klienti", kind: "customer" }]} initial={{ description: "x", lines }} />
+    </I18nProvider>);
+  const post = /<button type="submit"[^>]*disabled=""/;
+
+  it("a line on 4720 asks for the code, with the sales codes only, and can't be posted without it", () => {
+    const html = draw([{ account: "2650", debit: "118", credit: null }, { account: "7010", debit: null, credit: "100" }, { account: "4720", debit: null, credit: "18" }]);
+    expect(html).toContain("Rreshti 3: Kodi i TVSH-së");
+    expect(html).toContain(">Shitje 18%</option>");
+    expect(html).not.toContain(">Blerje vendore 18%</option>");
+    expect(html).toMatch(post);
+    expect(html).toContain(sq["ledger.form.vatNeed.code"]);
+    expect(html).not.toContain("Rreshti 2: TVSH-ja e kësaj shume");
+  });
+
+  it("with the code, the income beside it is its taxable amount, and the entry can be posted", () => {
+    const html = draw([{ account: "2650", debit: "118", credit: null }, { account: "7010", debit: null, credit: "100" }, { account: "4720", debit: null, credit: "18", vat: "out18" }]);
+    expect(html).toContain("Rreshti 2: TVSH-ja e kësaj shume");
+    expect(html).toContain(sq["ledger.form.customer"]);
+    expect(html).not.toMatch(post);
+  });
+
+  it("a purchase asks for its supplier, from the suppliers", () => {
+    const html = draw([{ account: "7010", debit: "100", credit: null }, { account: "4710", debit: "18", credit: null, vat: "in18" }, { account: "2650", debit: null, credit: "118" }]);
+    expect(html).toContain(sq["ledger.form.supplierHint"]);
+    expect(html).toContain(">Furnitori</option>");
+    expect(html).not.toContain(">Klienti</option>");
+    expect(html).toMatch(post);
+  });
+
+  it("a VAT payment needs no code", () => {
+    const html = draw([{ account: "4720", debit: "18", credit: null, vat: "payment" }, { account: "2650", debit: null, credit: "18" }]);
+    expect(html).toContain(sq["ledger.form.vatPayment"]);
+    expect(html).not.toMatch(post);
+  });
+});

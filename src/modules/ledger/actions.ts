@@ -103,6 +103,10 @@ export async function savePlainDraft(input: unknown): Promise<ActionResult<{ dra
       vat,
     );
     if (!built.ok) return { ok: false, code: built.code };
+    // Deducted VAT without a supplier can't be declared: the purchase book needs the NUI (#387).
+    if (category.data.direction === "in" && !plain.partnerId && built.lines.some((l) => l.vatRole === "tax")) {
+      return { ok: false, code: "supplier" };
+    }
 
     return persist(supabase, {
       id: plain.id,

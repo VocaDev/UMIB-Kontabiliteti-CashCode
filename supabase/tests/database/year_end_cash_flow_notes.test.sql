@@ -20,6 +20,10 @@ create function pg_temp.line(p_code text, p_debit text, p_credit text) returns j
            where a.company_id = current_setting('test.furra')::uuid and a.code = p_code))
          || case when p_debit is not null then jsonb_build_object('debit', p_debit) else jsonb_build_object('credit', p_credit) end;
 $$;
+-- A sale's lines carry their VAT code: VAT without one is refused (#385)
+create function pg_temp.vat(p_role text) returns jsonb language sql as $$
+  select jsonb_build_object('vat_code_id', (select id from public.vat_codes where code = 'out_18'), 'vat_role', p_role);
+$$;
 create function pg_temp.post(p_date date, p_text text, p_lines jsonb, p_source text default 'manual') returns uuid language sql as $$
   select public.ledger_post_entry(current_setting('test.furra')::uuid, p_date, p_text, p_lines, p_source);
 $$;
@@ -43,7 +47,7 @@ select set_config('request.jwt.claims', '{"sub":"6c000000-0000-0000-0000-0000000
 select pg_temp.post('2025-01-01', 'Gjendja fillestare', jsonb_build_array(pg_temp.line('2610', '5000.00', null),
   pg_temp.line('2410', '1000.00', null), pg_temp.line('4010', null, '500.00'), pg_temp.line('3010', null, '5500.00')), 'opening');
 select pg_temp.post('2025-03-10', 'Shitje', jsonb_build_array(pg_temp.line('2610', '1180.00', null),
-  pg_temp.line('7010', null, '1000.00'), pg_temp.line('4720', null, '180.00')));
+  pg_temp.line('7010', null, '1000.00') || pg_temp.vat('base'), pg_temp.line('4720', null, '180.00') || pg_temp.vat('tax')));
 select pg_temp.post('2025-03-20', 'Arkëtim', jsonb_build_array(pg_temp.line('2610', '1000.00', null), pg_temp.line('2410', null, '1000.00')));
 select pg_temp.post('2025-04-01', 'Pajisje', jsonb_build_array(pg_temp.line('1200', '2400.00', null), pg_temp.line('2610', null, '2400.00')));
 select pg_temp.post('2025-05-01', 'Kredi', jsonb_build_array(pg_temp.line('2610', '3000.00', null), pg_temp.line('4610', null, '3000.00')));
@@ -59,7 +63,7 @@ select pg_temp.post('2025-12-31', 'Mbyllja e vitit 2025', jsonb_build_array(pg_t
 -- 2026: VAT paid 180, a sale 590, a loan repaid 1000, capital 500 into Arka, a vehicle 1500.
 select pg_temp.post('2026-01-20', 'TVSH', jsonb_build_array(pg_temp.line('4720', '180.00', null), pg_temp.line('2610', null, '180.00')));
 select pg_temp.post('2026-02-10', 'Shitje', jsonb_build_array(pg_temp.line('2610', '590.00', null),
-  pg_temp.line('7020', null, '500.00'), pg_temp.line('4720', null, '90.00')));
+  pg_temp.line('7020', null, '500.00') || pg_temp.vat('base'), pg_temp.line('4720', null, '90.00') || pg_temp.vat('tax')));
 select pg_temp.post('2026-03-01', 'Kësti i kredisë', jsonb_build_array(pg_temp.line('4610', '1000.00', null), pg_temp.line('2610', null, '1000.00')));
 select pg_temp.post('2026-04-01', 'Kapital', jsonb_build_array(pg_temp.line('2650', '500.00', null), pg_temp.line('3010', null, '500.00')));
 select pg_temp.post('2026-05-01', 'Automjet', jsonb_build_array(pg_temp.line('1210', '1500.00', null), pg_temp.line('2610', null, '1500.00')));

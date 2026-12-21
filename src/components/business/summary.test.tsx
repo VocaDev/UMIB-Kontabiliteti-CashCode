@@ -27,7 +27,7 @@ vi.mock("@/modules/bank", () => ({ getBookCash: async () => zero }));
 vi.mock("@/modules/bank/owner-queries", () => ({ countOpenBankLines: async () => openLines, getOwnerBankQuestions: async () => asked }));
 vi.mock("../../modules/bank/matching-actions", () => ({ answerClientQuestion: vi.fn() }));
 vi.mock("@/modules/tenancy/queries", () => ({ getBusinessSession: async () => ({ user: { id: "me" } }) }));
-vi.mock("@/modules/invoices/queries", () => ({ getVatDue: async () => ({ amount: vatAmount, dueDate: "2026-11-20" }) }));
+vi.mock("@/modules/invoices/queries", () => ({ getVatDue: async () => ({ amount: vatAmount, result: vatAmount, creditBefore: BigInt(0), creditLeft: BigInt(0), waitsFor: null, dueDate: "2026-11-20" }) }));
 vi.mock("@/modules/ledger/queries", () => ({ getAiActivity: async () => [] }));
 vi.mock("@/modules/partners", () => ({
   getPartnerBalances: async () => ({ receivables: [], payables: [], unattributedPayables: zero, unattributed: false }),

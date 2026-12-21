@@ -83,7 +83,7 @@ it("offers the report after the seal, once, and not to the owner", async () => {
 
 it("TVSH dhe librat offers both books, or says the client isn't registered for VAT", async () => {
   expect(await screen(ClientVatScreen)).toContain(sq["firm.vat.notRegistered"]);
-  vat = { amount: BigInt(1800), dueDate: "2026-11-20" };
+  vat = { amount: BigInt(1800), result: BigInt(5400), creditBefore: BigInt(3600), creditLeft: BigInt(0), waitsFor: null, dueDate: "2026-11-20" };
   const html = await screen(ClientVatScreen);
   for (const book of ["sales", "purchases"]) expect(html).toContain(`/api/export/vat-books?book=${book}&amp;period=2026-10"`);
   expect(html).toContain("18,00 €");

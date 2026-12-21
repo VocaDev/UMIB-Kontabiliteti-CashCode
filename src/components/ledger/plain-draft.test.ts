@@ -1,5 +1,5 @@
 import { describe as group, expect, it } from "vitest";
-import { FLOW_DIRECTION, checkPlainDraft, billPreview, checkUnpaidBill, checkUnpaidSale, defaultVat, describe, isCustomer, saveAndPost, toUnpaidBill, toUnpaidSale, vatChoices, type FormCategory, type PlainDraftInput } from "./plain-draft";
+import { FLOW_DIRECTION, checkPlainDraft, billPreview, checkUnpaidBill, checkUnpaidSale, defaultVat, describe, isCustomer, needsSupplier, saveAndPost, toUnpaidBill, toUnpaidSale, vatChoices, type FormCategory, type PlainDraftInput } from "./plain-draft";
 
 const vatCodes = ["in_18", "in_8", "in_vat_free", "in_invest_18", "in_invest_8", "out_18", "out_8", "out_exempt"].map((code) => ({ id: `v-${code}`, code }));
 // As in the database: "in" is a purchase or an expense, "out" is a sale or income.
@@ -206,5 +206,18 @@ group("a manual sale not paid yet (B95)", () => {
 
   it("lists customers and partners that are both, not suppliers", () => {
     expect(["customer", "both", "supplier", undefined].map((kind) => isCustomer({ id: "p", name: "P", kind }))).toEqual([true, true, false, true]);
+  });
+});
+
+group("needsSupplier (#387)", () => {
+  it("asks for the supplier as soon as the expense has VAT to deduct, and not without VAT or for a sale", () => {
+    const needs = (categoryId: string, vatCodeId: string | null) => needsSupplier({ categoryId, vatCodeId }, data);
+    expect(needs(rent.categoryId, "v-in_18")).toBe(true);
+    expect(needs(rent.categoryId, "v-in_8")).toBe(true);
+    expect(needs("equipment", "v-in_invest_18")).toBe(true);
+    expect(needs(rent.categoryId, "v-in_vat_free")).toBe(false);
+    expect(needs(rent.categoryId, null)).toBe(false);
+    expect(needs("sales", "v-out_18")).toBe(false);
+    expect(needs("", "v-in_18")).toBe(false);
   });
 });
