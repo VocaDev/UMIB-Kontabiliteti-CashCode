@@ -63,11 +63,15 @@ export async function readImport(input: unknown): Promise<ActionResult<BatchView
 
 /** "Konfirmo": confirm_import. The database refuses a batch with errors, or the same file twice. */
 export async function confirmImport(input: unknown): Promise<ActionResult<{ added: number }>> {
-  return onBatch<{ added: number }>(input, async ({ batchId }) => {
+  return onBatch<{ added: number }>(input, async ({ batchId }, batch) => {
+    if (batch.kind === "opening_balances" && batch.errors.length) return { ok: false, code: "notReady" };
     const result = await store.confirm(batchId);
     if (!result.ok) return result;
     revalidatePath("/business-bank");
     revalidatePath("/chart-of-accounts");
+    revalidatePath("/import-export");
+    revalidatePath("/opening-balances");
+    revalidatePath("/business-summary");
     return { ok: true, data: { added: result.added } };
   });
 }

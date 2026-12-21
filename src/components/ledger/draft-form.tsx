@@ -6,7 +6,7 @@
 // The form only shows and checks; it saves and posts through the actions it gets as props
 // (savePlainDraft and postDraft of @/modules/ledger).
 import Link from "next/link";
-import { useId, useState, useTransition, type ReactNode } from "react";
+import { useEffect, useId, useState, useTransition, type ReactNode } from "react";
 import { useI18n } from "../shell/i18n";
 import type { MessageKey } from "../shell/messages";
 import {
@@ -21,7 +21,7 @@ import {
   type PostingDateCheck,
 } from "../ui";
 import { formatMoney, fromCents } from "../../lib/money";
-import { errorMessageKey } from "../../modules/ledger";
+import { SaveError, saveError } from "./save-error";
 import {
   FLOW_DIRECTION,
   billPreview,
@@ -172,6 +172,14 @@ function PlainForm({
   // One per form: a retry after a failed post puts the lines on the same draft invoice (B11).
   const [requestId] = useState(() => crypto.randomUUID());
   const [done, setDone] = useState<string | null>(null);
+  const [edited, setEdited] = useState(false);
+  const dirty = !done && (edited || !!categoryId || !!partnerId || amount !== null || !!billNumber);
+  useEffect(() => {
+    if (!dirty) return;
+    const warn = (event: BeforeUnloadEvent) => { event.preventDefault(); event.returnValue = ""; };
+    window.addEventListener("beforeunload", warn);
+    return () => window.removeEventListener("beforeunload", warn);
+  }, [dirty]);
   // The draft saved by an earlier click whose post failed.
   const [draftId, setDraftId] = useState<string | null>(null);
 
@@ -227,20 +235,20 @@ function PlainForm({
         if (!issued.ok) {
           return (SALE_CODES as readonly string[]).includes(issued.code)
             ? setSaleError(`invoice.issue.error.${issued.code}` as MessageKey)
-            : setError(issued.code as LedgerErrorCode);
+            : setError(await saveError(issued.code as LedgerErrorCode));
         }
         return setDone(t("ledger.plain.doneSale", { number: issued.number, amount: formatMoney(issued.gross), partner: partner?.name ?? "" }));
       }
       if (unpaid) {
         // A purchase invoice, posted by post_invoice. A retry finds it by supplier and number.
         const saved = await saveUnpaidBill(toUnpaidBill(input, billNumber)).catch(() => ({ ok: false as const, code: "failed" as const }));
-        if (!saved.ok) return setError(saved.code);
+        if (!saved.ok) return setError(await saveError(saved.code));
         return setDone(t("ledger.plain.doneBill", { number: billNumber.trim(), partner: partner?.name ?? "" }));
       }
       const result = await saveAndPost(input, draftId, { savePlainDraft, postDraft });
       // Kept for the next click, so a retry after a failed post doesn't make a second draft.
       setDraftId(result.draftId);
-      if (!result.ok) return setError(result.code);
+      if (!result.ok) return setError(await saveError(result.code));
       setDone(t("ledger.plain.done", { category: category ? label(category) : "", amount: formatMoney(input.amount), date: formatDate(input.entryDate) }));
     });
   }
@@ -267,9 +275,10 @@ function PlainForm({
   return (
     <form
       className="flex flex-col gap-6"
+      onChangeCapture={() => setEdited(true)}
       onSubmit={(e) => {
         e.preventDefault();
-        if (check.ok && !busy) record();
+        if (!problem && !busy) record();
       }}
     >
       {mode === "cash" && (
@@ -333,6 +342,7 @@ function PlainForm({
       )}
       {field(
         <DateField
+          reserveNotice
           label={t("ledger.plain.date")}
           placeholder={t("ledger.date.placeholder")}
           defaultValue={data.posting.today}
@@ -403,7 +413,7 @@ function PlainForm({
         </Button>
         {(error || saleError) && (
           <p role="alert" className="mt-2 text-sm text-bad">
-            {t(saleError ?? errorMessageKey(error!))}
+            {saleError ? t(saleError) : error && <SaveError code={error} />}
           </p>
         )}
       </div>

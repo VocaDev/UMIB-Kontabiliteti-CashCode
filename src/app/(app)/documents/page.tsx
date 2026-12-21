@@ -1,0 +1,58 @@
+import Link from "next/link";
+import { pageMetadata, serverT } from "@/components/business/i18n";
+import { List, PageHeader, Row, Section } from "@/components/business/parts";
+import { readMode } from "@/components/shell/server";
+import { buttonClass, StatusTag, type Tone } from "@/components/ui";
+import { getAccountantInbox, inboxStatuses } from "@/modules/documents/inbox";
+import { resolveCompany } from "@/modules/tenancy/queries";
+import { getDocumentRequests } from "@/modules/documents/requests";
+import { RequestPanel } from "@/components/firm/request-panel";
+import type { DocumentStatus } from "@/modules/documents";
+
+export const generateMetadata = () => pageMetadata("nav.documents");
+
+const STATUS = {
+  reading: ["business.documents.status.reading", "info"],
+  waiting: ["firm.inbox.waiting", "warn"],
+  done: ["ceo.documents.recorded", "ok"],
+  rejected: ["business.documents.status.rejected", "bad"],
+} as const satisfies Record<DocumentStatus, readonly [string, Tone]>;
+
+export default async function DocumentsPage({ searchParams }: PageProps<"/documents">) {
+  const [{ t, lang }, mode, { status }] = await Promise.all([serverT(), readMode(), searchParams]);
+  const title = t("nav.documents");
+  if (mode !== "firm") return <><PageHeader title={title} /><p>{t("data.companyUnavailable")}</p></>;
+  const [groups, context] = await Promise.all([getAccountantInbox().catch(() => null), resolveCompany()]);
+  const requests = context.status === "ready" && context.role !== "owner" ? await getDocumentRequests(context) : [];
+  if (!groups) return <><PageHeader title={title} /><p role="alert" className="text-bad">{t("data.error")}</p></>;
+  const selected = inboxStatuses.find((value) => value === status);
+  const allDocuments = groups.flatMap(({ documents }) => documents);
+  const visible = groups.map(({ company, documents }) => ({
+    company, documents: selected ? documents.filter((row) => row.status === selected) : documents,
+  })).filter(({ documents }) => documents.length);
+  const date = new Intl.DateTimeFormat(lang, { timeZone: "Europe/Belgrade", dateStyle: "short" });
+  return <>
+    <PageHeader title={title} />
+    <nav className="mb-5 flex flex-wrap gap-2" aria-label={title}>
+      <Link href="/documents" className={buttonClass("soft")} aria-current={!selected ? "page" : undefined}>
+        {t("firm.inbox.all")} ({allDocuments.length})
+      </Link>
+      {inboxStatuses.map((value) => <Link key={value} href={`/documents?status=${value}`}
+        className={buttonClass("soft")} aria-current={selected === value ? "page" : undefined}>
+        {t(STATUS[value][0])} ({allDocuments.filter((row) => row.status === value).length})
+      </Link>)}
+    </nav>
+    {!visible.length && <p className="text-ink-2">{t("business.documents.none")}</p>}
+    {visible.map(({ company, documents }) => <Section key={company.id} title={company.name} count={documents.length}>
+      <List>{documents.map((document) => <Row key={document.id} aside={<StatusTag tone={STATUS[document.status][1]}>
+        {t(STATUS[document.status][0])}
+      </StatusTag>}>
+        <p className="font-medium wrap-anywhere">{document.file_name}</p>
+        <time className="text-sm text-ink-2" dateTime={document.created_at}>{date.format(new Date(document.created_at))}</time>
+        <Link href={`/documents/${document.id}?company=${company.id}`}
+          className="ml-2 text-sm text-link underline">{t("firm.inbox.details")}</Link>
+      </Row>)}</List>
+    </Section>)}
+    {context.status === "ready" && context.role !== "owner" && <RequestPanel key={context.company.id} companyId={context.company.id} companyName={context.company.name} requests={requests} />}
+  </>;
+}

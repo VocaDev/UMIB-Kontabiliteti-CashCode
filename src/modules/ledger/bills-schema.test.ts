@@ -23,11 +23,14 @@ describe("parseUnpaidBill", () => {
 });
 
 describe("parseBillPayment", () => {
-  const pay = { companyId: COMPANY, invoiceId: uid(70), method: "bank", paidOn: "2026-11-26", requestId: uid(71) };
+  const pay = { companyId: COMPANY, invoiceId: uid(70), method: "bank", amount: "20.00", paidOn: "2026-11-26", requestId: uid(71) };
   it("takes cash or bank and a request id", () => {
     expect(parseBillPayment(pay)).toEqual({ ok: true, data: pay });
     expect(parseBillPayment({ ...pay, method: "card" })).toEqual({ ok: false, code: "invalid" });
     expect(parseBillPayment({ ...pay, requestId: undefined })).toEqual({ ok: false, code: "invalid" });
+    for (const amount of ["0.00", "-1", "1.234", "10000000000000000"]) {
+      expect(parseBillPayment({ ...pay, amount })).toEqual({ ok: false, code: "KX007" });
+    }
   });
 });
 

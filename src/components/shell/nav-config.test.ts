@@ -25,15 +25,15 @@ describe("the menus (#87)", () => {
   it("puts the own-business pages under their main items", () => {
     expect(outline("business", sq)).toEqual([
       "client: Përmbledhja; Dokumentet > Arka ditore (raporti Z); Shitjet; Shpenzimet > Pagat, Pajisjet; Banka; " +
-        "Muaji > TVSH: raste të veçanta, Afatet, Viti; Raportet; Ndihmë nga kontabilisti",
-      "Pamja e kontabilistit: Regjistrimet > Plani kontabël, Verifikimi i librave",
+        "Muaji > TVSH: raste të veçanta, Afatet, Viti; Raportet; Import dhe eksport; Ndihmë nga kontabilisti",
+      "Pamja e kontabilistit: Regjistrimet > Plani kontabël, Kartela e llogarisë, Historia e ndryshimeve, Verifikimi i librave",
     ]);
   });
 
   it("puts a client's pages under their main items in freelance mode", () => {
     expect(outline("firm", sq)).toEqual([
       "Zyra: Klientët; Për miratim; Dokumentet e reja",
-      "client: Puna e sotme; Regjistrimet > Plani kontabël, Historia e ndryshimeve, Verifikimi i librave; Faturat > Partnerët; " +
+      "client: Puna e sotme; Regjistrimet > Plani kontabël, Kartela e llogarisë, Historia e ndryshimeve, Verifikimi i librave; Faturat > Partnerët; " +
         "Banka > Banka dhe arka, Pajtimi bankar; TVSH dhe periudhat > TVSH dhe librat, Periudhat; Raportet; Import dhe eksport",
     ]);
   });
@@ -41,10 +41,10 @@ describe("the menus (#87)", () => {
   it("has the same menus in English", () => {
     expect(outline("business", en)[0]).toBe(
       "client: Summary; Documents > Daily till (Z report); Sales; Expenses > Salaries, Equipment; Bank; " +
-        "The month > VAT: special cases, Deadlines, Year end; Reports; Help from an accountant",
+        "The month > VAT: special cases, Deadlines, Year end; Reports; Import and export; Help from an accountant",
     );
     expect(outline("firm", en)[1]).toBe(
-      "client: Today's work; Journal entries > Chart of accounts, Audit trail, Books verification; Invoices > Partners; " +
+      "client: Today's work; Journal entries > Chart of accounts, Account card, Audit trail, Books verification; Invoices > Partners; " +
         "Bank > Bank and cash, Bank reconciliation; VAT and periods > VAT and books, Periods; Reports; Import and export",
     );
   });
@@ -72,6 +72,7 @@ describe("menuPages", () => {
       "today",
       "journal",
       "chart-of-accounts",
+      "account-card",
       "audit-trail",
       "verification",
       "invoices",
