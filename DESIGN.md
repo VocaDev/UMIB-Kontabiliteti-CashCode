@@ -4,12 +4,13 @@ Kontix looks like a bank app or a Stripe dashboard: white space, a few strong nu
 
 ## Rules
 
-- **Numbers are the strong thing.** A page has one strip of figures (profit or the main figure first), 26 px, semibold, tabular. Everything else is quiet.
+- **Numbers are the strong thing.** A page has one strip of figures (profit or the main figure first), 24 px (21 px on a phone), semibold, tabular. Everything else is quiet.
 - **One filled primary button per page.** The other actions are outlined buttons (`soft`) or links. A disabled button is plain grey, never dashed, and the reason sits next to it.
 - **No coloured blocks.** A note is an outlined line with a small dot (warm for a warning). A status is a dot and a word (`StatusTag`); colour sits in the dot, the word stays in ink. Red text is only for a real error.
 - **Lists are hairline rows,** not stacked cards. A strip of figures is one bordered block cut by hairlines, not separate tiles.
-- **Space:** 40 px between page blocks (`--gap-section`), 8 px under the page header, 12 px between a heading and its content.
-- **Type:** IBM Plex Sans. Page title 24 px / 600, section heading 15 px / 600, body 14 px, labels and hints 13 px in `--ink-3`. Figures 26 px (`--fs-figure`).
+- **Space:** 28 px between page blocks (`--gap-section`), 20 px under the page header, 8 px between a heading and its content (`--gap-head`).
+- **Rows are tight:** a list row with one line is 48 px, a table row 36 px (`--row`; 44 px on a phone, where it is touched). Blocks have a `--rule-2` border, the lines inside them `--rule`.
+- **Type:** IBM Plex Sans. Page title 24 px / 600, section heading 15 px / 600, body 14 px, labels and hints 13 px in `--ink-3`. Figures 24 px (`--fs-figure`).
 - **Radii** 8 px (controls) and 12 px (blocks). No shadows on content; elevation only for menus and popovers.
 - **Phone:** controls are 40 px tall (36 px on a desktop), figures in two columns, no horizontal scroll.
 - **Accessibility:** text keeps 4.5:1, focus is a visible 2 px ring, status never depends on colour alone.

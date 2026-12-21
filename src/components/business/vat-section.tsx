@@ -33,7 +33,7 @@ export function VatSection({ vat, vatReturn, period, month, canFile, t, pdf }: {
     {pdf}
   </>;
   return (
-    <section id="vat" aria-labelledby="vat-title" className="mt-8 scroll-mt-20">
+    <section id="vat" aria-labelledby="vat-title" className="mt-(--gap-section) scroll-mt-20">
       <h2 id="vat-title" className="mb-1 text-base font-semibold">{t("business.vat.title", { month })}</h2>
       <p className="mb-3 text-sm text-ink-2">
         {vat.creditLeft > BigInt(0)

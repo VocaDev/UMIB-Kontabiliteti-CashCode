@@ -135,7 +135,7 @@ export function DataTable<T>({
                   key={c.key}
                   scope="col"
                   aria-sort={dir ? (dir === "asc" ? "ascending" : "descending") : undefined}
-                  className={`sticky top-0 ${i === 0 ? "left-0 z-20" : "z-10"} whitespace-nowrap border-b border-rule-2 bg-head px-3 py-2 text-xs font-medium text-ink-2 ${alignCls(c)}`}
+                  className={`sticky top-0 ${i === 0 ? "left-0 z-20" : "z-10"} whitespace-nowrap border-b border-rule-2 bg-head px-3 py-1.5 text-[13px] font-medium text-ink-2 ${alignCls(c)}`}
                 >
                   {sortable ? (
                     <button

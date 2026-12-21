@@ -131,7 +131,7 @@ export function EquipmentScreen() {
           <div className="max-w-xl"><BookLines month={month} accounts={accounts} t={t} lang={lang} /></div>
         </Section>}
 
-        <p className="mt-8 text-sm text-ink-3">{t("assets.method")}</p>
+        <p className="mt-(--gap-section) text-sm text-ink-3">{t("assets.method")}</p>
       </>
     );
   }} />;

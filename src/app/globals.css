@@ -36,20 +36,28 @@
   --focus: #7a5a10;
   --r: 8px;
   --r-lg: 12px;
-  --row: 44px;
+  --row: 36px;
   /* Type scale (#224). Titles are quiet; the numbers are the strong thing on a page. */
   --fs-label: 13px;
   --fs-body: 14px;
   --fs-title: 24px;
-  --fs-figure: 26px;
+  --fs-figure: 24px;
   /* Space between page blocks, and between a title and its content. */
-  --gap-section: 40px;
-  --gap-head: 12px;
+  --gap-section: 28px;
+  --gap-head: 8px;
   color-scheme: light;
 }
 
 [data-density="compact"] {
-  --row: 36px;
+  --row: 32px;
+}
+
+/* On a phone a row is touched, so it stays tall, and four figures fit two to a line. */
+@media (max-width: 639px) {
+  :root {
+    --row: 44px;
+    --fs-figure: 21px;
+  }
 }
 
 [data-theme="dark"] {

@@ -52,7 +52,7 @@ function Due({ dueDate, late, t }: { dueDate: string | null; late: boolean; t: T
 
 function Line({ children, aside }: { children: ReactNode; aside: ReactNode }) {
   return (
-    <li className="flex items-start justify-between gap-3 py-2.5">
+    <li className="flex items-start justify-between gap-3 py-1.5">
       <div className="min-w-0">{children}</div>
       <div className="shrink-0 text-right">{aside}</div>
     </li>
@@ -63,8 +63,8 @@ function CardTitle({ id, children }: { id: string; children: ReactNode }) {
   return <h2 id={id} className="text-[15px] font-semibold">{children}</h2>;
 }
 
-const CARD = "min-w-0 rounded-(--r-lg) border border-rule p-4 sm:p-5";
-const BIG = "block text-[26px] font-semibold leading-none tracking-tight";
+const CARD = "min-w-0 rounded-(--r-lg) border border-rule-2 p-4";
+const BIG = "block text-(length:--fs-figure) font-semibold leading-tight tracking-tight";
 
 /** One row per name, as in the cards and on Shitjet and Shpenzimet. `act` gives the row's own link. */
 export function OpenGroupRow({ group, side, t, act, nameHref }: {
@@ -259,10 +259,10 @@ export function DecisionCards({ open, trend, month, reportsHref, act = false, la
   open: OpenAmounts; trend: Trend; month: string; reportsHref: "/reports" | "/business-reports"; act?: boolean; lang: Lang; t: T;
 }) {
   return (
-    <div className="mt-10 grid items-start gap-5 lg:grid-cols-2">
+    <div className="mt-(--gap-section) grid items-start gap-4 lg:grid-cols-2">
       <CashCard open={open} t={t} />
       <TrendCard trend={trend} reportsHref={reportsHref} t={t} />
-      <div className={`${CARD} grid gap-x-10 gap-y-8 lg:col-span-2 lg:grid-cols-2`}>
+      <div className={`${CARD} grid gap-x-10 gap-y-6 lg:col-span-2 lg:grid-cols-2`}>
         <OpenSide side="receivable" {...{ open, act, month, lang, t }} />
         <OpenSide side="payable" {...{ open, act, month, lang, t }} />
       </div>
