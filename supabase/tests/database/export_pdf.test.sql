@@ -49,11 +49,15 @@ create function pg_temp.l(p_code text, p_debit text, p_credit text) returns json
     (select id from public.accounts where company_id = current_setting('test.a')::uuid and code = p_code)))
 $$;
 
+-- A sale's lines carry their VAT code: VAT without one is refused (#385)
+create function pg_temp.vat(p_role text) returns jsonb language sql as $$
+  select jsonb_build_object('vat_code_id', (select id from public.vat_codes where code = 'out_18'), 'vat_role', p_role);
+$$;
 set local role authenticated;
 select public.post_entry(current_setting('test.a')::uuid, '2026-09-10', 'Shitje shtator',
   jsonb_build_array(pg_temp.l('2610', '50.00', null), pg_temp.l('7010', null, '50.00')), 'manual');
 select set_config('test.entry', public.post_entry(current_setting('test.a')::uuid, '2026-10-05', 'Shitje tetor',
-  jsonb_build_array(pg_temp.l('2410', '118.00', null), pg_temp.l('7010', null, '100.00'), pg_temp.l('4720', null, '18.00')),
+  jsonb_build_array(pg_temp.l('2410', '118.00', null), pg_temp.l('7010', null, '100.00') || pg_temp.vat('base'), pg_temp.l('4720', null, '18.00') || pg_temp.vat('tax')),
   'manual')::text, true);
 reset role;
 insert into public.invoices (id, company_id, kind, partner_id, number, issue_date, due_date, net_total, vat_total, gross_total)
