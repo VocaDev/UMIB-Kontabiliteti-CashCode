@@ -1,0 +1,58 @@
+import { BUSINESS_COMPANY_COOKIE, CLIENT_COOKIE, MODE_COOKIE } from "../components/shell/preferences";
+
+// Two tabs, one cookie (#386). The open company (and the mode) live in cookies, which every tab shares.
+// A tab keeps the frame it rendered first, so after another tab opens company B, this tab's top bar can
+// still say A while its next page, and its next write, read B. These helpers compare what a frame shows
+// with what the cookies say now: the frame reloads itself when they differ, and every server action it
+// sends says which company it shows, so the server refuses a write meant for another company.
+
+/** The request header that names the frame's mode and company on every server action. */
+export const FRAME_HEADER = "x-kontix-frame";
+
+/** What a frame shows: its mode, and the company of that mode when it is a real one. */
+export type Frame = { mode: string; companyId: string | null };
+
+/** The cookie that holds the open company of a mode, or null for a mode without one. */
+export function companyCookie(mode: string): string | null {
+  if (mode === "firm") return CLIENT_COOKIE;
+  if (mode === "business" || mode === "owner") return BUSINESS_COMPANY_COOKIE;
+  return null;
+}
+
+export const frameHeader = (frame: Frame) => `${frame.mode}:${frame.companyId ?? ""}`;
+
+export function parseFrameHeader(value: string | null | undefined): Frame | null {
+  const match = /^([a-z]{1,20}):([0-9a-f-]{0,36})$/i.exec(value ?? "");
+  return match ? { mode: match[1], companyId: match[2] || null } : null;
+}
+
+type Jar = (name: string) => string | undefined;
+
+/**
+ * True when the cookies now point at another mode or another company than the frame shows. A missing
+ * cookie is no change: the server then opens the same default as when the frame was drawn.
+ */
+export function frameIsStale(frame: Frame, cookie: Jar): boolean {
+  const mode = cookie(MODE_COOKIE);
+  if (mode && mode !== frame.mode) return true;
+  const name = companyCookie(frame.mode);
+  if (!name || !frame.companyId) return false;
+  const company = cookie(name);
+  return Boolean(company) && company !== frame.companyId;
+}
+
+/** The browser's cookies as a lookup, for frameIsStale in the frame. */
+export function documentCookies(source: string): Jar {
+  const values = new Map<string, string>();
+  for (const part of source.split(";")) {
+    const at = part.indexOf("=");
+    if (at < 0) continue;
+    const name = part.slice(0, at).trim();
+    try {
+      values.set(name, decodeURIComponent(part.slice(at + 1).trim()));
+    } catch {
+      values.set(name, part.slice(at + 1).trim());
+    }
+  }
+  return (name) => values.get(name);
+}

@@ -195,6 +195,8 @@
   "shell.sidebar": "Menu",
   "shell.pages": "Pages",
   "shell.openMenu": "Open the menu",
+  "shell.otherTab": "You opened another company in another tab. Nothing was saved, and what you typed stays here. Reload this tab to see the open company.",
+  "shell.otherTab.reload": "Reload the tab",
   "shell.readOnly": "View only",
   "sidebar.pin": "Pin the menu",
   "sidebar.pinHint": "Pin or collapse the menu (Ctrl \\)",

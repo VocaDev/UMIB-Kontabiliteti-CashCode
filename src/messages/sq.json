@@ -195,6 +195,8 @@
   "shell.sidebar": "Menyja",
   "shell.pages": "Faqet",
   "shell.openMenu": "Hap menynë",
+  "shell.otherTab": "Keni hapur një kompani tjetër në një skedë tjetër. Asgjë nuk u ruajt dhe ajo që shkruat mbetet këtu. Rifreskoni këtë skedë për të parë kompaninë e hapur.",
+  "shell.otherTab.reload": "Rifresko skedën",
   "shell.readOnly": "Vetëm shikim",
   "sidebar.pin": "Fikso menynë",
   "sidebar.pinHint": "Fikso ose palos menynë (Ctrl \\)",
