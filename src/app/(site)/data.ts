@@ -23,7 +23,3 @@ export function euros(amount: Parameters<typeof formatMoney>[0]) {
 
 // Screens of the app in public/site/img: shot-{name}-{lang}-light[-phone].webp
 export type Shot = "approve" | "month" | "summary" | "ceo";
-
-// Older screens. The home page no longer shows them; the product pages (#248) do.
-export type Screenshot = "phone-ai" | "desk-sales" | "desk-journal" | "desk-reports" | "phone-expense-form"
-  | "desk-month-sealed" | "desk-crop-summary";

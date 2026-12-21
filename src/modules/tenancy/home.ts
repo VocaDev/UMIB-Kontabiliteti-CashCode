@@ -42,15 +42,24 @@ export const CONFIRM_PATH = "/auth/confirm";
 export const COMPANY_SETUP_PATH = "/kompania-e-re";
 // Works out the signed-in user's own home and goes there (#243), for a page that isn't his.
 export const OWN_HOME_PATH = "/auth/home";
-const PUBLIC_LEGAL_PATHS = new Set(["/privatesia", "/kushtet"]);
+// The help centre: the index and one page per article (#246).
+export const HELP_PATH = "/ndihme";
+const PUBLIC_SITE_PATHS = new Set([
+  "/privatesia",
+  "/kushtet",
+  "/per-kontabiliste",
+  "/per-biznese",
+  "/cmimet",
+  "/maintenance",
+]);
 
 // The forms a signed-in user has no reason to see: they go to their home instead.
 export const SIGNED_OUT_ONLY = [SIGN_IN_PATH, SIGN_UP_PATH, FORGOT_PATH];
 
 export function isPublicPath(pathname: string): boolean {
   if (pathname === "/") return true;
-  return PUBLIC_LEGAL_PATHS.has(pathname)
-    || [...SIGNED_OUT_ONLY, RESET_PATH, CONFIRM_PATH].some((path) => pathname === path || pathname.startsWith(`${path}/`));
+  return PUBLIC_SITE_PATHS.has(pathname)
+    || [...SIGNED_OUT_ONLY, RESET_PATH, CONFIRM_PATH, HELP_PATH].some((path) => pathname === path || pathname.startsWith(`${path}/`));
 }
 
 export const BUSINESS_RETURN_TO_HEADER = "x-kontix-business-return-to";

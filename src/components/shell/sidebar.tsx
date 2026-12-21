@@ -4,6 +4,7 @@ import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { Fragment, useEffect, useLayoutEffect, useRef, useState, type MouseEventHandler } from "react";
 import type { Client } from "./client";
+import { helpHref } from "./help";
 import { useIsWide, useSidebar } from "./hooks";
 import { useT } from "./i18n";
 import { Icon, LogoMark, type IconName } from "./icons";
@@ -214,6 +215,12 @@ export function Sidebar({ mode, client, open, onNavigate, user = null, badges = 
           );
         })}
       </nav>
+
+      {/* Opens the guide for this page in a tab of its own, so nothing typed here is lost. */}
+      <a href={helpHref(section)} target="_blank" rel="noopener" className="shell-help" aria-label={collapsed ? t("site.nav.help") : undefined}>
+        <Icon name="help" />
+        <span className="shell-label">{t("site.nav.help")}</span>
+      </a>
 
       <UserButton user={user} mode={mode} collapsed={collapsed} onNavigate={onNavigate} />
     </aside>
