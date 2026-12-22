@@ -25,8 +25,8 @@ One colour, and only a light look: no dark mode, no second accent.
 
 | Use | Token | Value |
 |---|---|---|
-| Opening, last call, buttons, links, key numbers | `--site-lead`, `--action` | pen blue `#2344c4` |
-| Text, the one dark section | `--ink`, `--site-navy` | navy `#13254a` |
+| Links, key numbers, sliders | `--action`, `--link` | pen blue `#2344c4` |
+| Text, opening, last call, buttons, the dark section | `--ink`, `--site-lead`, `--site-navy` | navy `#13254a` |
 | Quieter text | `--ink-2`, `--ink-3` | `#43506b`, `#5a6680` |
 | Panels, light to strong | `--site-tint-1` to `-3` | `#eaf0fd`, `#d9e4fc`, `#c5d6fb` |
 | Accent on navy | `--site-light` | `#a9c2ff` |

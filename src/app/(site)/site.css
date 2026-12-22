@@ -14,7 +14,7 @@
   --link: #2344c4;
   --ok: #2344c4;
   --focus: #2344c4;
-  --site-lead: #2344c4;
+  --site-lead: #13254a;
   --site-lead-ink: #ffffff;
   --site-tint-1: #eaf0fd;
   --site-tint-2: #d9e4fc;
@@ -77,10 +77,10 @@ html:has(.kontix-site) { background: #fff; color-scheme: light; }
 
 .site-button {
   display: inline-flex; align-items: center; justify-content: center; min-height: 56px; padding: 12px 26px; border: 2px solid transparent;
-  border-radius: 12px; background: var(--action); color: var(--action-ink); font-size: 18px; font-weight: 600; line-height: 1.2;
+  border-radius: 12px; background: var(--ink); color: var(--action-ink); font-size: 18px; font-weight: 600; line-height: 1.2;
   white-space: nowrap; transition: background .16s, border-color .16s, color .16s, transform .16s;
 }
-.site-button:hover { background: #1a3499; }
+.site-button:hover { background: #22396b; }
 .site-button:active { transform: scale(.97); }
 .site-button-small { min-height: 46px; padding: 8px 18px; font-size: 16px; }
 .site-button-quiet, .site-modes .site-button + .site-button { border-color: var(--ink); background: transparent; color: var(--ink); }
@@ -138,7 +138,7 @@ html:has(.kontix-site) { background: #fff; color-scheme: light; }
 .site-hero-field span { color: var(--ink-3); }
 .site-hero-answer { display: grid; align-items: center; min-height: 48px; margin-top: 8px; }
 .site-hero-answer > * { grid-area: 1 / 1; }
-.site-hero-yes { visibility: hidden; padding: 11px; border-radius: 10px; background: var(--action); color: #fff; font-weight: 700; text-align: center; }
+.site-hero-yes { visibility: hidden; padding: 11px; border-radius: 10px; background: var(--ink); color: #fff; font-weight: 700; text-align: center; }
 
 /* Two columns: a picture and one thing to say */
 .site-split { display: grid; grid-template-columns: minmax(0, 1fr); gap: 44px; }
@@ -204,7 +204,11 @@ html:has(.kontix-site) { background: #fff; color-scheme: light; }
 
 /* Three sheets of the invoice pad */
 .site-sheets { display: grid; gap: 24px; margin-top: clamp(44px, 6vw, 80px); }
-.site-sheet { display: grid; gap: 36px; overflow: hidden; padding: 36px 24px 0; border-radius: 28px; }
+/* The sheets stack while scrolling, on every screen. A sheet taller than the window stops only when its end
+   is in view, so nothing on it is covered before it could be read. --sheet is the height they all share. */
+.site-sheet { --sheet: 700px; --sheet-window: 100vh; position: sticky; top: min(calc(var(--site-header) + var(--step) * 16px), calc(var(--sheet-window) - var(--sheet) - (3 - var(--step)) * 12px));
+  display: grid; gap: 36px; align-content: space-between; min-height: var(--sheet); overflow: hidden; padding: 36px 24px 0; border-radius: 28px; box-shadow: 0 -10px 30px -18px rgb(19 37 74 / .4); }
+@supports (height: 100svh) { .site-sheet { --sheet-window: 100svh; } }
 .site-sheet-1 { background: var(--site-tint-1); }
 .site-sheet-2 { background: var(--site-tint-2); }
 .site-sheet-3 { background: var(--site-tint-3); }
@@ -345,17 +349,12 @@ html:has(.kontix-site) { background: #fff; color-scheme: light; }
 }
 
 @media (min-width: 900px) {
-  .site-sheet { grid-template-columns: minmax(0, 5fr) minmax(0, 7fr); align-items: center; min-height: 560px; padding: 0 clamp(40px, 5vw, 72px); }
+  .site-sheet { grid-template-columns: minmax(0, 5fr) minmax(0, 7fr); align-items: center; align-content: normal; --sheet: 560px; padding: 0 clamp(40px, 5vw, 72px); }
   .site-sheet-copy { padding-block: 56px; }
   .site-sheet-stage { align-self: stretch; padding-top: 56px; }
   .site-camera { width: 340px; height: 504px; }
   .site-read { height: 100%; min-height: 500px; }
   .site-ask { margin-bottom: 56px; }
-}
-
-/* The sheets stack while scrolling, when the window is tall enough to show one whole */
-@media (min-width: 900px) and (min-height: 720px) {
-  .site-sheet { position: sticky; top: calc(var(--site-header) + var(--step) * 16px); box-shadow: 0 -10px 30px -18px rgb(19 37 74 / .4); }
 }
 
 @media (min-width: 1000px) {
@@ -488,7 +487,7 @@ html:has(.kontix-site) { background: #fff; color-scheme: light; }
 
 .site-text-link { color: var(--link); font-weight: 600; text-decoration: underline; text-underline-offset: 4px; }
 
-/* The product pages (#248): the opening is the same blue as the home page's, the picture stands next to its text. */
+/* The product pages (#248): the opening is the same navy as the home page's, the picture stands next to its text. */
 .site-product-hero { --focus: #ffffff; padding-block: clamp(56px, 7vw, 104px); background: var(--site-lead); color: var(--site-lead-ink); }
 .site-product-hero h1 { max-width: 16ch; }
 .site-product-lead { max-width: 34em; margin-top: 24px; font-size: clamp(19px, 1.6vw, 22px); line-height: 1.45; }
