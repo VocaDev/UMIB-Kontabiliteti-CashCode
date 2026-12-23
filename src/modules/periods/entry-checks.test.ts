@@ -28,7 +28,7 @@ describe("round amounts", () => {
     expect(checkEntries([entry({ lines: [{ debit: "600.00" }, { debit: "400.00" }, { debit: "0.00" }] })]).round)
       .toEqual([{ id: "e1", entryNo: "RK-2026-0001", amount: "1000.00" }]);
     expect(checkEntries([entry({ lines: [{ debit: "1000.00" }, { debit: "180.00" }] })]).round).toEqual([]);
-    for (const source of ["opening", "closing", "depreciation", "payroll", "reversal"]) {
+    for (const source of ["opening", "closing", "depreciation", "payroll", "stock", "reversal"]) {
       expect(checkEntries([entry({ source, lines: [{ debit: "5000.00" }] })]).round).toEqual([]);
     }
   });

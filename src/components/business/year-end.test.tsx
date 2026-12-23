@@ -20,6 +20,7 @@ vi.mock("./data-page", () => ({ PeriodPage: (props: { render: typeof render }) =
 vi.mock("./i18n", () => ({ formatDate: (date: string) => date, monthName: () => "dhjetor 2025" }));
 vi.mock("next/navigation", () => ({ useRouter: () => ({ refresh: () => {}, push: () => {} }) }));
 vi.mock("../../modules/periods/actions", () => ({ closeYear: vi.fn() }));
+vi.mock("../../modules/ledger/stock-queries", () => ({ getStockMonth: async () => null, needsCount: () => false }));
 vi.mock("../../modules/reports/year-close", () => ({ getYearClose: async () => ({ ...close, closed }) }));
 vi.mock("../../modules/reports/statements", async (original) => ({ ...(await original<object>()), getClosedYear: async () => closed,
   getStatement: async (_: unknown, year: number, kind: StatementKind) => (expect(year).toBe(2025), toStatement(kind, rows(kind))) }));

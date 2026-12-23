@@ -18,6 +18,7 @@ import { ReopenMonth } from "./reopen-month";
 import { RentTax } from "./rent-tax";
 import { SealMonth } from "./seal-month";
 import { VatSection } from "./vat-section";
+import { StockCount } from "./stock-count";
 import { CloseDecember } from "./year-parts";
 
 export function MonthScreen({ pdf }: { pdf?: string } = {}) {
@@ -66,6 +67,7 @@ export function MonthScreen({ pdf }: { pdf?: string } = {}) {
           {warnings && (warnings.afterHours.length > 0 || warnings.round.length > 0) && <p className="mt-2 text-sm text-ink-2">{t("period.warn.help")}</p>}
         </Section>}
 
+        {await StockCount({ context, t })}
         {await RentTax({ context, t })}
 
         {vat && <VatSection vat={vat} vatReturn={vatReturn} period={period} month={month} canFile={context.role !== "owner"} t={t} pdf={<>

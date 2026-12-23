@@ -611,6 +611,16 @@ Whoever pays rent holds back 9% of the rent without VAT for ATK (form WR), by th
 - **`rent_tax_decisions`**: append-only. A reversed tax entry doesn't count, so the rent is asked again.
 - Errors: `KX033` (new) a Storno of a rent whose tax still stands in its own entry; `KX006`, `KX007`, `KX010`, `KX003`, `KX004` and `KX005` as elsewhere.
 
+## 18. The cost of the goods sold (`20261223140000_stock_count.sql`, #392)
+
+Goods for resale go to 2100. Kontix keeps no stock cards, so the business counts what is left at the end of the month, at the purchase price without VAT (periodic inventory), and the difference is the cost of what was sold: debit 6030, credit 2100, on the last day of the month (source `stock`).
+
+- **`stock_month(period_id)`**: the goods there were to sell, the product sales, the count that stands and what the books hold now. Invoker rights.
+- **`post_stock_count(period_id, counted)`**: posts the cost. A count equal to the books posts nothing and can be done again.
+- **`stock_counts`**: append-only. A reversed count doesn't count, so the month can be counted again after a Storno.
+- Errors: `KX007` more than the books have (a purchase is missing) or a bad amount; `KX010` counted already; `KX034` (new) a later month is counted; `KX004`, `KX003` and `KX006` as elsewhere.
+- Nothing blocks the seal or the close of the year: Muaji and Viti warn while goods were sold and not counted.
+
 ## Functions
 
 **Built in #52**

@@ -10,7 +10,7 @@ export const WORKING_HOURS = { from: 7, to: 20, dayOff: "Sun" } as const;
 /** An entry of at least 1,000.00 € whose total is a multiple of 500.00 €: rarely what an invoice comes to. */
 export const ROUND_AMOUNT = { atLeastCents: BigInt(100_000), multipleOfCents: BigInt(50_000) } as const;
 /** Round by nature or made by Kontix, or the mirror of an entry already checked. */
-const NOT_CHECKED_FOR_ROUND = ["opening", "closing", "depreciation", "payroll", "reversal"];
+const NOT_CHECKED_FOR_ROUND = ["opening", "closing", "depreciation", "payroll", "stock", "reversal"];
 
 export type CheckedEntry = { id: string; entry_no: string; source: string; posted_at: string; lines: { debit: string }[] };
 export type EntryWarning = { id: string; entryNo: string };
