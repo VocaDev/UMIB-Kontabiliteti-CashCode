@@ -27,6 +27,7 @@ export {
   parseReset,
   parseSignIn,
   parseSignUp,
+  startMonths,
   type AccountType,
   type BusinessKind,
   type FieldError,

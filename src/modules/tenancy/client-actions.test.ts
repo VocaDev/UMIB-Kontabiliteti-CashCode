@@ -7,7 +7,8 @@ const set = vi.fn();
 vi.mock("next/headers", () => ({ cookies: async () => ({ set }) }));
 vi.mock("next/cache", () => ({ revalidatePath: vi.fn() }));
 vi.mock("../../lib/supabase/server", () => ({ createClient: async () => ({ rpc, auth: { getUser } }) }));
-vi.mock("../../components/shell/preferences", () => ({ CLIENT_COOKIE: "kontix-client" }));
+vi.mock("../invoices/payment", () => ({ todayInKosovo: () => "2026-12-23" }));
+vi.mock("../../components/shell/preferences", () => ({ BUSINESS_PERIOD_COOKIE: "kontix-business-period", CLIENT_COOKIE: "kontix-client" }));
 
 const { addClient } = await import("./client-actions");
 
@@ -40,8 +41,17 @@ describe("addClient", () => {
     rpc.mockResolvedValue({ data: COMPANY, error: null });
     expect(await addClient(form(valid))).toEqual({ ok: true, companyId: COMPANY });
     expect(rpc).toHaveBeenCalledWith("create_company",
-      { p_name: "Furra Dardania", p_nui: "810000000", p_business_kind: "trade", p_vat_registered: true });
+      { p_name: "Furra Dardania", p_nui: "810000000", p_business_kind: "trade", p_vat_registered: true, p_year: 2026 });
     expect(set).toHaveBeenCalledWith("kontix-client", COMPANY, expect.objectContaining({ path: "/", sameSite: "lax" }));
+  });
+
+  it("opens the books in the month that was chosen, also last year's, and in this month without a choice", async () => {
+    rpc.mockResolvedValue({ data: COMPANY, error: null });
+    for (const [startMonth, year, month] of [["2026-10", 2026, "2026-10"], ["2026-01", 2026, "2026-01"], ["2025-12", 2026, "2026-12"], ["x", 2026, "2026-12"], ["", 2026, "2026-12"]] as const) {
+      await addClient(form({ ...valid, startMonth }));
+      expect(rpc).toHaveBeenLastCalledWith("create_company", expect.objectContaining({ p_year: year }));
+      expect(set).toHaveBeenLastCalledWith("kontix-business-period", month, expect.objectContaining({ path: "/" }));
+    }
   });
 
   it("passes VAT 'no' as false", async () => {

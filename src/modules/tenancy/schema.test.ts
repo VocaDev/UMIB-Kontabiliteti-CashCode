@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { parseAccountType, parseCompany, parseForgot, parseReset, parseSignIn, parseSignUp } from "./schema";
+import { parseAccountType, parseCompany, parseForgot, parseReset, parseSignIn, parseSignUp, startMonth, startMonths } from "./schema";
 
 const form = (values: Record<string, string>) => new Map(Object.entries(values));
 
@@ -146,5 +146,20 @@ describe("parseCompany", () => {
 
   it("rejects an overlong name", () => {
     expect(parseCompany(form({ ...valid, name: "a".repeat(161) }))).toEqual({ ok: false, fields: { name: "company.err.nameLong" } });
+  });
+});
+
+describe("the month a new company's books start in", () => {
+  it("offers this month and the 11 before it, over the new year", () => {
+    const months = startMonths("2027-01-05");
+    expect(months).toHaveLength(12);
+    expect(months.slice(0, 3)).toEqual(["2027-01", "2026-12", "2026-11"]);
+    expect(months.at(-1)).toBe("2026-02");
+  });
+
+  it("takes only a month from that list", () => {
+    const form = (startMonthValue: string | null) => ({ get: () => startMonthValue });
+    expect(startMonth(form("2026-10"), "2027-01-05")).toBe("2026-10");
+    for (const other of [null, "", "2027-02", "2026-01", "2026-13", "'; drop"]) expect(startMonth(form(other), "2027-01-05")).toBe("2027-01");
   });
 });
