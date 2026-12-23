@@ -1,7 +1,10 @@
 // The Pajisjet reads (#216). Every read runs as the signed-in user: RLS returns only the user's companies, and
 // depreciation_preview refuses a period of another company.
 // Relative imports, so the tests can load this file (vitest has no "@/" alias).
+import { fromCents, sumCents, toCents } from "../../lib/money";
+import { readRows } from "../../lib/supabase/read";
 import type { createClient } from "../../lib/supabase/server";
+import { periodEnd, type Period } from "../periods/calendar";
 
 type Db = Awaited<ReturnType<typeof createClient>>;
 
@@ -75,4 +78,29 @@ export async function getAssetAccounts(db: Db, companyId: string): Promise<Asset
     .filter((a) => a.type === "expense" || a.code.startsWith("1") || MONEY.test(a.code))
     .map((a) => ({ id: a.id, code: a.code, nameSq: a.name_sq, nameEn: a.name_en ?? a.name_sq,
       type: a.type === "asset" && MONEY.test(a.code) ? "money" : a.type }));
+}
+
+type BoughtRow = { debit: string; credit: string };
+type HeldRow = { cost: string; asset_disposals: { disposed_on: string } | { disposed_on: string }[] | null };
+
+/**
+ * Equipment that is in the books at the end of the month but not on the list, so no month gets its share of the cost:
+ * the balance of the equipment and vehicle accounts (12.., without the accumulated depreciation 129.) minus the cost
+ * of the assets the company still has. A bill booked under "Pajisje" does this. Null when there is nothing to add.
+ */
+export async function getUnlistedEquipment(db: Db, companyId: string, period: Period): Promise<string | null> {
+  const end = periodEnd(period);
+  const [booked, listed] = await Promise.all([
+    readRows<BoughtRow>((from, to) => db.from("account_balances")
+      .select("debit::text,credit::text,accounts!inner(code),periods!inner(year,month)").eq("company_id", companyId)
+      .like("accounts.code", "12%").not("accounts.code", "like", "129%")
+      .or(`year.lt.${period.year},and(year.eq.${period.year},month.lte.${period.month})`, { referencedTable: "periods" })
+      .order("account_id").order("period_id").range(from, to) as unknown as PromiseLike<{ data: BoughtRow[] | null; error: unknown }>),
+    readRows<HeldRow>((from, to) => db.from("fixed_assets").select("cost::text,asset_disposals(disposed_on)")
+      .eq("company_id", companyId).lte("purchase_date", end).order("id").range(from, to) as unknown as PromiseLike<{ data: HeldRow[] | null; error: unknown }>),
+  ]);
+  const inBooks = sumCents(booked.map((row) => row.debit)) - sumCents(booked.map((row) => row.credit));
+  const held = listed.filter((row) => ![row.asset_disposals ?? []].flat().some((sale) => sale.disposed_on <= end));
+  const missing = inBooks - sumCents(held.map((row) => row.cost));
+  return missing > toCents("0") ? fromCents(missing) : null;
 }

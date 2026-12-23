@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { getAssetAccounts, getDepreciationMonth } from "./queries";
+import { getAssetAccounts, getDepreciationMonth, getUnlistedEquipment } from "./queries";
 
 const P = "33333333-3333-4333-8333-333333333333";
 const C = "11111111-1111-4111-8111-111111111111";
@@ -79,5 +79,28 @@ describe("getAssetAccounts", () => {
 
   it("throws with the code only", async () => {
     await expect(getAssetAccounts(db(null, { code: "42501", message: "secret detail" }).client, C)).rejects.toThrow("accounts failed (42501)");
+  });
+});
+
+describe("getUnlistedEquipment (#330)", () => {
+  const chain = (data: unknown) => {
+    const self: Record<string, unknown> = { then: (resolve: (value: unknown) => unknown) => resolve({ data, error: null }) };
+    for (const name of ["select", "eq", "like", "not", "or", "lte", "order", "range"]) self[name] = () => self;
+    return self;
+  };
+  const missing = (booked: unknown[], listed: unknown[]) =>
+    getUnlistedEquipment({ from: (table: string) => chain(table === "account_balances" ? booked : listed) } as never, C, { year: 2026, month: 10 });
+
+  it("is what the equipment accounts hold beyond the assets on the list", async () => {
+    const booked = [{ debit: "1200.00", credit: "0.00" }, { debit: "593.22", credit: "0.00" }];
+    expect(await missing(booked, [{ cost: "1200.00", asset_disposals: null }])).toBe("593.22");
+    expect(await missing(booked, [{ cost: "1793.22", asset_disposals: [] }])).toBeNull();
+    expect(await missing([], [{ cost: "500.00", asset_disposals: null }])).toBeNull(); // an asset from before Kontix
+  });
+
+  it("leaves out an asset sold by then, as its account did, and keeps one sold later", async () => {
+    const booked = [{ debit: "1500.00", credit: "1000.00" }];
+    expect(await missing(booked, [{ cost: "1000.00", asset_disposals: { disposed_on: "2026-10-20" } }, { cost: "500.00", asset_disposals: null }])).toBeNull();
+    expect(await missing([{ debit: "1500.00", credit: "0.00" }], [{ cost: "1000.00", asset_disposals: [{ disposed_on: "2026-11-02" }] }])).toBe("500.00");
   });
 });

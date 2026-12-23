@@ -69,6 +69,9 @@ function useYearMonth() {
   return (value: string) => `${t(`month.${Number(value.slice(5, 7))}` as MessageKey)} ${value.slice(0, 4)}`;
 }
 
+/** 1290, 1291 …: what was depreciated so far, never the asset itself. */
+const isAccumulated = (code: string) => code.startsWith("129");
+
 /** The fields of one asset, and the plan the typed cost, years and date give. */
 function AssetFields({ asset, accounts, firstDay }: { asset?: AssetMonth; accounts: AssetAccount[]; firstDay: string }) {
   const { t, lang } = useI18n();
@@ -82,7 +85,7 @@ function AssetFields({ asset, accounts, firstDay }: { asset?: AssetMonth; accoun
   } catch {
     plan = null; // years or a date the database refuses too: no plan shown
   }
-  const options = (type: AssetAccount["type"]) => accounts.filter((a) => a.type === type)
+  const options = (type: AssetAccount["type"], fits = (code: string) => Boolean(code)) => accounts.filter((a) => a.type === type && fits(a.code))
     .map((a) => ({ value: a.id, label: `${a.code} ${lang === "sq" ? a.nameSq : a.nameEn}` }));
   const byCode = (code: string) => accounts.find((a) => a.code === code)?.id ?? "";
   const [assetAccount, setAssetAccount] = useState(asset?.assetAccountId ?? byCode("1200"));
@@ -113,12 +116,18 @@ function AssetFields({ asset, accounts, firstDay }: { asset?: AssetMonth; accoun
           {plan.last !== plan.monthly && <span className="block">{t("assets.form.last", { last: formatMoney(plan.last) })}</span>}
         </p>
       )}
-      <SelectField name="assetAccountId" label={t("assets.form.asset")} options={options("asset")}
+      <SelectField name="assetAccountId" label={t("assets.form.asset")} options={options("asset", (code) => !isAccumulated(code))}
         value={assetAccount} onChange={(e) => chooseAsset(e.target.value)} />
-      <SelectField name="accumulatedAccountId" label={t("assets.form.accumulated")} options={options("asset")}
-        value={accumulated} onChange={(e) => setAccumulated(e.target.value)} />
-      <SelectField name="expenseAccountId" label={t("assets.form.expense")} options={options("expense")}
-        defaultValue={asset?.expenseAccountId ?? byCode("6300")} />
+      {/* Kontix has the right two already. The accountant opens this to choose others. */}
+      <details className="text-sm">
+        <summary className="cursor-pointer font-medium text-link">{t("assets.form.accounts")}</summary>
+        <div className="mt-3 flex flex-col gap-4">
+          <SelectField name="accumulatedAccountId" label={t("assets.form.accumulated")} options={options("asset", isAccumulated)}
+            value={accumulated} onChange={(e) => setAccumulated(e.target.value)} />
+          <SelectField name="expenseAccountId" label={t("assets.form.expense")} options={options("expense")}
+            defaultValue={asset?.expenseAccountId ?? byCode("6300")} />
+        </div>
+      </details>
     </>
   );
 }
