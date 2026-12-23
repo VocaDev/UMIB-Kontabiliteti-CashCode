@@ -4,7 +4,7 @@
 -- Run with: npx supabase test db
 begin;
 create extension if not exists pgtap with schema extensions;
-select plan(31);
+select plan(33);
 
 -- ---------------------------------------------------------------------------
 -- Rights and the bucket
@@ -154,6 +154,14 @@ select is((select (r ->> 'kind', r -> 'invoice' ->> 'number', r -> 'invoice' ->>
 select is((select (l ->> 'description', l ->> 'quantity', l ->> 'unit_price', l ->> 'vat_rate', l ->> 'net', l ->> 'vat')::text
            from jsonb_array_elements(current_setting('test.invoice')::jsonb -> 'lines') l),
   '(Bukë,2.000,50.0000,18.00,100.00,18.00)', 'The invoice line with its VAT rate');
+
+reset role;
+update public.companies set address = 'Rr. Çamëria 5, Mitrovicë' where id = current_setting('test.a')::uuid;
+set local role kontix_worker;
+select is(public.export_pdf_data(current_setting('test.job')::uuid) -> 'company' ->> 'address', 'Rr. Çamëria 5, Mitrovicë',
+  'The seller''s address (#392)');
+select ok(has_column_privilege('authenticated', 'public.companies', 'address', 'update')
+  and not has_column_privilege('anon', 'public.companies', 'address', 'update'), 'Signed-in users may set the address; RLS keeps it to the admin');
 
 update public.jobs set status = 'done' where id = current_setting('test.job')::uuid;
 select throws_ok($$select public.export_pdf_data(current_setting('test.job')::uuid)$$, 'P0001', 'KX006',

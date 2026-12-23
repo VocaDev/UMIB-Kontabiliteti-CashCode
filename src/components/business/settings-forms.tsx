@@ -5,7 +5,7 @@ import { Button } from "../ui";
 import { CONTROL } from "../ui/Field";
 import { BUSINESS_KINDS } from "../../modules/tenancy/schema";
 import { changeSettingsPassword,saveCompanySettings,saveProfileSettings,type SettingsResult } from "../../modules/tenancy/settings-actions";
-import type { CompanyFields } from "../../modules/tenancy/settings";
+import { ADDRESS_LIMIT,type CompanyFields } from "../../modules/tenancy/settings";
 const field=`${CONTROL} mt-1 block border-input text-sm font-normal [&[readonly]]:bg-head`;
 /** The page has one filled button: the company's, or the profile's where there is no company. */
 function Form({ action,children,password,main }: {action:(form:FormData)=>Promise<SettingsResult>;children:ReactNode;password?:boolean;main?:boolean}) {
@@ -28,6 +28,9 @@ export function SettingsForms({company,companyId,locked,profile}:{company:Compan
           <option value="" disabled>–</option>{BUSINESS_KINDS.map(k=><option key={k} value={k}>{t(`company.kind.${k}`)}</option>)}
         </select></label>
         <label>{t("settings.vat")}<select className={field} name="vat" defaultValue={company.vat_registered?"yes":"no"} disabled={locked}><option value="yes">{t("settings.yes")}</option><option value="no">{t("settings.no")}</option></select></label>
+        <label>{t("settings.vatNumber")}<input className={field} name="vatNumber" inputMode="numeric" defaultValue={company.vat_number??""}/></label>
+        <label>{t("settings.address")}<input className={field} name="address" maxLength={ADDRESS_LIMIT} autoComplete="off" defaultValue={company.address??""}/></label>
+        <p className="text-sm text-ink-2">{t("settings.onInvoice")}</p>
         {locked&&<p className="text-sm text-ink-2">{t("settings.locked")}</p>}
       </Form></section>}
     <section><h2 className="mb-(--gap-head) text-[15px] font-semibold">{t("settings.profile")}</h2>

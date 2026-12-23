@@ -113,6 +113,8 @@ def _header(doc: Document, page: Page, title: str, company: dict[str, Any]) -> N
     page.heading(company.get("name") or "", 14)
     ids = [f"NUI {company['nui']}" if company.get("nui") else "", f"Nr. TVSH {company['vat_number']}" if company.get("vat_number") else ""]
     doc.text(MARGIN, page.next(), "   ".join(part for part in ids if part))
+    for line in wrap(company.get("address") or "", 90):
+        doc.text(MARGIN, page.next(), line)
     page.heading(title, 12)
 
 

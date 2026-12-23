@@ -47,7 +47,7 @@ const id = (n: number) => `00000000-0000-4000-8000-${String(n).padStart(12, "0")
 const [COMPANY, REQUEST, CUSTOMER, CATEGORY, REVENUE, INVOICE, RATE_18] = [1, 2, 3, 4, 5, 6, 7].map(id);
 const input = (over: Record<string, unknown> = {}) => ({
   companyId: COMPANY, requestId: REQUEST, customerId: CUSTOMER, categoryId: CATEGORY, issueDate: "2026-11-30", dueDate: null,
-  lines: [{ description: "Shërbime", net: "100.00", rateCode: "standard" }], ...over,
+  lines: [{ description: "Shërbime", quantity: "2", price: "50.00", rateCode: "standard" }], ...over,
 });
 const script = (vatRegistered = true) => {
   answers = {
@@ -84,7 +84,7 @@ describe("issueInvoice (B11)", () => {
       company_id: COMPANY, kind: "sales", partner_id: CUSTOMER, number: `draft-${REQUEST}`, issue_date: "2026-11-30", due_date: null,
     });
     expect(op("invoice_lines", "insert")[0].payload).toEqual([{
-      company_id: COMPANY, invoice_id: INVOICE, line_no: 1, description: "Shërbime", quantity: "1", unit_price: "100.00",
+      company_id: COMPANY, invoice_id: INVOICE, line_no: 1, description: "Shërbime", quantity: "2.000", unit_price: "50.00",
       vat_rate_id: RATE_18, account_id: REVENUE, net: "100.00", vat: "18.00",
     }]);
     expect(rpcCalls).toEqual([{ fn: "post_invoice", args: { p_invoice_id: INVOICE } }]);

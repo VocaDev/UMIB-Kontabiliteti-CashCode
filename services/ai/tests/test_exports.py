@@ -134,6 +134,9 @@ def test_an_invoice_shows_the_partner_lines_and_totals() -> None:
                  "Klienti Alfa", "Rr. Çamëria, Mitrovicë", "NUI 810000001", "Bukë (e zezë)", "719,942", "1,389",
                  "1 000,00", "162,00", "Për t'u paguar (EUR)", "1 280,00"):
         assert part in text, part
+    # The seller's address is printed only when the company has one
+    assert "Agim Ramadani" not in text
+    assert "Rr. Agim Ramadani 12, Prishtinë" in text_of(invoice_pdf(dict(INVOICE, company=dict(COMPANY, address="Rr. Agim Ramadani 12, Prishtinë"))))
     purchase = dict(INVOICE, invoice=dict(INVOICE["invoice"], kind="purchase", due_date=None))
     text = text_of(invoice_pdf(purchase))
     assert "Faturë blerjeje" in text and "Shitësi" in text and "Afati" not in text

@@ -55,6 +55,12 @@ describe("SalesInvoiceList", () => {
     expect(html).toContain('href="/sales/p1"');
   });
 
+  it("has the PDF button of each invoice, for every role", () => {
+    const html = renderToStaticMarkup(<I18nProvider initialLang="sq"><SalesInvoiceList invoices={invoices} companyId="c1" role="owner"
+      posting={posting} t={(key, vars) => translate("sq", key, vars)} pdf={({ number }) => <button>{`PDF ${number}`}</button>} /></I18nProvider>);
+    expect(html.match(/PDF SH-2026-000\d/g)).toEqual(["PDF SH-2026-0001", "PDF SH-2026-0002", "PDF SH-2026-0003"]);
+  });
+
   it("has 'Arkëto' on open and partly paid invoices only", () => {
     const html = render(invoices);
     expect(html.match(/>Arkëto<\/button>/g)).toHaveLength(2);
