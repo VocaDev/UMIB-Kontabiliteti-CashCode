@@ -36,7 +36,7 @@ _LINE_RULES = (
     ("reklamat", re.compile(r"\breklam\w*|\bmarketing\w*")),
     ("telefoni dhe interneti", re.compile(r"^(?!.*\b(kabllo|kabell|ruter|router)).*(\binternet(i|it)?\b|\btelefoni (fiks|mobil)\w*)")),
     ("uji", re.compile(r"\bujesjelles\w*|\bfurnizim\w* me uje\b|^(fatura e )?uj(i|it)\b(?! mineral)")),
-    ("materiale zyre", re.compile(r"\bleter\w* a[34]\b|\bmaterial\w* (per |te )?zyr\w*|\btoner\w*|\bstilolaps\w*")),
+    ("materiale zyre", re.compile(r"\bleter\w* (foto\w* )?a[345]\b|\bmaterial\w* (per |te )?zyr\w*|\btoner\w*|\bstilolaps\w*")),
     # Things used for years. What goes with them (toner, a repair, a cable, a licence) is an expense of the month.
     ("pajisje", re.compile(r"^(?!.*\b(toner|servis|riparim|mirembajt|qira|kabllo|kabell|licenc|cante|cant|mbajtes|adapter|mbushes))"
                            r".*\b(laptop\w*|kompjuter(i|e|et|a)?|printer(i|e|et|a)?|skaner(i|e|et)?|monitor(i|e|et|a)?|frigorifer\w*|ngrires\w*"

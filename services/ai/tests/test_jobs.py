@@ -326,7 +326,7 @@ NAMED = [Category(f"cat-{code}", label, f"acc-{code}", code, IN_18) for label, c
         (["Reklama online"], "6830"), (["Reklamë në internet"], "6830"),
         (["Internet 100 Mbps"], "6500"), (["Kabllo interneti 5 m"], "6840"),
         (["Uji, tetor"], "6510"), (["Ujë mineral 0,5 l"], "6840"),
-        (["Letër A4 80 g", "Stilolapsa blu"], "6600"), (["Letër A4", "Laptop"], "6840"),
+        (["Letër A4 80 g", "Stilolapsa blu"], "6600"), (["Letër foto A3, pako 50", "Letër A4 80g, pako"], "6600"), (["Letër A4", "Laptop"], "6840"),
         (["Shërbime të kontabilitetit"], "6820"),
         (["Laptop Lenovo ThinkPad 14\""], "1200"), (["Printer HP", "Monitor 24\""], "1200"), (["Frigorifer industrial"], "1200"),
         (["Toner për printer HP"], "6600"), (["Servisim i laptopit"], "6840"), (["Çantë për laptop"], "6840"),
