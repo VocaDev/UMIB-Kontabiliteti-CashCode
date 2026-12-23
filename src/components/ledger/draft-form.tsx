@@ -134,6 +134,8 @@ type PlainProps = {
   addCustomer?: AddSupplier;
   /** The photographed document this is typed from ("Plotëso me dorë" on Dokumentet). */
   documentId?: string | null;
+  /** Shown above the form while it is being filled in, not above the message that it is recorded. */
+  notice?: ReactNode;
   /** Where "Kthehu" goes after recording. */
   backHref: string;
 };
@@ -143,11 +145,12 @@ export type DraftFormProps = PlainProps;
 export function DraftForm(props: DraftFormProps) {
   const [round, setRound] = useState(0);
   // A new round empties the form after "Shto një tjetër". The document belongs to the first entry only.
-  return <PlainForm key={round} {...props} documentId={round ? null : props.documentId} onAnother={() => setRound((r) => r + 1)} />;
+  return <PlainForm key={round} {...props} documentId={round ? null : props.documentId}
+    notice={round ? null : props.notice} onAnother={() => setRound((r) => r + 1)} />;
 }
 
 function PlainForm({
-  mode, data: given, recordPlainDraft, saveUnpaidBill, addSupplier, issueUnpaidSale, addCustomer, documentId = null, backHref, onAnother,
+  mode, data: given, recordPlainDraft, saveUnpaidBill, addSupplier, issueUnpaidSale, addCustomer, documentId = null, notice, backHref, onAnother,
 }: PlainProps & { onAnother: () => void }) {
   // Suppliers added here join the list at once, for the choice and for the checks.
   const [added, setAdded] = useState<FormData["partners"]>([]);
@@ -279,6 +282,7 @@ function PlainForm({
         if (!problem && !busy) record();
       }}
     >
+      {notice}
       {mode === "cash" && (
         <Choices
           legend={t("ledger.plain.direction")}

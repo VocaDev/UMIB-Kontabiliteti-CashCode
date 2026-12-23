@@ -8,7 +8,7 @@ import { isPartnerId, type PartnerFields } from "./schema";
 
 export function getPartners({ db, company }: CompanyContext) {
   return readRows<PartnerFields & { id: string }>((from, to) => db.from("partners")
-    .select("id,name,nui,kind").eq("company_id", company.id).order("name").order("id")
+    .select("id,name,nui,kind,vat_number").eq("company_id", company.id).order("name").order("id")
     .range(from, to).overrideTypes<(PartnerFields & { id: string })[], { merge: false }>());
 }
 

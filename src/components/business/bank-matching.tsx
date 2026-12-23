@@ -102,6 +102,8 @@ function OpenLine({ line, companyId, bankAccount, canMatch, canAsk, t }: {
 export function BankBalances({ matching, t, children }: { matching: BankMatching; t: T; children?: ReactNode }) {
   const { open, statementBalance, booksBalance, unreconciled } = matching;
   const difference = statementBalance === null ? null : statementBalance - booksBalance;
+  // What the open lines don't explain, mostly entries in the books that aren't linked to their bank line yet.
+  const rest = difference === null ? BigInt(0) : difference - unreconciled;
   return (
     <>
       <Tiles>
@@ -112,8 +114,8 @@ export function BankBalances({ matching, t, children }: { matching: BankMatching
       </Tiles>
       {statementBalance === null ? <Note>{t("bank.match.noStatement")}</Note> : (
         <Note tone={difference ? "warn" : "info"}>
-          {t("business.bank.equation", { books: formatMoney(booksBalance), open: formatMoney(unreconciled), bank: formatMoney(statementBalance) })}
-          {difference !== null && difference !== unreconciled && <> {t("bank.match.unexplained", { amount: formatMoney(difference - unreconciled) })}</>}
+          {t(rest ? "business.bank.equationRest" : "business.bank.equation", { books: formatMoney(booksBalance),
+            open: formatMoney(unreconciled), rest: formatMoney(rest), bank: formatMoney(statementBalance) })}
         </Note>
       )}
     </>

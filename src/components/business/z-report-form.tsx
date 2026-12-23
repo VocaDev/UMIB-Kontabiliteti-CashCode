@@ -55,7 +55,7 @@ export function ZReportForm({ companyId, registered, today, data }: { companyId:
       </dl>
       {!preview.balanced&&<p role="alert" className="text-bad">{t("ztill.unbalanced")}</p>}
     </>}
-    {duplicate&&<p role="alert" className="text-bad">{t("ztill.duplicate")}</p>}
+    {duplicate&&result!=="ok"&&<p role="alert" className="text-bad">{t("ztill.duplicate")}</p>}
     {result&&result!=="ok"&&<p role="alert" className="text-bad">{result==="KX010"?t("ztill.duplicate"):t(errorMessageKey(result))}</p>}
     {result==="ok"&&<p role="status">{t("ztill.done")}</p>}
     <Button variant="primary" disabled={busy||duplicate||result==="ok"||!preview?.balanced||!revenueId||!date||date>today} onClick={post}>{t("ztill.post")}</Button>

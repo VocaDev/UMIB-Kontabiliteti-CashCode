@@ -42,6 +42,9 @@ export function PartnerForm({ companyId, partner }: { companyId: string; partner
         <TextField name="nui" label={t("partners.nui")} defaultValue={partner?.nui ?? ""}
           hint={t("company.nuiHint")} inputMode="numeric"
           error={error === "nui" || error === "duplicateNui" ? t(ERROR[error]) : undefined} />
+        <TextField name="vatNumber" label={t("partners.vatNumber")} defaultValue={partner?.vat_number ?? ""}
+          hint={t("partners.vatNumberHint")} inputMode="numeric"
+          error={error === "vatNumber" ? t(ERROR.vatNumber) : undefined} />
         <SelectField name="kind" label={t("partners.kind")} defaultValue={partner?.kind ?? "customer"}
           options={PARTNER_KINDS.map((kind) => ({ value: kind, label: t(partnerKindKey(kind)) }))}
           error={error === "kind" ? t(ERROR.kind) : undefined} />

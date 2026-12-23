@@ -8,6 +8,7 @@ export const PARTNER_ERRORS: Record<Extract<SavePartnerResult, { ok: false }>["c
   nameTooLong: "partners.error.nameTooLong",
   nui: "company.err.badNui",
   kind: "partners.error.kind",
+  vatNumber: "partners.error.vatNumber",
   signedOut: "data.signedOut",
   unauthorized: "ledger.error.KX006",
   duplicateNui: "partners.error.duplicateNui",
