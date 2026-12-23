@@ -1,4 +1,4 @@
-import { periodKey, vatDeadline, type Period } from "./calendar";
+import { nextWorkingDay, periodKey, vatDeadline, type Period } from "./calendar";
 
 // VAT: notes/kosovo-rules.md. Payroll and WR: TAK's General Information on Taxes.
 // Annual: TAK financial statements and Article 17, accounting law 06/L-032, as specified in #221.
@@ -6,7 +6,7 @@ export const FILING_DAYS = { payroll: 15, rent: 15, annualTax: "03-31", annualRe
 export function monthlyDeadline(period: Period, kind: "vat"|"payroll"|"rent") {
   if(kind==="vat") return vatDeadline(period);
   const next=period.month===12?{year:period.year+1,month:1}:{year:period.year,month:period.month+1};
-  return periodKey(next)+"-"+FILING_DAYS[kind];
+  return nextWorkingDay(periodKey(next)+"-"+FILING_DAYS[kind]);
 }
 export function deadlineStatus(due:string,today:string,done:boolean){
   const days=Math.max(0,(Date.parse(today)-Date.parse(due))/86400000);

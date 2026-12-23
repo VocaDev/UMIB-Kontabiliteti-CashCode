@@ -2,8 +2,8 @@ export const PARTNER_NAME_LIMIT = 500;
 export const PARTNER_KINDS = ["customer", "supplier", "both"] as const;
 
 export type PartnerKind = (typeof PARTNER_KINDS)[number];
-export type PartnerFields = { name: string; nui: string | null; kind: PartnerKind };
-export type PartnerInputError = "name" | "nameTooLong" | "nui" | "kind";
+export type PartnerFields = { name: string; nui: string | null; kind: PartnerKind; vat_number?: string | null };
+export type PartnerInputError = "name" | "nameTooLong" | "nui" | "kind" | "vatNumber";
 
 export function partnerKindKey(kind: PartnerKind) {
   return kind === "both" ? "data.partnerBoth" : `business.partner.${kind}` as const;
@@ -29,5 +29,12 @@ export function parsePartner(form: FormData, existingNui?: string | null):
 
   const kind = PARTNER_KINDS.find((value) => value === form.get("kind"));
   if (!kind) return { ok: false, code: "kind" };
-  return { ok: true, data: { name: name.trim(), nui: preserveNui ? existingNui : nui, kind } };
+  const data: PartnerFields = { name: name.trim(), nui: preserveNui ? existingNui : nui, kind };
+
+  // Column 5 of ATK's VAT books. Only a form that asks for it sends it, so a quick add never clears it.
+  const rawVat = form.get("vatNumber");
+  if (rawVat === null) return { ok: true, data };
+  const vat = typeof rawVat === "string" ? rawVat.replace(/\s+/g, "") : "?";
+  if (vat && !/^\d{9}$/.test(vat)) return { ok: false, code: "vatNumber" };
+  return { ok: true, data: { ...data, vat_number: vat || null } };
 }

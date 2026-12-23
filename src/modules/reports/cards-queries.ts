@@ -9,7 +9,8 @@ import { todayInKosovo } from "../invoices/payment";
 import { getVatDue } from "../invoices/queries";
 import type { AmountLine } from "../ledger/figures";
 import { getChart, getPostingAccounts, type Chart } from "../ledger/queries";
-import { periodEnd, periodKey, vatDeadline, type AccountingPeriod } from "../periods/calendar";
+import { periodEnd, periodKey, type AccountingPeriod } from "../periods/calendar";
+import { monthlyDeadline } from "../periods/filing-deadlines";
 import type { PeriodContext } from "../periods/queries";
 import type { CompanyContext } from "../tenancy/queries";
 import {
@@ -80,7 +81,7 @@ async function getPayrollMonths({ db, company }: PeriodContext) {
     .sort((a, b) => periodKey(b.periods).localeCompare(periodKey(a.periods)))
     .map((run) => {
       // Wage tax (WM) and pension (CM) are due on the 15th of the next month, as payroll_preview says; the net pay with the month.
-      const taxes = `${vatDeadline(run.periods).slice(0, 8)}15`;
+      const taxes = monthlyDeadline(run.periods, "payroll");
       return {
         month: run.periods,
         wages: { amount: toCents(run.net_total), dueDate: periodEnd(run.periods) },

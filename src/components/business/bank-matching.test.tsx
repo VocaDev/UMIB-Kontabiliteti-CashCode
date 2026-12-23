@@ -5,7 +5,7 @@ import type { BankMatching, MatchLine, Suggestion } from "../../modules/bank/mat
 import type { MatchTargets } from "../../modules/bank/target-choice";
 import { I18nProvider } from "../shell/i18n";
 import { translate, type Lang } from "../shell/messages";
-import { BankMatchingView } from "./bank-matching";
+import { BankBalances, BankMatchingView } from "./bank-matching";
 import { AcceptSafeButton, AcceptSafeView } from "./bank-matching-client";
 import { MatchTargetsProvider, PickForm, WriteForm } from "./bank-line-actions";
 
@@ -157,5 +157,18 @@ describe("BankMatchingView", () => {
     const at = (open: MatchLine[]) => place(BankMatchingView({ matching: matching({ open }), targets, companyId: "c1", canMatch: true, canAsk: false, t: (key) => key }));
     expect(at([line()])).not.toBeNull();
     expect(at([])).toBe(at([line()]));
+  });
+});
+
+describe("the sum under the balances", () => {
+  const text = (over: Partial<BankMatching>) => renderToStaticMarkup(
+    <BankBalances matching={matching(over)} t={(key, values) => translate("sq", key, values)} />).replace(/<[^>]+>/g, "").replace(/[\u00a0\u202f]/g, " ");
+  it("adds up when an entry in the books isn't linked to its bank line yet", () => {
+    // 4 700.00 in the books and 287.50 open don't make 5 287.50: the other 300.00 is a rent posted by hand.
+    expect(text({ booksBalance: cents(470000), unreconciled: cents(28750), statementBalance: cents(528750) }))
+      .toMatch(/4 700,00 € \+ lëvizje ende të palidhura 287,50 € \+ ndryshim tjetër 300,00 € = banka 5 287,50 €/);
+  });
+  it("stays short when the open lines explain it all", () => {
+    expect(text({})).toMatch(/Librat 200,00 € \+ pa shpjegim 118,00 € = banka 318,00 €/);
   });
 });

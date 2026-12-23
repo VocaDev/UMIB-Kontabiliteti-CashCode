@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { periodEnd, periodKey, periodStart, vatDeadline } from "./calendar";
+import { firstRealMonth, nextWorkingDay, periodEnd, periodKey, periodStart, vatDeadline } from "./calendar";
 
 // Helper period objects
 const p2026m3 = { year: 2026, month: 3 };
@@ -56,5 +56,24 @@ describe("vatDeadline", () => {
   });
   it("rolls over to next year on December", () => {
     expect(vatDeadline(p2026m12)).toBe("2027-01-20");
+  });
+});
+
+describe("deadlines on a weekend", () => {
+  it("move to Monday, and only then", () => {
+    expect(vatDeadline({ year: 2026, month: 11 })).toBe("2026-12-21");
+    expect(["2026-12-18", "2026-12-19", "2026-12-20", "2026-12-21"].map(nextWorkingDay))
+      .toEqual(["2026-12-18", "2026-12-21", "2026-12-21", "2026-12-21"]);
+    expect(nextWorkingDay("2027-01-31")).toBe("2027-02-01");
+  });
+});
+
+describe("firstRealMonth", () => {
+  it("is the month the company was added, or of its first entry when that is earlier", () => {
+    expect(firstRealMonth("2026-12-21T10:00:00Z", null)).toBe("2026-12");
+    expect(firstRealMonth("2026-12-21T10:00:00Z", "2026-09-03")).toBe("2026-09");
+    expect(firstRealMonth("2026-12-21T10:00:00Z", "2027-01-05")).toBe("2026-12");
+    // 23:30 UTC on 30 November is already December in Kosovo.
+    expect(firstRealMonth("2026-11-30T23:30:00Z", null)).toBe("2026-12");
   });
 });

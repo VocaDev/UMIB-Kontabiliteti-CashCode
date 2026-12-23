@@ -16,11 +16,14 @@ export const AUDIT_ACTIONS = {
   request_document: "audit.request", fulfil_request: "audit.fulfil", cancel_request: "audit.cancelRequest",
   answer_request: "audit.answer", retry_document: "audit.retryDocument",
   remind_request: "audit.remind", accept: "audit.acceptInvite", revoke: "audit.revokeInvite",
+  add_partner: "audit.addPartner", ask_about_line: "audit.askLine", answer_line: "audit.answerLine",
+  reopen_request: "audit.reopenRequest", send_month_report: "audit.sendReport", retry_job: "audit.retryJob",
 } as const satisfies Record<string, MessageKey>;
 
 export const filterActions = ["post", "approve", "reverse", "seal", "reopen", "reconcile", "invite",
   "import", "export", "queue_import", "create_company", "open_year", "upload", "reject", "add_bank_line", "file_vat",
-  "request_document", "fulfil_request", "cancel_request", "answer_request", "retry_document", "remind_request", "accept", "revoke"] as const;
+  "request_document", "fulfil_request", "cancel_request", "answer_request", "retry_document", "remind_request", "accept", "revoke",
+  "close_year", "add_partner", "ask_about_line", "answer_line", "reopen_request", "send_month_report", "retry_job"] as const;
 type FilterAction = typeof filterActions[number];
 type Cursor = { at: string; id: string };
 export type AuditFilters = {
@@ -84,5 +87,5 @@ export function auditPresentation(row: AuditRow, names: ReadonlyMap<string, stri
   let entryId: string | null = null;
   if (row.entity === "journal_entries" && isAuditId(row.entity_id)) entryId = row.entity_id;
   if (row.action === "reconcile" && isAuditId(row.data.entry_id ?? null)) entryId = row.data.entry_id!;
-  return { action, person, description: [details, row.data.email, kindLabel, typeof row.data.month === "string" ? row.data.month : null, row.data.reason].filter(Boolean).join(" · ") || action, entryId };
+  return { action, person, description: [details, row.data.email, kindLabel, typeof row.data.month === "string" ? row.data.month.replace(/^(\d{4})-(\d{2}).*$/, "$2.$1") : null, row.data.reason].filter(Boolean).join(" · ") || action, entryId };
 }

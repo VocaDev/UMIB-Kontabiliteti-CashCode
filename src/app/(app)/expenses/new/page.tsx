@@ -27,10 +27,10 @@ export default async function NewExpensePage({ searchParams }: PageProps<"/expen
           {t("ledger.plain.document", { name: document.fileName })}{" "}
           <a href={`/api/documents/${document.id}`} target="_blank" rel="noopener" className="font-medium text-link underline">{t("firm.inbox.file")}</a>
         </Note></div>}
-        {asked && !document && <div className="mb-6"><Note tone="warn">{t("ledger.plain.documentGone")}</Note></div>}
         {context.role === "owner"
           ? <p className="text-ink-2">{t("ledger.plain.noRole")}</p>
           : <DraftForm layout="plain" mode="expense" data={await getPlainFormData(context, ["in"])} documentId={document?.id ?? null}
+              notice={asked && !document && <Note tone="warn">{t("ledger.plain.documentGone")}</Note>}
               recordPlainDraft={recordPlainDraft} backHref={back}
               saveUnpaidBill={(await getOpenBills(context)) === null ? undefined : saveUnpaidBill} addSupplier={addSupplier} />}
       </>

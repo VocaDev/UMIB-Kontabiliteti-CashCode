@@ -4,7 +4,7 @@
 -- Run with: npx supabase test db
 begin;
 create extension if not exists pgtap with schema extensions;
-select plan(37);
+select plan(40);
 
 -- ---------------------------------------------------------------------------
 -- Rights and the column order
@@ -191,6 +191,33 @@ select is((select (document_no, c12, k1)::text from public.vat_sales_book where 
   '(SH-2026-0001,20.00,3.60)', 'An invoice''s row has the invoice number, not the entry number');
 select is(pg_temp.books_due(current_setting('test.a')::uuid, 10), pg_temp.vat_due(current_setting('test.a')::uuid, 10),
   'With the invoice, October''s books still match the screen');
+
+-- ---------------------------------------------------------------------------
+-- A bill the AI read has the supplier's number (#330); without one, the entry number stays
+-- ---------------------------------------------------------------------------
+reset role;
+insert into public.entry_drafts (id, company_id, source, entry_date, description, partner_id, grp, ai_fields)
+select v.id::uuid, current_setting('test.a')::uuid, 'ai', '2026-10-26', 'Furnitori Beta', 'c1250000-0000-0000-0000-0000000000c2',
+       'decide', jsonb_build_object('fields', jsonb_build_object('document_number', v.number, 'supplier_name', 'Furnitori Beta'))
+from (values ('c1250000-0000-0000-0000-0000000000d1', ' ER-2026-7731 '), ('c1250000-0000-0000-0000-0000000000d2', null)) as v (id, number);
+insert into public.entry_draft_lines (draft_id, company_id, line_no, account_id, partner_id, debit, credit, vat_code_id, vat_role)
+select d.id, d.company_id, n, (select a.id from public.accounts a where a.company_id = d.company_id and a.code = v.code),
+       case when n = 3 then d.partner_id end, dr, cr, (select c.id from public.vat_codes c where c.code = vat), role
+from public.entry_drafts d
+cross join (values (1, '6820', 10.00, 0, 'in_18', 'base'), (2, '4710', 1.80, 0, 'in_18', 'tax'), (3, '4010', 0, 11.80, null, null))
+  as v (n, code, dr, cr, vat, role)
+where d.id in ('c1250000-0000-0000-0000-0000000000d1', 'c1250000-0000-0000-0000-0000000000d2');
+set local role authenticated;
+select set_config('request.jwt.claims', '{"sub":"c1250000-0000-0000-0000-00000000000a"}', true);
+select set_config('test.d1', public.post_draft('c1250000-0000-0000-0000-0000000000d1')::text, true);
+select set_config('test.d2', public.post_draft('c1250000-0000-0000-0000-0000000000d2')::text, true);
+select is((select (document_no, partner_nui, c43, k1)::text from public.vat_purchase_book where entry_id = current_setting('test.d1')::uuid),
+  '(ER-2026-7731,810000002,10.00,1.80)', 'A bill read from a photo has the number on the bill');
+select is((select b.document_no from public.vat_purchase_book b where b.entry_id = current_setting('test.d2')::uuid),
+  (select e.entry_no from public.journal_entries e where e.id = current_setting('test.d2')::uuid),
+  'A bill without a number has the entry number');
+select is(pg_temp.books_due(current_setting('test.a')::uuid, 10), pg_temp.vat_due(current_setting('test.a')::uuid, 10),
+  'With both bills, October''s books still match the screen');
 
 -- ---------------------------------------------------------------------------
 -- B sees nothing of A

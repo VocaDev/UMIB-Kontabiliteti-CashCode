@@ -124,3 +124,12 @@ describe("partnerKindKey", () => {
     expect(partnerKindKey("both")).toBe("data.partnerBoth");
   });
 });
+
+describe("the VAT number", () => {
+  const withVat = (value: string) => { const input = form(); input.set("vatNumber", value); return parsePartner(input); };
+  it("keeps 9 digits, empties the field, and refuses anything else", () => {
+    expect(withVat("330 123 456")).toMatchObject({ ok: true, data: { vat_number: "330123456" } });
+    expect(withVat("")).toMatchObject({ ok: true, data: { vat_number: null } });
+    expect(withVat("33012345")).toEqual({ ok: false, code: "vatNumber" });
+  });
+});
