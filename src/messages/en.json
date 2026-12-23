@@ -817,7 +817,7 @@
   "storno.title": "Reverse entry {no}",
   "storno.explain": "A new entry is posted with debit and credit swapped. The original entry doesn't change.",
   "storno.date": "Date of the reversal",
-  "storno.dateHint": "An open month. Today, unless you pick another.",
+  "storno.dateHint": "An open month. With the entry's own date, the mistake leaves the same month.",
   "storno.reason": "Reason",
   "storno.reasonHint": "Required. It appears in the reversal's description.",
   "storno.confirm": "Reverse it",

@@ -817,7 +817,7 @@
   "storno.title": "Stornoni regjistrimin {no}",
   "storno.explain": "Krijohet një regjistrim i ri me debi dhe kredi të kundërta. Regjistrimi origjinal nuk ndryshon.",
   "storno.date": "Data e stornimit",
-  "storno.dateHint": "Një muaj i hapur. Sot, nëse nuk zgjidhni tjetër.",
+  "storno.dateHint": "Një muaj i hapur. Me datën e regjistrimit, gabimi hiqet nga i njëjti muaj.",
   "storno.reason": "Arsyeja",
   "storno.reasonHint": "E detyrueshme. Shfaqet në përshkrimin e stornimit.",
   "storno.confirm": "Stornoje",
