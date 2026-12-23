@@ -54,17 +54,19 @@ select ok(not has_table_privilege('authenticated', 'public.rent_tax_decisions', 
 select ok(not has_function_privilege('anon', 'public.post_rent_tax(uuid, text)', 'execute')
   and not has_function_privilege('anon', 'public.rent_tax_rows(uuid, date, date)', 'execute'), 'Not for visitors');
 
+-- A rent bill of 300.00 + VAT 54.00, posted below
+insert into public.invoices (id, company_id, kind, partner_id, number, issue_date) values
+  ('7c000000-0000-0000-0000-000000000001', current_setting('test.a')::uuid, 'purchase', '7b000000-0000-0000-0000-000000000001', 'Q-11', '2026-10-05');
+insert into public.invoice_lines (company_id, invoice_id, line_no, description, quantity, unit_price, vat_rate_id, account_id, net, vat)
+select current_setting('test.a')::uuid, '7c000000-0000-0000-0000-000000000001', 1, 'Qiraja tetor', 1, 300, r.id, pg_temp.acc('6020'), 0, 0
+from public.vat_rates r where r.code = 'standard' order by r.valid_from desc limit 1;
+
 set local role authenticated;
 select set_config('request.jwt.claims', '{"sub":"7a000000-0000-0000-0000-000000000001"}', true);
 
 -- ---------------------------------------------------------------------------
 -- A bill with an invoice: 300.00 + VAT 54.00, not paid yet
 -- ---------------------------------------------------------------------------
-insert into public.invoices (id, company_id, kind, partner_id, number, issue_date) values
-  ('7c000000-0000-0000-0000-000000000001', current_setting('test.a')::uuid, 'purchase', '7b000000-0000-0000-0000-000000000001', 'Q-11', '2026-10-05');
-insert into public.invoice_lines (company_id, invoice_id, line_no, description, quantity, unit_price, vat_rate_id, account_id, net, vat)
-select current_setting('test.a')::uuid, '7c000000-0000-0000-0000-000000000001', 1, 'Qiraja tetor', 1, 300, r.id, pg_temp.acc('6020'), 0, 0
-from public.vat_rates r where r.code = 'standard' order by r.valid_from desc limit 1;
 select set_config('test.bill', public.post_invoice('7c000000-0000-0000-0000-000000000001')::text, true);
 select is(pg_temp.rent('bill'), 'open 300.00/27.00 owed', 'The rent waits for an answer: 9% of the rent without VAT');
 select set_config('test.d1', public.post_rent_tax(current_setting('test.bill')::uuid, 'withheld')::text, true);

@@ -16,7 +16,7 @@ select is((select count(*) from public.company_members where user_id = auth.uid(
   'The signed-in owner resolves one membership');
 select is((select count(*) from public.journal_entries), 3::bigint, 'The owner sees all three Dardania entries');
 select is((select count(*) from public.journal_lines), 8::bigint, 'The owner sees the posted lines');
-select is((select count(*) from public.accounts), 46::bigint, 'The owner sees the seeded chart');
+select is((select count(*) from public.accounts), 47::bigint, 'The owner sees the seeded chart');
 select is((select sum(credit - debit) from public.account_balances b join public.accounts a on a.id = b.account_id
            where a.type = 'revenue'), 2000.00::numeric, 'Revenue agrees with the seed');
 select is((select sum(debit - credit) from public.account_balances b join public.accounts a on a.id = b.account_id
