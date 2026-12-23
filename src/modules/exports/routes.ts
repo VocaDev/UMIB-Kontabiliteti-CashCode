@@ -6,8 +6,10 @@ import { getOwnerAccountCard } from "../ledger/owner-queries";
 import { getChart, getJournal } from "../ledger/queries";
 import { periodKey } from "../periods/calendar";
 import { resolveBusinessPeriod, type PeriodContext } from "../periods/queries";
+import { quarterDays } from "../quarter/calc";
+import { getSmallBook } from "../quarter/queries";
 import { getGeneralLedger } from "../reports/general-ledger";
-import { balanceSheetRows, generalLedgerRows, incomeStatementRows, journalRows, trialBalanceRows, vatBookRows } from "./books";
+import { balanceSheetRows, generalLedgerRows, incomeStatementRows, journalRows, smallBookRows, trialBalanceRows, vatBookRows } from "./books";
 import { amount, atkDate, csvResponse, downloadResponse, text, toCsv } from "./csv";
 import { getVatBook } from "./queries";
 import { toXlsx } from "./xlsx";
@@ -58,13 +60,16 @@ const labels = ({ t }: I18n) => ({
 
 /**
  * The sales book (?book=sales) or the purchase book (?book=purchases) of a VAT-registered company,
- * for ATK's EDI. The books of a company that isn't VAT-registered are not built yet.
+ * for ATK's EDI. A company that isn't VAT-registered files its own books by quarter (#392): the quarter of the month asked for.
  */
 export function exportVatBook(request: Request) {
   const book = new URL(request.url).searchParams.get("book");
   if (book !== "sales" && book !== "purchases") return Promise.resolve(new Response(null, { status: 400 }));
   return exportFile(request, async (context, { t }) => {
-    if (!context.company.vat_registered) return new Response(null, { status: 404 });
+    if (!context.company.vat_registered) {
+      const { quarter, last } = quarterDays(context.period);
+      return { rows: smallBookRows(book, await getSmallBook(context, book), last), fileName: `${t(`export.file.${book}`)}-TM${quarter}`, moneyFrom: 4 };
+    }
     const rows = vatBookRows(book, await getVatBook(context, book), context.period);
     return { rows, fileName: t(`export.file.${book}`), moneyFrom: 5 };
   });

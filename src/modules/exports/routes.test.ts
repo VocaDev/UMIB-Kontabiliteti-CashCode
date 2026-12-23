@@ -97,11 +97,27 @@ it("refuses a signed-out user, a month of another company and an unknown book, a
   expect(fetch).not.toHaveBeenCalled();
 });
 
-it("has no VAT books for a company that isn't VAT-registered", async () => {
-  const fetch = vi.fn();
-  resolveBusinessPeriod.mockResolvedValue(ready(fetch, false));
-  expect((await GET(request("book=sales"))).status).toBe(404);
-  expect(fetch).not.toHaveBeenCalled();
+it("gives a company without VAT the books of the whole quarter, in ATK's columns for it (#392)", async () => {
+  const rows: Record<string, unknown[]> = {
+    small_sales_book: [{ entry_date: "2026-10-03", document_no: "SH-1", partner_name: "Hotel Bjeshka", partner_nui: "811000001", a: "600.00" },
+      { entry_date: "2026-11-04", document_no: "2026-000007", partner_name: null, partner_nui: null, a: "40.50" }],
+    small_purchase_book: [{ entry_date: "2026-10-05", document_no: "F-9", partner_name: "Furnitori", partner_nui: null, a: "70.00", b: "20.00", c: "500.00" }],
+  };
+  const asked: unknown[] = [];
+  const fetch = vi.fn(async (url: RequestInfo | URL, init?: RequestInit) => {
+    asked.push(JSON.parse(String(init?.body)));
+    return Response.json(rows[new URL(String(url)).pathname.split("/").pop()!]);
+  });
+  resolveBusinessPeriod.mockResolvedValue(ready(fetch as unknown as typeof globalThis.fetch, false));
+  const sales = await GET(request("book=sales"));
+  expect(sales.status).toBe(200);
+  const lines = (await sales.text()).replace("\uFEFF", "").trim().split("\r\n").map((line) => line.replaceAll('"', "").split(/[,;]/));
+  expect(lines).toEqual([["1", "2", "3", "4", "a", "b", "c", "d"],
+    ["03.10.2026", "SH-1", "Hotel Bjeshka", "811000001", "600.00", "0.00", "0.00", "600.00"],
+    ["04.11.2026", "2026-000007", "", "1", "40.50", "0.00", "0.00", "40.50"]]);
+  const purchases = (await (await GET(request("book=purchases"))).text()).trim().split("\r\n").at(-1)!.replaceAll('"', "").split(/[,;]/);
+  expect(purchases).toEqual(["05.10.2026", "F-9", "Furnitori", "", "70.00", "20.00", "500.00", "0.00", "0.00", "0.00", "590.00"]);
+  expect(asked[0]).toEqual({ p_company_id: "company-a", p_from: "2026-10-01", p_to: "2026-12-31" });
 });
 
 it("answers 500 without details when the database fails", async () => {

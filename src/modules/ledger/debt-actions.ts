@@ -10,7 +10,7 @@ import type { BalancePayResult } from "./actions";
 import { parseBalancePayment } from "./bills-schema";
 import { fromDbError } from "./errors";
 
-const PAYROLL_KINDS = ["wages", "wage_tax", "pension", "rent_tax"];
+const PAYROLL_KINDS = ["wages", "wage_tax", "pension", "rent_tax", "income_tax"];
 const PAGES = ["/business-summary", "/sales", "/expenses", "/salaries", "/journal", "/business-bank", "/business-reports"];
 
 async function settle(fn: "collect_customer_balance" | "pay_payroll_balance", input: unknown, target: Record<string, unknown>): Promise<BalancePayResult> {
@@ -45,7 +45,7 @@ export async function collectCustomerBalance(input: unknown): Promise<BalancePay
   return settle("collect_customer_balance", input, { p_partner_id: parsed.ok ? parsed.data.partnerId : null });
 }
 
-/** Pays the net wages, the wage tax or the pension contributions of a posted payroll, or the tax held back from rent (#392). */
+/** Pays the net wages, the wage tax or the pension contributions of a posted payroll, the tax held back from rent or the profit tax (#392). */
 export async function payPayrollBalance(input: unknown): Promise<BalancePayResult> {
   const kind = typeof input === "object" && input !== null && "kind" in input ? input.kind : null;
   if (typeof kind !== "string" || !PAYROLL_KINDS.includes(kind)) return { ok: false, code: "invalid" };

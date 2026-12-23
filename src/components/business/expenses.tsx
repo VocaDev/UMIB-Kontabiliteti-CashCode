@@ -25,7 +25,7 @@ export function ExpensesScreen() {
     ]);
     const groups = groupItems(payables, today);
     // The wages, wage tax and pension of the posted payrolls and the tax held back from rent (#392), each paid from its own row (#219).
-    const payroll = payables.flatMap((row) => (row.kind === "wages" || row.kind === "wage_tax" || row.kind === "pension" || row.kind === "rent_tax")
+    const payroll = payables.flatMap((row) => (row.kind === "wages" || row.kind === "wage_tax" || row.kind === "pension" || row.kind === "rent_tax" || row.kind === "income_tax")
       ? [{ key: row.key, label: itemLabel(row, "payable", t), amount: fromCents(row.amount), dueDate: row.dueDate, target: row.kind }] : []);
     const onlyOpening = payables.some((row) => row.kind === "opening") && !payables.some((row) => row.kind === "noPartner");
     return (

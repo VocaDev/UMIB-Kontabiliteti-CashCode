@@ -12,7 +12,7 @@ export async function saveCompanySettings(companyId: string, form: FormData): Pr
     const context = await resolveCompany();
     if (context.status!=="ready" || context.role!=="admin" || context.company.id!==companyId) return "forbidden";
     const [company, entries] = await Promise.all([
-      context.db.from("companies").select("name,nui,vat_registered,business_kind,vat_number,address").eq("id",companyId).single<CompanyFields>(),
+      context.db.from("companies").select("name,nui,vat_registered,business_kind,vat_number,address,legal_form,tax_regime").eq("id",companyId).single<CompanyFields>(),
       context.db.from("journal_entries").select("id").eq("company_id",companyId).limit(1),
     ]);
     if (company.error||entries.error||!company.data) return "failed";

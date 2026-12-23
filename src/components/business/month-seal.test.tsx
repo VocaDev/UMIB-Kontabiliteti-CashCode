@@ -40,6 +40,7 @@ vi.mock("@/modules/periods/reopen", () => ({ getReopenState: async () => reopen 
 vi.mock("@/modules/tenancy/queries", () => ({ getBusinessSession: async () => ({ user: { id: "user-1" } }) }));
 vi.mock("../../modules/ledger/rent-queries", () => ({ getRentRows: async () => [], withheldTotal: () => BigInt(0) }));
 vi.mock("../../modules/ledger/stock-queries", () => ({ getStockMonth: async () => null, needsCount: () => false }));
+vi.mock("../../modules/quarter/queries", () => ({ getTaxStatus: async () => ({ small: false, legalForm: "company" }) }));
 vi.mock("@/modules/invoices/queries", () => ({ getVatDue: async () => ({ amount: zero, result: zero, creditBefore: zero, creditLeft: zero, waitsFor: null, dueDate: "2026-11-20" }), getInvoices: async () => [] }));
 vi.mock("@/modules/ledger/opening-queries", () => ({ getActiveOpening: async () => ({ id: "opening" }) }));
 // The VAT return of #182 has its own tests (vat-filing.test.tsx); here the steps stay as text.

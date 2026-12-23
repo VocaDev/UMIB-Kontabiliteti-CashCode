@@ -621,6 +621,19 @@ Goods for resale go to 2100. Kontix keeps no stock cards, so the business counts
 - Errors: `KX007` more than the books have (a purchase is missing) or a bad amount; `KX010` counted already; `KX034` (new) a later month is counted; `KX004`, `KX003` and `KX006` as elsewhere.
 - Nothing blocks the seal or the close of the year: Muaji and Viti warn while goods were sold and not counted.
 
+## 19. The quarter of a small business (`20261223150000_small_business.sql`, #392)
+
+A small business pays tax every quarter on the income it **received**, not on its profit: form QS for a company (up to 30 000 € a year, Law 06/L-105) and IS for an individual business (up to 50 000 €, Law 05/L-028). 3% of trade, transport and farming, 9% of services, professions and crafts, at least 37,50 €; nothing without income, but the form is still filed. An individual business also pays the owner's pension: a third of the tax, at least 30% of the minimum wage. A business without VAT also files its sales and purchase books by quarter. All by the 15th after the quarter.
+
+- **`companies.legal_form`** (`company`, `individual`) and **`companies.tax_regime`** (`real`, `small`), changed in Cilësimet. `real` sees nothing of the quarterly tax.
+- **`small_business_rates`**: the rates, limits and minimums with their dates. The minimum wage comes from `payroll_rates`.
+- **`received_income(company_id, from, to)`**: the income received, by source: `products` (7010), `services` (7020), `other`, `debts` (collected with no invoice behind them). An invoice counts when it is paid, in its own proportions. Invoker rights.
+- **`small_tax(legal_form, on, trade, services, rent)`**: the tax and the pension. `src/modules/quarter/calc.ts` computes the same for the screen; both are tested with ATK's examples.
+- **`declare_quarter(company_id, year, quarter, activities)`**: computes again, posts and keeps the return in **`quarter_returns`** (append-only). A company debits 6900 "Shpenzimi i tatimit në fitim"; an individual business debits 3600 "Tërheqjet e pronarit", because the tax and the pension are the owner's. Both credit 4410, which `pay_payroll_balance` pays with the kind `income_tax`. 3600 and 6900 are new in the chart, also for the companies that exist.
+- **`standing_quarter_returns(company_id)`**: the returns that count. A Storno of the entry opens the quarter again.
+- **`small_sales_book`**, **`small_purchase_book`**: the quarterly books of a business without VAT. Kontix can't tell a sale abroad or an import there, so all amounts are in the domestic columns.
+- Errors: `KX007` a quarter that isn't over, a company that isn't small or an income without an answer; `KX010` declared already; `KX003` and `KX006` as elsewhere.
+
 ## Functions
 
 **Built in #52**

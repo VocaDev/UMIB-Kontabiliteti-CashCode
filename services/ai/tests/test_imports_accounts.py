@@ -34,7 +34,7 @@ def test_the_starter_chart_of_the_repo_parses_without_errors() -> None:
     seed = Path(__file__).parents[3] / "data" / "seed" / "chart-of-accounts.csv"
     result = parse_chart_of_accounts(seed.read_bytes())
     assert result.ok
-    assert len(result.rows) == 47  # the 47 accounts of the template (notes/database.md)
+    assert len(result.rows) == 49  # the 49 accounts of the template (notes/database.md)
 
 
 def test_albanian_headers_and_types_and_one_name_column() -> None:

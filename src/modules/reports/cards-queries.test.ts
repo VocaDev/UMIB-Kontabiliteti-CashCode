@@ -126,3 +126,12 @@ it("doesn't read the rent when no tax is owed for it", async () => {
   await getOpenAmounts(context(), chart, "sq");
   expect(seen.some(({ table }) => table === "rent_tax_rows")).toBe(false);
 });
+
+it("names the tax of a declared quarter, due on the 15th after it (#392)", async () => {
+  tables.standing_quarter_returns = [{ year: 2026, quarter: 3, legal_form: "individual", received: "700.00", trade: "500.00", services: "200.00", rent: "0.00", tax: "37.50", pension: "150.00", entry_id: "q" }];
+  const withTax = { ...chart, balances: [...chart.balances, account("4410", "liability", -18750)] } as Chart;
+  getChart.mockResolvedValue(withTax);
+  const open = await getOpenAmounts(context(), withTax, "sq");
+  expect(open.payables.filter((row) => row.kind === "income_tax").map((row) => [row.month?.month, row.amount, row.dueDate, row.settles]))
+    .toEqual([[9, c(18750), "2026-10-15", true]]);
+});

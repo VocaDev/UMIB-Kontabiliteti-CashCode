@@ -13,6 +13,8 @@ import { getRentRows, withheldTotal } from "../ledger/rent-queries";
 import { periodEnd, periodKey, periodStart, type AccountingPeriod } from "../periods/calendar";
 import { monthlyDeadline } from "../periods/filing-deadlines";
 import type { PeriodContext } from "../periods/queries";
+import { quarterDays } from "../quarter/calc";
+import { getQuarterReturns } from "../quarter/queries";
 import type { CompanyContext } from "../tenancy/queries";
 import {
   accountItem, monthItems, partnerItems, sumItems, vatItems,
@@ -25,7 +27,7 @@ const RECEIVABLE_CODES = ["2420", "2430"];
 /** Advances from customers are settled with goods or an invoice, not paid back; they are not in the list. */
 const ADVANCES = "4510";
 const FOREIGN_SUPPLIERS = "4020";
-const PAYROLL_CODES: Record<string, PayrollKind> = { "4110": "wages", "4210": "wage_tax", "4310": "pension", "4220": "rent_tax" };
+const PAYROLL_CODES: Record<string, PayrollKind> = { "4110": "wages", "4210": "wage_tax", "4310": "pension", "4220": "rent_tax", "4410": "income_tax" };
 
 type InvoiceDbRow = { invoice_id: string; partner_id: string; kind: string; number: string; due_date: string | null; amount_open: string };
 type PartnerDbRow = { side: "receivable" | "payable"; account_id: string; partner_id: string | null; opening: string; balance: string; invoiced: string };
@@ -103,6 +105,15 @@ async function getRentMonths(context: PeriodContext) {
   })).filter(({ amount }) => amount > ZERO);
 }
 
+/** The declared quarters of a small business (#392), newest first, each by its last month. */
+async function getTaxQuarters(context: PeriodContext) {
+  const returns = await getQuarterReturns(context);
+  return returns.reverse().map(({ year, quarter, tax, pension }) => {
+    const month = { year, month: quarter * 3 };
+    return { month, amount: tax + pension, dueDate: quarterDays(month).dueDate };
+  });
+}
+
 /** The last months whose VAT can still be unpaid, newest first, each with the amount every screen shows. */
 async function getVatMonths(context: PeriodContext, today: string) {
   const months = context.periods.filter((row) => periodKey(row) <= today.slice(0, 7))
@@ -159,9 +170,10 @@ export async function getOpenAmounts(context: PeriodContext, chart: Chart, lang:
   const others = lines(now, (row) => isPayable(row) && !isSupplier(row), -1);
   const vatBalance = -sumItems(now.balances.filter((row) => row.id === vatOut || row.id === vatIn).map((row) => ({ amount: row.closing })));
   const owes = (wanted: (kind: PayrollKind) => boolean) => others.some((row) => row.accountCode in PAYROLL_CODES && wanted(PAYROLL_CODES[row.accountCode]));
-  const [payroll, rentMonths, vatMonths] = await Promise.all([
-    owes((kind) => kind !== "rent_tax") ? getPayrollMonths(context) : [],
+  const [payroll, rentMonths, taxQuarters, vatMonths] = await Promise.all([
+    owes((kind) => kind !== "rent_tax" && kind !== "income_tax") ? getPayrollMonths(context) : [],
     owes((kind) => kind === "rent_tax") ? getRentMonths(context) : [],
+    owes((kind) => kind === "income_tax") ? getTaxQuarters(context) : [],
     company.vat_registered ? getVatMonths(context, today) : [],
   ]);
   const vat = vatItems(vatBalance, vatMonths);
@@ -171,6 +183,7 @@ export async function getOpenAmounts(context: PeriodContext, chart: Chart, lang:
       const kind = PAYROLL_CODES[row.accountCode];
       if (!kind || row.amount < ZERO) return [accountItem(row.accountCode, lang === "sq" ? row.nameSq : row.nameEn, row.amount)];
       if (kind === "rent_tax") return monthItems(kind, row.amount, rentMonths);
+      if (kind === "income_tax") return monthItems(kind, row.amount, taxQuarters);
       return monthItems(kind, row.amount, payroll.map((run) => ({ month: run.month, ...run[kind] })));
     }),
     ...vat,
