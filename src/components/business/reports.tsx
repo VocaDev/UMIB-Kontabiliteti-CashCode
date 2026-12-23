@@ -2,7 +2,7 @@
 import type { ReactNode } from "react";
 import { getReports } from "@/modules/reports";
 import { periodEnd } from "@/modules/periods/calendar";
-import { getMonthReports } from "@/modules/periods/owner-queries";
+import { getMonthReports } from "../../modules/periods/owner-queries";
 import { MonthReports } from "../ceo/month-reports";
 import { PeriodPage } from "./data-page";
 import { ExportLink } from "./export-link";
