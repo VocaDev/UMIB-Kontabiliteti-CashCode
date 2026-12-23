@@ -28,6 +28,8 @@ vi.mock("@/components/business/export-link", () => import("./export-link"));
 vi.mock("@/components/business/parts", () => import("./parts"));
 vi.mock("../../modules/ledger/rent-queries", () => ({ getRentRows: async () => [], withheldTotal: () => BigInt(0) }));
 vi.mock("../../modules/ledger/stock-queries", () => ({ getStockMonth: async () => null, needsCount: () => false }));
+const sent = vi.hoisted(() => ({ rows: [] as unknown[] }));
+vi.mock("../../modules/periods/owner-queries", () => ({ getMonthReports: async () => sent.rows }));
 vi.mock("../../modules/quarter/queries", () => ({ getTaxStatus: async () => ({ small: false, legalForm: "company" }) }));
 vi.mock("@/modules/invoices/queries", () => ({ getVatDue: async () => ({ amount: zero, result: zero, creditBefore: zero, creditLeft: zero, waitsFor: null, dueDate: "2026-11-20" }), getInvoices: async () => [] }));
 vi.mock("@/modules/ledger/opening-queries", () => ({ getActiveOpening: async () => ({ id: "opening" }) }));
@@ -68,6 +70,21 @@ describe("Raportet", () => {
       expect(html).toContain(`>${sq[label]}</a>`);
     }
     expect(html).toContain('href="/api/export/trial-balance?period=2026-10"'); // the CSV stays
+  });
+
+  it("shows an own business what its invited accountant sent, and only then (#330)", async () => {
+    const page = async (official?: string) => {
+      renderToStaticMarkup(ReportsScreen({ official }));
+      return renderToStaticMarkup(<I18nProvider initialLang="sq">{await render(context, { lang: "sq", t })}</I18nProvider>);
+    };
+    expect(await page()).not.toContain(sq["ceo.reports.sentTitle"]);
+    sent.rows = [{ id: "r1", year: 2026, month: 10, sent_at: "2026-11-05T10:00:00Z", sent_by_name: "Vesa", note: "Tetori u mbyll.", pdf_job_id: "j1", pdfStatus: "done" }];
+    const html = await page();
+    expect(html).toContain(sq["ceo.reports.sentTitle"]);
+    expect(html).toContain("Tetori u mbyll.");
+    expect(html).toContain('href="/api/export/pdf/j1"');
+    expect(await page("/reports/official")).not.toContain("Tetori u mbyll."); // the accountant's own page
+    sent.rows = [];
   });
 });
 
