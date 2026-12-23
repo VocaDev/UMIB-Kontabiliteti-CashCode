@@ -39,9 +39,11 @@ test("small business · the quarter is computed, declared once and paid", async 
   await expect(section.getByText("Deklaruar", { exact: true })).toBeVisible();
   await expect(section.getByRole("button", { name: "Regjistro si të deklaruar" })).toHaveCount(0);
 
-  const book = await page.request.get(`${APP_URL}/api/export/vat-books?book=sales&period=${year}-01`);
-  expect(book.status()).toBe(200);
-  expect(await book.text()).toContain("1000.00");
+  for (const query of ["book=sales", "book=purchases", "book=sales&format=xlsx", "book=purchases&format=xlsx"]) {
+    const book = await page.request.get(`${APP_URL}/api/export/vat-books?${query}&period=${year}-01`);
+    expect(book.status(), query).toBe(200);
+    if (query === "book=sales") expect(await book.text()).toContain("1000.00");
+  }
 
   await page.goto("/expenses");
   const tax = page.locator("#pagat").getByRole("listitem").filter({ hasText: "Tatimi i tremujorit deri në" });

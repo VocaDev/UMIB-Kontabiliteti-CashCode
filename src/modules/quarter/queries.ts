@@ -90,7 +90,8 @@ export type SmallBookRow = {
 /** The sales or the purchases of the quarter of the chosen month, for a business without VAT. */
 export function getSmallBook({ db, company, period }: Pick<PeriodContext, "db" | "company" | "period">, book: "sales" | "purchases") {
   const { first, last } = quarterDays(period);
-  const columns = `entry_date,document_no,partner_name,partner_nui,a::text${book === "sales" ? "" : ",b::text,c::text"}`;
+  // The API sorts a function's rows only by columns that are asked for, so entry_id is one of them.
+  const columns = `entry_id,entry_date,document_no,partner_name,partner_nui,a::text${book === "sales" ? "" : ",b::text,c::text"}`;
   return readRows<SmallBookRow>((from, to) => db.rpc(book === "sales" ? "small_sales_book" : "small_purchase_book", {
     p_company_id: company.id, p_from: first, p_to: last,
   }).select(columns).order("entry_date").order("document_no").order("entry_id").range(from, to) as unknown as PromiseLike<{ data: SmallBookRow[] | null; error: unknown }>);

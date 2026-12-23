@@ -45,6 +45,9 @@ it("reads the quarter of the chosen month, the year so far, the rates and what w
 it("asks a book for the whole quarter", async () => {
   expect(await getSmallBook(context, "sales")).toHaveLength(1);
   expect(seen[0].body).toEqual({ p_company_id: id, p_from: "2026-10-01", p_to: "2026-12-31" });
+  // The API refuses to sort a function's rows by a column that isn't asked for.
+  const asked = seen[0].params.get("select")!.split(",").map((column) => column.split("::")[0]);
+  for (const sort of seen[0].params.get("order")!.split(",")) expect(asked).toContain(sort.split(".")[0]);
 });
 
 it("declares with the answers, and passes on a refusal", async () => {
