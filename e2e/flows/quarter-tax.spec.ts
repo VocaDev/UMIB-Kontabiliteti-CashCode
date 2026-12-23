@@ -26,6 +26,8 @@ test("small business · the quarter is computed, declared once and paid", async 
   await page.getByLabel("Sa para hynë?").fill("1000,00");
   await page.getByLabel("Sa para hynë?").press("Tab");
   await page.getByText("Në bankë", { exact: true }).click();
+  await page.getByLabel("Data", { exact: true }).fill(`20.01.${year}`); // the form starts with today
+  await page.getByLabel("Data", { exact: true }).press("Tab");
   await page.getByRole("button", { name: "Regjistro", exact: true }).click();
   await expect(page.getByText(/U regjistrua: Shërbime/)).toBeVisible();
 
