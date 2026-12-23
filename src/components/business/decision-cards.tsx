@@ -32,7 +32,7 @@ export function itemLabel({ kind, name, month }: OpenItem, side: Side, t: T): st
   switch (kind) {
     case "opening": return t("cards.item.opening");
     case "noPartner": return t(side === "receivable" ? "cards.item.noCustomer" : "business.owe.noSupplier");
-    case "vat": case "wages": case "wage_tax": case "pension":
+    case "vat": case "wages": case "wage_tax": case "pension": case "rent_tax": case "income_tax":
       return month ? t(`cards.item.${kind}`, { month: monthName(t, month) }) : t(`cards.item.${kind}.earlier`);
     default: return t("cards.item.unmatched");
   }
@@ -44,7 +44,7 @@ function actionHref({ kind, settles }: OpenItem, side: Side) {
   if (kind === "vat") return "/month";
   if (!settles) return null;
   if (side === "receivable") return "/sales#pa-fature";
-  return kind === "wages" || kind === "wage_tax" || kind === "pension" ? "/expenses#pagat" : "/expenses#pa-fature";
+  return kind === "wages" || kind === "wage_tax" || kind === "pension" || kind === "rent_tax" || kind === "income_tax" ? "/expenses#pagat" : "/expenses#pa-fature";
 }
 
 function Due({ dueDate, late, t }: { dueDate: string | null; late: boolean; t: T }) {

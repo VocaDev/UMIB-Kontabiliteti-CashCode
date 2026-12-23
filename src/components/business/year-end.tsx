@@ -3,6 +3,7 @@
 import Link from "next/link";
 import { periodKey } from "../../modules/periods/calendar";
 import { STATEMENTS } from "../../modules/reports/statements";
+import { getStockMonth, needsCount } from "../../modules/ledger/stock-queries";
 import { getYearClose, type YearClose, type YearItem } from "../../modules/reports/year-close";
 import type { MessageKey } from "../shell/messages";
 import { StatusTag } from "../ui";
@@ -65,13 +66,16 @@ export function YearEndScreen({ firm = false }: { firm?: boolean } = {}) {
   const statements = firm ? "/reports/official" : "/business-reports/official";
   return <PeriodPage titleKey="nav.yearEnd" render={async (context, { t }) => {
     const { year } = context.period;
-    const close = await getYearClose(context, year);
+    const december = context.periods.find((p) => p.year === year && p.month === 12);
+    const [close, stock] = await Promise.all([getYearClose(context, year), december ? getStockMonth({ db: context.db, period: december }) : null]);
     return (
       <>
         <PageHeader title={t("nav.yearEnd")} lede={`${context.company.name} · ${year}`}>
           {!close.closed && <CloseYearButton context={context} close={close} t={t} />}
         </PageHeader>
         <YearSwitch periods={context.periods} year={year} t={t} />
+        {!close.closed && needsCount(stock) && <Note>{t("stock.year")}{" "}
+          <FilingLink href={firm ? "/periods" : "/month"} label={t("business.month.fix")} period={periodKey({ year, month: 12 })} /></Note>}
         {close.closed ? <ClosedYearSection year={year} closed={close.closed} t={t} /> : (
           <Section title={t("filing.checklist")}>
             <List>{close.items.map((item) => <CheckRow key={item.kind} item={item} year={year} firm={firm} t={t} />)}</List>

@@ -5,6 +5,7 @@ import type { CompanyContext } from "../tenancy/queries";
 import type { AccountingPeriod } from "../periods/calendar";
 import type { PeriodContext } from "../periods/queries";
 import type { AccountBalance, AccountType, AmountLine } from "./figures";
+import { RENT_ACCOUNT, rentRateOn, type TaxRateRow } from "./rent-schema";
 import { linkReversals, type Reversal } from "./storno";
 
 const zero = BigInt(0);
@@ -142,7 +143,7 @@ export function getAiActivity({ db, company, period }: PeriodContext) {
     .order("entry_date", { ascending: false }).order("seq", { ascending: false }).range(from, to));
 }
 
-type FormCategoryRow = { id: string; direction: "in" | "out"; label_sq: string; label_en: string | null; default_vat_code_id: string | null };
+type FormCategoryRow = { id: string; direction: "in" | "out"; label_sq: string; label_en: string | null; default_vat_code_id: string | null; account_id?: string };
 type FormPeriodRow = { year: number; month: number; status: "open" | "sealed" };
 
 /** Today in Kosovo, "2026-11-26": the date the forms and "Paguaj" use. */
@@ -160,9 +161,9 @@ export async function getPlainFormData(
   directions: ("in" | "out")[],
   today = kosovoToday(),
 ) {
-  const [categories, codes, rates, partners, periods] = await Promise.all([
+  const [categories, codes, rates, partners, periods, rentAccounts, rentRates] = await Promise.all([
     readRows<FormCategoryRow>((from, to) => db.from("categories")
-      .select("id,direction,label_sq,label_en,default_vat_code_id").eq("company_id", company.id).eq("is_active", true)
+      .select("id,direction,label_sq,label_en,default_vat_code_id,account_id").eq("company_id", company.id).eq("is_active", true)
       .in("direction", directions).order("label_sq").order("id").range(from, to)),
     readRows<{ id: string; code: string; vat_rate_code: string | null }>((from, to) => db.from("vat_codes").select("id,code,vat_rate_code").order("code").range(from, to)),
     // Rates are configuration (AGENTS.md rule 6): the form shows an unpaid bill's net and VAT with the rate valid today.
@@ -173,7 +174,13 @@ export async function getPlainFormData(
       .select("id,name,kind").eq("company_id", company.id).order("name").order("id").range(from, to)),
     readRows<FormPeriodRow>((from, to) => db.from("periods")
       .select("year,month,status").eq("company_id", company.id).order("year").order("month").range(from, to)),
+    // Rent (#392): the form asks whether the tax is held back, and shows it with the rate valid today.
+    readRows<{ id: string }>((from, to) => db.from("accounts")
+      .select("id").eq("company_id", company.id).eq("code", RENT_ACCOUNT).order("id").range(from, to)),
+    readRows<TaxRateRow>((from, to) => db.from("tax_rates")
+      .select("rate::text,valid_from,valid_to").eq("kind", "rent_withheld").order("valid_from").range(from, to) as unknown as PromiseLike<{ data: TaxRateRow[] | null; error: unknown }>),
   ]);
+  const rentRate = rentRateOn(rentRates, today);
   return {
     companyId: company.id,
     categories: categories.map((c) => ({
@@ -185,6 +192,10 @@ export async function getPlainFormData(
     }),
     partners,
     vatRegistered: company.vat_registered,
+    rent: rentRate === null ? null : {
+      rate: fromCents(rentRate),
+      categoryIds: categories.filter((c) => c.direction === "in" && rentAccounts.some((a) => a.id === c.account_id)).map((c) => c.id),
+    },
     posting: postingContext(periods, today),
   };
 }

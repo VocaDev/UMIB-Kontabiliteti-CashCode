@@ -1,9 +1,9 @@
 // The error codes of the ledger actions (notes/architecture.md, section 13).
-// KX001 to KX013 and KX029 to KX032 come from the database. The others are raised by this module before the database is called.
+// KX001 to KX013 and KX029 to KX034 come from the database. The others are raised by this module before the database is called.
 
 export const DB_ERROR_CODES = [
   "KX001", "KX002", "KX003", "KX004", "KX005", "KX006", "KX007",
-  "KX008", "KX009", "KX010", "KX011", "KX012", "KX013", "KX029", "KX030", "KX031", "KX032",
+  "KX008", "KX009", "KX010", "KX011", "KX012", "KX013", "KX029", "KX030", "KX031", "KX032", "KX033", "KX034",
 ] as const;
 export type DbErrorCode = (typeof DB_ERROR_CODES)[number];
 

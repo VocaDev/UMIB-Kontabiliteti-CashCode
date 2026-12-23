@@ -119,7 +119,8 @@ erDiagram
         text business_kind
         boolean vat_registered
         text vat_number "only if VAT-registered"
-        text tax_regime "free text, spec section 12"
+        text tax_regime "real, small (section 19)"
+        text legal_form "company, individual"
         text color "identity colour, #RRGGBB"
         uuid created_by FK
         timestamptz created_at
@@ -600,6 +601,40 @@ Two views, both `security_invoker`, so a reader sees only the companies RLS lets
 - **`pay_payroll_balance(company_id, kind, amount, paid_on, method, request_id)`**: `wages` (4110), `wage_tax` (4210) or `pension` (4310), the accounts `post_payroll` credits. Debit that account, credit bank or cash.
 - Both post one entry through `ledger_post_entry` (source `payment`, the request id as `source_id`), never more than is owed, and take turns on a lock. No new codes: `KX006` another role or company; `KX007` a bad input or more than is owed; `KX003` a missing account; `KX010` the same request again; `KX004` / `KX005` a sealed or missing month.
 
+## 17. The tax held back from rent (`20261223130000_rent_tax.sql`, #392)
+
+Whoever pays rent holds back 9% of the rent without VAT for ATK (form WR), by the 15th of the next month, unless the landlord's income is exempt: Law 06/L-105, article 31.3, and Law 05/L-028, article 39.4.
+
+- **`tax_rates`**: rates with the date they are valid from, like `vat_rates`. `rent_withheld` is 9%.
+- **4220 "Tatimi i mbajtur në burim nga qiraja"** is new in the chart, also for the companies that exist. `pay_payroll_balance` pays it with the kind `rent_tax`.
+- **`rent_tax_rows(company_id, from, to)`**: each rent (a posted entry that debits 6020) with its state: `withheld`, `exempt` or `open`, when nobody has answered. Invoker rights: RLS decides.
+- **`post_rent_tax(entry_id, decision)`**: `withheld` posts the tax with the date of the rent. While the landlord is still owed the rent: debit payables, credit 4220, and a bill's open amount goes down by the tax (`invoice_payments`, method `rent_tax`). When the landlord got the whole amount: debit 6020, credit 4220, on the grossed-up rent. `exempt` only records the answer. The expense form writes the tax in the rent's own entry, which counts as withheld too.
+- **`rent_tax_decisions`**: append-only. A reversed tax entry doesn't count, so the rent is asked again.
+- Errors: `KX033` (new) a Storno of a rent whose tax still stands in its own entry; `KX006`, `KX007`, `KX010`, `KX003`, `KX004` and `KX005` as elsewhere.
+
+## 18. The cost of the goods sold (`20261223140000_stock_count.sql`, #392)
+
+Goods for resale go to 2100. Kontix keeps no stock cards, so the business counts what is left at the end of the month, at the purchase price without VAT (periodic inventory), and the difference is the cost of what was sold: debit 6030, credit 2100, on the last day of the month (source `stock`).
+
+- **`stock_month(period_id)`**: the goods there were to sell, the product sales, the count that stands and what the books hold now. Invoker rights.
+- **`post_stock_count(period_id, counted)`**: posts the cost. A count equal to the books posts nothing and can be done again.
+- **`stock_counts`**: append-only. A reversed count doesn't count, so the month can be counted again after a Storno.
+- Errors: `KX007` more than the books have (a purchase is missing) or a bad amount; `KX010` counted already; `KX034` (new) a later month is counted; `KX004`, `KX003` and `KX006` as elsewhere.
+- Nothing blocks the seal or the close of the year: Muaji and Viti warn while goods were sold and not counted.
+
+## 19. The quarter of a small business (`20261223150000_small_business.sql`, #392)
+
+A small business pays tax every quarter on the income it **received**, not on its profit: form QS for a company (up to 30 000 € a year, Law 06/L-105) and IS for an individual business (up to 50 000 €, Law 05/L-028). 3% of trade, transport and farming, 9% of services, professions and crafts, at least 37,50 €; nothing without income, but the form is still filed. An individual business also pays the owner's pension: a third of the tax, at least 30% of the minimum wage. A business without VAT also files its sales and purchase books by quarter. All by the 15th after the quarter.
+
+- **`companies.legal_form`** (`company`, `individual`) and **`companies.tax_regime`** (`real`, `small`), changed in Cilësimet. `real` sees nothing of the quarterly tax.
+- **`small_business_rates`**: the rates, limits and minimums with their dates. The minimum wage comes from `payroll_rates`.
+- **`received_income(company_id, from, to)`**: the income received, by source: `products` (7010), `services` (7020), `other`, `debts` (collected with no invoice behind them). An invoice counts when it is paid, in its own proportions. Invoker rights.
+- **`small_tax(legal_form, on, trade, services, rent)`**: the tax and the pension. `src/modules/quarter/calc.ts` computes the same for the screen; both are tested with ATK's examples.
+- **`declare_quarter(company_id, year, quarter, activities)`**: computes again, posts and keeps the return in **`quarter_returns`** (append-only). A company debits 6900 "Shpenzimi i tatimit në fitim"; an individual business debits 3600 "Tërheqjet e pronarit", because the tax and the pension are the owner's. Both credit 4410, which `pay_payroll_balance` pays with the kind `income_tax`. 3600 and 6900 are new in the chart, also for the companies that exist.
+- **`standing_quarter_returns(company_id)`**: the returns that count. A Storno of the entry opens the quarter again.
+- **`small_sales_book`**, **`small_purchase_book`**: the quarterly books of a business without VAT. Kontix can't tell a sale abroad or an import there, so all amounts are in the domestic columns.
+- Errors: `KX007` a quarter that isn't over, a company that isn't small or an income without an answer; `KX010` declared already; `KX003` and `KX006` as elsewhere.
+
 ## Functions
 
 **Built in #52**
@@ -680,7 +715,7 @@ Two views, both `security_invoker`, so a reader sees only the companies RLS lets
 2. **`account_balances` per month is enough.** The opening balance at any date is the sum of the earlier months. A new company's opening balances are posted as one `opening` entry in its first month, so there is no separate yearly row.
 3. **Indexes built:** `(company_id, entry_date)` on entries; `(company_id, account_id)` on lines (lines have no period, the account card joins entries by date); `(company_id, period_id)` on balances; `(company_id, status)` on invoices and bank lines; `(user_id)` on memberships. The draft and job indexes come with those tables.
 4. **Partitioning** journal lines by year stays for later.
-5. **`tax_regime`** stays free text until the professor answers spec section 12.
+5. **`tax_regime`** was free text until #392; now it is `real` or `small` (section 19).
 
 ## Differences from the first sketch
 

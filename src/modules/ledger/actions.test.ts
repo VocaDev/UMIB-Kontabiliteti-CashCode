@@ -190,6 +190,43 @@ describe("recordDraft and recordPlainDraft (#388): one call to the database, so 
     expect(revalidatePath).toHaveBeenCalledWith("/journal");
   });
 
+  describe("rent (#392)", () => {
+    const RENT_TAX = uid(88);
+    beforeEach(() => {
+      tables.accounts = [{ id: EXPENSE, code: "6020" }, { id: RENT_TAX, code: "4220" }];
+      tables.tax_rates = [{ rate: "9.000", valid_from: "2015-09-01", valid_to: null }];
+    });
+
+    it("holds the tax back in the entry itself: 100.00 of rent, 109.00 to the landlord and 9.00 to ATK", async () => {
+      rpcAnswers.record_draft = [ok(ENTRY)];
+      expect(await recordPlainDraft(plain({ rentTax: "withheld" }))).toEqual({ ok: true, data: { entryId: ENTRY } });
+      expect(rpcCalls).toHaveLength(1);
+      const { lines } = rpcCalls[0].args.p_draft as { lines: { account_id: string; debit: string; credit: string }[] };
+      expect(lines.map((l) => [l.account_id, l.debit, l.credit])).toEqual([
+        [EXPENSE, "100.00", "0.00"], [VAT_IN, "18.00", "0.00"], [BANK, "0.00", "109.00"], [RENT_TAX, "0.00", "9.00"],
+      ]);
+    });
+
+    it("remembers that the landlord is exempt, and still says the entry is recorded when that isn't saved", async () => {
+      rpcAnswers.record_draft = [ok(ENTRY), ok(ENTRY)];
+      rpcAnswers.post_rent_tax = [ok(uid(89)), fail("KX006")];
+      expect(await recordPlainDraft(plain({ rentTax: "exempt" }))).toEqual({ ok: true, data: { entryId: ENTRY } });
+      expect(rpcCalls[1]).toEqual({ fn: "post_rent_tax", args: { p_entry_id: ENTRY, p_decision: "exempt" } });
+      expect(await recordPlainDraft(plain({ rentTax: "exempt" }))).toEqual({ ok: true, data: { entryId: ENTRY } });
+    });
+
+    it("refuses a category that isn't rent, a missing landlord and a missing rate", async () => {
+      tables.accounts = [{ id: uid(90), code: "6020" }, { id: RENT_TAX, code: "4220" }];
+      expect(await recordPlainDraft(plain({ rentTax: "withheld" }))).toEqual({ ok: false, code: "invalid" });
+      tables.accounts = [{ id: EXPENSE, code: "6020" }, { id: RENT_TAX, code: "4220" }];
+      expect(await recordPlainDraft(plain({ rentTax: "withheld", partnerId: null, vatCodeId: null }))).toEqual({ ok: false, code: "supplier" });
+      tables.tax_rates = [];
+      expect(await recordPlainDraft(plain({ rentTax: "withheld" }))).toEqual({ ok: false, code: "KX003" });
+      expect(await recordPlainDraft(plain({ rentTax: "maybe" }))).toEqual({ ok: false, code: "invalid" });
+      expect(rpcCalls).toEqual([]);
+    });
+  });
+
   it.each(["KX004", "KX005", "KX013", "KX010"])("passes on %s, and refreshes nothing", async (code) => {
     rpcAnswers.record_draft = [fail(code), fail(code)];
     expect(await recordDraft(draft({ id: DRAFT }))).toEqual({ ok: false, code });

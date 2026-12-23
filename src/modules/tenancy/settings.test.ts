@@ -18,3 +18,8 @@ it("takes the address and the VAT number at any time, for the invoices",()=>{
   const unregistered={...current,vat_registered:false};form.set("vatNumber","330123456");
   expect(settingsChanges(form,unregistered,true)).toEqual({ok:true,data:{name:"A",business_kind:"trade",address:null}});
 });
+it("takes the legal form and how the profit tax is paid, at any time (#392)",()=>{
+  const form=new FormData();form.set("name","A");form.set("legalForm","individual");form.set("taxRegime","small");
+  expect(settingsChanges(form,current,true)).toEqual({ok:true,data:{name:"A",business_kind:"trade",legal_form:"individual",tax_regime:"small"}});
+  form.set("taxRegime","none");expect(settingsChanges(form,current,true)).toEqual({ok:false,code:"invalid"});
+});

@@ -1,9 +1,11 @@
 // The rows of each export, from data already read. Pure functions, so they are tested without a database.
 import type { AmountGroup, BalanceSheet, ProfitAndLoss } from "../ledger/figures";
 import { periodEnd, type Period } from "../periods/calendar";
+import type { SmallBookRow } from "../quarter/queries";
 import type { getGeneralLedger } from "../reports/general-ledger";
 import type { Chart } from "../ledger/queries";
 import type { getJournal } from "../ledger/queries";
+import { sumCents } from "../../lib/money";
 import { amount, atkDate, text } from "./csv";
 
 export type VatBook = "sales" | "purchases";
@@ -49,6 +51,26 @@ export function vatBookRows(book: VatBook, rows: VatBookRow[], period: Period): 
     atkDate(row.entry_date), text(row.document_no), text(row.partner_name), text(partnerCode(book, row)),
     text(row.partner_vat_number), ...columns.map((column) => amount(row[column] ?? "0")),
   ])];
+}
+
+// ATK's columns for a business without VAT (notes/kosovo-rules.md, sections 3 and 4): a … d, and a … g. Kontix doesn't know
+// a sale abroad or an import here, so those columns are 0 and the total is the domestic ones.
+const SMALL_BOOK_COLUMNS = { sales: ["a", "b", "c", "d"], purchases: ["a", "b", "c", "d", "e", "f", "g"] } as const;
+
+/**
+ * A book of one quarter of a business without VAT (#392). A sale without a buyer is code 1, the daily turnover of the
+ * fiscal device; a purchase without the seller's NUI stays empty, so it is seen and filled in.
+ */
+export function smallBookRows(book: VatBook, rows: SmallBookRow[], lastDay: string): string[][] {
+  const columns = SMALL_BOOK_COLUMNS[book];
+  const header = ["1", "2", "3", "4", ...columns];
+  if (!rows.length) return [header, [atkDate(lastDay), "", "", "0", ...columns.map(() => "0.00")]];
+  return [header, ...rows.map((row) => {
+    const total = sumCents([row.a, row.b ?? "0", row.c ?? "0"]);
+    const cells: string[] = book === "sales" ? [amount(row.a), "0.00", "0.00", amount(total)]
+      : [amount(row.a), amount(row.b ?? "0"), amount(row.c ?? "0"), "0.00", "0.00", "0.00", amount(total)];
+    return [atkDate(row.entry_date), text(row.document_no), text(row.partner_name), text(row.partner_nui ?? (book === "sales" && !row.partner_name ? "1" : "")), ...cells];
+  })];
 }
 
 type Labels = Record<"date" | "entryNo" | "description" | "accountCode" | "account" | "debit" | "credit"

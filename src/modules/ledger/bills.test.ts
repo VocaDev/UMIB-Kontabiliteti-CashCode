@@ -69,6 +69,14 @@ beforeEach(() => {
 });
 
 describe("saveUnpaidBill", () => {
+  it("holds back the tax of an unpaid rent after the bill is posted, and says when that isn't saved (#392)", async () => {
+    answers["rpc.post_rent_tax"] = [{ data: uid(74) }];
+    expect(await saveUnpaidBill(bill({ rentTax: "withheld" }))).toEqual({ ok: true, data: { invoiceId: INVOICE, entryId: ENTRY } });
+    expect(rpcCalls.at(-1)).toEqual({ fn: "post_rent_tax", args: { p_entry_id: ENTRY, p_decision: "withheld" } });
+    script();
+    expect(await saveUnpaidBill(bill({ rentTax: "withheld" }))).toEqual({ ok: true, data: { invoiceId: INVOICE, entryId: ENTRY, rentTaxOpen: true } });
+  });
+
   it("saves a purchase invoice with one line at the rate valid on the date, then posts it with post_invoice", async () => {
     expect(await saveUnpaidBill(bill())).toEqual({ ok: true, data: { invoiceId: INVOICE, entryId: ENTRY } });
     expect(op("invoices", "insert")[0].payload).toEqual({

@@ -15,10 +15,12 @@ code,name_sq,name_en,type
 3010,Kapitali aksionar,Share capital,equity
 3400,Fitimi i mbajtur,Retained earnings,equity
 3500,Fitimi ose humbja e vitit aktual,Current-year profit or loss,equity
+3600,Tërheqjet e pronarit,Owner's drawings,equity
 4010,Furnitorët vendorë,Domestic suppliers,liability
 4020,Furnitorët e huaj,Foreign suppliers,liability
 4110,Pagat e pagueshme,Salaries payable,liability
 4210,Tatimi në të ardhurat personale i mbajtur në burim nga pagat,Income tax withheld from salaries,liability
+4220,Tatimi i mbajtur në burim nga qiraja,Tax withheld from rent,liability
 4310,Kontributet pensionale të pagueshme,Pension contributions payable,liability
 4410,Tatimi në fitim i pagueshëm,Profit tax payable,liability
 4510,Paradhënie të pranuara nga klientët (përfshirë vauçerët e dhuratave),Advances received from customers (including gift vouchers),liability
@@ -41,6 +43,7 @@ code,name_sq,name_en,type
 6830,Reklamimi (përfshirë reklamat online),Advertising expense (including online ads),expense
 6840,Shpenzime të tjera,Other expenses,expense
 6850,Humbjet nga diferencat e kursit të këmbimit,Foreign exchange losses,expense
+6900,Shpenzimi i tatimit në fitim,Profit tax expense,expense
 7010,Shitja e produkteve,Product sales,revenue
 7020,Të ardhura nga shërbimet,Service revenue,revenue
 7090,Të ardhura të tjera,Other income,revenue

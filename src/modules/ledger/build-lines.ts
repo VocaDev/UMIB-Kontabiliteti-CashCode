@@ -2,6 +2,7 @@
 // Pure functions: the categories, the posting accounts and the VAT rates come in as data.
 // All arithmetic is in integer cents (bigint). Nothing here passes an amount through Number().
 import { fromCents, toCents } from "../../lib/money";
+import { rentTaxOf } from "./rent-schema";
 import type { DraftLineInput, PaidBy } from "./schema";
 
 const ZERO = BigInt(0);
@@ -66,6 +67,8 @@ export type PlainEntry = {
   vatCodeId: string | null;
   partnerId: string | null;
   description: string | null;
+  /** Rent (#392): the tax held back from it, for ATK. The landlord gets that much less. `rate` in hundredths of a percent. */
+  withhold?: { accountId: string; rate: bigint };
 };
 
 /** The company's mapping of purposes to account ids (posting_accounts). */
@@ -77,6 +80,7 @@ export type BuildResult = { ok: true; lines: DraftLineInput[] } | { ok: false; c
 /**
  * Cash, bank or "not paid yet", with or without VAT. The amount is the total on the receipt.
  *   purchase: debit the expense (net), debit input VAT, credit cash / bank / payables (total)
+ *   rent:     as a purchase, but the credit is split: the landlord gets the total less the tax, ATK the tax
  *   sale:     debit cash / bank / receivables (total), credit revenue (net), credit output VAT
  * Net is the total divided by (1 + rate), rounded to the cent, and the VAT is the rest, so the lines always balance.
  */
@@ -122,10 +126,13 @@ export function buildLines(entry: PlainEntry, accounts: PostingAccounts, vat: Ma
     vatRole,
   });
 
+  const held = purchase && entry.withhold ? rentTaxOf(net, entry.withhold.rate) : ZERO;
+
   const lines = [
     line(entry.categoryAccountId, net, purchase, entry.vatCodeId ? "base" : null),
     ...(tax > ZERO ? [line(taxAccount!, tax, purchase, "tax")] : []),
-    line(settle, total, !purchase, null),
+    line(settle, total - held, !purchase, null),
+    ...(held > ZERO ? [line(entry.withhold!.accountId, held, false, null)] : []),
   ];
   return { ok: true, lines };
 }

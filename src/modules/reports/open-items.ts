@@ -7,7 +7,8 @@ const min = (a: bigint, b: bigint) => (a < b ? a : b);
 const positive = (value: bigint) => (value > ZERO ? value : ZERO);
 
 export type Month = { year: number; month: number };
-export type PayrollKind = "wages" | "wage_tax" | "pension";
+/** What is owed month by month and paid with pay_payroll_balance: a payroll, the tax held back from rent and the tax of a quarter (#392). */
+export type PayrollKind = "wages" | "wage_tax" | "pension" | "rent_tax" | "income_tax";
 
 /** `name` is the partner's or the account's. The kinds with no name get their words from the messages. */
 export type OpenItem = {

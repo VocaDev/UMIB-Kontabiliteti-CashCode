@@ -21,6 +21,7 @@ import {
   type PostingDateCheck,
 } from "../ui";
 import { formatMoney, fromCents } from "../../lib/money";
+import type { RentDecision } from "../../modules/ledger/rent-schema";
 import { SaveError, saveError } from "./save-error";
 import {
   FLOW_DIRECTION,
@@ -28,6 +29,8 @@ import {
   checkPlainDraft,
   checkUnpaidBill,
   checkUnpaidSale,
+  isRent,
+  rentPreview,
   defaultVat,
   describe,
   isCustomer,
@@ -167,6 +170,8 @@ function PlainForm({
   const [date, setDate] = useState<PostingDateCheck | null>(() => checkPostingDate(formatDate(data.posting.today), data.posting));
   const [paidBy, setPaidBy] = useState<PaidBy | null>(mode === "cash" ? "cash" : null);
   const [billNumber, setBillNumber] = useState("");
+  // The rule for rent (#392): the tax is held back, unless the landlord is exempt.
+  const [rentTax, setRentTax] = useState<RentDecision>("withheld");
   const [error, setError] = useState<LedgerErrorCode | null>(null);
   // A refusal of issueInvoice that isn't a ledger code (the customer, the lines, the VAT).
   const [saleError, setSaleError] = useState<MessageKey | null>(null);
@@ -201,6 +206,8 @@ function PlainForm({
   }
 
   const partner = data.partners.find((p) => p.id === partnerId);
+  const rent = flow === "moneyOut" && isRent(categoryId, data);
+  const withheld = rent && rentTax === "withheld";
   const input: PlainDraftInput = {
     id: requestId,
     companyId: data.companyId,
@@ -212,12 +219,14 @@ function PlainForm({
     paidBy: paidBy ?? ("" as PaidBy),
     partnerId: partner ? partner.id : null,
     documentId,
+    ...(rent ? { rentTax } : {}),
   };
+  const split = withheld ? rentPreview(input, data) : null;
   const unpaid = mode === "expense" && paidBy === "unpaid" && !!saveUnpaidBill;
   const unpaidSale = mode === "income" && paidBy === "unpaid" && !!issueUnpaidSale;
   // Deductible VAT needs the supplier's NUI in the purchase book (#387); without VAT the supplier stays optional.
   const deductible = flow === "moneyOut" && needsSupplier(input, data);
-  const supplierRequired = unpaid || deductible;
+  const supplierRequired = unpaid || deductible || withheld;
   const check = checkPlainDraft(input, data);
   const bill = unpaid || unpaidSale ? billPreview(input, data.vatCodes) : null;
   const problem = !check.ok ? check.problem
@@ -225,6 +234,9 @@ function PlainForm({
       : unpaidSale ? checkUnpaidSale(input, data.vatCodes)
         : supplierRequired && !input.partnerId ? "supplier" : null;
   const blocked = problem ? t(`ledger.plain.blocked.${problem}` as MessageKey) : undefined;
+
+  const rentAmounts = split && { landlord: formatMoney(fromCents(split.landlord)), tax: formatMoney(fromCents(split.tax)) };
+  const rentDone = rentAmounts ? ` ${t("ledger.plain.rent.done", rentAmounts)}` : "";
 
   function record() {
     startTransition(async () => {
@@ -246,11 +258,12 @@ function PlainForm({
         // A purchase invoice, posted by post_invoice. A retry finds it by supplier and number.
         const saved = await saveUnpaidBill(toUnpaidBill(input, billNumber)).catch(() => ({ ok: false as const, code: "failed" as const }));
         if (!saved.ok) return setError(await saveError(saved.code));
-        return setDone(t("ledger.plain.doneBill", { number: billNumber.trim(), partner: partner?.name ?? "" }));
+        const bill = t("ledger.plain.doneBill", { number: billNumber.trim(), partner: partner?.name ?? "" });
+        return setDone(saved.data.rentTaxOpen ? `${bill} ${t("ledger.plain.rent.open")}` : bill + rentDone);
       }
       const result = await recordPlainDraft(input).catch(() => ({ ok: false as const, code: "failed" as const }));
       if (!result.ok) return setError(await saveError(result.code));
-      setDone(t("ledger.plain.done", { category: category ? label(category) : "", amount: formatMoney(input.amount), date: formatDate(input.entryDate) }));
+      setDone(t("ledger.plain.done", { category: category ? label(category) : "", amount: formatMoney(input.amount), date: formatDate(input.entryDate) }) + rentDone);
     });
   }
 
@@ -307,7 +320,7 @@ function PlainForm({
         field(
           <SelectField
             label={t(supplierRequired ? "ledger.plain.partnerRequired" : "ledger.plain.partner")}
-            hint={deductible ? t("ledger.plain.partnerVat") : undefined}
+            hint={withheld ? t("ledger.plain.rent.landlord") : deductible ? t("ledger.plain.partnerVat") : undefined}
             placeholder={t(supplierRequired ? "ledger.plain.pick" : "ledger.plain.partnerNone")}
             value={partnerId}
             onChange={(e) => setPartnerId(e.target.value)}
@@ -322,8 +335,8 @@ function PlainForm({
       )}
       {field(
         <MoneyField
-          label={t(flow === "moneyOut" ? "ledger.plain.amount.out" : "ledger.plain.amount.in")}
-          hint={t("ledger.plain.amountHint")}
+          label={t(rent ? "ledger.plain.rent.amount" : flow === "moneyOut" ? "ledger.plain.amount.out" : "ledger.plain.amount.in")}
+          hint={t(rent ? "ledger.plain.rent.amountHint" : "ledger.plain.amountHint")}
           value={amount}
           onChange={setAmount}
           labels={moneyLabels(t)}
@@ -336,6 +349,22 @@ function PlainForm({
           onChange={setVatCodeId}
           options={vat.map((c) => ({ value: c.id, label: t(`ledger.plain.vat.${c.rate}` as MessageKey) }))}
         />
+      )}
+      {rent && data.rent && (
+        <div>
+          <Choices
+            legend={t("ledger.plain.rent.question", { rate: data.rent.rate.replace(/\.?0+$/, "") })}
+            value={rentTax}
+            onChange={setRentTax}
+            options={[
+              { value: "withheld", label: t("ledger.plain.rent.yes") },
+              { value: "exempt", label: t("ledger.plain.rent.no") },
+            ]}
+          />
+          <p role="status" className="mt-2 max-w-md text-sm text-ink-2">
+            {t(rentTax === "exempt" ? "ledger.plain.rent.exempt" : rentAmounts ? "ledger.plain.rent.split" : "ledger.plain.rent.why", rentAmounts ?? undefined)}
+          </p>
+        </div>
       )}
       {/* An unpaid bill is posted from its net (post_invoice), so the split is shown before posting (B38). */}
       {(unpaid || unpaidSale) && bill && (

@@ -12,7 +12,9 @@ it("reads the plain form's data for the user's company, with open and sealed mon
       const table = u.pathname.split("/").pop()!;
       seen[table] = u.searchParams;
       const rows: Record<string, unknown[]> = {
-        categories: [{ id: "cat", direction: "in", label_sq: "Qiraja", label_en: "Rent", default_vat_code_id: "v18" }],
+        categories: [{ id: "cat", direction: "in", label_sq: "Qiraja", label_en: "Rent", default_vat_code_id: "v18", account_id: "a6020" }],
+        accounts: [{ id: "a6020" }],
+        tax_rates: [{ rate: "9.000", valid_from: "2015-09-01", valid_to: null }],
         vat_codes: [{ id: "v18", code: "in_18", vat_rate_code: "standard" }, { id: "vfree", code: "in_vat_free", vat_rate_code: null }],
         // The 16% of before 2015 has ended; the form takes the rate valid today.
         vat_rates: [
@@ -37,8 +39,11 @@ it("reads the plain form's data for the user's company, with open and sealed mon
     vatCodes: [{ id: "v18", code: "in_18", rate: "18" }, { id: "vfree", code: "in_vat_free", rate: null }],
     partners: [{ id: "p1", name: "KEDS" }],
     vatRegistered: true,
+    rent: { rate: "9.00", categoryIds: ["cat"] },
     posting: { today: "2026-11-24", openMonths: ["2026-11", "2026-12"], sealedMonths: [{ month: "2026-10", sealedBy: "" }] },
   });
+  expect(seen.accounts.get("company_id")).toBe("eq.company");
+  expect(seen.accounts.get("code")).toBe("eq.6020");
   expect(seen.categories.get("company_id")).toBe("eq.company");
   expect(seen.categories.get("is_active")).toBe("eq.true");
   expect(seen.categories.get("direction")).toBe("in.(in)");

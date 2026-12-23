@@ -6,6 +6,7 @@ import type { ActionResult, LedgerErrorCode, PaidBy, PlainDraftInput, UnpaidBill
 import { checkPostingDate, isPostingAllowed, type PostingDateCheck } from "../ui/postingDate";
 import { fromCents, toCents } from "../../lib/money";
 import { splitGross } from "../../modules/ledger/bills-schema";
+import { rentTaxOf } from "../../modules/ledger/rent-schema";
 import type { IssueRateCode } from "../../modules/invoices/issue";
 
 export type { ActionResult, LedgerErrorCode, PaidBy, PlainDraftInput, UnpaidBillInput };
@@ -41,6 +42,8 @@ export type FormData = {
   posting: PostingContext;
   /** companies.vat_registered: without it, the form doesn't ask about VAT and sends none. */
   vatRegistered: boolean;
+  /** Rent (#392): its categories, and the percent held back from it for ATK, valid today ("9.00"). */
+  rent?: { rate: string; categoryIds: string[] } | null;
 };
 
 /** Why the form can't be sent yet. Shown next to "Regjistro"; never sent to the server. */
@@ -146,7 +149,7 @@ export function needsSupplier(input: Pick<PlainDraftInput, "categoryId" | "vatCo
 }
 
 /** "Ende s'e kam paguar" (#157, part C): saveUnpaidBill of @/modules/ledger. */
-export type SaveUnpaidBill = (input: UnpaidBillInput) => Promise<ActionResult<{ invoiceId: string; entryId: string }>>;
+export type SaveUnpaidBill = (input: UnpaidBillInput) => Promise<ActionResult<{ invoiceId: string; entryId: string; rentTaxOpen?: true }>>;
 
 /**
  * An unpaid bill also needs the supplier and the bill's number, which a purchase invoice keeps.
@@ -165,7 +168,22 @@ export function toUnpaidBill(input: PlainDraftInput, number: string): UnpaidBill
     companyId: input.companyId, categoryId: input.categoryId, partnerId: input.partnerId ?? "", number: number.trim(),
     issueDate: input.entryDate, gross: input.amount, vatCodeId: input.vatCodeId, description: input.description,
     ...(input.documentId ? { documentId: input.documentId } : {}),
+    ...(input.rentTax ? { rentTax: input.rentTax } : {}),
   };
+}
+
+/** The category is rent, so the form asks whether the tax is held back (#392). */
+export const isRent = (categoryId: string, data: Pick<FormData, "rent">) => !!data.rent?.categoryIds.includes(categoryId);
+
+/**
+ * What the landlord gets and what goes to ATK, as buildLines and post_rent_tax post it: the tax is counted on the
+ * rent without VAT. null until the amount is valid.
+ */
+export function rentPreview(input: Pick<PlainDraftInput, "amount" | "vatCodeId">, data: Pick<FormData, "rent" | "vatCodes">) {
+  const bill = data.rent ? billPreview(input, data.vatCodes) : null;
+  if (!bill || !data.rent) return null;
+  const tax = rentTaxOf(bill.net, toCents(data.rent.rate));
+  return { tax, landlord: toCents(input.amount) - tax };
 }
 
 // ---- A manual sale not paid yet (B95) ----

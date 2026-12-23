@@ -12,7 +12,8 @@ import { createClient } from "../../lib/supabase/server";
 import { parseBalancePayment, parseBillPayment, parseUnpaidBill, splitGross } from "./bills-schema";
 import { buildLines, checkVat, resolveVat, type PostingAccounts, type VatCodeRow, type VatRateRow } from "./build-lines";
 import { fromDbError, isFinalRefusal, type ActionResult, type LedgerErrorCode } from "./errors";
-import { parseDraft, parseDraftId, parseDraftIds, parsePlainDraft, parseReversal, toDbDraft, type DraftInput } from "./schema";
+import { RENT_ACCOUNT, RENT_TAX_ACCOUNT, rentRateOn, type RentDecision, type TaxRateRow } from "./rent-schema";
+import { parseDraft, parseDraftId, parseDraftIds, parsePlainDraft, parseReversal, toDbDraft, type DraftInput, type PlainDraftInput } from "./schema";
 
 type Supabase = Awaited<ReturnType<typeof createClient>>;
 
@@ -100,11 +101,36 @@ export async function savePlainDraft(input: unknown): Promise<ActionResult<{ dra
 
 /** "Regjistro" on the plain form (an expense, a sale, cash): saved and posted in one step. */
 export async function recordPlainDraft(input: unknown): Promise<ActionResult<{ entryId: string }>> {
-  return fromPlain(input, record);
+  return fromPlain(input, async (supabase, draft, plain) => {
+    const recorded = await record(supabase, draft);
+    // "Exempt" posts nothing; it is only remembered, so Muaji doesn't ask. If it isn't saved, Muaji asks.
+    if (recorded.ok && plain.rentTax === "exempt") await postRentTax(supabase, recorded.data.entryId, "exempt");
+    return recorded;
+  });
+}
+
+/** The answer about the rent tax of a posted entry (#392). False when it isn't saved: the rent then waits on Muaji. */
+async function postRentTax(supabase: Supabase, entryId: string, decision: RentDecision): Promise<boolean> {
+  const { error } = await supabase.rpc("post_rent_tax", { p_entry_id: entryId, p_decision: decision });
+  return !error;
+}
+
+/** The account and the rate of the tax held back from rent, on a date. "invalid" when the category isn't rent. */
+async function loadRentTax(supabase: Supabase, companyId: string, categoryAccountId: string, date: string) {
+  const [accounts, rates] = await Promise.all([
+    supabase.from("accounts").select("id, code").eq("company_id", companyId).in("code", [RENT_ACCOUNT, RENT_TAX_ACCOUNT]),
+    supabase.from("tax_rates").select("rate::text, valid_from, valid_to").eq("kind", "rent_withheld"),
+  ]);
+  if (accounts.error || rates.error) return "failed" as const;
+  const idOf = (code: string) => accounts.data.find((a) => a.code === code)?.id as string | undefined;
+  if (idOf(RENT_ACCOUNT) !== categoryAccountId) return "invalid" as const;
+  const accountId = idOf(RENT_TAX_ACCOUNT);
+  const rate = rentRateOn(rates.data as unknown as TaxRateRow[], date);
+  return accountId && rate !== null ? { accountId, rate } : "KX003" as const;
 }
 
 /** The owner's plain form: category, amount, VAT, how it was paid. The lines are built here, from the company's data. */
-async function fromPlain<T>(input: unknown, send: (supabase: Supabase, draft: DraftInput) => Promise<ActionResult<T>>): Promise<ActionResult<T>> {
+async function fromPlain<T>(input: unknown, send: (supabase: Supabase, draft: DraftInput, plain: PlainDraftInput) => Promise<ActionResult<T>>): Promise<ActionResult<T>> {
   const parsed = parsePlainDraft(input);
   if (!parsed.ok) return { ok: false, code: parsed.code };
   const plain = parsed.data;
@@ -127,6 +153,12 @@ async function fromPlain<T>(input: unknown, send: (supabase: Supabase, draft: Dr
     const accounts: PostingAccounts = {};
     for (const row of posting.data as { purpose: keyof PostingAccounts; account_id: string }[]) accounts[row.purpose] = row.account_id;
 
+    const withhold = plain.rentTax === "withheld"
+      ? await loadRentTax(supabase, plain.companyId, category.data.account_id as string, plain.entryDate) : undefined;
+    if (typeof withhold === "string") return { ok: false, code: withhold };
+    // The tax is declared under the landlord's name.
+    if (withhold && !plain.partnerId) return { ok: false, code: "supplier" };
+
     const built = buildLines(
       {
         direction: category.data.direction as "in" | "out",
@@ -136,6 +168,7 @@ async function fromPlain<T>(input: unknown, send: (supabase: Supabase, draft: Dr
         vatCodeId: plain.vatCodeId,
         partnerId: plain.partnerId,
         description: plain.description,
+        withhold,
       },
       accounts,
       vat,
@@ -156,7 +189,7 @@ async function fromPlain<T>(input: unknown, send: (supabase: Supabase, draft: Dr
       categoryId: plain.categoryId,
       documentId: plain.documentId,
       lines: built.lines,
-    });
+    }, plain);
   });
 }
 
@@ -275,7 +308,7 @@ async function billRate(supabase: Supabase, vatCodeId: string | null, date: stri
  * A retry finds the bill by supplier and number: a draft left by a lost answer gets this line instead, a posted one is KX010.
  * A bill refused for good (a sealed or a declared month) is removed, so no draft invoice blocks the month's close (#388).
  */
-export async function saveUnpaidBill(input: unknown): Promise<ActionResult<{ invoiceId: string; entryId: string }>> {
+export async function saveUnpaidBill(input: unknown): Promise<ActionResult<{ invoiceId: string; entryId: string; rentTaxOpen?: true }>> {
   const parsed = parseUnpaidBill(input);
   if (!parsed.ok) return { ok: false, code: parsed.code };
   const bill = parsed.data;
@@ -328,8 +361,10 @@ export async function saveUnpaidBill(input: unknown): Promise<ActionResult<{ inv
       return { ok: false, code };
     }
     if (typeof data !== "string") return { ok: false, code: "failed" };
+    // The bill is posted. When the answer about its rent tax isn't saved (#392), the form says so and Muaji asks again.
+    const answered = !bill.rentTax || await postRentTax(supabase, data, bill.rentTax);
     refresh();
-    return { ok: true, data: { invoiceId, entryId: data } };
+    return { ok: true, data: { invoiceId, entryId: data, ...(answered ? {} : { rentTaxOpen: true as const }) } };
   });
 }
 

@@ -170,3 +170,29 @@ describe("checkVat", () => {
     expect(checkVat([plain], vat)).toBe(true);
   });
 });
+
+describe("rent with the tax held back (#392)", () => {
+  const TAX = uid(77);
+  const withhold = { accountId: TAX, rate: BigInt(900) };
+
+  it("9% of the net goes to ATK's account, and the landlord gets the rest", () => {
+    expect(brief(lines(purchase({ amount: "354.00", paidBy: "bank", withhold })))).toEqual([
+      [EXPENSE, "300.00", "0.00", "base"], [VAT_IN, "54.00", "0.00", "tax"], [BANK, "0.00", "327.00", null], [TAX, "0.00", "27.00", null],
+    ]);
+    expect(brief(lines(purchase({ amount: "300.00", vatCodeId: null, withhold })))).toEqual([
+      [EXPENSE, "300.00", "0.00", null], [CASH, "0.00", "273.00", null], [TAX, "0.00", "27.00", null],
+    ]);
+  });
+
+  it("balances for any amount, and a tax under half a cent adds no empty line", () => {
+    for (const amount of ["0.05", "0.06", "1.00", "33.33", "250.01", "999.99", "1234.56"]) {
+      const ls = lines(purchase({ amount, withhold }));
+      expect(sumCents(ls.map((l) => l.debit))).toBe(sumCents(ls.map((l) => l.credit)));
+      expect(ls.every((l) => l.debit !== l.credit)).toBe(true);
+    }
+  });
+
+  it("never touches a sale", () => {
+    expect(lines(purchase({ direction: "out", categoryAccountId: REVENUE, vatCodeId: OUT_18, withhold })).some((l) => l.accountId === TAX)).toBe(false);
+  });
+});
