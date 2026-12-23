@@ -32,3 +32,23 @@ export function zPreview(input: ZInput, registered: boolean, rates: RateRow[]) {
   return { cash, card, gross, net, vat, rows, balanced: cash + card === gross && gross <= BigInt("999999999999999999") };
 }
 export const normalized = (value: string | null) => value === null ? "0.00" : fromCents(toCents(value));
+
+/** A Z report as the AI read it. `gross` is by rate code, or by "none" when the company isn't registered for VAT. */
+export type ReadZ = { date: string; documentId: string; gross: Record<string, string> };
+
+/**
+ * The sales per VAT rate, under the code that has that rate on the day. A rate that no code has, or that two codes
+ * share (0%), and an amount that isn't plain stay empty, so the person fills them in.
+ */
+export function readTotals(totals: unknown, total: unknown, date: string, registered: boolean, rates: RateRow[]): Record<string, string> {
+  const plain = (value: unknown): value is string => typeof value === "string" && amountPattern.test(value) && toCents(value) > zero;
+  if (!registered) return plain(total) ? { none: fromCents(toCents(total)) } : {};
+  const found: Record<string, string> = {};
+  for (const row of Array.isArray(totals) ? totals as { vat_rate?: unknown; gross?: unknown }[] : []) {
+    const rate = String(row?.vat_rate ?? "");
+    if (!amountPattern.test(rate) || !plain(row.gross)) continue;
+    const codes = rates.filter((r) => r.valid_from <= date && (r.valid_to === null || r.valid_to >= date) && toCents(r.rate) === toCents(rate));
+    if (codes.length === 1 && !found[codes[0].code]) found[codes[0].code] = fromCents(toCents(row.gross));
+  }
+  return found;
+}

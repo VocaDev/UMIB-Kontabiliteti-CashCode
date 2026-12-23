@@ -45,6 +45,8 @@ export type DraftCard = {
   hasLines: boolean;
   /** The plain form can correct it: one VAT rate at most, and a purchase (change.ts). */
   canChange: boolean;
+  /** The AI read a Z report: its totals are checked and booked as a day of the till (#330). */
+  zReport?: true;
   /** "Ndrysho": the draft's lines, pre-filled, in line order. */
   lines: DraftLineView[];
   /** draft_check: the warnings before "Po". */

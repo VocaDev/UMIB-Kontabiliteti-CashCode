@@ -96,6 +96,7 @@ describe("toCard", () => {
     // A Z report has no lines either, but isn't a purchase the plain form could hold.
     expect(toCard({ ...draftRow, lines: [], unbalanced_reason: "amounts_missing" } as never).canChange).toBe(true);
     expect(toCard({ ...draftRow, lines: [], unbalanced_reason: "z_report_not_supported" } as never).canChange).toBe(false);
+    expect(toCard({ ...draftRow, lines: [], unbalanced_reason: "z_report_not_supported" } as never).zReport).toBe(true);
     // Two rates in the VAT summary the AI read: the plain form would lose one.
     expect(toCard({ ...draftRow, lines: [], unbalanced_reason: "totals_mismatch", rates: [{ vat_rate: "18" }, { vat_rate: "8" }] } as never).canChange).toBe(false);
     // The same two rates on the bill's lines, when it has no summary.

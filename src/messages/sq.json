@@ -604,6 +604,8 @@
   "business.documents.takePhoto": "Fotografo",
   "business.documents.chooseFile": "Zgjidhni skedarin",
   "business.documents.zReport": "Raporti Z i arkës fiskale fotografohet edhe këtu, në fund të ditës. AI-ja lexon totalet sipas normës së TVSH-së dhe sipas pagesës.",
+  "business.documents.zReport.book": "Kontrolloni totalet dhe regjistrojeni",
+  "business.documents.zReport.check": "Ky është një raport Z. Kontrolloni totalet që lexoi AI-ja dhe shkruani sa u pagua me para të gatshme e sa me kartelë.",
   "business.documents.recent": "Të dërguara së fundi",
   "business.documents.sent": "Dërguar më {date}, ora {time}",
   "business.documents.read": "AI-ja lexoi: {partner}, {amount} €",

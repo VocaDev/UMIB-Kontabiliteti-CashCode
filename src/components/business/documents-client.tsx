@@ -207,12 +207,13 @@ const vatName = (code: string | null) => code?.replace(/^.*_(\d+)$/, "$1%") ?? "
  * "Jo" asks once and then rejects it, for every member. After "Po" the page's DraftNotice says what was posted.
  * The questions to the owner about it and their answers show on it (#389); with `answerable`, who is asked answers here.
  * The warnings come first, never as a block; "Ndrysho" shows the lines that would be recorded, and leads to the form that corrects them. `primary` fills "Po": only one filled button per page (#218).
- * `changeLink` false hides that link: the form opens drafts of the open company only, and Për miratim lists other clients' too.
+ * `firm` is Për miratim: it lists every client's drafts, so the form opens under the draft and not in the open company.
  * There a changed draft also has its own text: who changed it isn't saved, so it doesn't say "you".
+ * A Z report has no lines: the same link leads to its totals, to check and book (#330).
  * The line under the title ends with the account the amount goes to, so "Po" says what it approves.
  */
-export function DraftCardView({ draft, canPost, primary = false, changeLink = true, answerable = false, children }: {
-  draft: DraftCard; canPost: boolean; primary?: boolean; changeLink?: boolean; answerable?: boolean;
+export function DraftCardView({ draft, canPost, primary = false, firm = false, answerable = false, children }: {
+  draft: DraftCard; canPost: boolean; primary?: boolean; firm?: boolean; answerable?: boolean;
   /** More actions next to Po and Jo, e.g. "Hap" on Për miratim (#181). */
   children?: ReactNode;
 }) {
@@ -238,11 +239,11 @@ export function DraftCardView({ draft, canPost, primary = false, changeLink = tr
   const facts = { partner: draft.partnerName, amount: formatMoney(draft.amount), date: formatDate(draft.entryDate) };
 
   const change = (
-    <Link href={`/business-documents/${draft.id}`} className="font-medium text-link underline">
-      {t(draft.hasLines ? "business.documents.change.link" : "business.documents.change.fill")}
+    <Link href={firm ? `/approve/${draft.id}/change` : `/business-documents/${draft.id}`} className="font-medium text-link underline">
+      {t(draft.zReport ? "business.documents.zReport.book" : draft.hasLines ? "business.documents.change.link" : "business.documents.change.fill")}
     </Link>
   );
-  const title = draft.changed ? t(changeLink ? "business.documents.draft.changed" : "approve.changed") : (draft.question ?? draft.partnerName);
+  const title = draft.changed ? t(firm ? "approve.changed" : "business.documents.draft.changed") : (draft.question ?? draft.partnerName);
 
   // With no question to ask, the facts themselves are the title, so the supplier isn't written twice.
   const factsAsTitle = title === draft.partnerName;
@@ -291,7 +292,7 @@ export function DraftCardView({ draft, canPost, primary = false, changeLink = tr
               ))}
             </tbody>
           </table>
-          <p className="mt-2">{canPost && changeLink && draft.canChange ? change : <small>{t("business.documents.lines.note")}</small>}</p>
+          <p className="mt-2">{canPost && draft.canChange ? change : <small>{t("business.documents.lines.note")}</small>}</p>
         </Disclosure>
       )}
       </div>
@@ -317,13 +318,13 @@ export function DraftCardView({ draft, canPost, primary = false, changeLink = tr
 
       <div className="flex flex-wrap items-center gap-2 sm:justify-end">
         {canPost && (
-          <Button variant={primary ? "primary" : "soft"} disabled={busy} disabledReason={draft.hasLines ? undefined : t("business.documents.draft.noLines")} onClick={() => answer(approveDraft, t("business.documents.draft.posted", facts))}>
+          <Button variant={primary ? "primary" : "soft"} disabled={busy} disabledReason={draft.hasLines ? undefined : t(draft.zReport ? "business.documents.zReport.check" : "business.documents.draft.noLines")} onClick={() => answer(approveDraft, t("business.documents.draft.posted", facts))}>
             {busy ? t("business.documents.draft.busy") : t("business.yes")}
           </Button>
         )}
         <ConfirmButton label={t("business.no")} question={t("business.documents.draft.rejectAsk")} confirm={t("business.documents.draft.reject")}
           cancel={t("business.documents.draft.rejectCancel")} busy={busy} onConfirm={() => answer(rejectDraftReply)} />
-        {canPost && changeLink && !draft.hasLines && draft.canChange && <span className="text-sm">{change}</span>}
+        {canPost && !draft.hasLines && (draft.canChange || draft.zReport) && <span className="text-sm">{change}</span>}
         {children}
       </div>
     </li>

@@ -604,6 +604,8 @@
   "business.documents.takePhoto": "Take a photo",
   "business.documents.chooseFile": "Choose a file",
   "business.documents.zReport": "The Z report of the fiscal till is photographed here too, at the end of the day. The AI reads the totals by VAT rate and by payment type.",
+  "business.documents.zReport.book": "Check the totals and book it",
+  "business.documents.zReport.check": "This is a Z report. Check the totals the AI read and fill in how much was paid in cash and by card.",
   "business.documents.recent": "Recently sent",
   "business.documents.sent": "Sent on {date} at {time}",
   "business.documents.read": "The AI read: {partner}, {amount} €",
