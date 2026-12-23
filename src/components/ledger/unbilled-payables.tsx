@@ -5,7 +5,7 @@
 // invoice, so record_payment can't pay it. The "Pa furnitor" amount (no supplier on the line) is paid the same way.
 import { useI18n } from "../shell/i18n";
 import { formatMoney } from "../ui";
-import { billErrorKey, PayChooser, type PayError } from "./open-bills";
+import { billErrorKey, OWED_ROW, PayChooser, type PayError } from "./open-bills";
 import type { PostingContext } from "./plain-draft";
 import type { BalancePayResult, BillMethod } from "../../modules/ledger";
 import type { UnbilledPayable } from "../../modules/ledger/queries";
@@ -27,12 +27,12 @@ export function UnbilledPayables({ companyId, rows, posting, canPay, pay, noSupp
 }) {
   const { t } = useI18n();
   return (
-    <ul className="divide-y divide-rule rounded-(--r-lg) border border-rule">
+    <ul className="divide-y divide-rule rounded-(--r-lg) border border-rule-2">
       {rows.map((row) => (
-        <li key={row.partnerId ?? "none"} className="flex flex-col gap-2 p-4">
-          <div className="min-w-0">
+        <li key={row.partnerId ?? "none"} className={OWED_ROW}>
+          <div className="min-w-0 basis-full sm:flex-1 sm:basis-40">
             <span className="block font-medium wrap-anywhere">{row.partnerName ?? noSupplier ?? t("business.owe.noSupplier")}</span>
-            <span className="block text-sm text-ink-2">{t("business.unbilled.line", { amount: formatMoney(row.amount) })}</span>
+            <span className="block text-[13px] text-ink-2">{t("business.unbilled.line", { amount: formatMoney(row.amount) })}</span>
           </div>
           {/* Never more than the amount shown, and the server refuses more than is owed now. */}
           {canPay && <PayChooser amount={row.amount} notBefore={null} posting={posting} errorKey={unbilledErrorKey} allowPartial

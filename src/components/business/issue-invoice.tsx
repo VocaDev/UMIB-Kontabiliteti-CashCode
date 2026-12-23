@@ -97,7 +97,7 @@ export function IssueInvoiceForm({ data, issueInvoice, addCustomer }: {
       <fieldset className="flex flex-col gap-3">
         <legend className="mb-1.5 text-[13px] font-medium text-ink-2">{t("invoice.issue.lines")}</legend>
         {lines.map((line, i) => (
-          <div key={i} className="grid gap-3 rounded-(--r) border border-rule p-3 sm:grid-cols-[2fr_1fr_auto]">
+          <div key={i} className="grid gap-3 rounded-(--r) border border-rule-2 p-3 sm:grid-cols-[2fr_1fr_auto]">
             <TextField label={t("invoice.issue.description")} value={line.description} maxLength={500}
               onChange={(e) => setLine(i, { description: e.target.value })} />
             <MoneyField label={t("invoice.issue.net")} value={line.net} onChange={(net) => setLine(i, { net })} labels={moneyLabels(t)} />

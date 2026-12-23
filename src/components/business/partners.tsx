@@ -1,10 +1,11 @@
 import Link from "next/link";
+import { ListCell, ListRow, ListTable } from "@/components/ui";
 import { getPartners } from "@/modules/partners";
 import { partnerKindKey } from "@/modules/partners/schema";
 import type { CompanyContext } from "@/modules/tenancy/queries";
 import type { T } from "./i18n";
 import { PartnerForm } from "./partner-form";
-import { LinkButton, List, PageHeader, Row, Section } from "./parts";
+import { LinkButton, PageHeader, Section } from "./parts";
 
 export async function PartnersScreen({ context, editId, partnerId, t }: { context: CompanyContext; editId?: string; partnerId?: string; t: T }) {
   const all = await getPartners(context);
@@ -27,23 +28,20 @@ export async function PartnersScreen({ context, editId, partnerId, t }: { contex
       </Section>}
       {partnerId && <LinkButton href="/partners">{t("partners.list")}</LinkButton>}
       <Section title={t("partners.list")} count={partners.length}>
-        {partners.length ? <List>
+        {partners.length ? <ListTable columns={`minmax(0, 1fr) 10rem 9rem${canEdit ? " 9rem" : ""}`}
+          heads={[t("partners.name"), t("ledger.account.type"), t("company.nui"), ...(canEdit ? [""] : [])]}>
           {partners.map((partner) => (
-            <Row key={partner.id}>
-              <div className="flex flex-wrap items-start justify-between gap-x-4 gap-y-1">
-                <div className="min-w-0 flex-1 basis-32">
-                  <Link href={`/sales/${partner.id}`} className="font-medium text-link underline wrap-anywhere">{partner.name}</Link>
-                  <p className="text-sm text-ink-2">
-                    {t(partnerKindKey(partner.kind))} · {partner.nui
-                      ? t("business.partner.nui", { nui: partner.nui }) : t("business.partner.noNui")}
-                  </p>
-                </div>
-                {canEdit && <Link href={`/partners?edit=${partner.id}`} className="text-sm font-medium text-link underline"
-                  aria-label={t("partners.editName", { name: partner.name })}>{t("partners.edit")}</Link>}
-              </div>
-            </Row>
+            <ListRow key={partner.id}>
+              <ListCell kind="main"><Link href={`/sales/${partner.id}`} className="text-link underline">{partner.name}</Link></ListCell>
+              <ListCell>{t(partnerKindKey(partner.kind))}</ListCell>
+              <ListCell>{partner.nui
+                ? <span className="tabular-nums"><span className="lt:sr-only">{t("company.nui")} </span>{partner.nui}</span>
+                : <span className="text-ink-3">{t("business.partner.noNui")}</span>}</ListCell>
+              {canEdit && <ListCell kind="link"><Link href={`/partners?edit=${partner.id}`}
+                className="font-medium text-link underline" aria-label={t("partners.editName", { name: partner.name })}>{t("partners.edit")}</Link></ListCell>}
+            </ListRow>
           ))}
-        </List> : <p className="text-ink-2">{t("partners.empty")}</p>}
+        </ListTable> : <p className="text-ink-2">{t("partners.empty")}</p>}
       </Section>
     </>
   );

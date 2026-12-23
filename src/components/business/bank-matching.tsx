@@ -9,20 +9,30 @@ import { safeSuggestion, type BankMatching, type MatchLine } from "../../modules
 import { acceptSafeMatches, askClient, confirmMatch, postLineToAccount } from "../../modules/bank/matching-actions";
 import type { MatchTargets } from "../../modules/bank/target-choice";
 import { formatDate } from "../ui/postingDate";
+import { ListCell, ListRow, ListTable } from "../ui/ListTable";
 import { StatusTag } from "../ui/StatusTag";
 import { LineActions, MatchTargetsProvider } from "./bank-line-actions";
 import { AcceptSafeButton, LinkButton, QuestionForm } from "./bank-matching-client";
 import type { T } from "./i18n";
-import { Disclosure, Eur, List, Note, Row, Section, Tile, Tiles } from "./parts";
+import { Disclosure, Eur, Note, Section, Tile, Tiles } from "./parts";
 
-export function LineText({ line, t }: { line: MatchLine; t: T }) {
+/** The columns of a bank line on every bank page: the date, the text, what it is linked to, the amount. */
+export function BankLines({ t, children }: { t: T; children: ReactNode }) {
+  return (
+    <ListTable columns="6rem minmax(0, 1fr) 15rem 8rem" heads={[
+      t("export.date"), t("export.description"), t("ceo.invoices.status"), { label: t("export.statement.amount"), right: true },
+    ]}>{children}</ListTable>
+  );
+}
+
+/** What the statement says about the line, and what the client answered about it. */
+function LineText({ line, t }: { line: MatchLine; t: T }) {
   const { question } = line;
-  const extra = [line.counterparty, line.reference].filter(Boolean).join(" · ");
+  const extra = [line.counterparty, line.reference].filter((text) => text && text !== line.description).join(" · ");
   return (
     <>
-      <span className="block font-medium">{formatDate(line.bookingDate)}</span>
-      {line.description && <span className="block text-sm wrap-anywhere">{line.description}</span>}
-      {extra && <span className="block text-sm wrap-anywhere text-ink-2">{extra}</span>}
+      {line.description && <span className="block text-sm text-ink wrap-anywhere">{line.description}</span>}
+      {extra && <span className="block text-[13px] wrap-anywhere text-ink-2">{extra}</span>}
       {question && (question.answer || line.waiting) && (
         <span className="mt-1 block text-sm wrap-anywhere">{t("bank.question.asked")} {question.question}</span>
       )}
@@ -33,44 +43,58 @@ export function LineText({ line, t }: { line: MatchLine; t: T }) {
   );
 }
 
+export function BankLine({ line, status, t, children }: { line: MatchLine; status: ReactNode; t: T; children?: ReactNode }) {
+  return (
+    <ListRow>
+      <ListCell kind="main" className="tabular-nums lt:font-normal">{formatDate(line.bookingDate)}</ListCell>
+      <ListCell className="basis-full"><LineText line={line} t={t} /></ListCell>
+      <ListCell>{status}</ListCell>
+      <ListCell kind="amount"><Eur value={line.amount} /></ListCell>
+      {children && <ListCell kind="full">{children}</ListCell>}
+    </ListRow>
+  );
+}
+
 function OpenLine({ line, companyId, bankAccount, canMatch, canAsk, t }: {
   line: MatchLine; companyId: string; bankAccount: string; canMatch: boolean; canAsk: boolean; t: T;
 }) {
   const safe = safeSuggestion(line);
   return (
-    <Row aside={<Eur value={line.amount} />}>
-      <LineText line={line} t={t} />
-      <span className="mt-1 block">
-        {line.waiting ? <StatusTag tone="warn">{t("bank.question.waiting")}</StatusTag>
-          : safe ? <StatusTag tone="ok">{t("bank.match.safe")}</StatusTag>
-          : line.suggestions.length ? <StatusTag tone="warn">{t("bank.match.decide")}</StatusTag>
-            : <StatusTag tone="neutral">{t("bank.match.noTrace")}</StatusTag>}
-      </span>
-      {line.suggestions.length > 0 && (
-        <ul className="mt-2 flex flex-col gap-2">
-          {line.suggestions.map((suggestion) => {
-            const target = [suggestion.documentNo, suggestion.partnerName].filter(Boolean).join(" · ");
-            return (
-              <li key={suggestion.invoiceId ?? suggestion.entryId} className="flex flex-wrap items-center justify-between gap-2">
-                <span className="text-sm wrap-anywhere">
-                  {t(suggestion.kind === "entry" ? "bank.match.entry" : "bank.match.invoice", { target })}
-                </span>
-                {canMatch && <LinkButton companyId={companyId} lineId={line.id} invoiceId={suggestion.invoiceId}
-                  entryId={suggestion.entryId} label={t("bank.match.linkTo", { target: suggestion.documentNo })}
-                  primary={safe !== null} confirm={confirmMatch} />}
-              </li>
-            );
-          })}
-        </ul>
+    <BankLine line={line} t={t} status={line.waiting ? <StatusTag tone="warn">{t("bank.question.waiting")}</StatusTag>
+      : safe ? <StatusTag tone="ok">{t("bank.match.safe")}</StatusTag>
+      : line.suggestions.length ? <StatusTag tone="warn">{t("bank.match.decide")}</StatusTag>
+        : <StatusTag tone="neutral">{t("bank.match.noTrace")}</StatusTag>}>
+      {(line.suggestions.length > 0 || canMatch) && (
+        <div className="mt-1.5 flex flex-col gap-2 lt:pl-28">
+          {line.suggestions.length > 0 && (
+            <ul className="flex flex-col gap-1.5">
+              {line.suggestions.map((suggestion) => {
+                const target = [suggestion.documentNo, suggestion.partnerName].filter(Boolean).join(" · ");
+                return (
+                  <li key={suggestion.invoiceId ?? suggestion.entryId} className="flex flex-wrap items-center justify-between gap-2 rounded-(--r) bg-soft py-1.5 pr-1.5 pl-3">
+                    <span className="text-sm wrap-anywhere">
+                      {t(suggestion.kind === "entry" ? "bank.match.entry" : "bank.match.invoice", { target })}
+                    </span>
+                    {canMatch && <LinkButton companyId={companyId} lineId={line.id} invoiceId={suggestion.invoiceId}
+                      entryId={suggestion.entryId} label={t("bank.match.linkTo", { target: suggestion.documentNo })}
+                      primary={safe !== null} confirm={confirmMatch} />}
+                  </li>
+                );
+              })}
+            </ul>
+          )}
+          {canMatch && <div className="flex flex-wrap items-center gap-x-4 gap-y-2 [&>details]:mt-0 [&>details[open]]:basis-full">
+          <LineActions companyId={companyId} lineId={line.id} bankAccount={bankAccount}
+            line={{ bookingDate: line.bookingDate, amount: fromCents(line.amount) }} confirm={confirmMatch} post={postLineToAccount} />
+          {canAsk && !line.waiting && (
+            <Disclosure label={t("bank.question.ask")}>
+              <QuestionForm companyId={companyId} lineId={line.id} kind="ask" send={askClient} />
+            </Disclosure>
+          )}
+          </div>}
+        </div>
       )}
-      {canMatch && <LineActions companyId={companyId} lineId={line.id} bankAccount={bankAccount}
-        line={{ bookingDate: line.bookingDate, amount: fromCents(line.amount) }} confirm={confirmMatch} post={postLineToAccount} />}
-      {canMatch && canAsk && !line.waiting && (
-        <Disclosure label={t("bank.question.ask")}>
-          <QuestionForm companyId={companyId} lineId={line.id} kind="ask" send={askClient} />
-        </Disclosure>
-      )}
-    </Row>
+    </BankLine>
   );
 }
 
@@ -115,19 +139,15 @@ export function BankMatchingView({ matching, targets, companyId, canMatch, canAs
         {canMatch && <AcceptSafeButton companyId={companyId} count={safeCount} accept={acceptSafeMatches} />}
         {open.length ? (
           <MatchTargetsProvider targets={targets}>
-            <List>{open.map((line) => <OpenLine key={line.id} line={line} bankAccount={bankAccount.get(line.bankAccountId) ?? ""}
-              {...{ companyId, canMatch, canAsk, t }} />)}</List>
+            <BankLines t={t}>{open.map((line) => <OpenLine key={line.id} line={line} bankAccount={bankAccount.get(line.bankAccountId) ?? ""}
+              {...{ companyId, canMatch, canAsk, t }} />)}</BankLines>
           </MatchTargetsProvider>
         ) : <p className="text-ink-2">{t("business.bank.none")}</p>}
       </Section>
       <Section title={t("business.bank.matched")} count={matched.length}>
         {matched.length ? (
-          <List>{matched.map((line) => (
-            <Row key={line.id} aside={<Eur value={line.amount} />}>
-              <LineText line={line} t={t} />
-              {line.matchedWith && <span className="block text-sm wrap-anywhere text-ink-2">{t("business.bank.matchedWith", { target: line.matchedWith })}</span>}
-            </Row>
-          ))}</List>
+          <BankLines t={t}>{matched.map((line) => <BankLine key={line.id} line={line} t={t}
+            status={line.matchedWith && t("business.bank.matchedWith", { target: line.matchedWith })} />)}</BankLines>
         ) : <p className="text-ink-2">{t("business.bank.none")}</p>}
       </Section>
     </>

@@ -401,7 +401,7 @@ describe.each(["owner", "admin"] as const)("CEO invoices for %s membership", (ro
       const label = translate(lang, `invoiceList.status.${status}`);
       expect(html).toMatch(new RegExp(`<span[^>]*rounded-full ${tone}"></span>${label}</span>`));
     }
-    expect(sales).toMatch(new RegExp(`<span[^>]*rounded-full bg-warn"></span>${translate(lang, "ceo.invoices.overdue")}</span>`));
+    expect(sales).toMatch(new RegExp(`<span[^>]*rounded-full bg-bad"></span>${translate(lang, "ceo.invoices.overdue")}</span>`));
     expect(html).not.toMatch(/href="\/sales|method="post"/);
     expect(getOwnerInvoices).toHaveBeenCalledWith(expect.objectContaining({ role, period }), "throughPeriod");
   });

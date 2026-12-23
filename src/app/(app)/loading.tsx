@@ -13,10 +13,10 @@ export default function Loading() {
       </p>
       <div aria-hidden className="animate-pulse">
         <div className="h-7 w-48 max-w-full rounded bg-soft-2" />
-        <div className="mt-3 h-4 w-80 max-w-full rounded bg-soft" />
-        <div className="mt-8 flex flex-col">
+        <div className="mt-2 h-4 w-80 max-w-full rounded bg-soft" />
+        <div className="mt-5 flex flex-col">
           {Array.from({ length: 5 }, (_, i) => (
-            <div key={i} className="flex items-center gap-4 border-b border-rule py-4">
+            <div key={i} className="flex items-center gap-4 border-b border-rule py-3.5">
               <div className="h-4 flex-1 rounded bg-soft" />
               <div className="h-4 w-20 rounded bg-soft" />
             </div>

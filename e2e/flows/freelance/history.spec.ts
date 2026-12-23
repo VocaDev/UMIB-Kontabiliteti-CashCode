@@ -11,7 +11,7 @@ test("A17 · the accountant filters and exports a client's history", async ({ pa
   await expect(page.getByRole("heading", { name: "Historia e ndryshimeve" })).toBeVisible();
   await page.getByLabel("Veprimi").selectOption("post");
   await page.getByRole("button", { name: "Filtro" }).click();
-  const rows = page.getByRole("row").filter({ hasText: "Postoi regjistrimin" });
+  const rows = page.getByRole("listitem").filter({ hasText: "Postoi regjistrimin" });
   await expect(rows.first()).toBeVisible();
   const entry = rows.first().getByRole("link");
   const description = await entry.innerText();

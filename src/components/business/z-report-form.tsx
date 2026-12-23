@@ -2,6 +2,7 @@
 import { useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
 import { MoneyField, Button, Money } from "../ui";
+import { CONTROL } from "../ui/Field";
 import { useI18n } from "../shell/i18n";
 import { moneyLabels } from "../ledger/draft-form";
 import { toCents } from "../../lib/money";
@@ -10,6 +11,7 @@ import type { zReportData } from "../../modules/z-reports/queries";
 import { bookZReport } from "../../modules/z-reports/actions";
 import { errorMessageKey, type LedgerErrorCode } from "../../modules/ledger/errors";
 
+const field = `${CONTROL} mt-1.5 block border-input text-sm font-normal`;
 type Data = Awaited<ReturnType<typeof zReportData>>;
 export function ZReportForm({ companyId, registered, today, data }: { companyId:string; registered:boolean; today:string; data:Data }) {
   const { t, lang } = useI18n();
@@ -36,16 +38,16 @@ export function ZReportForm({ companyId, registered, today, data }: { companyId:
   }
   return <div className="space-y-4">
     <div className="grid max-w-2xl gap-3 sm:grid-cols-2">
-      <label>{t("export.date")}<input className="block h-10 w-full rounded border border-rule bg-field px-2" type="date" max={today} value={date} onChange={e=>{setDate(e.target.value);setResult(null);}} /></label>
-      <label>{t("books.account")}<select className="block h-10 w-full rounded border border-rule bg-field px-2" value={revenueId} onChange={e=>setRevenueId(e.target.value)}>
+      <label className="text-[13px] font-medium text-ink-2">{t("export.date")}<input className={field} type="date" max={today} value={date} onChange={e=>{setDate(e.target.value);setResult(null);}} /></label>
+      <label className="text-[13px] font-medium text-ink-2">{t("books.account")}<select className={field} value={revenueId} onChange={e=>setRevenueId(e.target.value)}>
         {data.revenue.map((a)=><option key={a.id} value={a.id}>{a.code} · {lang==="sq"?a.name_sq:a.name_en??a.name_sq}</option>)}
       </select></label>
       {money(t("ztill.cash"),cash,setCash)}{money(t("ztill.card"),card,setCard)}
       {codes.map(code=><div key={code}>{money(t(`ztill.${code}`),gross[code]??null,value=>setGross(old=>({...old,[code]:value})))}</div>)}
     </div>
     {preview && <>
-      <h2 className="font-semibold">{t("ztill.preview")}</h2>
-      <dl className="grid max-w-2xl grid-cols-2 gap-2 text-sm">
+      <h2 className="mb-(--gap-head) text-[15px] font-semibold">{t("ztill.preview")}</h2>
+      <dl className="grid max-w-2xl grid-cols-[minmax(0,1fr)_auto] gap-y-1.5 rounded-(--r-lg) border border-rule-2 px-4 py-2.5 text-sm [&>dd]:text-right [&>dd]:font-medium">
         <dt>{t("books.debit")} · {data.posting.cash} · {t("ztill.cash")}</dt><dd><Money value={preview.cash} /></dd>
         <dt>{t("books.debit")} · {data.posting.card} · {t("ztill.card")}</dt><dd><Money value={preview.card} /></dd>
         <dt>{t("books.credit")} · {account?.code} · {t("ztill.net")}</dt><dd><Money value={preview.net} /></dd>

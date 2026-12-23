@@ -22,6 +22,8 @@ export type EntryFormStart = { description: string; lines: Omit<EntryLine, "key"
 const START_LINES = 2;
 const ZERO = BigInt(0);
 const FIELD = "[data-entry-field]";
+/** The columns of the lines, their heading and their totals: the number, the account, debit, credit, "×". */
+const COLUMNS = "sm:grid-cols-[1.25rem_minmax(0,1fr)_9rem_9rem_2.25rem] sm:gap-x-3";
 
 export function EntryForm({ companyId, accounts, today, openMonths, sealedMonths, actions, vat = null, partners = [], initial }: {
   companyId: string;
@@ -111,7 +113,7 @@ export function EntryForm({ companyId, accounts, today, openMonths, sealedMonths
   }
 
   return (
-    <form ref={form} onSubmit={submit} onKeyDown={onKeyDown} className="flex max-w-3xl flex-col gap-4" noValidate>
+    <form ref={form} onSubmit={submit} onKeyDown={onKeyDown} className="flex max-w-4xl flex-col gap-4" noValidate>
       <div className="grid gap-4 sm:grid-cols-[12rem_1fr]">
         <DateField
           label={t("ledger.form.date")}
@@ -136,21 +138,29 @@ export function EntryForm({ companyId, accounts, today, openMonths, sealedMonths
         />
       </div>
 
-      <ol className="flex flex-col gap-3">
+      <div className="rounded-(--r-lg) border border-rule-2">
+      <div aria-hidden className={`hidden rounded-t-(--r-lg) border-b border-rule-2 bg-head px-3 py-1.5 text-[13px] font-medium text-ink-2 sm:grid ${COLUMNS}`}>
+        <span /><span>{t("ledger.form.account")}</span><span className="text-right">{t("ledger.form.debit")}</span><span className="text-right">{t("ledger.form.credit")}</span><span />
+      </div>
+      <ol className="divide-y divide-rule">
         {lines.map((line, index) => (
-          <li key={line.key} className="grid gap-3 rounded-(--r-lg) border border-rule p-3 sm:grid-cols-[1fr_9rem_9rem_auto] sm:items-end">
+          <li key={line.key} className={`grid grid-cols-2 gap-3 px-3 py-3 sm:gap-y-2 sm:py-1.5 ${COLUMNS}`}>
+            <span aria-hidden className="hidden text-sm text-ink-3 tabular-nums sm:block sm:leading-9">{index + 1}</span>
+            <div className="col-span-2 min-w-0 sm:col-span-1">
             <SelectField
               label={`${t("ledger.form.line", { n: index + 1 })}: ${t("ledger.form.account")}`}
               value={line.account}
               onChange={(e) => change(line.key, { account: e.target.value, vat: undefined })}
               options={accounts.map((a) => ({ value: a.id, label: a.label }))}
               placeholder={t("ledger.form.accountPick")}
+              tableCell
               data-entry-field=""
             />
-            <MoneyField label={t("ledger.form.debit")} labels={moneyLabels} value={line.debit} onChange={(debit) => change(line.key, { debit })} data-entry-field="" />
-            <MoneyField label={t("ledger.form.credit")} labels={moneyLabels} value={line.credit} onChange={(credit) => change(line.key, { credit })} data-entry-field="" />
+            </div>
+            <MoneyField tableCell label={t("ledger.form.debit")} labels={moneyLabels} value={line.debit} onChange={(debit) => change(line.key, { debit })} data-entry-field="" />
+            <MoneyField tableCell label={t("ledger.form.credit")} labels={moneyLabels} value={line.credit} onChange={(credit) => change(line.key, { credit })} data-entry-field="" />
             {lines.length > START_LINES && (
-              <Button variant="ghost" onClick={() => setLines((all) => all.filter((l) => l.key !== line.key))} aria-label={t("ledger.form.removeLine", { n: index + 1 })}>
+              <Button variant="ghost" className="max-sm:col-span-2 max-sm:justify-self-end sm:px-0" onClick={() => setLines((all) => all.filter((l) => l.key !== line.key))} aria-label={t("ledger.form.removeLine", { n: index + 1 })}>
                 ×
               </Button>
             )}
@@ -158,9 +168,29 @@ export function EntryForm({ companyId, accounts, today, openMonths, sealedMonths
           </li>
         ))}
       </ol>
-
-      <div>
-        <Button onClick={addLine}>{t("ledger.form.addLine")}</Button>
+      {/* The totals stand under their columns. The words beside the difference keep their room, so the button never moves. */}
+      <dl className={`grid grid-cols-2 gap-x-3 gap-y-2 rounded-b-(--r-lg) border-t border-rule-2 bg-head px-3 py-2.5 text-sm ${COLUMNS}`} aria-live="polite">
+        <div className="col-span-2 flex flex-wrap items-baseline gap-x-2 max-sm:order-1">
+          <dt className="text-[13px] text-ink-2">{t("ledger.form.difference")}</dt>
+          <dd className={`flex flex-wrap gap-x-2 font-medium tabular-nums ${difference === ZERO ? "text-ok" : "text-bad"}`}>
+            {formatMoney(difference)}
+            <span className="grid">
+              <span aria-hidden="true" className="invisible col-start-1 row-start-1">{t("ledger.form.unbalanced")}</span>
+              <span className="col-start-1 row-start-1">
+                {difference !== ZERO ? t("ledger.form.unbalanced") : debit > ZERO ? t("ledger.form.balanced") : ""}
+              </span>
+            </span>
+          </dd>
+        </div>
+        <div className="sm:pr-8 sm:text-right">
+          <dt className="text-[13px] text-ink-2 sm:sr-only">{t("ledger.form.totalDebit")}</dt>
+          <dd className="font-medium tabular-nums">{formatMoney(debit)}</dd>
+        </div>
+        <div className="sm:pr-8 sm:text-right">
+          <dt className="text-[13px] text-ink-2 sm:sr-only">{t("ledger.form.totalCredit")}</dt>
+          <dd className="font-medium tabular-nums">{formatMoney(credit)}</dd>
+        </div>
+      </dl>
       </div>
 
       {side && (
@@ -176,32 +206,10 @@ export function EntryForm({ companyId, accounts, today, openMonths, sealedMonths
         </div>
       )}
 
-      <dl className="grid grid-cols-3 gap-3 rounded-(--r-lg) bg-head p-4 text-sm" aria-live="polite">
-        <div>
-          <dt className="text-xs text-ink-2">{t("ledger.form.totalDebit")}</dt>
-          <dd className="font-medium tabular-nums">{formatMoney(debit)}</dd>
-        </div>
-        <div>
-          <dt className="text-xs text-ink-2">{t("ledger.form.totalCredit")}</dt>
-          <dd className="font-medium tabular-nums">{formatMoney(credit)}</dd>
-        </div>
-        <div>
-          <dt className="text-xs text-ink-2">{t("ledger.form.difference")}</dt>
-          <dd className={`grid font-medium tabular-nums ${difference === ZERO ? "text-ok" : "text-bad"}`}>
-            {formatMoney(difference)}
-            <span className="grid">
-              <span aria-hidden="true" className="invisible col-start-1 row-start-1">{t("ledger.form.unbalanced")}</span>
-              <span className="col-start-1 row-start-1">
-                {difference !== ZERO ? t("ledger.form.unbalanced") : debit > ZERO ? t("ledger.form.balanced") : ""}
-              </span>
-            </span>
-          </dd>
-        </div>
-      </dl>
-
       {code && <p role="alert" className="rounded-(--r) bg-bad-bg px-3 py-2 text-sm text-bad"><SaveError code={code} /></p>}
 
       <div className="flex flex-wrap items-center gap-3">
+        <Button onClick={addLine}>{t("ledger.form.addLine")}</Button>
         {/* One click posts once: the button is off while it posts, and the form's own id makes a retry KX010. */}
         <Button type="submit" variant="primary" disabled={pending} disabledReason={dateBlocked ? t("ledger.form.dateFirst") : need ? t(`ledger.form.vatNeed.${need}`) : undefined}>
           {pending ? t("ledger.form.posting") : t("ledger.form.post")}
@@ -225,7 +233,7 @@ function LineVatField({ n, lineVat, vat, onChange }: {
   const label = (id: string) => vat.codes.find((c) => c.id === id)?.label ?? "";
   const line = t("ledger.form.line", { n });
   return (
-    <div className="max-w-md sm:col-span-full">
+    <div className="col-span-2 max-w-md sm:col-span-3 sm:col-start-2">
       {lineVat.kind === "tax" ? (
         <SelectField
           label={`${line}: ${t("ledger.form.vatCode")}`}

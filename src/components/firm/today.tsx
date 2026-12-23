@@ -2,14 +2,16 @@
 import type { ReactNode } from "react";
 import { formatDate, serverT } from "@/components/business/i18n";
 import { Eur, LinkButton, List, Note, PageHeader, Row, Section, Tile, Tiles } from "@/components/business/parts";
+import { ListTable } from "@/components/ui";
 import { getOwnerRecentEntries } from "@/modules/ledger/owner-queries";
 import { kosovoToday } from "@/modules/ledger/queries";
 import { periodKey } from "@/modules/periods/calendar";
 import { resolveBusinessPeriod } from "@/modules/periods";
 import { getReports } from "@/modules/reports";
 import { getFirmWorkload, resolveCompany } from "@/modules/tenancy/server";
-import { deadlinePresentation, firmTodayTasks, workloadDeadline } from "./workload";
+import { adjustDeadline, deadlinePresentation, firmTodayTasks, workloadDeadline } from "./workload";
 import { NoClients } from "./no-clients";
+import { TaskRow } from "./today-task";
 import { TodayWorkloadList } from "./today-workload-list";
 
 export async function TodayScreen() {
@@ -38,13 +40,14 @@ async function RealTodayScreen({ context }: { context: Extract<Awaited<ReturnTyp
 
   const deadline = workloadDeadline(workload);
   const due = deadlinePresentation(deadline, t);
-  const tasks: { key: string; title: string; text: ReactNode; when: string; href: string; action: string }[] = [];
+  const tasks: { key: string; title: string; text: ReactNode; when: string; urgent?: boolean; href: string; action: string }[] = [];
 
   if (deadline) tasks.push({
     key: "vat",
     title: t("firm.today.real.vat"),
     text: due.weekendReason ?? "",
     when: `${due.date} · ${due.status}`,
+    urgent: (adjustDeadline(deadline)?.daysLeft ?? 1) <= 0,
     href: "/vat",
     action: t("firm.today.real.vatAction"),
   });
@@ -97,15 +100,12 @@ async function RealTodayScreen({ context }: { context: Extract<Awaited<ReturnTyp
       <TodayWorkloadList tasks={firmTodayTasks(workloads, t)} />
       <Section title={t("firm.today.todo")} count={tasks.length}>
         {tasks.length ? (
-          <List>
+          <ListTable columns="minmax(0,1fr) 14rem 10rem" heads={[t("export.description"), t("firm.requests.due"), ""]}>
             {tasks.map((task) => (
-              <Row key={task.key} aside={<LinkButton href={task.href}>{task.action}</LinkButton>}>
-                <span className="block font-medium">{task.title}</span>
-                {task.text && <span className="block text-sm text-ink-2">{task.text}</span>}
-                <span className="mt-1 block text-xs text-ink-2">{task.when}</span>
-              </Row>
+              <TaskRow key={task.key} title={task.title} text={task.text} when={task.when} urgent={task.urgent}
+                action={<LinkButton href={task.href}>{task.action}</LinkButton>} />
             ))}
-          </List>
+          </ListTable>
         ) : <Note>{t("firm.today.real.todoNone")}</Note>}
       </Section>
       <Section title={t("firm.today.real.balances")}>

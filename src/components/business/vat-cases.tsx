@@ -61,7 +61,7 @@ export function VatCasesScreen() {
           {cases.length === 0 ? <p className="text-ink-2">{t("vatCases.none", { month: label })}</p>
             : <CaseTable cases={cases} caption={t("vatCases.title", { month: label })} t={t} />}
         </Section>
-        <p className="mt-8 text-sm text-ink-2">{t("vatCases.method")}</p>
+        <p className="mt-(--gap-section) text-sm text-ink-2">{t("vatCases.method")}</p>
       </>
     );
   }} />;

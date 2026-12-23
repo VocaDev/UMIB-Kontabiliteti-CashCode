@@ -36,7 +36,7 @@ export function SummaryScreen() {
           {/* One filled button on the page: the first "Po" takes it while drafts wait and the user may post. */}
           <PhotoButton companyId={company.id} primary={!(questions.length && canPost)} />
         </PageHeader>
-        {!chart.hasMovements && <p className="mb-3 text-ink-2">{t("data.noBalances")}{" "}
+        {!chart.hasMovements && <p className="mb-2 text-ink-2">{t("data.noBalances")}{" "}
           <Link href="/opening-balances" className="font-medium text-link underline">{t("opening.link")}</Link></p>}
         <Tiles>
           <Tile label={t("business.figures.profit")} value={pl.profit} sub={t("data.forMonth", { month })} />
@@ -53,7 +53,7 @@ export function SummaryScreen() {
         <Section title={t("business.summary.attention")} count={questions.length || undefined}>
           <DraftNotice />
           {questions.length > 0 && (
-            <ul className="mb-3 divide-y divide-rule rounded-(--r-lg) border border-rule">
+            <ul className="mb-2 divide-y divide-rule rounded-(--r-lg) border border-rule-2">
               {questions.map((draft, i) => <DraftCardView key={draft.id} draft={draft} canPost={canPost} primary={i === 0}
                 answerable={context.role !== "accountant"} />)}
             </ul>

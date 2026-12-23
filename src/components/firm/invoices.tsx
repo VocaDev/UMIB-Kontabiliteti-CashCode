@@ -12,6 +12,7 @@ export async function InvoicesScreen({ context, t }: { context: PeriodContext; t
   return <>
     <PageHeader title={t("nav.invoices")} lede={context.company.name + " · " + monthName(t, context.period)}>
       <LinkButton href="/partners">{t("nav.partners")}</LinkButton>
+      <LinkButton href="/expenses">{t("nav.expenses")}</LinkButton>
       <LinkButton href="/sales/issue" variant="primary">{t("firm.invoices.new")}</LinkButton>
     </PageHeader>
     <Section title={t("firm.invoices.sales")} count={sales.length}>
@@ -20,6 +21,5 @@ export async function InvoicesScreen({ context, t }: { context: PeriodContext; t
     <Section title={t("firm.invoices.purchases")} count={purchases.length}>
       <PostedInvoices invoices={purchases} empty={t("data.noPurchases")} t={t} />
     </Section>
-    <LinkButton href="/expenses">{t("nav.expenses")}</LinkButton>
   </>;
 }
