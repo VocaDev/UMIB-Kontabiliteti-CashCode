@@ -125,6 +125,7 @@ describe("submenuOf", () => {
     expect(item("firm", "bank").page).toBeNull();
     expect(submenuOf("firm", "bank")).toBe("bank");
     expect(submenuOf("firm", "reconciliation")).toBe("bank");
+    expect(submenuOf("firm", "vat-special-cases")).toBe("vat");
     expect(submenuOf("firm", "periods")).toBe("vat");
     expect(submenuOf("firm", "year-end")).toBe("vat");
   });
