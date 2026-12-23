@@ -99,7 +99,9 @@ export function Sidebar({ mode, client, open, onNavigate, user = null, badges = 
     const label = t(node.label);
     const isOpen = submenu === node.href;
     return (
-      <div key={node.href} className="shell-branch" onMouseEnter={() => {
+      // Not onMouseEnter: React loses it when the element the mouse came from has just left the page.
+      <div key={node.href} className="shell-branch" onMouseOver={(event) => {
+        if (event.currentTarget.contains(event.relatedTarget as Node | null)) return;
         if (collapsed && !locked) setHovered({ mode, submenu: node.href });
       }}>
         <MenuLink
