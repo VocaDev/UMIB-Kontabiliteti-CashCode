@@ -28,6 +28,18 @@ ELECTRICITY_CATEGORY = "rryma"
 _ELECTRICITY_SUPPLIER = re.compile(r"\b(keds|kesco)\b")
 _ELECTRICITY_LINE = re.compile(r"\benergji\w* elektrike\b|^(fatura e )?rrym(a|e|es)?\b")
 
+# The other everyday bills whose lines name what was bought, by the category's name. Every line must say the same
+# thing, else it stays "Shpenzime të tjera". Rent matters most: only from "Qiraja" does Kontix ask about the 9%
+# tax held back. Renting a car or a machine isn't rent of premises. These are proposals: a person still answers.
+_LINE_RULES = (
+    ("qiraja", re.compile(r"^(?!.*\b(vetur|makin|automjet|autobus|pajisj|skel)).*\bqira(ja|je|se|ne)?\b")),
+    ("reklamat", re.compile(r"\breklam\w*|\bmarketing\w*")),
+    ("telefoni dhe interneti", re.compile(r"^(?!.*\b(kabllo|kabell|ruter|router)).*(\binternet(i|it)?\b|\btelefoni (fiks|mobil)\w*)")),
+    ("uji", re.compile(r"\bujesjelles\w*|\bfurnizim\w* me uje\b|^(fatura e )?uj(i|it)\b(?! mineral)")),
+    ("materiale zyre", re.compile(r"\bleter\w* a[34]\b|\bmaterial\w* (per |te )?zyr\w*|\btoner\w*|\bstilolaps\w*")),
+    ("kontabiliteti dhe sherbime profesionale", re.compile(r"\bsherbim\w* (te )?(kontabilitet|noterial|avokat)\w*|\bkontabiliteti\b")),
+)
+
 
 def _plain(text: str | None) -> str:
     return "".join(c for c in unicodedata.normalize("NFD", (text or "").lower()) if not unicodedata.combining(c)).strip()
@@ -36,6 +48,14 @@ def _plain(text: str | None) -> str:
 def _is_electricity(ex: Extraction) -> bool:
     lines = [_plain(item.description) for item in ex.line_items]
     return bool(_ELECTRICITY_SUPPLIER.search(_plain(ex.supplier_name))) or (bool(lines) and all(map(_ELECTRICITY_LINE.search, lines)))
+
+
+def _category_name(ex: Extraction) -> str | None:
+    """The category the document names by itself, in plain letters, or None."""
+    if _is_electricity(ex):
+        return ELECTRICITY_CATEGORY
+    lines = [_plain(item.description) for item in ex.line_items]
+    return next((name for name, rule in _LINE_RULES if lines and all(map(rule.search, lines))), None)
 
 
 def _is_own_invoice(ex: Extraction, ctx: CompanyContext) -> bool:
@@ -55,17 +75,17 @@ class DraftError(Exception):
 def _pick_category(
     ctx: CompanyContext, supplier: SupplierInfo | None, settings: Settings, ex: Extraction
 ) -> tuple[Category, bool]:
-    """(category, confirmed): what was confirmed for the supplier if anything, else "Rryma" for electricity or the catch-all."""
+    """(category, confirmed): what was confirmed for the supplier if anything, else what its lines name (rent, electricity...) or the catch-all."""
     if supplier and supplier.confirmed_account_id:
         same = [c for c in ctx.categories if c.account_id == supplier.confirmed_account_id]
         if same:
             return next((c for c in same if c.id == supplier.confirmed_category_id), same[0]), True
         # An accountant may confirm an account that no category uses: it goes by the account's name.
         return Category(None, supplier.confirmed_account_name, supplier.confirmed_account_id, "", None), True
-    if _is_electricity(ex):
-        power = next((c for c in ctx.categories if _plain(c.label_sq) == ELECTRICITY_CATEGORY), None)
-        if power:
-            return power, False
+    name = _category_name(ex)
+    named = next((c for c in ctx.categories if _plain(c.label_sq) == name), None)
+    if named:
+        return named, False
     for category in ctx.categories:
         if category.account_code == settings.fallback_account_code:
             return category, False
