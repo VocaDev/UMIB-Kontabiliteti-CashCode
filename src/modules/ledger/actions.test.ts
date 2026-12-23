@@ -155,6 +155,18 @@ describe("savePlainDraft", () => {
     expect(await savePlainDraft(plain({ partnerId: null, vatCodeId: null }))).toEqual({ ok: true, data: { draftId: DRAFT } });
   });
 
+  it("a draft the AI read needs only the supplier's name: \"Po\" adds the supplier", async () => {
+    const changed = plain({ id: DRAFT, partnerId: null });
+    tables.entry_drafts = [{ name: "  " }];
+    expect(await savePlainDraft(changed)).toEqual({ ok: false, code: "supplier" });
+    expect(rpcCalls).toEqual([]);
+    tables.entry_drafts = [{ name: "Interneti Vala Sh.p.k." }];
+    rpcAnswers.save_draft = [ok(DRAFT)];
+    expect(await savePlainDraft(changed)).toEqual({ ok: true, data: { draftId: DRAFT } });
+    // Without a draft behind it there is no document to read the name from.
+    expect(await savePlainDraft(plain({ partnerId: null }))).toEqual({ ok: false, code: "supplier" });
+  });
+
   it("rounds to the cent: 0,10 € at 18 % saves 0,08 + 0,02 and balances", async () => {
     rpcAnswers.save_draft = [ok(DRAFT)];
     await savePlainDraft(plain({ amount: "0.10" }));

@@ -129,6 +129,14 @@ async function loadRentTax(supabase: Supabase, companyId: string, categoryAccoun
   return accountId && rate !== null ? { accountId, rate } : "KX003" as const;
 }
 
+/** A draft the AI read with its supplier's name on it: post_draft finds or adds that supplier when "Po" posts it. */
+async function supplierIsRead(supabase: Supabase, plain: PlainDraftInput): Promise<boolean> {
+  if (!plain.id) return false;
+  const { data, error } = await supabase.from("entry_drafts").select("name:ai_fields->fields->>supplier_name")
+    .eq("id", plain.id).eq("company_id", plain.companyId).eq("source", "ai").maybeSingle();
+  return !error && !!(data as { name: string | null } | null)?.name?.trim();
+}
+
 /** The owner's plain form: category, amount, VAT, how it was paid. The lines are built here, from the company's data. */
 async function fromPlain<T>(input: unknown, send: (supabase: Supabase, draft: DraftInput, plain: PlainDraftInput) => Promise<ActionResult<T>>): Promise<ActionResult<T>> {
   const parsed = parsePlainDraft(input);
@@ -175,7 +183,8 @@ async function fromPlain<T>(input: unknown, send: (supabase: Supabase, draft: Dr
     );
     if (!built.ok) return { ok: false, code: built.code };
     // Deducted VAT without a supplier can't be declared: the purchase book needs the NUI (#387).
-    if (category.data.direction === "in" && !plain.partnerId && built.lines.some((l) => l.vatRole === "tax")) {
+    if (category.data.direction === "in" && !plain.partnerId && built.lines.some((l) => l.vatRole === "tax")
+      && !(await supplierIsRead(supabase, plain))) {
       return { ok: false, code: "supplier" };
     }
 
