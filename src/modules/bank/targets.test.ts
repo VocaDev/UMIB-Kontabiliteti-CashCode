@@ -24,10 +24,11 @@ const rows: Record<string, unknown[]> = {
   rent_tax_decisions: [{ entry_id: "e5", tax_entry_id: "t0", tax: "44.00" }, { entry_id: "e5", tax_entry_id: "t1", tax: "45.00" }],
   accounts: [
     { id: "a2410", code: "2410", name_sq: "Klientët", name_en: "Customers", type: "asset" }, { id: "a2610", code: "2610", name_sq: "Banka", name_en: "Bank", type: "asset" },
+    { id: "a2420", code: "2420", name_sq: "Klientët e huaj", name_en: "Customers abroad", type: "asset" },
     { id: "a4010", code: "4010", name_sq: "Furnitorët", name_en: "Suppliers", type: "liability" }, { id: "a6810", code: "6810", name_sq: "Shpenzime bankare", name_en: null, type: "expense" },
     { id: "a4110", code: "4110", name_sq: "Pagat e pagueshme", name_en: "Wages payable", type: "liability" }, { id: "a4410", code: "4410", name_sq: "Tatimi në fitim", name_en: "Income tax", type: "liability" }],
   account_balances: [{ account_id: "a4110", debit: "0.00", credit: "900.00" }, { account_id: "a4110", debit: "101.50", credit: "0.00" },
-    { account_id: "a4410", debit: "20.00", credit: "20.00" }],
+    { account_id: "a4410", debit: "20.00", credit: "20.00" }, { account_id: "a2420", debit: "800.00", credit: "0.00" }],
 };
 const db = createClient("https://test.kontix.invalid", "test-key", { global: { fetch: async (url) => {
   const target = new URL(String(url));
@@ -46,9 +47,10 @@ it("lists the open invoices, the approved bills still owed without an invoice ro
     { kind: "bill", id: "e5", label: "Qiraja Q-10", date: "2026-10-02", amountOpen: "545.00" },
   ]);
   // Receivables and payables need a partner, so a line is never written straight to them.
-  expect(accounts.map((account) => `${account.code} ${account.name}`)).toEqual(["2610 Bank", "6810 Shpenzime bankare", "4110 Wages payable", "4410 Income tax"]);
+  expect(accounts.map((account) => `${account.code} ${account.name}`)).toEqual(["2610 Bank", "2420 Customers abroad", "6810 Shpenzime bankare", "4110 Wages payable", "4410 Income tax"]);
   // The wages still owed, over both months; the tax that is paid is owed nothing.
-  expect(accounts.map((account) => account.owed)).toEqual([undefined, undefined, "798.50", undefined]);
+  expect(accounts.map((account) => account.owed)).toEqual([undefined, undefined, undefined, "798.50", undefined]);
+  expect(accounts.map((account) => account.due)).toEqual([undefined, "800.00", undefined, undefined, undefined]);
   const reads = calls.filter((call) => !call.pathname.includes("/rpc/"));
   expect(reads.length).toBeGreaterThan(5);
   for (const read of reads) expect(read.searchParams.get("company_id")).toBe("eq.company-a");

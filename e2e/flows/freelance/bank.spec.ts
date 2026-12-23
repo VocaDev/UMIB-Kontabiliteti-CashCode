@@ -26,7 +26,7 @@ async function expectPhone(page: Page) {
 }
 
 const difference = (page: Page) => page.getByText("Diferenca, ekstrakti minus librat", { exact: true }).locator("..");
-const waiting = (page: Page) => page.getByRole("region", { name: /Lëvizjet në pritje të barazimit/ });
+const waiting = (page: Page) => page.getByRole("region", { name: /Lëvizjet që presin pajtim/ });
 const linked = (page: Page) => page.getByRole("region", { name: /Të lidhura me librat/ });
 
 test("A11 · the accountant imports a client's statement and matches it, the difference is 0", async ({ page, context, kontix }) => {
