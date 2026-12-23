@@ -10,6 +10,7 @@ import type { AccountTarget, MatchTargets, OpenTarget } from "./target-choice";
 type InvoiceRow = { invoice_id: string; kind: "sales" | "purchase"; partner_id: string; number: string; issue_date: string; amount_open: string };
 type BillRow = { entry_id: string; partner_id: string | null; credit: string;
   journal_entries: { entry_no: string; entry_date: string; description: string } };
+type BalanceRow = { account_id: string; debit: string; credit: string };
 type AccountRow = { id: string; code: string; name_sq: string; name_en: string | null; type: AccountTarget["type"] };
 
 /**
@@ -30,6 +31,21 @@ export async function getMatchAccounts(context: CompanyContext, language: "sq" |
   return accounts.filter((account) => !kept.has(account.id)).map(({ id, code, type, name_sq, name_en }) => ({
     id, code, type, name: language === "en" && name_en ? name_en : name_sq,
   }));
+}
+
+/** What is owed on each liability today, over every month: the credit left on it. */
+async function withOwed({ db, company }: CompanyContext, accounts: AccountTarget[]): Promise<AccountTarget[]> {
+  const liabilities = accounts.filter((account) => account.type === "liability").map((account) => account.id);
+  if (!liabilities.length) return accounts;
+  const rows = await readRows<BalanceRow>((from, to) => db.from("account_balances")
+    .select("account_id,debit::text,credit::text").eq("company_id", company.id).in("account_id", liabilities)
+    .order("account_id").order("period_id").range(from, to).overrideTypes<BalanceRow[], { merge: false }>());
+  const owed = new Map<string, bigint>();
+  for (const row of rows) owed.set(row.account_id, (owed.get(row.account_id) ?? BigInt(0)) + toCents(row.credit) - toCents(row.debit));
+  return accounts.map((account) => {
+    const amount = owed.get(account.id) ?? BigInt(0);
+    return amount > BigInt(0) ? { ...account, owed: fromCents(amount) } : account;
+  });
 }
 
 /** Bills approved from a document while their supplier is still owed that much without an invoice row. */
@@ -64,7 +80,7 @@ export async function getMatchTargets(context: CompanyContext, language: "sq" | 
     readRows<{ id: string; name: string }>((from, to) => db.from("partners").select("id,name")
       .eq("company_id", company.id).order("id").range(from, to)),
     openBills(context),
-    getMatchAccounts(context, language),
+    getMatchAccounts(context, language).then((list) => withOwed(context, list)),
   ]);
   const names = new Map(partners.map((partner) => [partner.id, partner.name]));
   return {
