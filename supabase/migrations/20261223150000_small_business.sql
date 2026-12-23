@@ -15,9 +15,15 @@
 -- income without an answer; KX010 declared already; KX003 a missing account; KX004 / KX005 from ledger_post_entry.
 
 alter table public.companies
-  add column legal_form text not null default 'company' check (legal_form in ('company', 'individual')),
-  add column tax_regime text not null default 'real' check (tax_regime in ('real', 'small'));
-grant update (legal_form, tax_regime) on public.companies to authenticated;
+  add column legal_form text not null default 'company' check (legal_form in ('company', 'individual'));
+-- tax_regime has been there since the first migration as free text that nothing used. Only the empty ones are filled: any
+-- other text stops the migration at the check, so nobody's words are lost.
+update public.companies set tax_regime = 'real' where tax_regime is null;
+alter table public.companies
+  alter column tax_regime set default 'real',
+  alter column tax_regime set not null,
+  add constraint companies_tax_regime_check check (tax_regime in ('real', 'small'));
+grant update (legal_form) on public.companies to authenticated; -- tax_regime has it already
 grant select (legal_form, tax_regime) on public.companies to ledger_owner;
 
 -- Rates and limits are configuration (AGENTS.md rule 6), with the date they are valid from.

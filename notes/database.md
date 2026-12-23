@@ -119,7 +119,8 @@ erDiagram
         text business_kind
         boolean vat_registered
         text vat_number "only if VAT-registered"
-        text tax_regime "free text, spec section 12"
+        text tax_regime "real, small (section 19)"
+        text legal_form "company, individual"
         text color "identity colour, #RRGGBB"
         uuid created_by FK
         timestamptz created_at
@@ -714,7 +715,7 @@ A small business pays tax every quarter on the income it **received**, not on it
 2. **`account_balances` per month is enough.** The opening balance at any date is the sum of the earlier months. A new company's opening balances are posted as one `opening` entry in its first month, so there is no separate yearly row.
 3. **Indexes built:** `(company_id, entry_date)` on entries; `(company_id, account_id)` on lines (lines have no period, the account card joins entries by date); `(company_id, period_id)` on balances; `(company_id, status)` on invoices and bank lines; `(user_id)` on memberships. The draft and job indexes come with those tables.
 4. **Partitioning** journal lines by year stays for later.
-5. **`tax_regime`** stays free text until the professor answers spec section 12.
+5. **`tax_regime`** was free text until #392; now it is `real` or `small` (section 19).
 
 ## Differences from the first sketch
 
