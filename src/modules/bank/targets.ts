@@ -10,6 +10,7 @@ import type { AccountTarget, MatchTargets, OpenTarget } from "./target-choice";
 type InvoiceRow = { invoice_id: string; kind: "sales" | "purchase"; partner_id: string; number: string; issue_date: string; amount_open: string };
 type BillRow = { entry_id: string; partner_id: string | null; credit: string;
   journal_entries: { entry_no: string; entry_date: string; description: string } };
+type RentTaxRow = { entry_id: string; tax_entry_id: string; tax: string };
 type BalanceRow = { account_id: string; debit: string; credit: string };
 type AccountRow = { id: string; code: string; name_sq: string; name_en: string | null; type: AccountTarget["type"] };
 
@@ -55,7 +56,7 @@ async function openBills(context: CompanyContext): Promise<OpenTarget[]> {
   const payables = posting.get("payables");
   if (!owed?.length || !payables) return [];
   const owedTo = new Map(owed.map((row) => [row.partnerId, toCents(row.amount)]));
-  const [bills, reversals] = await Promise.all([
+  const [bills, reversals, rentTaxes] = await Promise.all([
     readRows<BillRow>((from, to) => db.from("journal_lines")
       .select("entry_id,partner_id,credit::text,journal_entries!inner(entry_no,entry_date,description)")
       .eq("company_id", company.id).eq("account_id", payables).gt("credit", 0).eq("journal_entries.source", "ai")
@@ -63,12 +64,18 @@ async function openBills(context: CompanyContext): Promise<OpenTarget[]> {
     readRows<{ reversal_of: string }>((from, to) => db.from("journal_entries").select("reversal_of")
       .eq("company_id", company.id).eq("source", "reversal").order("seq").range(from, to)
       .overrideTypes<{ reversal_of: string }[], { merge: false }>()),
+    readRows<RentTaxRow>((from, to) => db.from("rent_tax_decisions").select("entry_id,tax_entry_id,tax::text")
+      .eq("company_id", company.id).eq("decision", "withheld").order("id").range(from, to)
+      .overrideTypes<RentTaxRow[], { merge: false }>()),
   ]);
   const reversed = new Set(reversals.map((row) => row.reversal_of));
+  // The landlord is paid the bill less the rent tax held back from it, as rent_tax_held says in the database (#330).
+  const held = new Map(rentTaxes.filter((row) => !reversed.has(row.tax_entry_id)).map((row) => [row.entry_id, toCents(row.tax)]));
+  const left = (bill: BillRow) => toCents(bill.credit) - (held.get(bill.entry_id) ?? BigInt(0));
   return bills
-    .filter((bill) => !reversed.has(bill.entry_id) && toCents(bill.credit) <= (owedTo.get(bill.partner_id) ?? BigInt(0)))
+    .filter((bill) => !reversed.has(bill.entry_id) && left(bill) <= (owedTo.get(bill.partner_id) ?? BigInt(0)))
     .map((bill) => ({ kind: "bill", id: bill.entry_id, label: bill.journal_entries.description || bill.journal_entries.entry_no,
-      date: bill.journal_entries.entry_date, amountOpen: fromCents(toCents(bill.credit)) }));
+      date: bill.journal_entries.entry_date, amountOpen: fromCents(left(bill)) }));
 }
 
 export async function getMatchTargets(context: CompanyContext, language: "sq" | "en" = "sq"): Promise<MatchTargets> {
