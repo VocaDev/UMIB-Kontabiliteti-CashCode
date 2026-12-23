@@ -1,16 +1,15 @@
 import Link from "next/link";
 import { getInvoices, getVatDue } from "@/modules/invoices/queries";
 import { getActiveOpening } from "@/modules/ledger/opening-queries";
-import { periodKey } from "@/modules/periods/calendar";
 import { getMonthClose } from "@/modules/periods/close";
 import { getEntryWarnings } from "@/modules/periods/entry-checks";
 import { getReopenState } from "@/modules/periods/reopen";
 import { getBusinessSession } from "@/modules/tenancy/queries";
 import { countLedgerPurchaseRows, getVatReturn } from "@/modules/vat/queries";
 import { PeriodPage } from "./data-page";
-import { GoToMonth } from "./go-to-month";
+import { earlierMonthsFix } from "./earlier-months";
 import { monthName } from "./i18n";
-import { CloseChecklist, EntryWarningRows, SealedMonth, firstOpenBefore } from "./month-close";
+import { CloseChecklist, EntryWarningRows, SealedMonth } from "./month-close";
 import { getOpenDrafts } from "../../modules/periods/open-drafts";
 import { OpenDrafts } from "./open-drafts";
 import { List, Note, PageHeader, Row, Section } from "./parts";
@@ -30,7 +29,7 @@ export function MonthScreen({ pdf }: { pdf?: string } = {}) {
       period.status === "open" ? getEntryWarnings(context) : null, getReopenState({ ...context, userId: session?.user.id ?? "" })]);
     const drafts = await getOpenDrafts(context, close);
     const month = monthName(t, period);
-    const firstOpen = firstOpenBefore(context.periods, period);
+    const earlierFix = await earlierMonthsFix(context, t);
     const missingNuis = [...new Set(purchases.filter((invoice) => !invoice.nui).map((invoice) => invoice.partnerName))];
     return (
       <>
@@ -50,7 +49,7 @@ export function MonthScreen({ pdf }: { pdf?: string } = {}) {
             <ReopenMonth key={period.id} periodId={period.id} month={month} state={reopen}
               laterMonth={reopen.kind === "admin" && reopen.laterSealed ? monthName(t, reopen.laterSealed) : undefined} /></Section>
           : <><Section title={t("business.month.checklist")}><CloseChecklist checklist={close.checklist} t={t}
-            earlierFix={firstOpen && <GoToMonth periodKey={periodKey(firstOpen)} label={t("business.month.goTo", { month: monthName(t, firstOpen) })} />} /></Section>
+            earlierFix={earlierFix} /></Section>
           <OpenDrafts drafts={drafts} answerHref="/business-documents" canRemoveInvoice={context.role !== "owner"} />
           </>}
         {(vat || warnings) && <Section title={t("business.month.checks")}>

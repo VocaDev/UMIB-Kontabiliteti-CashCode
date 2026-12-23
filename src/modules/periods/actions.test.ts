@@ -14,11 +14,24 @@ const afterwards: (() => unknown)[] = [];
 vi.mock("next/server", () => ({ after: (work: () => unknown) => void afterwards.push(work) }));
 const wakeWorker = vi.fn();
 vi.mock("../ai/wake", () => ({ wakeWorker }));
+// The months sealMonthsBeforeStart reads: one by its id, or the open ones of the company.
+type Month = { id: string; year: number; month: number; status: string; company_id: string };
+let months: Month[] = [];
+const from = () => {
+  const filters: [string, unknown][] = [];
+  const rows = () => months.filter((row) => filters.every(([key, value]) => row[key as keyof Month] === value));
+  const query = { select: () => query, eq: (key: string, value: unknown) => { filters.push([key, value]); return query; },
+    maybeSingle: async () => ({ data: rows()[0] ?? null, error: null }),
+    then: (done: (value: unknown) => unknown) => Promise.resolve({ data: rows(), error: null }).then(done) };
+  return query;
+};
+let start = "2026-12";
+vi.mock("./start", async (original) => ({ ...(await original<object>()), getFirstRealMonth: async () => start }));
 vi.mock("../../lib/supabase/server", () => ({
-  createClient: async () => ({ auth: { getUser: async () => ({ data: { user: signedIn ? { id: "user-1" } : null } }) }, rpc }),
+  createClient: async () => ({ auth: { getUser: async () => ({ data: { user: signedIn ? { id: "user-1" } : null } }) }, rpc, from }),
 }));
 
-const { approveReopen, closeYear, reopenMonth, sealMonth, sendMonthReport } = await import("./actions");
+const { approveReopen, closeYear, reopenMonth, sealMonth, sealMonthsBeforeStart, sendMonthReport } = await import("./actions");
 const { revalidatePath } = await import("next/cache");
 
 const PERIOD = "11111111-1111-4111-8111-111111111111";
@@ -211,5 +224,40 @@ describe("closeYear", () => {
     answer = new Error("network down");
     expect(await closeYear(year)).toEqual({ ok: false, code: "failed" });
     expect(revalidatePath).not.toHaveBeenCalled();
+  });
+});
+
+describe("sealMonthsBeforeStart", () => {
+  const month = (number: number, over: Partial<Month> = {}): Month =>
+    ({ id: number === 12 ? PERIOD : `m${number}`, year: 2026, month: number, status: "open", company_id: "a", ...over });
+  const sealed = () => rpc.mock.calls.map((call) => (call as unknown as [string, { p_period_id: string }])[1].p_period_id);
+  beforeEach(() => { start = "2026-12"; months = [12, 3, 10, 2].map((number) => month(number)); });
+
+  it("seals only the open months before the company started, oldest first, with one reason", async () => {
+    start = "2026-10";
+    months.push(month(1, { status: "sealed" }), month(4, { id: "other", company_id: "b" }));
+    expect(await sealMonthsBeforeStart(input)).toEqual({ ok: true });
+    expect(sealed()).toEqual(["m2", "m3"]);
+    expect(rpc).toHaveBeenCalledWith("seal_period", { p_period_id: "m2", p_reason: "TVSH-ja u dorëzua në EDI" });
+    expect(revalidatePath).toHaveBeenCalledWith("/month");
+  });
+
+  it("stops at the first refusal of the database and says why", async () => {
+    rpc.mockResolvedValueOnce({ data: {}, error: null });
+    answer = { data: null, error: { message: "KX009" } };
+    expect(await sealMonthsBeforeStart(input)).toEqual({ ok: false, code: "KX009" });
+    expect(sealed()).toEqual(["m2", "m3"]);
+    // The first one is sealed, so the pages are refreshed all the same.
+    expect(revalidatePath).toHaveBeenCalled();
+  });
+
+  it("seals nothing without a reason, signed out, or for a month the user can't see", async () => {
+    expect(await sealMonthsBeforeStart({ periodId: PERIOD, reason: " " })).toEqual({ ok: false, code: "KX016" });
+    signedIn = false;
+    expect(await sealMonthsBeforeStart(input)).toEqual({ ok: false, code: "signedOut" });
+    signedIn = true;
+    months = [];
+    expect(await sealMonthsBeforeStart(input)).toEqual({ ok: false, code: "KX006" });
+    expect(rpc).not.toHaveBeenCalled();
   });
 });

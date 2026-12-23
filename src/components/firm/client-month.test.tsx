@@ -14,9 +14,12 @@ let close: MonthClose;
 let reports: object[];
 let vat: object | null;
 let drafts: OpenDraft[];
+let early = "sealed";
 vi.mock("../business/data-page", () => ({ PeriodPage: (props: { render: typeof render }) => { render = props.render; return null; } }));
 vi.mock("next/navigation", () => ({ useRouter: () => ({ refresh: () => {} }) }));
-vi.mock("../../modules/periods/actions", () => ({ sealMonth: vi.fn(), reopenMonth: vi.fn(), approveReopen: vi.fn(), sendMonthReport: vi.fn(), closeYear: vi.fn() }));
+let start = "2026-09";
+vi.mock("../../modules/periods/start", async (original) => ({ ...(await original<object>()), getFirstRealMonth: async () => start }));
+vi.mock("../../modules/periods/actions", () => ({ sealMonth: vi.fn(), sealMonthsBeforeStart: vi.fn(), reopenMonth: vi.fn(), approveReopen: vi.fn(), sendMonthReport: vi.fn(), closeYear: vi.fn() }));
 vi.mock("../../modules/reports/year-close", () => ({ getYearClose: async (_: unknown, year: number) => ({ year, closed: null, ready: true,
   items: [{ kind: "ended", state: "done" }], warnings: [], result: BigInt(70000), hasActivity: true }) }));
 vi.mock("../../modules/periods/close", () => ({ getMonthClose: async () => close }));
@@ -40,7 +43,7 @@ vi.mock("@/messages/en.json", async () => ({ default: (await import("../../messa
 async function screen(Screen: () => ReactNode, role: "admin" | "owner" = "admin", month = 10) {
   const october = { id: "p10", year: 2026, month, status: close.status };
   const context = { db: {}, company: { id: "company-a", vat_registered: true }, role, period: october,
-    periods: [october, { id: "p9", year: 2026, month: 9, status: "open" }, { id: "p12", year: 2025, month: 12, status: "sealed" }] };
+    periods: [october, { id: "p9", year: 2026, month: 9, status: "open" }, { id: "p8", year: 2026, month: 8, status: early }, { id: "p12", year: 2025, month: 12, status: "sealed" }] };
   renderToStaticMarkup(Screen());
   const body = await render(context, { lang: "sq", t: (key: MessageKey, vars?: MessageVars) => translate("sq", key, vars) });
   return renderToStaticMarkup(<I18nProvider initialLang="sq">{body}</I18nProvider>);
@@ -101,4 +104,19 @@ it("TVSH dhe librat offers both books, or says the client isn't registered for V
   const html = await screen(ClientVatScreen);
   for (const book of ["sales", "purchases"]) expect(html).toContain(`/api/export/vat-books?book=${book}&amp;period=2026-10"`);
   expect(html).toContain("18,00 €");
+});
+
+it("offers to seal the months before the company started in one go, but not to the owner", async () => {
+  early = "open";
+  start = "2026-10";
+  try {
+    const html = await screen(ClientPeriodsScreen);
+    expect(html).toContain("Vulos 2 muajt para fillimit");
+    expect(html).toContain("Vulos muajt nga gusht 2026 deri në shtator 2026");
+    expect(html).toContain("Shko te gusht 2026");
+    expect(await screen(ClientPeriodsScreen, "owner")).not.toContain("para fillimit");
+    // From August on the company worked, so its months are sealed one at a time.
+    start = "2026-08";
+    expect(await screen(ClientPeriodsScreen)).not.toContain("para fillimit");
+  } finally { early = "sealed"; start = "2026-09"; }
 });
