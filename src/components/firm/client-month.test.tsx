@@ -30,6 +30,7 @@ vi.mock("../../modules/invoices/draft-actions", () => ({ removeDraftInvoice: vi.
 vi.mock("../../modules/periods/owner-queries", () => ({ getMonthReports: async () => reports }));
 vi.mock("../../modules/periods/reopen", () => ({ getReopenState: async () => ({ kind: "hidden" }) }));
 vi.mock("../../modules/tenancy/queries", () => ({ getBusinessSession: async () => ({ user: { id: "user-1" } }) }));
+vi.mock("../../modules/ledger/rent-queries", () => ({ getRentRows: async () => [], withheldTotal: () => BigInt(0) }));
 vi.mock("../../modules/invoices/queries", () => ({ getVatDue: async () => vat }));
 vi.mock("../../modules/vat/queries", () => ({ getVatReturn: async () => null, countLedgerPurchaseRows: async () => 0 }));
 vi.mock("../business/i18n", () => ({ formatDate: (date: string) => date,

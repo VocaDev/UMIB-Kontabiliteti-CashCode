@@ -108,3 +108,21 @@ it("gives the CEO's Faturat what is owed with no invoice: the approved bill of 1
   expect((await getUninvoiced(context(), "payable")).map((row) => [row.kind, row.name, row.amount])).toEqual([["balance", "Mulliri Drini", c(10620)]]);
   expect((await getUninvoiced(context(), "receivable")).map((row) => [row.kind, row.amount])).toEqual([["opening", c(40000)]]);
 });
+
+it("names the tax held back from rent by its month, due on the 15th of the next one (#392)", async () => {
+  tables.rent_tax_rows = [
+    { entry_id: "r1", period_id: "p11", entry_no: "1", entry_date: "2026-11-03", description: "Qiraja", partner_name: null, state: "withheld", base: "300.00", tax: "27.00", mode: "owed" },
+    { entry_id: "r2", period_id: "p11", entry_no: "2", entry_date: "2026-11-04", description: "Qiraja", partner_name: null, state: "open", base: "100.00", tax: "9.00", mode: "owed" },
+  ];
+  const withRent = { ...chart, balances: [...chart.balances, account("4220", "liability", -2700)] } as Chart;
+  getChart.mockResolvedValue(withRent);
+  const open = await getOpenAmounts(context(), withRent, "sq");
+  expect(open.payables.filter((row) => row.kind === "rent_tax").map((row) => [row.month?.month, row.amount, row.dueDate, row.settles]))
+    .toEqual([[11, c(2700), "2026-12-15", true]]);
+  expect(seen.some(({ table }) => table === "rent_tax_rows")).toBe(true);
+});
+
+it("doesn't read the rent when no tax is owed for it", async () => {
+  await getOpenAmounts(context(), chart, "sq");
+  expect(seen.some(({ table }) => table === "rent_tax_rows")).toBe(false);
+});

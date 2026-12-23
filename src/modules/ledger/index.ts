@@ -8,6 +8,8 @@ export { billTotals, splitGross, type BillMethod, type BillPaymentInput, type Un
 export { buildLines, checkVat, resolveVat } from "./build-lines";
 export type { PlainEntry, PostingAccounts, VatInfo } from "./build-lines";
 export { errorMessageKey, type ActionResult, type LedgerErrorCode } from "./errors";
+export { answerRentTax } from "./rent-actions";
+export type { RentDecision } from "./rent-schema";
 export { checkBalanced, parseDraft, parsePlainDraft, parseReversal } from "./schema";
 export { linkReversals, stornoState, type StornoState } from "./storno";
 export type { DraftInput, DraftLineInput, DraftSource, PaidBy, PlainDraftInput, VatRole } from "./schema";

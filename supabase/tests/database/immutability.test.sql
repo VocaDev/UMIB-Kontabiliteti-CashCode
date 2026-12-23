@@ -101,7 +101,7 @@ select is(
 select is(
   (select count(*)::int from information_schema.tables t
    where t.table_schema = 'public' and t.table_type = 'BASE TABLE'
-     and t.table_name not in ('profiles', 'companies', 'vat_rates', 'vat_codes', 'payroll_rates',
+     and t.table_name not in ('profiles', 'companies', 'vat_rates', 'vat_codes', 'payroll_rates', 'tax_rates',
                               'account_templates', 'category_templates', 'posting_account_templates')
      and not exists (
        select 1 from information_schema.columns c

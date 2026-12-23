@@ -9,6 +9,7 @@ import { CloseChecklist, EntryWarningRows, SealedMonth } from "../business/month
 import { OpenDrafts } from "../business/open-drafts";
 import { List, Note, PageHeader, Row, Section } from "../business/parts";
 import { ReopenMonth } from "../business/reopen-month";
+import { RentTax } from "../business/rent-tax";
 import { SealMonth } from "../business/seal-month";
 import { VatSection } from "../business/vat-section";
 import { CloseDecember } from "../business/year-parts";
@@ -85,6 +86,8 @@ export function ClientPeriodsScreen() {
             </>}
           </Section>
         </>}
+
+        {await RentTax({ context, t })}
 
         <Section title={t("firm.periods.year", { year: period.year })}>
           <List>{year.map((p) => (

@@ -15,6 +15,7 @@ import { OpenDrafts } from "./open-drafts";
 import { List, Note, PageHeader, Row, Section } from "./parts";
 import { PdfButton, PdfStatus } from "./pdf-export";
 import { ReopenMonth } from "./reopen-month";
+import { RentTax } from "./rent-tax";
 import { SealMonth } from "./seal-month";
 import { VatSection } from "./vat-section";
 import { CloseDecember } from "./year-parts";
@@ -64,6 +65,8 @@ export function MonthScreen({ pdf }: { pdf?: string } = {}) {
           </List>
           {warnings && (warnings.afterHours.length > 0 || warnings.round.length > 0) && <p className="mt-2 text-sm text-ink-2">{t("period.warn.help")}</p>}
         </Section>}
+
+        {await RentTax({ context, t })}
 
         {vat && <VatSection vat={vat} vatReturn={vatReturn} period={period} month={month} canFile={context.role !== "owner"} t={t} pdf={<>
           <PdfButton kind="vat_sales" target={period.id} back="/month" label={t("export.salesBookPdf")} />

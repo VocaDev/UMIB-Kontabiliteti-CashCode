@@ -51,8 +51,8 @@ select is((select string_agg(month::text, ',' order by month) from public.period
            where company_id = current_setting('test.furra')::uuid and year = 2028 and status = 'open'),
   '1,2,3,4,5,6,7,8,9,10,11,12', 'The 12 periods of the year after are open too');
 
-select is((select count(*)::int from public.accounts where company_id = current_setting('test.furra')::uuid), 46,
-  'The company has the 46 accounts of the chart');
+select is((select count(*)::int from public.accounts where company_id = current_setting('test.furra')::uuid), 47,
+  'The company has the 47 accounts of the chart');
 select is(
   (select count(*)::int from public.account_templates t
    full join (select * from public.accounts where company_id = current_setting('test.furra')::uuid) a

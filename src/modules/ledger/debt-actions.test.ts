@@ -27,7 +27,7 @@ it("collects a customer's debt, or the balance with no customer, through collect
 });
 
 it("pays wages, wage tax and pension through pay_payroll_balance", async () => {
-  for (const kind of ["wages", "wage_tax", "pension"]) {
+  for (const kind of ["wages", "wage_tax", "pension", "rent_tax"]) {
     expect(await payPayrollBalance({ ...pay, kind })).toEqual({ ok: true, data: { entryId: ENTRY } });
     expect(rpc).toHaveBeenLastCalledWith("pay_payroll_balance", { ...args, p_kind: kind });
   }

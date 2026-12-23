@@ -600,6 +600,17 @@ Two views, both `security_invoker`, so a reader sees only the companies RLS lets
 - **`pay_payroll_balance(company_id, kind, amount, paid_on, method, request_id)`**: `wages` (4110), `wage_tax` (4210) or `pension` (4310), the accounts `post_payroll` credits. Debit that account, credit bank or cash.
 - Both post one entry through `ledger_post_entry` (source `payment`, the request id as `source_id`), never more than is owed, and take turns on a lock. No new codes: `KX006` another role or company; `KX007` a bad input or more than is owed; `KX003` a missing account; `KX010` the same request again; `KX004` / `KX005` a sealed or missing month.
 
+## 17. The tax held back from rent (`20261223130000_rent_tax.sql`, #392)
+
+Whoever pays rent holds back 9% of the rent without VAT for ATK (form WR), by the 15th of the next month, unless the landlord's income is exempt: Law 06/L-105, article 31.3, and Law 05/L-028, article 39.4.
+
+- **`tax_rates`**: rates with the date they are valid from, like `vat_rates`. `rent_withheld` is 9%.
+- **4220 "Tatimi i mbajtur në burim nga qiraja"** is new in the chart, also for the companies that exist. `pay_payroll_balance` pays it with the kind `rent_tax`.
+- **`rent_tax_rows(company_id, from, to)`**: each rent (a posted entry that debits 6020) with its state: `withheld`, `exempt` or `open`, when nobody has answered. Invoker rights: RLS decides.
+- **`post_rent_tax(entry_id, decision)`**: `withheld` posts the tax with the date of the rent. While the landlord is still owed the rent: debit payables, credit 4220, and a bill's open amount goes down by the tax (`invoice_payments`, method `rent_tax`). When the landlord got the whole amount: debit 6020, credit 4220, on the grossed-up rent. `exempt` only records the answer. The expense form writes the tax in the rent's own entry, which counts as withheld too.
+- **`rent_tax_decisions`**: append-only. A reversed tax entry doesn't count, so the rent is asked again.
+- Errors: `KX033` (new) a Storno of a rent whose tax still stands in its own entry; `KX006`, `KX007`, `KX010`, `KX003`, `KX004` and `KX005` as elsewhere.
+
 ## Functions
 
 **Built in #52**

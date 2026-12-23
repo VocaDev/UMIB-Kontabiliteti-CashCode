@@ -2,6 +2,7 @@
 // the accountant's lines form, an AI draft that was changed, the opening balances.
 // Amounts are strings ("120.50") and become integer cents here. They never pass through Number().
 import { parseDateInput } from "../../components/ui/postingDate";
+import { isRentDecision, type RentDecision } from "./rent-schema";
 import { fromCents, sumCents, toCents } from "../../lib/money";
 import type { LedgerErrorCode } from "./errors";
 
@@ -52,6 +53,8 @@ export type PlainDraftInput = {
   paidBy: PaidBy;
   partnerId: string | null;
   documentId: string | null;
+  /** Only for rent (#392): hold the tax back, or the landlord is exempt. Without it, Muaji asks later. */
+  rentTax?: RentDecision;
 };
 
 export type ParseError = Extract<LedgerErrorCode, "invalid" | "KX001" | "KX002" | "KX007">;
@@ -145,7 +148,8 @@ export function parsePlainDraft(input: unknown): Parsed<PlainDraftInput> {
   if (!common || !categoryId || vatCodeId === undefined || !paidBy) return bad;
   const amount = amountString(input.amount);
   if (amount === null || toCents(amount) <= BigInt(0)) return { ok: false, code: "KX007" };
-  return { ok: true, data: { ...common, categoryId, amount, vatCodeId, paidBy } };
+  if (input.rentTax != null && !isRentDecision(input.rentTax)) return bad;
+  return { ok: true, data: { ...common, categoryId, amount, vatCodeId, paidBy, ...(isRentDecision(input.rentTax) ? { rentTax: input.rentTax } : {}) } };
 }
 
 /** The id of a draft, for post and reject. */

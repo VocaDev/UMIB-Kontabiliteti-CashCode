@@ -19,6 +19,7 @@ code,name_sq,name_en,type
 4020,Furnitorët e huaj,Foreign suppliers,liability
 4110,Pagat e pagueshme,Salaries payable,liability
 4210,Tatimi në të ardhurat personale i mbajtur në burim nga pagat,Income tax withheld from salaries,liability
+4220,Tatimi i mbajtur në burim nga qiraja,Tax withheld from rent,liability
 4310,Kontributet pensionale të pagueshme,Pension contributions payable,liability
 4410,Tatimi në fitim i pagueshëm,Profit tax payable,liability
 4510,Paradhënie të pranuara nga klientët (përfshirë vauçerët e dhuratave),Advances received from customers (including gift vouchers),liability

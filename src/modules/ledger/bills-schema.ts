@@ -5,6 +5,7 @@
 // that total, and the form shows net, VAT and total before posting.
 import { parseDateInput } from "../../components/ui/postingDate";
 import { fromCents, toCents } from "../../lib/money";
+import { isRentDecision, type RentDecision } from "./rent-schema";
 import type { Parsed } from "./schema";
 
 export type UnpaidBillInput = {
@@ -21,6 +22,8 @@ export type UnpaidBillInput = {
   description: string;
   /** The document the bill is typed from (#389). */
   documentId?: string | null;
+  /** Only for rent (#392), as on the plain form. */
+  rentTax?: RentDecision;
 };
 
 export type BillMethod = "cash" | "bank";
@@ -55,9 +58,11 @@ export function parseUnpaidBill(input: unknown): Parsed<UnpaidBillInput> {
   const issueDate = date(input.issueDate);
   const documentId = input.documentId == null ? null : uuid(input.documentId) ?? undefined;
   if (!companyId || !categoryId || !partnerId || vatCodeId === undefined || documentId === undefined || !number || !description || !issueDate) return bad;
+  if (input.rentTax != null && !isRentDecision(input.rentTax)) return bad;
   const raw = typeof input.gross === "string" ? input.gross.trim() : "";
   if (!AMOUNT.test(raw) || toCents(raw) <= BigInt(0)) return { ok: false, code: "KX007" };
-  return { ok: true, data: { companyId, categoryId, partnerId, number, issueDate, gross: fromCents(toCents(raw)), vatCodeId, description, ...(documentId ? { documentId } : {}) } };
+  return { ok: true, data: { companyId, categoryId, partnerId, number, issueDate, gross: fromCents(toCents(raw)), vatCodeId, description, ...(documentId ? { documentId } : {}),
+    ...(isRentDecision(input.rentTax) ? { rentTax: input.rentTax } : {}) } };
 }
 
 export function parseBillPayment(input: unknown): Parsed<BillPaymentInput> {
