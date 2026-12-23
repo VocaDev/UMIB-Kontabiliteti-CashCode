@@ -59,8 +59,9 @@ test("S3 · partners, single 18% invoice, two payments and refusal of overpaymen
   await page.getByLabel("Klienti").selectOption({ label: "E2E Klient SH.P.K." });
   await page.getByLabel("Çka shite?").selectOption({ label: "Shitje produktesh" });
   await page.getByLabel("Përshkrimi").fill("E2E S3");
-  await page.getByLabel("Vlera pa TVSH").fill("1000,00");
-  await page.getByLabel("Vlera pa TVSH").press("Tab");
+  await page.getByLabel("Sasia").fill("2,5");
+  await page.getByLabel("Çmimi pa TVSH").fill("400,00");
+  await page.getByLabel("Çmimi pa TVSH").press("Tab");
   await page.getByRole("button", { name: "Lësho", exact: true }).click({ clickCount: 2 });
   const number = "SH-"+kosovoToday().slice(0,4)+"-0001";
   await expect(page.getByText(new RegExp("U lëshua fatura "+number))).toBeVisible();

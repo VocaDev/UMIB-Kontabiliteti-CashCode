@@ -27,7 +27,8 @@ vi.mock("./pdf-export", () => ({ PdfButton: () => null, PdfStatus: () => null })
 vi.mock("./data-page", () => ({ PeriodPage: (props: { render: typeof render }) => { render = props.render; return null; } }));
 vi.mock("./i18n", () => ({ formatDate: (date: string) => date, monthName: () => "tetor 2026" }));
 vi.mock("next/navigation", () => ({ useRouter: () => ({ refresh: () => {} }) }));
-vi.mock("../../modules/periods/actions", () => ({ sealMonth: vi.fn(), reopenMonth: vi.fn(), approveReopen: vi.fn(), closeYear: vi.fn() }));
+vi.mock("../../modules/periods/start", async (original) => ({ ...(await original<object>()), getFirstRealMonth: async () => "2000-01" }));
+vi.mock("../../modules/periods/actions", () => ({ sealMonth: vi.fn(), sealMonthsBeforeStart: vi.fn(), reopenMonth: vi.fn(), approveReopen: vi.fn(), closeYear: vi.fn() }));
 vi.mock("../../modules/reports/year-close", () => ({ getYearClose: async (_: unknown, year: number) => ({ year, closed: null, ready: yearReady,
   items: [{ kind: "ended", state: "done" }], warnings: [], result: BigInt(70000), hasActivity: true }) }));
 vi.mock("@/modules/periods/close", () => ({ getMonthClose: async () => close }));

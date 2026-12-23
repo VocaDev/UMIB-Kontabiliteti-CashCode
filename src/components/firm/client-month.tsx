@@ -2,9 +2,10 @@
 // Muaji, on the company that freelance mode has open.
 // Relative imports, so vitest can load this file (it has no "@/" alias).
 import { PeriodPage } from "../business/data-page";
+import { earlierMonthsFix } from "../business/earlier-months";
 import { GoToMonth } from "../business/go-to-month";
 import { monthName } from "../business/i18n";
-import { CloseChecklist, EntryWarningRows, SealedMonth, firstOpenBefore } from "../business/month-close";
+import { CloseChecklist, EntryWarningRows, SealedMonth } from "../business/month-close";
 import { OpenDrafts } from "../business/open-drafts";
 import { List, Note, PageHeader, Row, Section } from "../business/parts";
 import { ReopenMonth } from "../business/reopen-month";
@@ -51,7 +52,7 @@ export function ClientPeriodsScreen() {
       getMonthClose(context), period.status === "open" ? getEntryWarnings(context) : null,
       getReopenState({ ...context, userId: session?.user.id ?? "" }), getMonthReports(context)]);
     const drafts = await getOpenDrafts(context, close);
-    const firstOpen = firstOpenBefore(periods, period);
+    const earlierFix = await earlierMonthsFix(context, t);
     const sent = reports.filter((report) => report.period_id === period.id);
     const year = periods.filter((p) => p.year === period.year);
     return (
@@ -64,7 +65,7 @@ export function ClientPeriodsScreen() {
         {close.status === "open" ? <>
           <Section title={t("firm.periods.checklist", { month })}>
             <CloseChecklist checklist={close.checklist} t={t} vatFix="/vat" bankFix="/reconciliation"
-              earlierFix={firstOpen && <GoToMonth periodKey={periodKey(firstOpen)} label={t("business.month.goTo", { month: monthName(t, firstOpen) })} />} />
+              earlierFix={earlierFix} />
           </Section>
           <OpenDrafts drafts={drafts} answerHref="/approve" canRemoveInvoice={role !== "owner"} />
           {warnings && <Section title={t("business.month.checks")}>

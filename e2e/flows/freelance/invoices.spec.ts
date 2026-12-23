@@ -33,8 +33,8 @@ test("A10 · the accountant creates, collects and isolates a client's invoice", 
   await page.getByLabel("Klienti").selectOption({ label: "A10 Klient" });
   await page.getByLabel("Çka shite?").selectOption({ index: 1 });
   await page.getByLabel("Përshkrimi").fill("A10 Web");
-  await page.getByLabel("Vlera pa TVSH").fill("100");
-  await page.getByLabel("Vlera pa TVSH").press("Tab");
+  await page.getByLabel("Çmimi pa TVSH").fill("100");
+  await page.getByLabel("Çmimi pa TVSH").press("Tab");
   await page.getByRole("button", { name: "Lësho", exact: true }).click();
   const issued = page.getByText(/U lëshua fatura SH-\d{4}-0001/);
   await expect(issued).toBeVisible();

@@ -174,7 +174,7 @@ export function toUnpaidBill(input: PlainDraftInput, number: string): UnpaidBill
 export type IssueUnpaidSale = (input: IssueInput) => Promise<{ ok: true; number: string; gross: string } | { ok: false; code: string }>;
 export type IssueInput = {
   companyId: string; requestId: string; customerId: string; categoryId: string; issueDate: string; dueDate: null;
-  lines: { description: string; net: string; rateCode: IssueRateCode | null }[];
+  lines: { description: string; quantity: string; price: string; rateCode: IssueRateCode | null }[];
 };
 
 /** The plain form's sale VAT codes as the invoice's rate codes: "Jo" is exempt, as on "Lësho faturë". */
@@ -203,7 +203,7 @@ export function toUnpaidSale(input: PlainDraftInput, requestId: string, vatCodes
   return {
     companyId: input.companyId, requestId, customerId: input.partnerId, categoryId: input.categoryId,
     issueDate: input.entryDate, dueDate: null,
-    lines: [{ description: input.description, net: fromCents(split.net), rateCode }],
+    lines: [{ description: input.description, quantity: "1", price: fromCents(split.net), rateCode }],
   };
 }
 

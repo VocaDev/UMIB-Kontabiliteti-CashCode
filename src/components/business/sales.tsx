@@ -11,9 +11,10 @@ import { PeriodPage } from "./data-page";
 import { itemLabel, OpenGroups } from "./decision-cards";
 import { formatDate, monthName } from "./i18n";
 import { LinkButton, PageHeader, Section, Tile, Tiles } from "./parts";
+import { PdfButton, PdfStatus } from "./pdf-export";
 import { SalesInvoiceList } from "./sales-invoices";
 
-export function SalesScreen() {
+export function SalesScreen({ pdf }: { pdf?: string } = {}) {
   return <PeriodPage titleKey="nav.sales" render={async (context, { lang, t }) => {
     const [{ chart, pl }, invoices] = await Promise.all([getReports(context), getSalesInvoices(context)]);
     const { receivables, receivableTotal } = await getOpenAmounts(context, chart, lang);
@@ -34,6 +35,7 @@ export function SalesScreen() {
             ? <Button disabledReason={t("ledger.plain.noRole")}>{t("business.sales.issue")}</Button>
             : <LinkButton href="/sales/issue" variant="primary">{t("business.sales.issue")}</LinkButton>}
         </PageHeader>
+        <PdfStatus context={context} jobId={pdf} back="/sales" t={t} />
         <Tiles>
           <Tile label={t("business.sales.month", { month: monthName(t, context.period) })} value={pl.revenue.total} sub={t("data.bookRevenue")} />
           <Tile label={t("business.sales.owed")} value={receivableTotal}
@@ -51,7 +53,10 @@ export function SalesScreen() {
         <div id="faturat" className="scroll-mt-24">
         <Section title={t("business.sales.issued")} count={invoices.length}>
           <SalesInvoiceList invoices={invoices} companyId={context.company.id} role={context.role}
-            posting={postingContext(context.periods, today)} t={t} />
+            posting={postingContext(context.periods, today)} t={t} pdf={(invoice) => (
+              <PdfButton kind="invoice" target={invoice.id} back="/sales" label={t("export.pdf.invoice")}
+                ariaLabel={t("export.pdf.invoiceLabel", { number: invoice.number })} />
+            )} />
         </Section>
         </div>
       </>

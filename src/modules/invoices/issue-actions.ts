@@ -74,7 +74,7 @@ export async function issueInvoice(input: unknown): Promise<IssueResult> {
     // post_invoice recomputes the net and VAT of each line from quantity × price and the rate; they are saved for the draft.
     const lines = await db.from("invoice_lines").insert(inv.lines.map((line, i) => ({
       company_id: inv.companyId, invoice_id: invoiceId, line_no: i + 1, description: line.description,
-      quantity: "1", unit_price: line.net, vat_rate_id: line.rateCode ? valid.get(line.rateCode)!.id : null,
+      quantity: line.quantity, unit_price: line.price, vat_rate_id: line.rateCode ? valid.get(line.rateCode)!.id : null,
       account_id: accountId, net: fromCents(totals.lines[i].net), vat: fromCents(totals.lines[i].vat),
     })));
     if (lines.error) return { ok: false, code: fromDbError(lines.error) };

@@ -152,14 +152,14 @@ group("a manual sale not paid yet (B95)", () => {
   it("becomes a one-line sales invoice: 118.00 with 18% is a 100.00 line at the standard rate, no due date", () => {
     expect(toUnpaidSale(sale, "r1", codes)).toEqual({
       companyId: sale.companyId, requestId: "r1", customerId: "c1", categoryId: "sales", issueDate: sale.entryDate, dueDate: null,
-      lines: [{ description: "Shërbime", net: "100.00", rateCode: "standard" }],
+      lines: [{ description: "Shërbime", quantity: "1", price: "100.00", rateCode: "standard" }],
     });
   });
 
   it("8% is reduced, \"Jo\" is exempt, and a company without VAT sends no rate", () => {
-    expect(toUnpaidSale({ ...sale, amount: "108.00", vatCodeId: "v-out_8" }, "r1", codes)?.lines).toEqual([{ description: "Shërbime", net: "100.00", rateCode: "reduced" }]);
-    expect(toUnpaidSale({ ...sale, amount: "50.00", vatCodeId: "v-out_exempt" }, "r1", codes)?.lines).toEqual([{ description: "Shërbime", net: "50.00", rateCode: "exempt" }]);
-    expect(toUnpaidSale({ ...sale, amount: "50.00", vatCodeId: null }, "r1", codes)?.lines).toEqual([{ description: "Shërbime", net: "50.00", rateCode: null }]);
+    expect(toUnpaidSale({ ...sale, amount: "108.00", vatCodeId: "v-out_8" }, "r1", codes)?.lines).toEqual([{ description: "Shërbime", quantity: "1", price: "100.00", rateCode: "reduced" }]);
+    expect(toUnpaidSale({ ...sale, amount: "50.00", vatCodeId: "v-out_exempt" }, "r1", codes)?.lines).toEqual([{ description: "Shërbime", quantity: "1", price: "50.00", rateCode: "exempt" }]);
+    expect(toUnpaidSale({ ...sale, amount: "50.00", vatCodeId: null }, "r1", codes)?.lines).toEqual([{ description: "Shërbime", quantity: "1", price: "50.00", rateCode: null }]);
   });
 
   it("sends nothing without a customer, for a total that doesn't split, or for a code that isn't a sale's", () => {

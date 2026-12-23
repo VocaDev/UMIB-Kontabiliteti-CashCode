@@ -11,20 +11,23 @@ import { formatDate } from "../ui/postingDate";
 import { ListCell, ListRow, ListTable } from "../ui/ListTable";
 import { StatusTag, type Tone } from "../ui/StatusTag";
 import { CollectPayment } from "./collect-payment";
+import type { ReactNode } from "react";
 import type { T } from "./i18n";
 import { DueDate } from "./due-date";
 import { Eur, Note } from "./parts";
 
 const TONES: Record<InvoiceStatus, Tone> = { open: "info", partlyPaid: "warn", paid: "ok" };
 
-export function SalesInvoiceList({ invoices, companyId, role, posting, t }: {
+export function SalesInvoiceList({ invoices, companyId, role, posting, t, pdf }: {
   invoices: SalesInvoice[]; companyId: string; role: CompanyContext["role"]; posting: PostingContext; t: T;
+  /** The PDF button of an invoice (#410). */
+  pdf?: (invoice: SalesInvoice) => ReactNode;
 }) {
   if (!invoices.length) return <p className="text-ink-2">{t("invoiceList.none")}</p>;
   const canCollect = role !== "owner";
   return (
     <>
-      <ListTable wide columns="8.5rem minmax(0, 1fr) 8rem 9rem 7rem 7rem 5.5rem" heads={[
+      <ListTable wide columns="8.5rem minmax(0, 1fr) 8rem 9rem 7rem 7rem 8.5rem" heads={[
         t("reports.ledger.number"), t("export.partner"), t("firm.requests.due"), t("ceo.invoices.status"),
         { label: t("books.total"), right: true }, { label: t("business.partner.open"), right: true }, "",
       ]}>
@@ -55,11 +58,14 @@ export function SalesInvoiceList({ invoices, companyId, role, posting, t }: {
                 {!reversal && <Eur value={invoice.amountOpen} />}
               </ListCell>
               <ListCell kind="actions">
+                <div className="flex flex-wrap justify-end gap-2 lt:justify-start">
+                {pdf?.(invoice)}
                 {canCollect && !reversal && status !== "paid" && (
                   <CollectPayment companyId={companyId} invoiceId={invoice.id} number={invoice.number}
                     partnerName={invoice.partnerName} issueDate={invoice.issueDate} posting={posting}
                     amountOpen={fromCents(invoice.amountOpen)} shownOpen={formatMoney(invoice.amountOpen)} />
                 )}
+                </div>
               </ListCell>
               {/* The Storno that cancelled it, on Regjistrimet, as on the other lists. */}
               {reversal && (

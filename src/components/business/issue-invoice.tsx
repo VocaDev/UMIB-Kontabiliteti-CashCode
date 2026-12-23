@@ -1,9 +1,9 @@
 "use client";
 
 // "Lësho faturë" (#157, B11): a minimal sales invoice. The customer (pick one or add one), what was sold,
-// the date and due date, the lines (description, net, VAT 18 / 8 / 0) and the total, then "Lësho".
+// the date and due date, the lines (description, quantity, price, VAT 18 / 8 / 0) and the total, then "Lësho".
 // It saves and posts through issueInvoice; post_invoice numbers it, and Shitjet then shows it open for "Arkëto".
-// No PDF here. Relative imports, so vitest can load this file (it has no "@/" alias).
+// The PDF is on Shitjet. Relative imports, so vitest can load this file (it has no "@/" alias).
 import Link from "next/link";
 import { useState, useTransition } from "react";
 import type { MessageKey } from "../shell/messages";
@@ -11,14 +11,14 @@ import { useI18n } from "../shell/i18n";
 import { Button, DateField, MoneyField, SelectField, TextField, checkPostingDate, formatDate, formatMoney, fromCents, isPostingAllowed, parseDateInput, type PostingDateCheck } from "../ui";
 import { toCents } from "../../lib/money";
 import { errorMessageKey, type LedgerErrorCode } from "../../modules/ledger/errors";
-import { issueTotals, MAX_LINES, type IssueLine, type IssueRateCode } from "../../modules/invoices/issue";
+import { issueTotals, lineNet, MAX_LINES, toThousandths, type IssueLine, type IssueRateCode } from "../../modules/invoices/issue";
 import type { IssueResult } from "../../modules/invoices/issue-actions";
 import type { IssueFormData } from "../../modules/invoices/issue-data";
 import { dateMessages, moneyLabels } from "../ledger/draft-form";
 import { NewSupplier, type AddSupplier } from "../ledger/new-supplier";
 
-type Line = { description: string; net: string | null; rateCode: IssueRateCode | null };
-type Problem = "customer" | "category" | "lines" | "amount" | "date" | "dueDate";
+type Line = { description: string; quantity: string; price: string | null; rateCode: IssueRateCode | null };
+type Problem = "customer" | "category" | "lines" | "quantity" | "amount" | "date" | "dueDate";
 const OWN = ["invalid", "customer", "lines", "dueDate", "vat"] as const;
 
 export function IssueInvoiceForm({ data, issueInvoice, addCustomer }: {
@@ -36,19 +36,20 @@ export function IssueInvoiceForm({ data, issueInvoice, addCustomer }: {
   const [date, setDate] = useState<PostingDateCheck | null>(() => checkPostingDate(formatDate(data.posting.today), data.posting));
   const [due, setDue] = useState("");
   const firstRate: IssueRateCode | null = data.vatRegistered ? (data.rates[0]?.code ?? null) : null;
-  const [lines, setLines] = useState<Line[]>([{ description: "", net: null, rateCode: firstRate }]);
+  const [lines, setLines] = useState<Line[]>([{ description: "", quantity: "1", price: null, rateCode: firstRate }]);
   const [error, setError] = useState<string | null>(null);
   const [done, setDone] = useState<{ number: string; gross: string } | null>(null);
 
   const rates = new Map(data.rates.map((r) => [r.code, toCents(r.rate)]));
   const issueDate = date && "date" in date ? date.date : "";
   const dueDate = due.trim() ? parseDateInput(due) : null;
-  const valid = lines.every((l) => l.description.trim() && l.net && toCents(l.net) > BigInt(0));
-  const totals = valid ? issueTotals(lines.map((l) => ({ net: l.net!, rateCode: l.rateCode })), rates) : null;
+  const quantities = lines.map((l) => toThousandths(l.quantity));
+  const valid = lines.every((l, i) => l.description.trim() && l.price && quantities[i] && lineNet(quantities[i]!, toCents(l.price)) > BigInt(0));
+  const totals = valid ? issueTotals(lines.map((l) => ({ quantity: l.quantity, price: l.price!, rateCode: l.rateCode })), rates) : null;
 
   const problem: Problem | null =
     !customerId ? "customer" : !categoryId ? "category" : !lines.every((l) => l.description.trim()) ? "lines"
-      : !valid ? "amount" : !date || !isPostingAllowed(date) ? "date" : due.trim() && (!dueDate || dueDate < issueDate) ? "dueDate" : null;
+      : quantities.includes(null) ? "quantity" : !valid ? "amount" : !date || !isPostingAllowed(date) ? "date" : due.trim() && (!dueDate || dueDate < issueDate) ? "dueDate" : null;
 
   const setLine = (i: number, patch: Partial<Line>) => setLines((all) => all.map((l, j) => (j === i ? { ...l, ...patch } : l)));
 
@@ -57,7 +58,7 @@ export function IssueInvoiceForm({ data, issueInvoice, addCustomer }: {
       setError(null);
       const result = await issueInvoice({
         companyId: data.companyId, requestId, customerId, categoryId, issueDate, dueDate,
-        lines: lines.map((l): IssueLine => ({ description: l.description, net: l.net ?? "", rateCode: l.rateCode })),
+        lines: lines.map((l): IssueLine => ({ description: l.description, quantity: l.quantity, price: l.price ?? "", rateCode: l.rateCode })),
       }).catch((): IssueResult => ({ ok: false, code: "failed" }));
       if (result.ok) return setDone({ number: result.number, gross: result.gross });
       setError(t((OWN as readonly string[]).includes(result.code) ? `invoice.issue.error.${result.code}` as MessageKey : errorMessageKey(result.code as LedgerErrorCode)));
@@ -97,22 +98,24 @@ export function IssueInvoiceForm({ data, issueInvoice, addCustomer }: {
       <fieldset className="flex flex-col gap-3">
         <legend className="mb-1.5 text-[13px] font-medium text-ink-2">{t("invoice.issue.lines")}</legend>
         {lines.map((line, i) => (
-          <div key={i} className="grid gap-3 rounded-(--r) border border-rule-2 p-3 sm:grid-cols-[2fr_1fr_auto]">
+          <div key={i} className="grid gap-3 rounded-(--r) border border-rule-2 p-3 sm:grid-cols-[2fr_5.5rem_1fr_auto]">
             <TextField label={t("invoice.issue.description")} value={line.description} maxLength={500}
               onChange={(e) => setLine(i, { description: e.target.value })} />
-            <MoneyField label={t("invoice.issue.net")} value={line.net} onChange={(net) => setLine(i, { net })} labels={moneyLabels(t)} />
+            <TextField label={t("invoice.issue.quantity")} value={line.quantity} maxLength={13} inputMode="decimal" autoComplete="off"
+              onChange={(e) => setLine(i, { quantity: e.target.value })} />
+            <MoneyField label={t("invoice.issue.price")} value={line.price} onChange={(price) => setLine(i, { price })} labels={moneyLabels(t)} />
             {data.vatRegistered && data.rates.length > 0 && (
               <SelectField label={t("invoice.issue.vat")} value={line.rateCode ?? ""}
                 onChange={(e) => setLine(i, { rateCode: e.target.value as IssueRateCode })}
                 options={data.rates.map((r) => ({ value: r.code, label: t(`invoice.issue.rate.${r.code}` as MessageKey) }))} />
             )}
             {lines.length > 1 && (
-              <div className="sm:col-span-3"><Button variant="ghost" onClick={() => setLines((all) => all.filter((_, j) => j !== i))}>{t("invoice.issue.removeLine")}</Button></div>
+              <div className="sm:col-span-4"><Button variant="ghost" onClick={() => setLines((all) => all.filter((_, j) => j !== i))}>{t("invoice.issue.removeLine")}</Button></div>
             )}
           </div>
         ))}
         {lines.length < MAX_LINES && (
-          <div><Button variant="ghost" onClick={() => setLines((all) => [...all, { description: "", net: null, rateCode: firstRate }])}>{t("invoice.issue.addLine")}</Button></div>
+          <div><Button variant="ghost" onClick={() => setLines((all) => [...all, { description: "", quantity: "1", price: null, rateCode: firstRate }])}>{t("invoice.issue.addLine")}</Button></div>
         )}
       </fieldset>
 

@@ -16,8 +16,8 @@ test("S6 · import a statement, accept the safe match, and the difference is 0",
   await page.getByLabel("Çka shite?").selectOption({ index: 1 });
   await page.getByLabel("Përshkrimi").fill("E2E S6 bank");
   // The money field takes the amount when it loses focus, as for a person pressing Tab.
-  await page.getByLabel("Vlera pa TVSH").fill("37,13");
-  await page.getByLabel("Vlera pa TVSH").press("Tab");
+  await page.getByLabel("Çmimi pa TVSH").fill("37,13");
+  await page.getByLabel("Çmimi pa TVSH").press("Tab");
   await page.getByRole("button", { name: "Lësho", exact: true }).click();
   const issued = page.getByText(/U lëshua fatura SH-\d{4}-\d{4}, [\d\s  .]+,\d{2} €/);
   await expect(issued).toBeVisible();

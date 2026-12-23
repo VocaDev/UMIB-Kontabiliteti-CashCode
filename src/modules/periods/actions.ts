@@ -8,7 +8,9 @@ import { after } from "next/server";
 import { createClient } from "../../lib/supabase/server";
 import { wakeWorker } from "../ai/wake";
 import { closeYearErrorCode, reopenErrorCode, reportErrorCode, sealErrorCode, type CloseYearErrorCode, type ReopenErrorCode, type ReportErrorCode, type SealErrorCode } from "./errors";
+import type { AccountingPeriod } from "./calendar";
 import { parseCloseYear, parseMonthReport, isRequestId, parseSeal } from "./schema";
+import { getFirstRealMonth, openMonthsBefore } from "./start";
 
 export type SealResult = { ok: true } | { ok: false; code: SealErrorCode };
 
@@ -33,6 +35,43 @@ export async function sealMonth(input: unknown): Promise<SealResult> {
     // Only the error's name reaches the log, never the reason.
     console.error("seal month failed", error instanceof Error ? error.name : "unknown");
     return { ok: false, code: "failed" };
+  }
+}
+
+// "Vulos muajt para fillimit": the open months before the company started, sealed one by one with one reason.
+// `periodId` is the month the user is on. Each month goes through seal_period, with all its checks, and the
+// first refusal stops the rest. The months sealed until then stay sealed, so a second click goes on from there.
+export async function sealMonthsBeforeStart(input: unknown): Promise<SealResult> {
+  const parsed = parseSeal(input);
+  if (!parsed.ok) return parsed;
+  let sealed = 0;
+  try {
+    const supabase = await createClient();
+    const { data } = await supabase.auth.getUser();
+    if (!data.user) return { ok: false, code: "signedOut" };
+
+    const current = await supabase.from("periods").select("id,year,month,status,company_id").eq("id", parsed.data.periodId).maybeSingle();
+    if (current.error) return { ok: false, code: "failed" };
+    if (!current.data) return { ok: false, code: "KX006" };
+    const companyId = current.data.company_id as string;
+    const [start, periods] = await Promise.all([
+      getFirstRealMonth(supabase, companyId),
+      supabase.from("periods").select("id,year,month,status").eq("company_id", companyId).eq("status", "open"),
+    ]);
+    if (periods.error) return { ok: false, code: "failed" };
+
+    for (const month of openMonthsBefore(periods.data as AccountingPeriod[], current.data as AccountingPeriod, start)) {
+      const { error } = await supabase.rpc("seal_period", { p_period_id: month.id, p_reason: parsed.data.reason });
+      if (error) return { ok: false, code: sealErrorCode(error) };
+      sealed += 1;
+    }
+    return { ok: true };
+  } catch (error) {
+    // Only the error's name reaches the log, never the reason.
+    console.error("seal months before the start failed", error instanceof Error ? error.name : "unknown");
+    return { ok: false, code: "failed" };
+  } finally {
+    if (sealed) PAGES.forEach((path) => revalidatePath(path));
   }
 }
 

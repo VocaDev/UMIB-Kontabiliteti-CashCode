@@ -31,7 +31,7 @@ test("S7 · a month seals only after payroll, depreciation and VAT, and then ref
   await page.getByLabel("Data e faturës").fill(`20.01.${year}`);
   await page.getByLabel("Data e faturës").press("Tab");
   await page.getByLabel("Përshkrimi").fill("E2E S7");
-  await money("Vlera pa TVSH", "100,00");
+  await money("Çmimi pa TVSH", "100,00");
   await page.getByRole("button", { name: "Lësho", exact: true }).click();
   await expect(page.getByText(/U lëshua fatura SH-\d{4}-\d{4}, 118,00 €/)).toBeVisible();
 
