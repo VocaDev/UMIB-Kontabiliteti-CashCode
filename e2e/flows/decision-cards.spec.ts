@@ -47,7 +47,7 @@ test("cards · an old debt is collected, the wage tax is paid, and the totals fo
   await expect(debts).toContainText("250,00");
 
   await page.goto("/expenses");
-  const payroll = page.getByRole("region", { name: "Pagat, tatimi dhe kontributet" });
+  const payroll = page.getByRole("region", { name: "Pagat, tatimet dhe kontributet" });
   const tax = payroll.getByRole("listitem").filter({ hasText: "Tatimi në paga" });
   await tax.getByRole("button", { name: "Paguaj", exact: true }).click();
   await tax.getByRole("button", { name: "Nga banka" }).click();
