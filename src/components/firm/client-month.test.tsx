@@ -59,7 +59,7 @@ beforeEach(() => {
     { id: "d2", kind: "entry", date: "2026-10-05", text: "Qiraja", amount: BigInt(5000) }, { id: "i1", kind: "sales", date: "2026-10-06", text: "Bjeshka", amount: null }];
   close = { status: "open", checklist: { earlierOpen: 1, openDrafts: 1, draftInvoices: 1, debit: "0.00", credit: "0.00", trialBalanceOk: true,
     chainOk: true, vatRequired: true, vatFiled: false, payrollRequired: true, payrollPosted: false, depreciationRequired: true,
-    depreciationPosted: false, bankCompared: true, bankOk: false, bankIssues: [{ bankName: "TEB", difference: "1.00" }], ready: false } };
+    depreciationPosted: false, bankCompared: true, bankOpenLines: 0, bankOk: false, bankIssues: [{ bankName: "TEB", difference: "1.00" }], ready: false } };
 });
 
 it("links every open row to its page, the VAT one to TVSH dhe librat, and offers no report before the seal", async () => {
