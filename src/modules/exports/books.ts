@@ -6,7 +6,9 @@ import type { getGeneralLedger } from "../reports/general-ledger";
 import type { Chart } from "../ledger/queries";
 import type { getJournal } from "../ledger/queries";
 import { sumCents } from "../../lib/money";
+import { ATK_HEADINGS } from "./atk-headings";
 import { amount, atkDate, text } from "./csv";
+import type { Heading } from "./xlsx";
 
 export type VatBook = "sales" | "purchases";
 
@@ -51,6 +53,15 @@ export function vatBookRows(book: VatBook, rows: VatBookRow[], period: Period): 
     atkDate(row.entry_date), text(row.document_no), text(row.partner_name), text(partnerCode(book, row)),
     text(row.partner_vat_number), ...columns.map((column) => amount(row[column] ?? "0")),
   ])];
+}
+
+/**
+ * The same book in the layout of ATK's Excel template (atk-headings.ts): three heading rows, and each row numbered in
+ * the first column ("Nr.").
+ */
+export function atkVatBook(book: VatBook, rows: string[][]): { rows: string[][]; heading: Heading } {
+  const { rows: headings, merges } = ATK_HEADINGS[book];
+  return { rows: [...headings, ...rows.slice(1).map((row, i) => [String(i + 1), ...row])], heading: { rows: headings.length, merges } };
 }
 
 // ATK's columns for a business without VAT (notes/kosovo-rules.md, sections 3 and 4): a … d, and a … g. Kontix doesn't know

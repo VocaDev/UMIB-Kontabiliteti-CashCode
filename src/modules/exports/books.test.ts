@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import type { Chart, getJournal } from "../ledger/queries";
-import { journalRows, trialBalanceRows, vatBookRows, type VatBookRow } from "./books";
+import { ATK_HEADINGS } from "./atk-headings";
+import { atkVatBook, journalRows, trialBalanceRows, vatBookRows, type VatBookRow } from "./books";
 import { amount, atkDate, csvResponse, text, toCsv } from "./csv";
 
 const october = { year: 2026, month: 10 };
@@ -131,5 +132,19 @@ describe("journal and trial balance", () => {
       ["7010", "Llogaria 7010", "0.00", "0.00", "100.00", "-100.00"],
       ["Gjithsej", "", "0.00", "118.00", "118.00", "0.00"],
     ]);
+  });
+});
+
+describe("the VAT books in ATK's own layout", () => {
+  it("has ATK's box number above every column of the book, so no amount sits under another heading", () => {
+    for (const book of ["sales", "purchases"] as const) {
+      const csv = vatBookRows(book, [], october);
+      const boxes = ATK_HEADINGS[book].rows[2].slice(6).map((box) => box.replace(/^\[([^\]]+)\].*$/, "$1").replace(/ /g, ""));
+      expect(boxes).toEqual(csv[0].slice(5));
+      const sheet = atkVatBook(book, csv);
+      expect(sheet.heading.rows).toBe(3);
+      expect(new Set(sheet.rows.map((row) => row.length))).toEqual(new Set([csv[0].length + 1]));
+      expect(sheet.rows.slice(3).map((row) => row[0])).toEqual(["1"]);
+    }
   });
 });

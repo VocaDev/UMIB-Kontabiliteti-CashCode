@@ -31,17 +31,23 @@ function cell(value: string, reference: string, isAmount: boolean): string {
   return `<c r="${reference}" t="inlineStr"><is><t xml:space="preserve">${escape(value)}</t></is></c>`;
 }
 
-function sheet(rows: string[][], moneyFrom: number): string {
+/** Heading rows above the data (always text), and the cells joined in them, such as "A3:F3". */
+export type Heading = { rows: number; merges: string[] };
+
+function sheet(rows: string[][], moneyFrom: number, heading: Heading): string {
   // A reduce, not Math.max(...rows): a long journal has more rows than a call can take arguments.
-  const width = (column: number) => Math.min(60, rows.reduce((widest, row) => Math.max(widest, (row[column]?.length ?? 0) + 3), 10));
+  // A tall heading, such as ATK's, has whole sentences in it: there the data gives the width.
+  const measured = rows.slice(heading.rows > 1 ? heading.rows : 0);
+  const width = (column: number) => Math.min(60, measured.reduce((widest, row) => Math.max(widest, (row[column]?.length ?? 0) + 3), 10));
   const columns = rows[0].map((_, i) => `<col min="${i + 1}" max="${i + 1}" width="${width(i)}" customWidth="1"/>`);
   const body = rows.map((row, r) => `<row r="${r + 1}">${row
-    // The first row is the header: always text, also above a money column.
-    .map((value, c) => cell(value, `${columnName(c)}${r + 1}`, r > 0 && c >= moneyFrom)).join("")}</row>`);
-  return `${XML}<worksheet xmlns="${MAIN}"><cols>${columns.join("")}</cols><sheetData>${body.join("")}</sheetData></worksheet>`;
+    // The header is always text, also above a money column.
+    .map((value, c) => cell(value, `${columnName(c)}${r + 1}`, r >= heading.rows && c >= moneyFrom)).join("")}</row>`);
+  return `${XML}<worksheet xmlns="${MAIN}"><cols>${columns.join("")}</cols><sheetData>${body.join("")}</sheetData>${heading.merges.length
+    ? `<mergeCells count="${heading.merges.length}">${heading.merges.map((ref) => `<mergeCell ref="${ref}"/>`).join("")}</mergeCells>` : ""}</worksheet>`;
 }
 
-function parts(sheetName: string, rows: string[][], moneyFrom: number): [string, string][] {
+function parts(sheetName: string, rows: string[][], moneyFrom: number, heading: Heading): [string, string][] {
   const name = escape(sheetName.replace(/[[\]:*?/\\]/g, "-").slice(0, 31));
   return [
     ["[Content_Types].xml", `${XML}<Types xmlns="${PACKAGE}/content-types">`
@@ -66,7 +72,7 @@ function parts(sheetName: string, rows: string[][], moneyFrom: number): [string,
       + '<cellXfs count="2"><xf numFmtId="0" fontId="0" fillId="0" borderId="0" xfId="0"/>'
       + '<xf numFmtId="4" fontId="0" fillId="0" borderId="0" xfId="0" applyNumberFormat="1"/></cellXfs>'
       + '<cellStyles count="1"><cellStyle name="Normal" xfId="0" builtinId="0"/></cellStyles></styleSheet>'],
-    ["xl/worksheets/sheet1.xml", sheet(rows, moneyFrom)],
+    ["xl/worksheets/sheet1.xml", sheet(rows, moneyFrom, heading)],
   ];
 }
 
@@ -110,6 +116,6 @@ function zip(files: [string, string][]): Buffer {
 }
 
 /** `rows` as the CSV has them, the header first. From column `moneyFrom` on, every cell below the header is an amount. */
-export function toXlsx(sheetName: string, rows: string[][], moneyFrom: number): Buffer {
-  return zip(parts(sheetName, rows, moneyFrom));
+export function toXlsx(sheetName: string, rows: string[][], moneyFrom: number, heading: Heading = { rows: 1, merges: [] }): Buffer {
+  return zip(parts(sheetName, rows, moneyFrom, heading));
 }
