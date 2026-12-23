@@ -46,6 +46,6 @@ export type BatchView = {
 
 export type BankAccountOption = { id: string; label: string };
 
-export type IoErrorCode = "signedOut" | "invalid" | "notFound" | "fileType" | "fileSize" | "fileEmpty" | "alreadyImported" | "notReady" | "done" | "failed";
+export type IoErrorCode = "signedOut" | "invalid" | "notFound" | "fileType" | "excel" | "fileSize" | "fileEmpty" | "alreadyImported" | "notReady" | "done" | "failed";
 
 export type ActionResult<T = null> = { ok: true; data: T } | { ok: false; code: IoErrorCode };

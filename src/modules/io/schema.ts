@@ -1,5 +1,5 @@
-// Input checks for the import actions. Only CSV for now: #138 refuses Excel and XML until
-// openpyxl and defusedxml are approved, and says "save it as CSV".
+// Input checks for the import actions. The job reads only CSV (#138); an .xlsx is turned into CSV in the
+// browser before it is sent (xlsx-to-csv.ts).
 import type { ImportKind, IoErrorCode } from "./types";
 
 type Parsed<T> = { ok: true; data: T } | { ok: false; code: IoErrorCode };

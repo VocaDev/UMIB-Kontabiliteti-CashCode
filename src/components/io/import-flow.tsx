@@ -8,6 +8,8 @@ import { useEffect, useRef, useState } from "react";
 // Relative imports, so the render test can load this file (vitest has no "@/" alias).
 import { createClient } from "../../lib/supabase/client";
 import { cancelImport, confirmImport, finishUpload, readImport, startImport } from "../../modules/io/actions";
+import { IMPORT_MAX_BYTES } from "../../modules/io/schema";
+import { asCsvFile } from "../../modules/io/xlsx-to-csv";
 import { rawText } from "../../modules/io/parser-shape";
 import type { ActionResult, BankAccountOption, BatchView, ImportKind, ImportRow, IoErrorCode } from "../../modules/io/types";
 import { useT } from "../shell/i18n";
@@ -85,11 +87,15 @@ export function ImportFlow({ kind, companyId, bankAccounts = [], backHref }: Imp
       setStep("choose");
     };
     try {
-      const started = await startImport({ companyId, kind, bankAccountId: kind === "bank_statement" ? bankAccountId : null, fileName: file.name, sizeBytes: file.size });
+      if (file.size > IMPORT_MAX_BYTES) return fail("fileSize");
+      // An Excel statement becomes CSV here, in the browser: the job reads CSV only.
+      const sent = await asCsvFile(file).catch(() => null);
+      if (!sent) return fail("excel");
+      const started = await startImport({ companyId, kind, bankAccountId: kind === "bank_statement" ? bankAccountId : null, fileName: sent.name, sizeBytes: sent.size });
       if (!started.ok) return fail(started.code);
       const { batchId, path } = started.data;
       // The file goes straight to the private bucket: admins and accountants upload to {companyId}/{batchId}.
-      const { error: stored } = await createClient().storage.from("imports").upload(path, file, { contentType: "text/csv", upsert: false });
+      const { error: stored } = await createClient().storage.from("imports").upload(path, sent, { contentType: "text/csv", upsert: false });
       if (stored) return fail("failed");
       const queued = await finishUpload(target(batchId));
       if (!queued.ok) return fail(queued.code);
@@ -182,7 +188,7 @@ export function ImportFlow({ kind, companyId, bankAccounts = [], backHref }: Imp
           </Button>
           <span className="min-w-0 truncate text-sm">{file ? file.name : t("io.noFile")}</span>
         </div>
-        <input ref={fileInput} type="file" accept=".csv,text/csv" hidden onChange={(e) => setFile(e.target.files?.[0] ?? null)} />
+        <input ref={fileInput} type="file" accept=".csv,text/csv,.xlsx,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" hidden onChange={(e) => setFile(e.target.files?.[0] ?? null)} />
         <p id="import-file-hint" className="text-xs text-ink-3">
           {t(`io.fileHint.${kind}`)}
         </p>
