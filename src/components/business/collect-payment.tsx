@@ -109,7 +109,7 @@ export function CollectPayment({ companyId, invoiceId, number, partnerName, issu
           <DateField name="paidOn" label={t("payment.date")} placeholder={t("ledger.date.placeholder")}
             defaultValue={posting.today > issueDate ? posting.today : issueDate}
             today={posting.today} openMonths={posting.openMonths} sealedMonths={posting.sealedMonths}
-            messages={dateMessages(t)} onCheck={(check) => { setDate(check); setError(null); }} />
+            messages={dateMessages(t, true)} reserveNotice="short" onCheck={(check) => { setDate(check); setError(null); }} />
           <SelectField name="method" defaultValue="bank" label={t("payment.method")} options={[
             { value: "bank", label: t("payment.method.bank") },
             { value: "cash", label: t("payment.method.cash") },

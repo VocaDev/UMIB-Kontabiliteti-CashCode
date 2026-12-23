@@ -31,7 +31,8 @@ export type DateFieldMessages = {
 type DateFieldProps = Omit<InputHTMLAttributes<HTMLInputElement>, "value" | "defaultValue" | "onChange" | "type"> & {
   label: string;
   hint?: string;
-  reserveNotice?: boolean;
+  /** Keeps the notice's space, so a button below doesn't move away from the click that blurs the field. "short": one or two lines. */
+  reserveNotice?: boolean | "short";
   messages: DateFieldMessages;
   /** ISO dates. `today` comes from the server, like the months. */
   today: string;
@@ -127,7 +128,7 @@ export function DateField({
         className={`${CONTROL} tabular-nums ${blocked ? "border-bad" : "border-input"} ${className}`}
         {...rest}
       />
-      <div className={reserveNotice ? "min-h-32 sm:min-h-28" : notice ? undefined : "hidden"}>
+      <div className={reserveNotice === "short" ? "min-h-14" : reserveNotice ? "min-h-32 sm:min-h-28" : notice ? undefined : "hidden"}>
         {notice && (
           <div
             id={`${fid}-notice`}

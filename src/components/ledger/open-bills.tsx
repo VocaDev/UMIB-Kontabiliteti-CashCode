@@ -148,7 +148,7 @@ export function PayChooser({ amount, notBefore, posting, pay, allowPartial = fal
               onChange={(value) => { setEntered(value); setError(null); }} />}
             <DateField label={t(text.date)} placeholder={t("ledger.date.placeholder")} defaultValue={posting.today}
               today={posting.today} openMonths={posting.openMonths} sealedMonths={posting.sealedMonths}
-              messages={dateMessages(t)} onCheck={(check) => setChoice((now) => ({ ...now, date: check }))} />
+              messages={dateMessages(t, true)} reserveNotice="short" onCheck={(check) => setChoice((now) => ({ ...now, date: check }))} />
           </div>
           <div className="flex flex-wrap items-center gap-2">
             <span className="text-sm text-ink-2">{t(text.confirm, { amount: shown })}:</span>

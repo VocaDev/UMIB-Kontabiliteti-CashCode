@@ -2,6 +2,7 @@ import Link from "next/link";
 import { getBookCash } from "@/modules/bank";
 import { countOpenBankLines, getOwnerBankQuestions } from "@/modules/bank/owner-queries";
 import { getDocumentsPage } from "@/modules/documents";
+import { getDocumentRequests } from "@/modules/documents/requests";
 import { getVatDue } from "@/modules/invoices/queries";
 import { getOwnerTrend } from "@/modules/ledger/owner-queries";
 import { getAiActivity } from "@/modules/ledger/queries";
@@ -21,12 +22,14 @@ import { VatCreditNote } from "./vat-credit";
 export function SummaryScreen() {
   return <PeriodPage titleKey="nav.summary" render={async (context, { lang, t }) => {
     const { company, period } = context;
-    const [{ chart, pl }, trend, vat, actions, { documents, questions, canPost }, openLines, asked, session] = await Promise.all([
+    const [{ chart, pl }, trend, vat, actions, { documents, questions, canPost }, openLines, asked, session, requests] = await Promise.all([
       getReports(context), getOwnerTrend(context), getVatDue(context), getAiActivity(context), getDocumentsPage(context),
       countOpenBankLines(context), context.role === "accountant" ? [] : getOwnerBankQuestions(context), getBusinessSession(),
+      context.role === "accountant" ? [] : getDocumentRequests(context),
     ]);
     // What an invited accountant asked (#355). The admin's own questions are for the owner to answer.
     const bankQuestions = asked.filter(({ askedBy }) => askedBy !== session?.user.id);
+    const wanted = requests.filter(({ status }) => status === "open").length;
     const [cash, open] = await Promise.all([getBookCash(context, chart, true), getOpenAmounts(context, chart, lang)]);
     const month = monthName(t, period);
     const end = formatDate(periodEnd(period));
@@ -65,6 +68,12 @@ export function SummaryScreen() {
             </Note>
           )}
           {vat && <VatCreditNote vat={vat} t={t} />}
+          {wanted > 0 && (
+            <Note>
+              {t("business.summary.requests", { count: wanted })}{" "}
+              <Link href="/business-documents" className="font-medium text-link underline">{t("business.summary.requestsLink")}</Link>
+            </Note>
+          )}
           {openLines > 0 && (
             <Note>
               {t("business.summary.openLines", { count: openLines })}{" "}
@@ -72,7 +81,7 @@ export function SummaryScreen() {
             </Note>
           )}
           {period.status === "open" && <Note tone="warn">{t("business.monthOpen", { month })}</Note>}
-          {!questions.length && !openLines && !(vat && vat.amount > BigInt(0)) && period.status !== "open"
+          {!questions.length && !wanted && !openLines && !(vat && vat.amount > BigInt(0)) && period.status !== "open"
             && <p className="text-ink-2">{t("business.summary.allClear")}</p>}
         </Section>
         <DecisionCards open={open} trend={trend} month={month} reportsHref="/business-reports" act={context.role !== "owner"} lang={lang} t={t} />

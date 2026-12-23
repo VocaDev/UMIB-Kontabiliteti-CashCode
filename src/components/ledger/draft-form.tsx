@@ -55,10 +55,11 @@ const SALE_CODES = ["invalid", "customer", "lines", "dueDate", "vat"] as const;
 
 // ---- Shared parts, for both layouts ----
 
-export function dateMessages(t: T): DateFieldMessages {
+/** `payment`: paying what is owed moves money, never VAT, so the earlier month's text doesn't speak of VAT. */
+export function dateMessages(t: T, payment = false): DateFieldMessages {
   const month = (ym: string) => t(`month.${Number(ym.slice(5, 7))}` as MessageKey);
   return {
-    previous: (c) => t("ledger.date.previous", { month: month(c.month) }),
+    previous: (c) => t(payment ? "ledger.date.previousPayment" : "ledger.date.previous", { month: month(c.month) }),
     future: (c) => t("ledger.date.future", { month: month(c.month) }),
     sealed: (c) => t("ledger.date.sealed", { month: month(c.month) }),
     wrongYear: (c) => t("ledger.date.wrongYear", { date: formatDate(c.suggestion) }),

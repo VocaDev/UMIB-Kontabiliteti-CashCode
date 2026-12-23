@@ -4,11 +4,13 @@ import { ListCell, ListRow, ListTable, StatusTag, type Tone } from "@/components
 import type { MessageKey } from "@/components/shell/messages";
 import { formatMoney } from "@/lib/money";
 import { getDocumentsPage, type DocumentStatus } from "@/modules/documents";
+import { getDocumentRequests } from "@/modules/documents/requests";
 import { CompanyPage } from "./data-page";
 import { DocumentUpload, DraftCardView, RefreshWhileReading } from "./documents-client";
+import { DocumentRequestRows } from "./document-requests";
 import { DraftNotice } from "./draft-notice";
 import { FailedDocument } from "./failed-document";
-import { Note, PageHeader, Section } from "./parts";
+import { List, Note, PageHeader, Section } from "./parts";
 
 const STATUS: Record<DocumentStatus, [MessageKey, Tone]> = {
   reading: ["business.documents.status.reading", "neutral"],
@@ -27,7 +29,11 @@ const clock = new Intl.DateTimeFormat("de-DE", { ...KOSOVO, hour: "2-digit", min
 
 export function DocumentsScreen() {
   return <CompanyPage titleKey="nav.businessDocuments" render={async (context, { t }) => {
-    const { documents, questions, canPost } = await getDocumentsPage(context);
+    const [{ documents, questions, canPost }, asked] = await Promise.all([
+      getDocumentsPage(context), context.role === "accountant" ? [] : getDocumentRequests(context),
+    ]);
+    // What an invited accountant asks for. A question about a draft that still waits is answered on its card.
+    const requests = asked.filter(({ draft_id }) => !draft_id || !questions.some(({ id }) => id === draft_id));
 
     return (
       <>
@@ -36,6 +42,12 @@ export function DocumentsScreen() {
         <DocumentUpload companyId={context.company.id} />
         <RefreshWhileReading reading={documents.some((doc) => doc.status === "reading")} />
         <Note>{t("business.documents.zReport")}</Note>
+
+        {requests.length > 0 && (
+          <Section title={t("ceo.requests.title")} count={requests.filter(({ status }) => status === "open").length}>
+            <List><DocumentRequestRows requests={requests} companyId={context.company.id} t={t} /></List>
+          </Section>
+        )}
 
         <Section title={t("business.summary.attention")} count={questions.length}>
           <DraftNotice />
