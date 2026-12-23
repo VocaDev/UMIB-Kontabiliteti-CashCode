@@ -19,6 +19,11 @@ test("A9 · the accountant requests, reminds, and sees the owner's uploaded docu
   await request.getByRole("button", { name: "Kujto", exact: true }).click();
   await expect(request).toContainText("Kujtuar për herë të fundit");
   await context.clearCookies();
+  // Who keeps the company's own books sees it on Dokumentet too (#330).
+  await kontix.signIn("companyAdmin");
+  await page.goto("/business-documents");
+  await expect(page.getByRole("region", { name: /Kërkesat nga kontabilisti/ }).getByRole("listitem").filter({ hasText: note })).toContainText("Dërgo dokumentin");
+  await context.clearCookies();
   await kontix.signIn("owner");
   await page.goto("/send-documents");
   const ownerRequest = page.getByRole("listitem").filter({ hasText: note });
