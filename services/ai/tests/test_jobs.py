@@ -316,7 +316,7 @@ def test_electricity_by_its_lines_proposes_rryma(settings, invoice_id, descripti
 
 NAMED = [Category(f"cat-{code}", label, f"acc-{code}", code, IN_18) for label, code in (
     ("Qiraja", "6020"), ("Reklamat", "6830"), ("Telefoni dhe interneti", "6500"), ("Uji", "6510"),
-    ("Materiale zyre", "6600"), ("Kontabiliteti dhe shërbime profesionale", "6820"))]
+    ("Materiale zyre", "6600"), ("Pajisje", "1200"), ("Kontabiliteti dhe shërbime profesionale", "6820"))]
 
 
 @pytest.mark.parametrize(
@@ -327,7 +327,10 @@ NAMED = [Category(f"cat-{code}", label, f"acc-{code}", code, IN_18) for label, c
         (["Internet 100 Mbps"], "6500"), (["Kabllo interneti 5 m"], "6840"),
         (["Uji, tetor"], "6510"), (["Ujë mineral 0,5 l"], "6840"),
         (["Letër A4 80 g", "Stilolapsa blu"], "6600"), (["Letër A4", "Laptop"], "6840"),
-        (["Shërbime të kontabilitetit"], "6820"), (["Laptop Lenovo"], "6840"),
+        (["Shërbime të kontabilitetit"], "6820"),
+        (["Laptop Lenovo ThinkPad 14\""], "1200"), (["Printer HP", "Monitor 24\""], "1200"), (["Frigorifer industrial"], "1200"),
+        (["Toner për printer HP"], "6600"), (["Servisim i laptopit"], "6840"), (["Çantë për laptop"], "6840"),
+        (["Laptop Lenovo", "Letër A4"], "6840"), (["Monitorim i objektit"], "6840"), (["Qira e printerit"], "6840"),
     ],
 )
 def test_lines_that_name_an_everyday_bill_propose_its_category(settings, invoice_id, descriptions, account) -> None:

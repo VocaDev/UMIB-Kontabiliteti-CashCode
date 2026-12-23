@@ -32,11 +32,15 @@ _ELECTRICITY_LINE = re.compile(r"\benergji\w* elektrike\b|^(fatura e )?rrym(a|e|
 # thing, else it stays "Shpenzime të tjera". Rent matters most: only from "Qiraja" does Kontix ask about the 9%
 # tax held back. Renting a car or a machine isn't rent of premises. These are proposals: a person still answers.
 _LINE_RULES = (
-    ("qiraja", re.compile(r"^(?!.*\b(vetur|makin|automjet|autobus|pajisj|skel)).*\bqira(ja|je|se|ne)?\b")),
+    ("qiraja", re.compile(r"^(?!.*\b(vetur|makin|automjet|autobus|pajisj|skel|printer|kompjuter|laptop|fotokopj)).*\bqira(ja|je|se|ne)?\b")),
     ("reklamat", re.compile(r"\breklam\w*|\bmarketing\w*")),
     ("telefoni dhe interneti", re.compile(r"^(?!.*\b(kabllo|kabell|ruter|router)).*(\binternet(i|it)?\b|\btelefoni (fiks|mobil)\w*)")),
     ("uji", re.compile(r"\bujesjelles\w*|\bfurnizim\w* me uje\b|^(fatura e )?uj(i|it)\b(?! mineral)")),
     ("materiale zyre", re.compile(r"\bleter\w* a[34]\b|\bmaterial\w* (per |te )?zyr\w*|\btoner\w*|\bstilolaps\w*")),
+    # Things used for years. What goes with them (toner, a repair, a cable, a licence) is an expense of the month.
+    ("pajisje", re.compile(r"^(?!.*\b(toner|servis|riparim|mirembajt|qira|kabllo|kabell|licenc|cante|cant|mbajtes|adapter|mbushes))"
+                           r".*\b(laptop\w*|kompjuter(i|e|et|a)?|printer(i|e|et|a)?|skaner(i|e|et)?|monitor(i|e|et|a)?|frigorifer\w*|ngrires\w*"
+                           r"|kondicioner(i|e|et)?|projektor(i|e|et)?|arke fiskale|makine (kafeje|larese|per kafe)|furre (elektrike|industriale|pjekjeje))\b")),
     ("kontabiliteti dhe sherbime profesionale", re.compile(r"\bsherbim\w* (te )?(kontabilitet|noterial|avokat)\w*|\bkontabiliteti\b")),
 )
 
@@ -96,7 +100,9 @@ def _vat_code_for(rate: Decimal, preferred: VatCode | None, ctx: CompanyContext)
     """(code, exact): the preferred code when its rate fits, else any input code of that rate."""
     if preferred is not None and preferred.rate == rate:
         return preferred, True
-    for code in sorted(ctx.input_vat_codes, key=lambda c: c.code):
+    # Equipment keeps its own column of the purchase book at the other rate too (IT equipment has 8%).
+    invest = preferred is not None and preferred.code.startswith("in_invest_")
+    for code in sorted(ctx.input_vat_codes, key=lambda c: (c.code.startswith("in_invest_") != invest, c.code)):
         if code.rate == rate:
             return code, False
     return None, False
