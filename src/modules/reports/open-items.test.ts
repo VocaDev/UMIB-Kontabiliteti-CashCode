@@ -39,6 +39,12 @@ describe("partnerItems (#219)", () => {
     expect(short(partnerItems([], [sold], "ar", c(70000)))).toEqual([["account", "Të arkëtueshme të tjera", 70000]]);
   });
 
+  it("marks what is owed abroad, so \"Paguaj\" can settle that account (#330)", () => {
+    const owed = [{ ...partner(null, 20000, 0, 0, "x4020"), name: "Furnitorët e huaj" }, partner("drini", 5000, 0, 0, "ap")];
+    expect(partnerItems([], owed, "ap", c(25000), "x4020").map((row) => [row.name, row.abroad])).toEqual([["Furnitorët e huaj", true], ["DRINI", undefined]]);
+    expect(partnerItems([], owed, "ap", c(25000))[0].abroad).toBeUndefined();
+  });
+
   it("offers no action on another account, such as foreign customers", () => {
     expect(partnerItems([], [partner("wien", 900, 0, 0, "foreign")], "ar", c(900))[0].settles).toBe(false);
   });

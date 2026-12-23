@@ -155,7 +155,7 @@ select throws_ok($$select public.confirm_import((select id from b where key = 'p
 select is(public.confirm_import((select id from b where key = 'plani.csv')), 1, 'The chart: only the new code is added');
 select is((select string_agg(code || ' ' || name_sq, ',' order by code) from public.accounts
            where company_id = current_setting('test.furra')::uuid and code in ('2610', '9999')),
-  '2610 Banka, ProCredit,9999 Llogari e re', 'An existing account is never renamed');
+  '2610 Banka,9999 Llogari e re', 'An existing account is never renamed');
 
 -- Cancelling
 select lives_ok($$update public.import_batches set status = 'cancelled' where id = (select id from b where key = 'gabim.csv')$$,

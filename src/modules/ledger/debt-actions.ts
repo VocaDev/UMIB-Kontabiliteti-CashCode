@@ -10,7 +10,7 @@ import type { BalancePayResult } from "./actions";
 import { parseBalancePayment } from "./bills-schema";
 import { fromDbError } from "./errors";
 
-const PAYROLL_KINDS = ["wages", "wage_tax", "pension", "rent_tax", "income_tax"];
+const PAYROLL_KINDS = ["wages", "wage_tax", "pension", "rent_tax", "income_tax", "foreign_suppliers"];
 const PAGES = ["/business-summary", "/sales", "/expenses", "/salaries", "/journal", "/business-bank", "/business-reports"];
 
 async function settle(fn: "collect_customer_balance" | "pay_payroll_balance", input: unknown, target: Record<string, unknown>): Promise<BalancePayResult> {

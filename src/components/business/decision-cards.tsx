@@ -39,9 +39,10 @@ export function itemLabel({ kind, name, month }: OpenItem, side: Side, t: T): st
 }
 
 /** Where the own business settles a row. Null when Kontix has no form for it. */
-function actionHref({ kind, settles }: OpenItem, side: Side) {
+function actionHref({ kind, settles, abroad }: OpenItem, side: Side) {
   if (kind === "invoice") return side === "receivable" ? "/sales#faturat" : "/expenses#faturat";
   if (kind === "vat") return "/month";
+  if (abroad) return "/expenses#nga-jashte";
   if (!settles) return null;
   if (side === "receivable") return "/sales#pa-fature";
   return kind === "wages" || kind === "wage_tax" || kind === "pension" || kind === "rent_tax" || kind === "income_tax" ? "/expenses#pagat" : "/expenses#pa-fature";
