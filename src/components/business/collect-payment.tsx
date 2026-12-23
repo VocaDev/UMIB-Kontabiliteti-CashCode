@@ -89,7 +89,7 @@ export function CollectPayment({ companyId, invoiceId, number, partnerName, issu
 
   return (
     <>
-      <Button variant="primary" onClick={open} aria-label={t("payment.buttonLabel", { number })}>{t("payment.button")}</Button>
+      <Button onClick={open} aria-label={t("payment.buttonLabel", { number })}>{t("payment.button")}</Button>
       <dialog
         ref={dialog}
         aria-labelledby={titleId}

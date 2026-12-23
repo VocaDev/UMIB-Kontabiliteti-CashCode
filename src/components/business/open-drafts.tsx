@@ -22,8 +22,8 @@ export function OpenDrafts({ drafts, answerHref, canRemoveInvoice }: { drafts: O
   return (
     <div id={OPEN_DRAFTS_ID} className="scroll-mt-20">
       <Section title={t("period.drafts.title")} count={drafts.length}>
-        <p className="mb-3 text-sm text-ink-2">{t("period.drafts.help")}</p>
-        <ul className="divide-y divide-rule rounded-(--r-lg) border border-rule">
+        <p className="mb-2 text-sm text-ink-2">{t("period.drafts.help")}</p>
+        <ul className="divide-y divide-rule rounded-(--r-lg) border border-rule-2">
           {drafts.map((draft) => <DraftRow key={draft.id} draft={draft} answerHref={answerHref}
             canRemove={canRemoveInvoice || draft.kind === "ai" || draft.kind === "entry"} />)}
         </ul>
@@ -44,7 +44,7 @@ function DraftRow({ draft, answerHref, canRemove }: { draft: OpenDraft; answerHr
     router.refresh();
   });
   return (
-    <li className="flex flex-wrap items-start justify-between gap-x-4 gap-y-2 px-4 py-3.5">
+    <li className="flex min-h-12 flex-wrap items-center justify-between gap-x-4 gap-y-2 px-4 py-2">
       <div className="min-w-0 flex-1 basis-56">
         <p className="font-medium wrap-anywhere">{draft.text}</p>
         <p className="text-sm text-ink-2">

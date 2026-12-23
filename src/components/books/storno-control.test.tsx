@@ -4,7 +4,7 @@ import en from "../../messages/en.json";
 import sq from "../../messages/sq.json";
 import { I18nProvider } from "../shell/i18n";
 import type { Lang } from "../shell/messages";
-import { StornoControl, type StornoEntry } from "./storno-control";
+import { StornoControl, StornoRefs, type StornoEntry } from "./storno-control";
 
 vi.mock("next/navigation", () => ({ useRouter: () => ({ refresh: () => {} }) }));
 // The control calls the server action and builds message keys; neither is needed to draw the states.
@@ -17,7 +17,7 @@ const entry = (over: Partial<StornoEntry> = {}): StornoEntry => ({
   id: "e1", entryNo: "RK-2026-0001", source: "manual", reversedBy: null, reversalOf: null, ...over,
 });
 const render = (e: StornoEntry, role: "admin" | "accountant" | "owner" = "admin", lang: Lang = "sq") =>
-  renderToStaticMarkup(<I18nProvider initialLang={lang}><StornoControl entry={e} role={role} today="2026-11-24" /></I18nProvider>);
+  renderToStaticMarkup(<I18nProvider initialLang={lang}><StornoRefs entry={e} /><StornoControl entry={e} role={role} today="2026-11-24" /></I18nProvider>);
 
 describe("StornoControl", () => {
   it("shows the Storno button and a dialog with a date (today) and a required reason", () => {

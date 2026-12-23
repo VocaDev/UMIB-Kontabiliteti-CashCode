@@ -102,13 +102,13 @@ export function OwnerInvoicesScreen({ tab, filter, search, sortBy }: {
       {visible.length === 0 ? <p className="mt-3 text-sm text-ink-2">
         {t(lists[selected].length ? "ceo.invoices.noMatches" : "ceo.invoices.none")}
       </p> : (
-        <table role="table" aria-label={t(`ceo.invoices.${selected}`)} className="mt-3 block w-full text-sm md:table">
-          <thead role="rowgroup" className="text-[13px] text-ink-3 max-md:sr-only">
-            <tr role="row" className="border-b border-rule text-left">
-              <th role="columnheader" scope="col" className="py-2 pr-3 font-normal">{t("ceo.invoices.partner")}</th>
-              <th role="columnheader" scope="col" className="py-2 pr-3 font-normal">{statusLabel}</th>
+        <div className="mt-3 rounded-(--r-lg) border-rule-2 md:border"><table role="table" aria-label={t(`ceo.invoices.${selected}`)} className="block w-full text-sm md:table [&_tr>*:first-child]:md:pl-4 [&_tr>*:last-child]:md:pr-4">
+          <thead role="rowgroup" className="bg-head text-[13px] text-ink-2 max-md:sr-only [&_th]:py-1.5 [&_th]:font-medium [&_th:first-child]:rounded-tl-(--r-lg) [&_th:last-child]:rounded-tr-(--r-lg)">
+            <tr role="row" className="border-b border-rule-2 text-left">
+              <th role="columnheader" scope="col" className="pr-3">{t("ceo.invoices.partner")}</th>
+              <th role="columnheader" scope="col" className="pr-3">{statusLabel}</th>
               {columns.map(({ key, label }) => (
-                <th key={key} role="columnheader" scope="col" className="py-2 pl-3 text-right font-normal">{label}</th>
+                <th key={key} role="columnheader" scope="col" className="pl-3 text-right">{label}</th>
               ))}
             </tr>
           </thead>
@@ -116,25 +116,25 @@ export function OwnerInvoicesScreen({ tab, filter, search, sortBy }: {
             {visible.map((row) => {
               const paymentStatus = row.draft ? null : invoiceStatus(row);
               return (
-                <tr key={row.id} role="row" className="grid grid-cols-[minmax(0,1fr)_auto] gap-x-3 gap-y-1 border-b border-rule py-3 md:table-row">
+                <tr key={row.id} role="row" className="grid grid-cols-[minmax(0,1fr)_auto] gap-x-3 gap-y-1 border-b border-rule py-2.5 last:border-b-0 md:table-row">
                   <th role="rowheader" scope="row"
-                    className="col-start-1 row-start-1 min-w-0 text-left font-medium wrap-anywhere md:py-3 md:pr-3 md:align-top">
+                    className="col-start-1 row-start-1 min-w-0 text-left font-medium wrap-anywhere md:py-1.5 md:pr-3 md:align-top">
                     {row.partnerName}
                     <span className="block text-[13px] font-normal text-ink-3">{row.number} · {formatDate(row.issueDate)}</span>
                   </th>
-                  <td role="cell" className="col-span-2 flex items-start justify-between gap-3 md:table-cell md:py-3 md:pr-3 md:align-top">
+                  <td role="cell" className="col-span-2 flex items-start justify-between gap-3 md:table-cell md:py-1.5 md:pr-3 md:align-top">
                     <span aria-hidden className="text-[13px] text-ink-3 md:hidden">{statusLabel}</span>
                     <div className="text-right md:text-left">
                       {paymentStatus === null ? <StatusTag tone="warn">{t("ceo.invoices.draft")}</StatusTag>
                         : <StatusTag tone={TONES[paymentStatus]}>{t(`invoiceList.status.${paymentStatus}`)}</StatusTag>}
                       <div className="flex flex-wrap items-center justify-end gap-x-2 text-[13px] text-ink-3 md:justify-start">
                         <span>{row.dueDate ? t("ceo.invoices.due", { date: formatDate(row.dueDate) }) : t("ceo.invoices.noDue")}</span>
-                        {isOverdue(row) && <StatusTag tone="warn">{t("ceo.invoices.overdue")}</StatusTag>}
+                        {isOverdue(row) && <StatusTag tone="bad">{t("ceo.invoices.overdue")}</StatusTag>}
                       </div>
                     </div>
                   </td>
                   {columns.map(({ key, label }) => (
-                    <td key={key} role="cell" className={`text-right tabular-nums md:table-cell md:py-3 md:pl-3 md:align-top ${
+                    <td key={key} role="cell" className={`text-right tabular-nums md:table-cell md:py-1.5 md:pl-3 md:align-top ${
                       key === "amountOpen"
                         ? "col-start-2 row-start-1 flex flex-col-reverse items-end justify-end font-medium"
                         : "col-span-2 flex justify-between gap-3"
@@ -147,7 +147,7 @@ export function OwnerInvoicesScreen({ tab, filter, search, sortBy }: {
               );
             })}
           </tbody>
-        </table>
+        </table></div>
       )}
       {(hasDrafts || status === "draft") && <p className="mt-2 text-sm text-ink-3">
         {t("ceo.invoices.draftsExcluded")} {t("ceo.invoices.draftAmounts")}

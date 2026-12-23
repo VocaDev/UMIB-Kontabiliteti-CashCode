@@ -15,14 +15,14 @@ export function OpeningScreen() {
         <>
           {header}
           <Note>{t("opening.posted", { entryNo: entry.entryNo, date: formatDate(entry.entryDate) })}</Note>
-          <List>
+          <div className="mt-4"><List>
             {lines.map((line) => (
               <Row key={line.code} aside={<Eur value={line.debit > BigInt(0) ? line.debit : line.credit} />}>
                 <span className="block font-medium">{line.code} {lang === "sq" ? line.nameSq : line.nameEn}</span>
                 <span className="block text-sm text-ink-2">{t(line.debit > BigInt(0) ? "opening.debit" : "opening.credit")}</span>
               </Row>
             ))}
-          </List>
+          </List></div>
         </>
       );
     }

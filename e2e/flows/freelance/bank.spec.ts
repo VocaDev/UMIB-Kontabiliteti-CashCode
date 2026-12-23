@@ -118,9 +118,16 @@ test("A11 · the accountant imports a client's statement and matches it, the dif
   await expect(difference(page)).toContainText(/(^|[^\d])0,00/);
 
   // The second tab confirms the line again: refused, and the books don't move.
-  const answer = secondTab.waitForResponse((response) => response.request().method() === "POST" && response.url().endsWith("/reconciliation"));
+  // The answer is read before the page gets it: the refresh that follows can drop it from the browser.
+  const answers: string[] = [];
+  await secondTab.route("**/reconciliation", async (route) => {
+    if (route.request().method() !== "POST") return route.fallback();
+    const response = await route.fetch();
+    answers.push(await response.text());
+    await route.fulfill({ response });
+  });
   await linkAgain.click();
-  expect(await (await answer).text()).toContain("alreadyMatched");
+  await expect.poll(() => answers.join()).toContain("alreadyMatched");
   await expect(linkAgain).toHaveCount(0);
   await expect(linked(secondTab).getByRole("listitem").filter({ hasText: `Pagesë ${number}` })).toHaveCount(1);
   await expect(difference(secondTab)).toContainText(/(^|[^\d])0,00/);

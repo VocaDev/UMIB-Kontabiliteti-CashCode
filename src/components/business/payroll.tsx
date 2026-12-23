@@ -32,21 +32,21 @@ function BookLines({ month, names, t, lang }: { month: PayrollMonth; names: Map<
     ["4210", BigInt(0), toCents(wageTax)], ["4310", BigInt(0), sumCents([employeePension, employerPension])],
   ];
   return (
-    <table className="w-full table-fixed text-sm">
+    <div className="overflow-hidden rounded-(--r-lg) border border-rule-2"><table className="w-full table-fixed text-sm [&_thead]:bg-head [&_thead_th]:py-1.5 [&_tr>*:first-child]:pl-4 [&_tr>*:last-child]:pr-4">
       <caption className="sr-only">{t("payroll.books")}</caption>
-      <thead><tr className="text-xs text-ink-2">
-        <th scope="col" className="w-1/2 pb-1 text-left font-medium">{t("books.account")}</th>
-        <th scope="col" className="pb-1 text-right font-medium">{t("books.debit")}</th>
-        <th scope="col" className="pb-1 text-right font-medium">{t("books.credit")}</th>
+      <thead><tr className="text-[13px] text-ink-2">
+        <th scope="col" className="w-1/2 text-left font-medium">{t("books.account")}</th>
+        <th scope="col" className="text-right font-medium">{t("books.debit")}</th>
+        <th scope="col" className="text-right font-medium">{t("books.credit")}</th>
       </tr></thead>
       <tbody>{lines.map(([code, debit, credit]) => (
-        <tr key={code} className="border-t border-rule align-top">
+        <tr key={code} className="border-t border-rule align-middle">
           <td className="py-1 pr-2 wrap-anywhere">{code} {names.get(code)?.[lang === "sq" ? 0 : 1]}</td>
           <td className="py-1 text-right"><Money value={debit > BigInt(0) ? debit : null} /></td>
           <td className="py-1 text-right"><Money value={credit > BigInt(0) ? credit : null} /></td>
         </tr>
       ))}</tbody>
-    </table>
+    </table></div>
   );
 }
 
@@ -66,7 +66,7 @@ export function PayrollScreen() {
     const names = new Map(accounts.map((a) => [a.code, [a.nameSq, a.nameEn] as [string, string]]));
     const due = (kind: "wm" | "cm") => month.payments.find((p) => p.kind === kind)?.due;
     // On a phone: name, gross and net. The pensions and the tax are in the totals and in "Çka paguani".
-    const hide = (i: number) => (i === 1 || i === 2 || i === 4 ? "max-sm:hidden" : "");
+    const hide = (i: number) => (i === 1 || i === 2 || i === 4 ? "max-sm:hidden" : i === 3 ? "max-sm:pr-4" : "");
     const cell = (i: number) => `py-2 text-right tabular-nums ${hide(i)}`;
     return (
       <>
@@ -80,19 +80,19 @@ export function PayrollScreen() {
         {month.runId === null && month.status === "sealed" && <Note tone="warn">{t("data.periodSealed", { month: label })}</Note>}
 
         <Section title={t("payroll.people", { month: label })} count={month.people.length}>
-          {month.people.length === 0 ? <p className="text-ink-2">{t("payroll.nobody", { month: label })}</p> : (
-            <div className="overflow-x-auto">
-              <table className="w-full text-sm sm:min-w-[40rem]">
+          {month.people.length === 0 ? <p className="text-sm text-ink-2">{t("payroll.nobody", { month: label })}</p> : (
+            <div className="overflow-x-auto rounded-(--r-lg) border border-rule-2">
+              <table className="w-full text-sm [&_thead]:bg-head [&_thead_th]:py-1.5 [&_tr>*:first-child]:pl-4 [&_tr>*:last-child]:pr-4 sm:min-w-[40rem]">
                 <caption className="sr-only">{t("payroll.people", { month: label })}</caption>
-                <thead><tr className="text-xs text-ink-2">
-                  <th scope="col" className="pb-1 text-left font-medium">{t("payroll.col.name")}</th>
+                <thead><tr className="text-[13px] text-ink-2">
+                  <th scope="col" className="text-left font-medium">{t("payroll.col.name")}</th>
                   {(["gross", "pension", "tax", "net", "employer"] as const).map((c, i) =>
-                    <th key={c} scope="col" className={`pb-1 text-right font-medium ${hide(i)}`}>{t(`payroll.col.${c}`)}</th>)}
+                    <th key={c} scope="col" className={`text-right font-medium ${hide(i)}`}>{t(`payroll.col.${c}`)}</th>)}
                 </tr></thead>
                 <tbody>{month.people.map((p) => (
-                  <tr key={p.employeeId} className="border-t border-rule align-top">
+                  <tr key={p.employeeId} className="border-t border-rule align-middle">
                     <td className="py-2 pr-2 wrap-anywhere">{p.name}
-                      {p.belowMinimum && month.minimumWage && <span className="block text-xs text-warn">
+                      {p.belowMinimum && month.minimumWage && <span className="block text-[13px] text-warn">
                         {t("payroll.belowMinimum", { amount: formatMoney(month.minimumWage) })}</span>}</td>
                     {[p.gross, p.employeePension, p.wageTax, p.net, p.employerPension].map((v, i) =>
                       <td key={i} className={cell(i)}><Money value={toCents(v)} /></td>)}
@@ -113,9 +113,9 @@ export function PayrollScreen() {
             <List>
               <Row aside={<Eur value={toCents(totals.net)} />}>{t("payroll.pay.net")}</Row>
               <Row aside={<Eur value={toCents(totals.wageTax)} />}>{t("payroll.pay.wm")}
-                {due("wm") && <span className="block text-xs text-ink-3">{t("payroll.pay.due", { date: formatDate(due("wm")!) })}</span>}</Row>
+                {due("wm") && <span className="block text-[13px] text-ink-3">{t("payroll.pay.due", { date: formatDate(due("wm")!) })}</span>}</Row>
               <Row aside={<Eur value={sumCents([totals.employeePension, totals.employerPension])} />}>{t("payroll.pay.cm")}
-                {due("cm") && <span className="block text-xs text-ink-3">{t("payroll.pay.due", { date: formatDate(due("cm")!) })}</span>}</Row>
+                {due("cm") && <span className="block text-[13px] text-ink-3">{t("payroll.pay.due", { date: formatDate(due("cm")!) })}</span>}</Row>
               <Row aside={<b><Eur value={sumCents([totals.gross, totals.employerPension])} /></b>}><b>{t("payroll.pay.cost")}</b></Row>
             </List>
           </Section>

@@ -18,7 +18,7 @@ export function YearSwitch({ periods, year, t }: Pick<PeriodContext, "periods"> 
   const years = [...new Set(periods.map((period) => period.year))].filter((other) => other === year || other <= today).sort((a, b) => a - b);
   if (years.length < 2) return null;
   return (
-    <nav aria-label={t("year.switch")} className="-mt-4 mb-6 flex flex-wrap gap-x-4 gap-y-1 text-sm">
+    <nav aria-label={t("year.switch")} className="-mt-2 mb-4 flex flex-wrap gap-x-4 gap-y-1 text-sm">
       {years.map((other) => other === year ? <span key={other} aria-current="true" className="font-semibold">{other}</span>
         : <GoToMonth key={other} periodKey={`${other}-12`} label={String(other)} />)}
     </nav>

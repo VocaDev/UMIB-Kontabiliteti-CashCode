@@ -14,7 +14,7 @@ export function LastCheck({ run, checked, result }: { run: { at: number; label: 
   if (result.status === "error") return <p role="alert" className="mt-4 text-bad">{t("data.verifyError")}</p>;
   const broken = result.status === "broken";
   return (
-    <div role="status" className="mt-4 rounded-(--r-lg) border border-rule p-4 text-sm text-ink-2">
+    <div role="status" className="mt-3 rounded-(--r-lg) border border-rule-2 px-4 py-3 text-sm text-ink-2">
       <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-1">
         <p><b className="font-semibold text-ink">{t(run.at === first ? "ceo.verify.checkedAt" : "books.verify.checkedNow")}</b> · {run.label}</p>
         {result.status !== "empty" && <StatusTag tone={broken ? "bad" : "ok"}>{t(broken ? "ceo.verify.broken" : "ceo.verify.valid")}</StatusTag>}

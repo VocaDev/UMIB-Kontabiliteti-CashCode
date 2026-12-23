@@ -12,8 +12,10 @@ import {
   AGES, aging, cashForecast, groupItems, isLate, lateAmount, sumItems, type OpenGroup, type OpenItem,
 } from "../../modules/reports/open-items";
 import type { Lang } from "../shell/messages";
+import { DueDate } from "./due-date";
 import { formatDate, monthName, type T } from "./i18n";
 import { MonthLink } from "./month-link";
+import { ListCell, ListRow, ListTable } from "../ui/ListTable";
 import { AccountLines, Disclosure, Eur } from "./parts";
 
 const ZERO = BigInt(0);
@@ -47,12 +49,13 @@ function actionHref({ kind, settles }: OpenItem, side: Side) {
 
 function Due({ dueDate, late, t }: { dueDate: string | null; late: boolean; t: T }) {
   if (!dueDate) return <>{t("cards.age.noDate")}</>;
-  return <>{t("business.dueOn", { date: formatDate(dueDate) })}{late && <> · <span className="text-warn">{t("cards.late")}</span></>}</>;
+  const text = t("business.dueOn", { date: formatDate(dueDate) });
+  return late ? <span className="font-medium text-bad">{text} · {t("cards.late")}</span> : text;
 }
 
 function Line({ children, aside }: { children: ReactNode; aside: ReactNode }) {
   return (
-    <li className="flex items-start justify-between gap-3 py-2.5">
+    <li className="flex items-start justify-between gap-3 py-1.5">
       <div className="min-w-0">{children}</div>
       <div className="shrink-0 text-right">{aside}</div>
     </li>
@@ -63,13 +66,11 @@ function CardTitle({ id, children }: { id: string; children: ReactNode }) {
   return <h2 id={id} className="text-[15px] font-semibold">{children}</h2>;
 }
 
-const CARD = "min-w-0 rounded-(--r-lg) border border-rule p-4 sm:p-5";
-const BIG = "block text-[26px] font-semibold leading-none tracking-tight";
+const CARD = "min-w-0 rounded-(--r-lg) border border-rule-2 p-4";
+const BIG = "block text-(length:--fs-figure) font-semibold leading-tight tracking-tight";
 
-/** One row per name, as in the cards and on Shitjet and Shpenzimet. `act` gives the row's own link. */
-export function OpenGroupRow({ group, side, t, act, nameHref }: {
-  group: OpenGroup; side: Side; t: T; act?: boolean; nameHref?: string | null;
-}) {
+/** One row per name in the cards. `act` gives the row's own link. */
+function OpenGroupRow({ group, side, t, act }: { group: OpenGroup; side: Side; t: T; act?: boolean }) {
   const label = itemLabel(group.first, side, t);
   const href = act ? actionHref(group.first, side) : null;
   return (
@@ -78,13 +79,43 @@ export function OpenGroupRow({ group, side, t, act, nameHref }: {
       {href && <Link href={href} aria-label={t(side === "receivable" ? "cards.collectFrom" : "cards.payTo", { name: label })}
         className="text-sm font-medium text-link underline">{t(side === "receivable" ? "payment.button" : "business.bills.pay")}</Link>}
     </>}>
-      {nameHref ? <Link href={nameHref} className="block font-medium wrap-anywhere text-link underline">{label}</Link>
-        : <span className="block font-medium wrap-anywhere">{label}</span>}
+      <span className="block font-medium wrap-anywhere">{label}</span>
       <span className="block text-sm text-ink-2 wrap-anywhere">
         {group.count > 1 && <>{t("cards.count", { count: group.count })} · </>}
         <Due dueDate={group.dueDate} late={group.late} t={t} />
       </span>
     </Line>
+  );
+}
+
+/** The same rows as a table, on Shitjet and Shpenzimet. `nameHref` leads to the partner's page. */
+export function OpenGroups({ groups, side, t, act, nameHref }: {
+  groups: OpenGroup[]; side: Side; t: T; act?: boolean; nameHref?: (group: OpenGroup) => string | null;
+}) {
+  return (
+    <ListTable columns={`minmax(0, 1fr) 7rem 8rem 8rem${act ? " 5rem" : ""}`} heads={[
+      t("export.partner"), "", t("firm.requests.due"), { label: t("export.statement.amount"), right: true }, ...(act ? [""] : []),
+    ]}>
+      {groups.map((group) => {
+        const label = itemLabel(group.first, side, t);
+        const href = act ? actionHref(group.first, side) : null;
+        const partner = nameHref?.(group);
+        return (
+          <ListRow key={group.key}>
+            <ListCell kind="main">{partner ? <Link href={partner} className="text-link underline">{label}</Link> : label}</ListCell>
+            <ListCell>{group.count > 1 && t("cards.count", { count: group.count })}</ListCell>
+            <ListCell label={group.dueDate ? t("firm.requests.due") : undefined}>
+              {group.dueDate ? <DueDate date={group.dueDate} late={group.late} t={t} /> : t("cards.age.noDate")}
+            </ListCell>
+            <ListCell kind="amount"><Eur value={group.amount} /></ListCell>
+            {act && <ListCell kind="link">{href && <Link href={href} className="font-medium text-link underline"
+              aria-label={t(side === "receivable" ? "cards.collectFrom" : "cards.payTo", { name: label })}>
+              {t(side === "receivable" ? "payment.button" : "business.bills.pay")}
+            </Link>}</ListCell>}
+          </ListRow>
+        );
+      })}
+    </ListTable>
   );
 }
 
@@ -225,7 +256,7 @@ function OpenSide({ side, open, act, month, lang, t }: {
       <p className="mb-3 text-[13px] text-ink-2">{t("cards.today", { date: formatDate(open.today) })}</p>
       <Eur value={total} className={BIG} />
       {items.length === 0 ? <p className="mt-3 text-sm text-ink-2">{t(owed ? "business.owed.none" : "business.owe.none")}</p> : <>
-        <p className={`mt-2 text-sm ${late > ZERO ? "font-medium text-warn" : "text-ink-2"}`}>
+        <p className={`mt-2 text-sm ${late > ZERO ? "font-medium text-bad" : "text-ink-2"}`}>
           {late > ZERO ? t("cards.lateTotal", { amount: formatMoney(late) }) : t("cards.noneLate")}
         </p>
         <ul className="mt-3 divide-y divide-rule border-t border-rule text-sm">
@@ -259,10 +290,10 @@ export function DecisionCards({ open, trend, month, reportsHref, act = false, la
   open: OpenAmounts; trend: Trend; month: string; reportsHref: "/reports" | "/business-reports"; act?: boolean; lang: Lang; t: T;
 }) {
   return (
-    <div className="mt-10 grid items-start gap-5 lg:grid-cols-2">
+    <div className="mt-(--gap-section) grid items-start gap-4 lg:grid-cols-2">
       <CashCard open={open} t={t} />
       <TrendCard trend={trend} reportsHref={reportsHref} t={t} />
-      <div className={`${CARD} grid gap-x-10 gap-y-8 lg:col-span-2 lg:grid-cols-2`}>
+      <div className={`${CARD} grid gap-x-10 gap-y-6 lg:col-span-2 lg:grid-cols-2`}>
         <OpenSide side="receivable" {...{ open, act, month, lang, t }} />
         <OpenSide side="payable" {...{ open, act, month, lang, t }} />
       </div>

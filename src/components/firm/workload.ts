@@ -28,6 +28,8 @@ export type FirmTodayTask = {
   title: string;
   text: string;
   when: string;
+  /** The date has come or has passed. */
+  urgent?: boolean;
   href: string;
   action: string;
 };
@@ -53,6 +55,7 @@ export function firmTodayTasks(workloads: FirmWorkload[], t: T): FirmTodayTask[]
         title: t("firm.today.real.vat"),
         text: due.weekendReason ?? "",
         when: `${due.date} · ${due.status}`,
+        urgent: true,
         href: "/vat",
         action: t("firm.today.real.vatAction"),
       });

@@ -36,7 +36,7 @@ export function LineActions(props: FormProps) {
   const toggle = (which: "pick" | "write") => setOpen(open === which ? null : which);
   const moneyIn = !props.line.amount.startsWith("-");
   return (
-    <div className="mt-3">
+    <div className={open ? "basis-full" : undefined}>
       <div className="flex flex-wrap gap-2">
         <Button aria-expanded={open === "pick"} aria-controls={id} onClick={() => toggle("pick")}>{t("bank.match.pick")}</Button>
         <Button aria-expanded={open === "write"} aria-controls={id} onClick={() => toggle("write")}>

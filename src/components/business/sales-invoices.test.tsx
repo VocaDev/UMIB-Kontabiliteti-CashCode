@@ -46,7 +46,7 @@ describe("SalesInvoiceList", () => {
   it("shows number, date, customer, total, open amount and status of each invoice", () => {
     const html = render(invoices);
     const shown = text(html);
-    for (const part of ["SH-2026-0001", "10.11.2026", "Hotel Bjeshka", "afati 30.11.2026", "Gjithsej", "Pa paguar"]) {
+    for (const part of ["SH-2026-0001", "10.11.2026", "Hotel Bjeshka", "Afati 30.11.2026", "Gjithsej", "Pa paguar"]) {
       expect(shown).toContain(part);
     }
     expect(shown).toContain("E hapur");
@@ -83,7 +83,7 @@ describe("SalesInvoiceList", () => {
       reversal: { id: "s1", entryNo: "RK-2026-0009", entryDate: "2026-11-20" } });
     const html = render([invoices[0], reversed]);
     const shown = text(html);
-    expect(shown).toContain("SH-2026-0004 Stornuar");
+    expect(shown).toMatch(/SH-2026-0004 .*Stornuar Gjithsej/);
     expect(shown).toContain("Stornuar me RK-2026-0009 më 20.11.2026");
     expect(html).toMatch(/href="\/journal#entry-[^"]+"[^>]*>Stornuar me RK-2026-0009/);
     expect(html).not.toContain('aria-label="Arkëto faturën SH-2026-0004"');

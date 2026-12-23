@@ -50,7 +50,7 @@ export function OpeningForm({ companyId, date }: { companyId: string; date: stri
         <MoneyField key={purpose} label={t(LABEL[purpose])} hint={t(HINT[purpose])} labels={labels}
           value={values[purpose]} onChange={(value) => setValues((old) => ({ ...old, [purpose]: value }))} />
       ))}
-      <div className="rounded-(--r-lg) border border-rule p-4">
+      <div className="rounded-(--r-lg) border border-rule-2 p-4">
         <div className="text-[13px] text-ink-2">{t(capital < BigInt(0) ? "opening.capital.negative" : "opening.capital")}</div>
         <Eur value={capital < BigInt(0) ? -capital : capital} className="mt-1 block text-xl font-medium" />
         <div className="mt-1 text-xs text-ink-2">{t("opening.capital.hint")}</div>

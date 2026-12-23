@@ -58,7 +58,7 @@ export function OwnerSummaryScreen() {
     };
     return <>
       <PageHeader title={t("nav.summary")} lede={t("ceo.summary.lede", { company: company.name, month })} />
-      {questionCount > 0 && <div className="mb-10"><Section title={t(questionCount === 1 ? "ceo.questions.one" : "ceo.questions.title", { count: questionCount })}>
+      {questionCount > 0 && <div className="mb-(--gap-section)"><Section title={t(questionCount === 1 ? "ceo.questions.one" : "ceo.questions.title", { count: questionCount })}>
         <List>
           <BankQuestionRows questions={bankQuestions} companyId={company.id} t={t} />
           {ownerDrafts.map((draft) => <Row key={`draft-${draft.id}`} aside={<Eur value={draft.total} />}>

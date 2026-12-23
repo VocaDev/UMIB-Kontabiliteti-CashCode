@@ -18,7 +18,7 @@ export function StatementGuide() {
   const t = useT();
   const [header, ...rows] = SAMPLE;
   return (
-    <section aria-labelledby="statement-guide" className="flex flex-col gap-2 rounded-(--r) border border-line p-3 text-sm">
+    <section aria-labelledby="statement-guide" className="flex flex-col gap-2 rounded-(--r-lg) border border-rule-2 p-4 text-sm">
       <h2 id="statement-guide" className="font-medium">{t("io.guide.title")}</h2>
       <p><span className="font-medium">{t("io.guide.required")}</span> {t("io.guide.requiredCols")}</p>
       <p className="text-ink-2"><span className="font-medium">{t("io.guide.optional")}</span> {t("io.guide.optionalCols")}</p>
@@ -30,7 +30,7 @@ export function StatementGuide() {
           </thead>
           <tbody className="tabular-nums">
             {rows.map((row) => (
-              <tr key={row[0]} className="border-t border-line">
+              <tr key={row[0]} className="border-t border-rule">
                 {row.map((cell, i) => <td key={i} className={`px-2 py-1 ${i >= 2 ? "text-right" : ""}`}>{cell}</td>)}
               </tr>
             ))}

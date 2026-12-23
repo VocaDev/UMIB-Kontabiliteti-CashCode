@@ -47,7 +47,7 @@ export function TopBar({ mode, business, client, clients, firmPeriods, platformC
       >
         <Icon name="menu" />
       </button>
-      {/* On a phone the company gets a row of its own under the buttons, so its name is never cut. */}
+      {/* On a phone the company and the month get a row of their own under the buttons, so the name is never cut. */}
       <div className="shell-context-row">
         <ClientSwitcher mode={mode} client={client} firmLevel={firmLevel} readOnly={business?.role === "owner"} companies={business?.companies} clients={clients} platformCounts={platformCounts} onChange={onClientChange} />
       </div>

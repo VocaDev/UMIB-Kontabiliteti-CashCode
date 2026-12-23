@@ -10,7 +10,7 @@ import type { MessageKey } from "@/components/shell/messages";
 import {
   Button, PhotoUpload, formatDate, SNIFF_BYTES, checkUploadFile, sha256Hex, sniffUploadType, type UploadProblem,
 } from "@/components/ui";
-import { formatMoney } from "@/lib/money";
+import { formatMoney, toCents } from "@/lib/money";
 import { createClient } from "@/lib/supabase/client";
 import { approveDraft, confirmUpload, fulfilDocumentRequest, rejectDraftReply, requestUpload } from "@/modules/documents/actions";
 import type { ApproveErrorCode, DocumentsErrorCode, DraftCard } from "@/modules/documents";
@@ -192,6 +192,15 @@ export function RefreshWhileReading({ reading }: { reading: boolean }) {
   return null;
 }
 
+/** "Pse?" and "Ndrysho" stand beside the facts of a draft; the one that opens takes the whole line. */
+export const DETAILS = "flex flex-wrap items-baseline gap-x-4 gap-y-0.5 text-[13px] text-ink-2 [&>details]:mt-0 [&>details]:text-[13px] [&>details[open]]:basis-full";
+
+type DraftLine = DraftCard["lines"][number];
+const accountName = (line: DraftLine, lang: string) =>
+  `${line.accountCode} ${lang === "en" ? (line.accountNameEn ?? line.accountNameSq) : line.accountNameSq}`;
+/** "in_18" is the database's name of a VAT code; a person reads "18%". */
+const vatName = (code: string | null) => code?.replace(/^.*_(\d+)$/, "$1%") ?? "";
+
 /**
  * One AI draft that waits for an answer. "Po" posts it (admin, accountant and owner, as
  * post_draft). A draft without lines has nothing to post, so "Po" is disabled with the reason.
@@ -200,6 +209,7 @@ export function RefreshWhileReading({ reading }: { reading: boolean }) {
  * The warnings come first, never as a block; "Ndrysho" shows the lines that would be recorded, and leads to the form that corrects them. `primary` fills "Po": only one filled button per page (#218).
  * `changeLink` false hides that link: the form opens drafts of the open company only, and Për miratim lists other clients' too.
  * There a changed draft also has its own text: who changed it isn't saved, so it doesn't say "you".
+ * The line under the title ends with the account the amount goes to, so "Po" says what it approves.
  */
 export function DraftCardView({ draft, canPost, primary = false, changeLink = true, answerable = false, children }: {
   draft: DraftCard; canPost: boolean; primary?: boolean; changeLink?: boolean; answerable?: boolean;
@@ -234,28 +244,22 @@ export function DraftCardView({ draft, canPost, primary = false, changeLink = tr
   );
   const title = draft.changed ? t(changeLink ? "business.documents.draft.changed" : "approve.changed") : (draft.question ?? draft.partnerName);
 
+  // With no question to ask, the facts themselves are the title, so the supplier isn't written twice.
+  const factsAsTitle = title === draft.partnerName;
+  const factsText = t("business.documents.draft.meta", facts);
+  // The largest debit line: where the money goes, such as 6600 Materiale zyre.
+  const goesTo = draft.lines.reduce<DraftCard["lines"][number] | null>((top, line) =>
+    toCents(line.debit) > (top ? toCents(top.debit) : BigInt(0)) ? line : top, null);
+
   return (
-    <li className="p-4">
-      <p className="font-medium">{title}</p>
-      <p className="text-sm text-ink-2">
-        {t("business.documents.draft.meta", facts)}
+    <li className="grid items-center gap-x-6 gap-y-2 px-4 py-2.5 sm:grid-cols-[minmax(0,1fr)_auto]">
+      <div className="min-w-0">
+      <p className="font-medium wrap-anywhere">{factsAsTitle ? factsText : title}</p>
+      <div className={DETAILS}>
+      <p className="wrap-anywhere empty:hidden">
+        {!factsAsTitle && factsText}
+        {goesTo && <span className="text-ink-3">{!factsAsTitle && " · "}{accountName(goesTo, lang)}</span>}
       </p>
-      {draft.warnings.length > 0 && (
-        <ul aria-label={t("business.documents.warnings")} className="mt-2 space-y-1 text-sm text-warn">
-          {draft.warnings.map((w) => (
-            <li key={w.code}>{warningText(t, w)}</li>
-          ))}
-        </ul>
-      )}
-      {draft.asked?.map((q, i) => (
-        <div key={i} className="mt-2 text-sm wrap-anywhere">
-          <p>{t("draft.question.asked")} {q.question}</p>
-          {q.answer && <p className="font-medium">{t("draft.question.answered")} {q.answer}</p>}
-          {q.documentId && <p className="font-medium">{t("draft.question.answered")} <a href={`/api/documents/${q.documentId}`} target="_blank" rel="noopener"
-            className="text-link underline">{t("draft.question.document")}</a></p>}
-          {q.waiting && (answerable ? <AnswerForm kind="draft" id={draft.id} /> : <p className="text-ink-2">{t("draft.question.waiting")}</p>)}
-        </div>
-      ))}
       <Disclosure label={t("business.why")}>
         <span className="block">{draft.reason}</span>
         {draft.confidence !== null && <span className="mt-1 block">{t("business.why.score", { value: draft.confidence })}</span>}
@@ -266,23 +270,23 @@ export function DraftCardView({ draft, canPost, primary = false, changeLink = tr
       </Disclosure>
       {draft.hasLines && (
         <Disclosure label={t("business.change")}>
-          <table className="w-full text-left">
+          <table className="w-full max-w-2xl text-left">
             <caption className="mb-1 text-left font-medium">{t("business.documents.lines.title")}</caption>
             <thead>
-              <tr>
-                <th scope="col">{t("business.documents.lines.account")}</th>
-                <th scope="col" className="text-right">{t("business.documents.lines.debit")}</th>
-                <th scope="col" className="text-right">{t("business.documents.lines.credit")}</th>
-                <th scope="col">{t("business.documents.lines.vat")}</th>
+              <tr className="text-[13px] text-ink-3">
+                <th scope="col" className="font-medium">{t("business.documents.lines.account")}</th>
+                <th scope="col" className="pl-3 text-right font-medium">{t("business.documents.lines.debit")}</th>
+                <th scope="col" className="pl-3 text-right font-medium">{t("business.documents.lines.credit")}</th>
+                <th scope="col" className="pl-3 font-medium">{t("business.documents.lines.vat")}</th>
               </tr>
             </thead>
             <tbody>
               {draft.lines.map((l, i) => (
-                <tr key={i}>
-                  <td>{`${l.accountCode} ${lang === "en" ? (l.accountNameEn ?? l.accountNameSq) : l.accountNameSq}`}</td>
-                  <td className="text-right tabular-nums">{formatMoney(l.debit)}</td>
-                  <td className="text-right tabular-nums">{formatMoney(l.credit)}</td>
-                  <td>{l.vatCode ?? ""}</td>
+                <tr key={i} className="border-t border-rule-2 align-top">
+                  <td className="py-1 wrap-anywhere">{accountName(l, lang)}</td>
+                  <td className="py-1 pl-3 text-right tabular-nums">{formatMoney(l.debit)}</td>
+                  <td className="py-1 pl-3 text-right tabular-nums">{formatMoney(l.credit)}</td>
+                  <td className="py-1 pl-3">{vatName(l.vatCode)}</td>
                 </tr>
               ))}
             </tbody>
@@ -290,8 +294,28 @@ export function DraftCardView({ draft, canPost, primary = false, changeLink = tr
           <p className="mt-2">{canPost && changeLink && draft.canChange ? change : <small>{t("business.documents.lines.note")}</small>}</p>
         </Disclosure>
       )}
+      </div>
+      {draft.warnings.length > 0 && (
+        <ul aria-label={t("business.documents.warnings")} className="mt-1 space-y-0.5 text-sm text-warn">
+          {draft.warnings.map((w) => (
+            <li key={w.code}>{warningText(t, w)}</li>
+          ))}
+        </ul>
+      )}
+      {draft.asked?.map((q, i) => (
+        <div key={i} className="mt-1 text-sm wrap-anywhere">
+          <p>{t("draft.question.asked")} {q.question}</p>
+          {q.answer && <p className="font-medium">{t("draft.question.answered")} {q.answer}</p>}
+          {q.documentId && <p className="font-medium">{t("draft.question.answered")} <a href={`/api/documents/${q.documentId}`} target="_blank" rel="noopener"
+            className="text-link underline">{t("draft.question.document")}</a></p>}
+          {q.waiting && (answerable ? <AnswerForm kind="draft" id={draft.id} /> : <p className="text-ink-2">{t("draft.question.waiting")}</p>)}
+        </div>
+      ))}
+      {!canPost && <p className="mt-1 text-sm text-ink-2">{t("business.documents.draft.accountantPosts")}</p>}
+      <ErrorLine code={error} />
+      </div>
 
-      <div className="mt-3 flex flex-wrap items-center gap-2">
+      <div className="flex flex-wrap items-center gap-2 sm:justify-end">
         {canPost && (
           <Button variant={primary ? "primary" : "soft"} disabled={busy} disabledReason={draft.hasLines ? undefined : t("business.documents.draft.noLines")} onClick={() => answer(approveDraft, t("business.documents.draft.posted", facts))}>
             {busy ? t("business.documents.draft.busy") : t("business.yes")}
@@ -302,8 +326,6 @@ export function DraftCardView({ draft, canPost, primary = false, changeLink = tr
         {canPost && changeLink && !draft.hasLines && draft.canChange && <span className="text-sm">{change}</span>}
         {children}
       </div>
-      {!canPost && <p className="mt-2 text-sm text-ink-2">{t("business.documents.draft.accountantPosts")}</p>}
-      <ErrorLine code={error} />
     </li>
   );
 }

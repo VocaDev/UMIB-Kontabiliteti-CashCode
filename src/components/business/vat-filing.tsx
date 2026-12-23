@@ -60,7 +60,7 @@ export function VatFiling({ preview, canFile, exports }: {
 
   return (
     <>
-      <ol className="divide-y divide-rule rounded-(--r-lg) border border-rule">
+      <ol className="divide-y divide-rule rounded-(--r-lg) border border-rule-2">
         <li className="p-4">
           {head(1)}
           <p className="text-sm text-ink-2">{t("business.vat.step1Help")}</p>

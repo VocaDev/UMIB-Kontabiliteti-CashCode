@@ -4,10 +4,10 @@ import { redirect } from "next/navigation";
 import type { ReactNode } from "react";
 import { openRealClient } from "@/components/books/shared-url";
 import { BankButtons } from "@/components/business/bank";
-import { BankBalances, BankMatchingView, LineText } from "@/components/business/bank-matching";
+import { BankBalances, BankLine, BankLines, BankMatchingView } from "@/components/business/bank-matching";
 import { PeriodPage } from "@/components/business/data-page";
 import { serverT } from "@/components/business/i18n";
-import { Eur, LinkButton, List, PageHeader, Row, Section, Tile } from "@/components/business/parts";
+import { LinkButton, PageHeader, Section, Tile } from "@/components/business/parts";
 import type { MessageKey } from "@/components/shell/messages";
 import { PlaceholderPage } from "@/components/shell/placeholder-page";
 import { readMode } from "@/components/shell/server";
@@ -45,20 +45,17 @@ export function ClientBankScreen() {
         <BankBalances matching={matching} t={t}><Tile label={t("firm.bank.till")} value={till} sub={t("firm.bank.tillHelp")} /></BankBalances>
         <Section title={t("firm.bank.movements")} count={lines.length}>
           {matching.open.length > 0 && (
-            <p className="mb-3"><LinkButton href="/reconciliation" variant="primary">{t("firm.bank.toMatch", { count: matching.open.length })}</LinkButton></p>
+            <p className="mb-3"><LinkButton href="/reconciliation">{t("firm.bank.toMatch", { count: matching.open.length })}</LinkButton></p>
           )}
           {lines.length ? (
-            <List>{lines.map((line) => (
-              <Row key={line.id} aside={<Eur value={line.amount} />}>
-                <LineText line={line} t={t} />
-                <span className="mt-1 block">
-                  <StatusTag tone={line.reconciled ? "ok" : "warn"}>
-                    {!line.reconciled ? t("firm.bank.unmatched")
-                      : line.matchedWith ? t("firm.bank.matched", { target: line.matchedWith }) : t("firm.rec.reconciled")}
-                  </StatusTag>
-                </span>
-              </Row>
-            ))}</List>
+            <BankLines t={t}>{lines.map((line) => (
+              <BankLine key={line.id} line={line} t={t} status={
+                <StatusTag tone={line.reconciled ? "ok" : "warn"}>
+                  {!line.reconciled ? t("firm.bank.unmatched")
+                    : line.matchedWith ? t("firm.bank.matched", { target: line.matchedWith }) : t("firm.rec.reconciled")}
+                </StatusTag>
+              } />
+            ))}</BankLines>
           ) : <p className="text-ink-2">{t("business.bank.none")}</p>}
         </Section>
       </>
