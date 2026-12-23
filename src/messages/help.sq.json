@@ -33,7 +33,7 @@
       "Prisni pak. Dokumenti shfaqet te {business.documents.recent} me shënimin {business.documents.status.reading}.",
       "Kur AI-ja mbaron, drafti del te {business.summary.attention}. Kontrolloni furnitorin, datën dhe shumën.",
       "Hapni {business.why} për të parë arsyen e propozimit.",
-      "Diçka nuk është në rregull? Hapni {business.change}, shtypni {business.documents.change.link}, ndreqeni dhe shtypni {business.documents.change.save}.",
+      "Diçka nuk është në rregull? Shtypni {business.change}, ndreqeni dhe shtypni {business.documents.change.save}.",
       "Shtypni {business.yes}. Vetëm atëherë fatura hyn në libra. Me {business.no} drafti refuzohet."
     ],
     "fails": [
@@ -89,7 +89,7 @@
     "title": "Importoni ekstraktin e bankës",
     "summary": "Çdo pagesë e gjen faturën e vet.",
     "needs": [
-      "Ekstraktin nga banka si CSV. Një Excel ruajeni së pari si CSV.",
+      "Ekstraktin nga banka në Excel (.xlsx) ose CSV.",
       "Në skedar duhen data, shuma dhe gjendja pas çdo rreshti."
     ],
     "steps": [

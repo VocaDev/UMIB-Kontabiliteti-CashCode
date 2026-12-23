@@ -1,6 +1,7 @@
 import { Money } from "@/components/ui";
 import { formatMoney, sumCents, toCents } from "@/lib/money";
 import { getPayrollAccounts, getPayrollMonth, getPayrollRates, listEmployees, ratesOn, type PayrollErrorCode, type PayrollMonth } from "@/modules/payroll";
+import { nextWorkingDay } from "../../modules/periods/calendar"; // relative: vitest has no "@/" alias
 import { PeriodPage } from "./data-page";
 import { formatDate, monthName, type T } from "./i18n";
 import { Eur, List, Note, PageHeader, Row, Section } from "./parts";
@@ -64,7 +65,11 @@ export function PayrollScreen() {
     const canWrite = role !== "owner";
     const { totals } = month;
     const names = new Map(accounts.map((a) => [a.code, [a.nameSq, a.nameEn] as [string, string]]));
-    const due = (kind: "wm" | "cm") => month.payments.find((p) => p.kind === kind)?.due;
+    // The database gives the 15th; on a weekend it is the next working day, as on Afatet.
+    const due = (kind: "wm" | "cm") => {
+      const day = month.payments.find((p) => p.kind === kind)?.due;
+      return day && nextWorkingDay(day);
+    };
     // On a phone: name, gross and net. The pensions and the tax are in the totals and in "Çka paguani".
     const hide = (i: number) => (i === 1 || i === 2 || i === 4 ? "max-sm:hidden" : i === 3 ? "max-sm:pr-4" : "");
     const cell = (i: number) => `py-2 text-right tabular-nums ${hide(i)}`;

@@ -33,7 +33,7 @@
       "Wait a moment. The document shows under {business.documents.recent} as {business.documents.status.reading}.",
       "When the AI is done, the draft appears under {business.summary.attention}. Check the supplier, the date and the amount.",
       "Open {business.why} to see the reason for the proposal.",
-      "Something isn’t right? Open {business.change}, press {business.documents.change.link}, fix it and press {business.documents.change.save}.",
+      "Something isn’t right? Press {business.change}, fix it and press {business.documents.change.save}.",
       "Press {business.yes}. Only then does the bill go into the books. With {business.no} the draft is rejected."
     ],
     "fails": [
@@ -89,7 +89,7 @@
     "title": "Import the bank statement",
     "summary": "Every payment finds its invoice.",
     "needs": [
-      "The statement from your bank as CSV. Save an Excel file as CSV first.",
+      "The statement from your bank in Excel (.xlsx) or CSV.",
       "The file needs the date, the amount and the balance after each row."
     ],
     "steps": [

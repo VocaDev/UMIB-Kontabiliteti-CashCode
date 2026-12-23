@@ -118,8 +118,8 @@ describe("Muaji, an open month", () => {
     ledgerPurchases = 2;
     const html = await screen();
     expect(html).toContain(sq["data.noPurchases"]);
-    expect(html).toContain("Rreshta në librin e blerjeve nga regjistrimet, jo nga faturat e furnitorëve: 2.");
-    expect(await screen("admin", "en")).toContain("Purchase book rows from posted entries, not from supplier invoices: 2.");
+    expect(html).toContain("Libri i blerjeve ka 2 blerje të regjistruara nga dokumentet.");
+    expect(await screen("admin", "en")).toContain("The purchase book has 2 purchases recorded from documents.");
   });
 
   it("disables the seal and says what is missing", async () => {
