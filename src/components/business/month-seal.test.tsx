@@ -54,7 +54,7 @@ vi.mock("@/messages/en.json", async () => ({ default: (await import("../../messa
 
 const checklist = (over: Partial<Checklist> = {}): Checklist => ({ earlierOpen: 0, openDrafts: 0, draftInvoices: 0,
   debit: "1180.00", credit: "1180.00", trialBalanceOk: true, chainOk: true,
-  vatRequired: false, vatFiled: false, bankOk: true, bankIssues: [], bankCompared: true,
+  vatRequired: false, vatFiled: false, bankOk: true, bankIssues: [], bankCompared: true, bankOpenLines: 0,
   payrollRequired: false, payrollPosted: false, depreciationRequired: false, depreciationPosted: false, ready: true, ...over });
 
 async function screen(role: "admin" | "accountant" | "owner" = "admin", lang: Lang = "sq", month = 10) {
@@ -80,6 +80,15 @@ describe("Muaji, an open month", () => {
     expect(html).toContain(sq["period.close.bank.none"]);
     expect(html).toContain(sq["period.close.bank.noneTag"]);
     expect(html).not.toContain(sq["period.close.bank.done"]);
+  });
+
+  it("counts the bank movements nothing explains yet, with the way to them, and still offers the seal (#330)", async () => {
+    close = { status: "open", checklist: checklist({ bankOpenLines: 5 }) };
+    const html = await screen();
+    expect(html).toContain(translate("sq", "period.close.bank.lines", { count: 5 }));
+    expect(html).toContain('href="/business-bank"');
+    expect(html).not.toContain(sq["period.close.bank.done"]);
+    expect(button(html, sq["period.seal.button"])).not.toContain("disabled=");
   });
 
   it("shows the checklist with the trial balance and offers the seal with a confirm dialog and a required reason", async () => {

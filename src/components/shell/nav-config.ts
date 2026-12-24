@@ -83,7 +83,7 @@ export const MENUS: Record<Mode, MenuGroup[]> = {
         { page: "journal", sub: ["chart-of-accounts", "account-card", "audit-trail", "verification"] },
         { page: "invoices", sub: ["partners"] },
         { heading: "nav.heading.bank", icon: "bank", sub: ["bank", "reconciliation"] },
-        { heading: "nav.heading.vatPeriods", icon: "vat", sub: ["vat", "periods", "year-end"] },
+        { heading: "nav.heading.vatPeriods", icon: "vat", sub: ["vat", "vat-special-cases", "periods", "year-end"] },
         "reports",
         "import-export",
       ],

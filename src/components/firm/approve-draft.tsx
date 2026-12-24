@@ -3,6 +3,7 @@
 // says so with a way back.
 import { serverT } from "@/components/business/i18n";
 import { LinkButton, Note, PageHeader } from "@/components/business/parts";
+import { ChangeDraft } from "@/components/business/change-draft";
 import { DraftCardView } from "@/components/business/documents-client";
 import { formatMoney } from "@/lib/money";
 import { approveHref } from "@/modules/documents/approval-groups";
@@ -41,9 +42,34 @@ export async function ApproveDraftScreen({ draftId, clientId }: { draftId: strin
         <section aria-label={t("approve.open.draft")} className="min-w-0">
           <DraftNotice />
           <ul className="divide-y divide-rule rounded-(--r-lg) border border-rule-2">
-            <DraftCardView draft={draft} canPost primary changeLink={false}>{draft.checkFailed && <CheckFailed />}</DraftCardView>
+            <DraftCardView draft={draft} canPost primary firm>{draft.checkFailed && <CheckFailed />}</DraftCardView>
           </ul>
           <AskOwner draftId={draft.id} question={question} waiting={draft.asked?.some((q) => q.waiting) ?? false} />
+        </section>
+      </div>
+    </>
+  );
+}
+
+/** "Ndrysho" from Për miratim (#330): the document beside the form that corrects its draft, of any client. */
+export async function ApproveChangeScreen({ draftId }: { draftId: string }) {
+  const { t } = await serverT();
+  const context = await resolveCompany().catch(() => null);
+  const found = context?.status === "ready" && UUID.test(draftId)
+    ? await getApprovalDraft(context.db, context.memberships, draftId) : null;
+  const member = context?.status === "ready" ? context.memberships.find((m) => m.company.id === found?.client.id) : undefined;
+  if (context?.status !== "ready" || !found || !member) return ApproveDraftScreen({ draftId });
+  const back = approveHref(undefined, draftId);
+  return (
+    <>
+      <PageHeader title={t("business.documents.change.title")} lede={t("approve.open.lede", { client: found.client.name })}>
+        <LinkButton href={back}>{t("approve.open.back")}</LinkButton>
+      </PageHeader>
+      <div className="grid min-w-0 gap-6 lg:grid-cols-2">
+        <section aria-label={t("approve.open.document")} className="min-w-0"><DocumentPane document={found.document} t={t} /></section>
+        <section aria-label={t("approve.open.draft")} className="min-w-0">
+          <ChangeDraft context={{ db: context.db, company: member.company, role: member.role }} draftId={draftId} backHref={back}
+            backLabel={t("approve.open.back")} doneHref={approveHref()} t={t} />
         </section>
       </div>
     </>

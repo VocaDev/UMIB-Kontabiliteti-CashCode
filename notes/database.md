@@ -573,7 +573,7 @@ Two views, both `security_invoker`, so a reader sees only the companies RLS lets
 
 - **The text of a line** is its reference, its counterparty and its description from the import row. A document number counts only as a whole word: `K-77` isn't found in `K-777`.
 - **The exact amount and the number** are enough whatever the days since the invoice was due (reason `amount_reference`, group `decide`). Without the number, the date still has to be within 3 days. `safe` still needs the amount, the date and the number or the NUI.
-- **Kind `bill`**: a bill approved from a document has no invoice row, only its entry on the payables account. It is suggested while its supplier is still owed at least that much without an invoice (`supplier_unbilled_balances`). `reconcile_bank_line` takes that entry as `p_entry_id` and posts the payment, with the same lock and limit as `pay_supplier_balance`. No new code: `KX006`, `KX007`, `KX010`.
+- **Kind `bill`**: a bill approved from a document has no invoice row, only its entry on the payables account. Its amount is the bill less the rent tax held back from it (`rent_tax_held`, #330). It is suggested while its supplier is still owed at least that much without an invoice (`supplier_unbilled_balances`). `reconcile_bank_line` takes that entry as `p_entry_id` and posts the payment, with the same lock and limit as `pay_supplier_balance`. No new code: `KX006`, `KX007`, `KX010`.
 
 ## 14. Closing the year (`20261218120000_close_year.sql`, #229)
 

@@ -6,20 +6,21 @@ import { CONTROL } from "../ui/Field";
 import { useI18n } from "../shell/i18n";
 import { moneyLabels } from "../ledger/draft-form";
 import { toCents } from "../../lib/money";
-import { normalized, RATE_CODES, zPreview, type ZInput } from "../../modules/z-reports/calc";
+import { normalized, RATE_CODES, zPreview, type ReadZ, type ZInput } from "../../modules/z-reports/calc";
 import type { zReportData } from "../../modules/z-reports/queries";
 import { bookZReport } from "../../modules/z-reports/actions";
 import { errorMessageKey, type LedgerErrorCode } from "../../modules/ledger/errors";
 
 const field = `${CONTROL} mt-1.5 block border-input text-sm font-normal`;
 type Data = Awaited<ReturnType<typeof zReportData>>;
-export function ZReportForm({ companyId, registered, today, data }: { companyId:string; registered:boolean; today:string; data:Data }) {
+/** `read` is what the AI read on a photo (#330): the person checks it, adds how it was paid, and goes back to `backHref`. */
+export function ZReportForm({ companyId, registered, today, data, read, backHref }: { companyId:string; registered:boolean; today:string; data:Data; read?:ReadZ; backHref?:string }) {
   const { t, lang } = useI18n();
   const router = useRouter();
-  const [date,setDate]=useState(today);
+  const [date,setDate]=useState(read?.date ?? today);
   const [cash,setCash]=useState<string|null>(null);
   const [card,setCard]=useState<string|null>(null);
-  const [gross,setGross]=useState<Record<string,string|null>>({});
+  const [gross,setGross]=useState<Record<string,string|null>>(read?.gross ?? {});
   const [revenueId,setRevenueId]=useState(data.revenue[0]?.id ?? "");
   const [busy,start]=useTransition();
   const [result,setResult]=useState<LedgerErrorCode|"ok"|null>(null);
@@ -34,7 +35,7 @@ export function ZReportForm({ companyId, registered, today, data }: { companyId:
   const account=data.revenue.find((a)=>a.id===revenueId);
   function post(){
     if(busy||duplicate||!preview?.balanced||!revenueId||!date||date>today)return;
-    start(async()=>{const outcome=await bookZReport(companyId,input);setResult(outcome);if(outcome==="ok")router.refresh();});
+    start(async()=>{const outcome=await bookZReport(companyId,input,read?.documentId ?? null);setResult(outcome);if(outcome!=="ok")return;if(backHref)router.push(backHref);else router.refresh();});
   }
   return <div className="space-y-4">
     <div className="grid max-w-2xl gap-3 sm:grid-cols-2">

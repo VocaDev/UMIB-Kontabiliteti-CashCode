@@ -23,6 +23,11 @@ it("reads the checklist of an open month from period_checklist", async () => {
       expect(target.searchParams.get("or")).toBe("(from_date.lte.2026-10-31,and(from_date.is.null,to_date.lte.2026-10-31))");
       return Response.json([{ id: "s1" }]);
     }
+    // The lines nothing explains yet, up to the month's end.
+    if (target.pathname === "/rest/v1/bank_lines") {
+      expect([...target.searchParams]).toEqual([["select", "id"], ["company_id", "eq.company-a"], ["booking_date", "lte.2026-10-31"], ["status", "neq.reconciled"]]);
+      return new Response(null, { headers: { "content-range": "*/5" } });
+    }
     expect(target.pathname).toBe("/rest/v1/rpc/period_checklist");
     expect(JSON.parse(String(init?.body))).toEqual({ p_period_id: "october" });
     return Response.json(checklist);
@@ -30,7 +35,7 @@ it("reads the checklist of an open month from period_checklist", async () => {
   expect(await getMonthClose({ db: client(fetch), company, period: open })).toEqual({ status: "open",
     checklist: { earlierOpen: 0, openDrafts: 2, draftInvoices: 0, debit: "1180.00", credit: "1180.00",
       trialBalanceOk: true, chainOk: true, vatRequired: true, vatFiled: false,
-      bankOk: false, bankIssues: [{ bankName: "ProCredit", difference: "50.00" }], bankCompared: true,
+      bankOk: false, bankIssues: [{ bankName: "ProCredit", difference: "50.00" }], bankCompared: true, bankOpenLines: 5,
       payrollRequired: true, payrollPosted: true, depreciationRequired: true, depreciationPosted: false, ready: false } });
 });
 

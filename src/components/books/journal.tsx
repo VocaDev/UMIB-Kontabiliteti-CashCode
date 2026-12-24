@@ -15,17 +15,17 @@ const JOURNAL_COLUMNS = "lg:grid-cols-[8.5rem_6rem_minmax(0,1fr)_7.5rem_7.5rem] 
 
 type Entry = Awaited<ReturnType<typeof getJournal>>[number];
 
-// Today in Kosovo, the default date of a Storno. Taken here, on the server, like the period.
+// Today in Kosovo, the default date of a Storno when the entry's own month is sealed. Taken here, on the server, like the period.
 const todayInKosovo = () => new Intl.DateTimeFormat("sv-SE", { timeZone: "Europe/Belgrade", dateStyle: "short" }).format(new Date());
 
 export function JournalScreen() {
   return <PeriodPage titleKey="nav.journal" render={async (context, { lang, t }) => {
-    return <JournalView entries={await getJournal(context)} period={context.period} lang={lang} t={t} role={context.role} today={todayInKosovo()} />;
+    return <JournalView entries={await getJournal(context)} period={context.period} lang={lang} t={t} role={context.role} today={todayInKosovo()} monthOpen={context.period.status === "open"} />;
   }} />;
 }
 
-export function JournalView({ entries, period, lang, t, role, today, readOnly }: Awaited<ReturnType<typeof serverT>> & {
-  entries: Entry[]; period: Period; readOnly?: boolean; role?: Role; today?: string;
+export function JournalView({ entries, period, lang, t, role, today, monthOpen, readOnly }: Awaited<ReturnType<typeof serverT>> & {
+  entries: Entry[]; period: Period; readOnly?: boolean; role?: Role; today?: string; monthOpen?: boolean;
 }) {
   // A Storno links to its other half only when that entry is on this page (the other half can be in another month).
   const onPage = new Set(entries.map((entry) => entry.id));
@@ -51,7 +51,7 @@ export function JournalView({ entries, period, lang, t, role, today, readOnly }:
             </div>
             <ul className="divide-y divide-rule">
               {entries.map((entry) => {
-                const storno = role && today ? { role, today, entry: {
+                const storno = role && today ? { role, date: monthOpen ? entry.entry_date : today, entry: {
                   id: entry.id, entryNo: entry.entry_no, source: entry.source,
                   reversedBy: link(entry.reversedBy), reversalOf: link(entry.reversalOf),
                 } } : null;

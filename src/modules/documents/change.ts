@@ -6,6 +6,9 @@ import { getPlainFormData, getPostingAccounts } from "../ledger/queries";
 import type { PaidBy } from "../ledger/schema";
 import type { CompanyContext } from "../tenancy/queries";
 
+/** entry_drafts.unbalanced_reason of a Z report: its totals are read, but the AI writes no lines for it. */
+export const Z_REPORT = "z_report_not_supported";
+
 /**
  * Why the AI left no lines, when the plain form can fix it: the amounts weren't read, or don't add up.
  * Any other reason (a Z report, a credit note…) isn't a purchase typed as one total, so it isn't offered.

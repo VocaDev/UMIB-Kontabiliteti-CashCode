@@ -29,10 +29,10 @@ const draft: DraftCard = {
   lastEntries: [{ entryNo: "RK-2026-0012", entryDate: "2026-10-05", total: "118.00", accountCode: "6600", accountNameSq: "Materiale zyre", accountNameEn: "Office supplies" }],
 };
 
-const card = (canPost: boolean, lang: Lang = "sq", over: Partial<DraftCard> = {}, primary?: boolean, changeLink?: boolean, answerable?: boolean) =>
+const card = (canPost: boolean, lang: Lang = "sq", over: Partial<DraftCard> = {}, primary?: boolean, firm?: boolean, answerable?: boolean) =>
   renderToStaticMarkup(
     <I18nProvider initialLang={lang}>
-      <DraftCardView draft={{ ...draft, ...over }} canPost={canPost} primary={primary} changeLink={changeLink} answerable={answerable} />
+      <DraftCardView draft={{ ...draft, ...over }} canPost={canPost} primary={primary} firm={firm} answerable={answerable} />
     </I18nProvider>,
   );
 
@@ -86,19 +86,33 @@ describe("the AI draft card", () => {
 
   it("tells the accountant on Për miratim that a draft was changed, without saying who did it", () => {
     expect(card(true, "sq", { changed: true })).toContain("E ndryshuat. Shtypni «Po» për ta regjistruar.");
-    const sq = card(true, "sq", { changed: true }, false, false);
+    const sq = card(true, "sq", { changed: true }, false, true);
     expect(sq).toContain("Ky draft u ndryshua me dorë pasi e përgatiti AI-ja. Kontrolloni shumën para se ta miratoni.");
     expect(sq).not.toContain("E ndryshuat");
-    const en = card(true, "en", { changed: true }, false, false);
+    const en = card(true, "en", { changed: true }, false, true);
     expect(en).toContain("This draft was changed by hand after the AI prepared it. Check the amount before you approve it.");
     expect(en).not.toContain("You changed it");
   });
 
-  it("has no link to the form on Për miratim, which lists other clients' drafts too", () => {
-    const link = 'href="/business-documents/d1"';
-    expect(card(true, "sq", {}, false, false)).not.toContain(link);
-    expect(card(true, "sq", { hasLines: false, lines: [] }, false, false)).not.toContain(link);
-    expect(card(true, "sq", { hasLines: false, lines: [] }, false, false)).not.toContain("Plotësojeni me dorë");
+  it("opens the form under the draft on Për miratim, which lists other clients' drafts too (#330)", () => {
+    for (const over of [{}, { hasLines: false, lines: [] }]) {
+      const html = card(true, "sq", over, false, true);
+      expect(html).toContain('href="/approve/d1/change"');
+      expect(html).not.toContain('href="/business-documents/d1"');
+    }
+    expect(card(true, "sq", { canChange: false }, false, true)).not.toContain("/change");
+  });
+
+  it("leads a Z report to its totals, and says what to check instead of \"nothing to record\" (#330)", () => {
+    const z = { zReport: true as const, canChange: false, hasLines: false, lines: [] };
+    for (const firm of [true, false]) {
+      const html = card(true, "sq", z, false, firm);
+      expect(html).toContain(firm ? 'href="/approve/d1/change"' : 'href="/business-documents/d1"');
+      expect(html).toContain("Kontrolloni totalet dhe regjistrojeni");
+      expect(html).toContain("Ky është një raport Z.");
+      expect(html).not.toContain("s'ka ende çfarë të regjistrohet");
+    }
+    expect(card(false, "sq", z)).not.toContain("Kontrolloni totalet dhe regjistrojeni");
   });
 
   it("shows what the owner was asked and answered, and who is asked answers on the card (#389)", () => {
@@ -110,6 +124,6 @@ describe("the AI draft card", () => {
     const html = card(true, "sq", { asked });
     for (const text of ["Për çka ishte?", "Miell për furrën", 'href="/api/documents/doc9"', "Sa thasë?", "Pret përgjigjen e pronarit."]) expect(html).toContain(text);
     expect(html).not.toContain("<form");
-    expect(card(true, "sq", { asked }, false, true, true)).toContain("Përgjigjja juaj");
+    expect(card(true, "sq", { asked }, false, false, true)).toContain("Përgjigjja juaj");
   });
 });

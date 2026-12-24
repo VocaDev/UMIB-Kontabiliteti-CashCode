@@ -314,6 +314,30 @@ def test_electricity_by_its_lines_proposes_rryma(settings, invoice_id, descripti
     assert repo.completed[0][1].category_id == category.id
 
 
+NAMED = [Category(f"cat-{code}", label, f"acc-{code}", code, IN_18) for label, code in (
+    ("Qiraja", "6020"), ("Reklamat", "6830"), ("Telefoni dhe interneti", "6500"), ("Uji", "6510"),
+    ("Materiale zyre", "6600"), ("Kontabiliteti dhe shërbime profesionale", "6820"))]
+
+
+@pytest.mark.parametrize(
+    ("descriptions", "account"),
+    [
+        (["Qira për zyrë, tetor 2026"], "6020"), (["Qiraja e lokalit"], "6020"), (["Qira e veturës"], "6840"),
+        (["Reklama online"], "6830"), (["Reklamë në internet"], "6830"),
+        (["Internet 100 Mbps"], "6500"), (["Kabllo interneti 5 m"], "6840"),
+        (["Uji, tetor"], "6510"), (["Ujë mineral 0,5 l"], "6840"),
+        (["Letër A4 80 g", "Stilolapsa blu"], "6600"), (["Letër A4", "Laptop"], "6840"),
+        (["Shërbime të kontabilitetit"], "6820"), (["Laptop Lenovo"], "6840"),
+    ],
+)
+def test_lines_that_name_an_everyday_bill_propose_its_category(settings, invoice_id, descriptions, account) -> None:
+    repo = FakeRepo([job()], ctx=make_ctx(categories=[POWER, *NAMED, OTHER]))
+    run(repo, lambda data: result_for(invoice_id, settings, **with_lines(invoice_id, *descriptions)))
+    (_, draft) = repo.completed[0]
+    assert draft.lines[0].account_id == f"acc-{account}"
+    assert draft.grp == "decide"  # still a person's answer
+
+
 def test_what_was_confirmed_and_a_missing_rryma_come_before_the_electricity_rule(settings, invoice_id) -> None:
     keds = {"supplier_name": "KEDS"}
     repo = FakeRepo([job()], supplier=SupplierInfo("partner-1", OTHER.account_id, "Të tjera", OTHER.id, IN_8.id))

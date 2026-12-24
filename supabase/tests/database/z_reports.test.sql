@@ -2,7 +2,7 @@
 -- Run with: npx supabase test db
 begin;
 create extension if not exists pgtap with schema extensions;
-select plan(31);
+select plan(35);
 
 -- Fixture. A is admin of Furra (VAT-registered) and of Market (not VAT-registered), O the owner of
 -- Furra, B admin of Drini. create_company makes the chart, the posting accounts and the 2026 months.
@@ -128,6 +128,25 @@ select throws_ok($$delete from public.z_reports$$, 'P0001', 'KX011', 'and is nev
 select is((select count(*)::int from public.audit_log where action = 'post' and entity = 'journal_entries'
            and entity_id in (select entry_id from public.z_reports)), (select count(*)::int from public.z_reports),
   'Each Z report''s entry has the posting''s audit row');
+
+-- ---------------------------------------------------------------------------
+-- From a photo (#330): the draft the AI wrote for it is answered by the booking
+-- ---------------------------------------------------------------------------
+reset role;
+insert into public.documents (id, company_id, storage_path, file_name, mime_type, size_bytes, file_sha256, status)
+select v.id::uuid, current_setting('test.furra')::uuid, 'documents/' || current_setting('test.furra') || '/' || v.id, v.n, 'image/png', 10, repeat(v.h, 64), 'waiting'
+from (values ('8d000000-0000-0000-0000-000000000001', 'z.png', 'd'), ('8d000000-0000-0000-0000-000000000002', 'fatura.png', 'e')) as v (id, n, h);
+insert into public.entry_drafts (id, company_id, source, entry_date, description, document_id, grp, unbalanced_reason) values
+  ('8e000000-0000-0000-0000-000000000001', current_setting('test.furra')::uuid, 'ai', '2026-10-20', 'Z', '8d000000-0000-0000-0000-000000000001', 'decide', 'z_report_not_supported'),
+  ('8e000000-0000-0000-0000-000000000002', current_setting('test.furra')::uuid, 'ai', '2026-10-20', 'Faturë', '8d000000-0000-0000-0000-000000000002', 'decide', 'amounts_missing');
+set local role authenticated;
+select set_config('request.jwt.claims', '{"sub":"11111111-1111-1111-1111-111111111111"}', true);
+select lives_ok($t$select public.book_z_report(current_setting('test.furra')::uuid, '2026-10-20', '100.00', '18.00',
+  '[{"rate_code":"standard","gross":"118.00"}]', pg_temp.acct('test.furra', '7010'), '8d000000-0000-0000-0000-000000000001')$t$, 'A Z report is booked from its photo');
+select is((select status || '/' || (entry_id = (select z.entry_id from public.z_reports z where z.document_id = '8d000000-0000-0000-0000-000000000001'))::text
+           from public.entry_drafts where id = '8e000000-0000-0000-0000-000000000001'), 'posted/true', 'Its draft is posted, with this entry');
+select is((select status from public.documents where id = '8d000000-0000-0000-0000-000000000001'), 'done', 'and the photo is done');
+select is((select status from public.entry_drafts where id = '8e000000-0000-0000-0000-000000000002'), 'draft', 'Another draft still waits');
 
 select * from finish();
 rollback;

@@ -38,16 +38,20 @@ export function StornoRefs({ entry }: { entry: StornoEntry }) {
   );
 }
 
-export function StornoControl({ entry, role, today }: { entry: StornoEntry; role: Role; today: string }) {
+export function StornoControl({ entry, role, date }: {
+  entry: StornoEntry; role: Role;
+  /** The date the dialog starts with: the entry's own while its month is open, so the mistake disappears from that month. */
+  date: string;
+}) {
   const t = useT();
   const state = stornoState(entry, role);
-  if (state === "available") return <StornoDialog entryId={entry.id} entryNo={entry.entryNo} today={today} />;
+  if (state === "available") return <StornoDialog entryId={entry.id} entryNo={entry.entryNo} date={date} />;
   // The reason is read out and shows on hover; written beside the button it would cover the row's figures.
   if (state === "noRole") return <span title={t("storno.reason.role")}><Button variant="ghost" disabled aria-label={`${t("storno.button")}. ${t("storno.reason.role")}`}>{t("storno.button")}</Button></span>;
   return null;
 }
 
-function StornoDialog({ entryId, entryNo, today }: { entryId: string; entryNo: string; today: string }) {
+function StornoDialog({ entryId, entryNo, date }: { entryId: string; entryNo: string; date: string }) {
   const t = useT();
   const router = useRouter();
   const dialog = useRef<HTMLDialogElement>(null);
@@ -83,7 +87,7 @@ function StornoDialog({ entryId, entryNo, today }: { entryId: string; entryNo: s
         <form onSubmit={submit} className="flex flex-col gap-4">
           <h2 id={`storno-${entryId}`} className="text-base font-semibold">{t("storno.title", { no: entryNo })}</h2>
           <p className="text-sm text-ink-2">{t("storno.explain")}</p>
-          <TextField name="date" type="date" required defaultValue={today} label={t("storno.date")} hint={t("storno.dateHint")} />
+          <TextField name="date" type="date" required defaultValue={date} label={t("storno.date")} hint={t("storno.dateHint")} />
           <TextField name="reason" required maxLength={200} autoComplete="off" label={t("storno.reason")} hint={t("storno.reasonHint")} />
           {error && <p role="alert" className="text-sm text-bad">{error}</p>}
           <div className="flex justify-end gap-2">

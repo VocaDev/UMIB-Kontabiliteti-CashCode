@@ -16,6 +16,8 @@ type Item = {
   vars?: Record<string, string | number>; fix?: string;
   /** Nothing to check, so neither "in order" nor "missing": a neutral row with its own words. */
   neutral?: { text: MessageKey; tag: MessageKey };
+  /** In order for the seal, but worth a look first. */
+  warn?: MessageKey;
 };
 
 function items(checklist: Checklist, bankFix: string, vatFix?: string): Item[] {
@@ -35,7 +37,8 @@ function items(checklist: Checklist, bankFix: string, vatFix?: string): Item[] {
     ...(checklist.bankIssues.length
       ? checklist.bankIssues.map((issue, i) => ({ id: `bank-${i}`, key: "bank" as const, done: false,
         vars: { bank: issue.bankName, amount: formatMoney(issue.difference) }, fix: bankFix }))
-      : [{ id: "bank", key: "bank" as const, done: checklist.bankOk,
+      : [{ id: "bank", key: "bank" as const, done: checklist.bankOk, fix: bankFix, vars: { count: checklist.bankOpenLines },
+        warn: checklist.bankCompared && checklist.bankOpenLines > 0 ? "period.close.bank.lines" as const : undefined,
         neutral: checklist.bankCompared ? undefined : { text: "period.close.bank.none" as const, tag: "period.close.bank.noneTag" as const } }]),
   ];
 }
@@ -50,8 +53,13 @@ export function CloseChecklist({ checklist, t, earlierFix, vatFix, bankFix = "/b
 }) {
   return (
     <List>
-      {items(checklist, bankFix, vatFix).map(({ id, key, done, vars, fix, neutral }) => neutral ? (
+      {items(checklist, bankFix, vatFix).map(({ id, key, done, vars, fix, neutral, warn }) => neutral ? (
         <Row key={id} aside={<StatusTag tone="neutral">{t(neutral.tag)}</StatusTag>}>{t(neutral.text)}</Row>
+      ) : warn ? (
+        <Row key={id} aside={<StatusTag tone="warn">{t("period.warn.tag")}</StatusTag>}>
+          <span>{t(warn, vars)}</span>
+          {fix && <> <Link href={fix} className="font-medium text-link underline">{t("business.month.fix")}</Link></>}
+        </Row>
       ) : (
         <Row key={id} aside={<StatusTag tone={done ? "ok" : "warn"}>{t(done ? "business.month.ok" : "business.month.missing")}</StatusTag>}>
           <span>{t(`period.close.${key}.${done ? "done" : "open"}` as MessageKey, vars)}</span>

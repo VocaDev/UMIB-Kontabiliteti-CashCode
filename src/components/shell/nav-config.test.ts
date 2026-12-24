@@ -34,7 +34,7 @@ describe("the menus (#87)", () => {
     expect(outline("firm", sq)).toEqual([
       "Zyra: Klientët; Për miratim; Dokumentet e reja",
       "client: Puna e sotme; Regjistrimet > Plani kontabël, Kartela e llogarisë, Historia e ndryshimeve, Verifikimi i librave; Faturat > Partnerët; " +
-        "Banka > Banka dhe arka, Pajtimi bankar; TVSH dhe periudhat > TVSH dhe librat, Periudhat, Viti; Raportet; Import dhe eksport",
+        "Banka > Banka dhe arka, Pajtimi bankar; TVSH dhe periudhat > TVSH dhe librat, TVSH: raste të veçanta, Periudhat, Viti; Raportet; Import dhe eksport",
     ]);
   });
 
@@ -46,7 +46,7 @@ describe("the menus (#87)", () => {
     );
     expect(outline("firm", en)[1]).toBe(
       "client: Today's work; Journal entries > Chart of accounts, Account card, Audit trail, Books verification; Invoices > Partners; " +
-        "Bank > Bank and cash, Bank reconciliation; VAT and periods > VAT and books, Periods, Year end; Reports; Import and export",
+        "Bank > Bank and cash, Bank reconciliation; VAT and periods > VAT and books, VAT: special cases, Periods, Year end; Reports; Import and export",
     );
   });
 
@@ -81,6 +81,7 @@ describe("menuPages", () => {
       "bank",
       "reconciliation",
       "vat",
+      "vat-special-cases",
       "periods",
       "year-end",
       "reports",
@@ -125,6 +126,7 @@ describe("submenuOf", () => {
     expect(item("firm", "bank").page).toBeNull();
     expect(submenuOf("firm", "bank")).toBe("bank");
     expect(submenuOf("firm", "reconciliation")).toBe("bank");
+    expect(submenuOf("firm", "vat-special-cases")).toBe("vat");
     expect(submenuOf("firm", "periods")).toBe("vat");
     expect(submenuOf("firm", "year-end")).toBe("vat");
   });

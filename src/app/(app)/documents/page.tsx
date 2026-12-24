@@ -6,6 +6,7 @@ import { buttonClass, ListCell, ListRow, ListTable, StatusTag, type Tone } from 
 import { getAccountantInbox, inboxStatus, inboxStatuses, type InboxStatus } from "@/modules/documents/inbox";
 import { resolveCompany } from "@/modules/tenancy/queries";
 import { getDocumentRequests } from "@/modules/documents/requests";
+import { DocumentUpload, RefreshWhileReading } from "@/components/business/documents-client";
 import { FailedDocument } from "@/components/business/failed-document";
 import { NoClients } from "@/components/firm/no-clients";
 import { RequestPanel } from "@/components/firm/request-panel";
@@ -36,6 +37,11 @@ export default async function DocumentsPage({ searchParams }: PageProps<"/docume
   const date = new Intl.DateTimeFormat(lang, { timeZone: "Europe/Belgrade", dateStyle: "short" });
   return <>
     <PageHeader title={title} />
+    {/* The papers a client brings to the office: the accountant sends them for the open client. */}
+    {context.status === "ready" && context.role !== "owner" && <Section title={t("firm.inbox.upload", { client: context.company.name })}>
+      <DocumentUpload key={context.company.id} companyId={context.company.id} />
+    </Section>}
+    <RefreshWhileReading reading={allDocuments.some((row) => inboxStatus(row) === "reading")} />
     <nav className="flex flex-wrap gap-2" aria-label={title}>
       <Link href="/documents" className={`${buttonClass("soft")} aria-[current]:border-ink-3 aria-[current]:bg-sel`} aria-current={!selected ? "page" : undefined}>
         {t("firm.inbox.all")} ({allDocuments.length})

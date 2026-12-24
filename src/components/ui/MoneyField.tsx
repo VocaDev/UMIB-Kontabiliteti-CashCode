@@ -20,7 +20,7 @@ type MoneyFieldProps = Omit<InputHTMLAttributes<HTMLInputElement>, "value" | "de
   labels: MoneyFieldLabels;
   /** The amount as a database decimal string ("1234.56"), or null when empty. */
   value: string | null;
-  /** Called with a decimal string, or null while the field is empty, invalid or waiting for an answer. */
+  /** Called with a decimal string, also while typing, or null while the field is empty, invalid or waiting for an answer. */
   onChange: (value: string | null) => void;
   allowNegative?: boolean;
   /** See FieldWrapper: the label is off screen from a tablet up, under a heading line. */
@@ -34,6 +34,12 @@ type MoneyFieldProps = Omit<InputHTMLAttributes<HTMLInputElement>, "value" | "de
 export function textForParentValue(value: string | null, current: string, waiting: boolean): string {
   if (value !== null) return formatMoney(value);
   return waiting ? current : "";
+}
+
+/** The amount of a text that has only one reading, else null: "1.234" waits for the question asked on leaving the field. */
+export function amountWhileTyping(text: string, allowNegative = false): string | null {
+  const parsed = parseMoneyInput(text, { allowNegative });
+  return parsed.kind === "ok" ? fromCents(parsed.cents) : null;
 }
 
 export function MoneyField({
@@ -95,6 +101,20 @@ export function MoneyField({
     }
   }
 
+  /**
+   * The parent knows the amount while it is typed, not only when the field is left. Otherwise what the parent
+   * draws from it (a preview, a total, an enabled button) moves the page under the click that left the field.
+   */
+  function typed(next: string) {
+    setText(next);
+    setError(false);
+    setPending(null);
+    const amount = amountWhileTyping(next, allowNegative);
+    if (amount === synced) return;
+    setSynced(amount);
+    onChange(amount);
+  }
+
   const message = error ? labels.invalid : hint;
   return (
     <FieldWrapper id={fid} label={label} message={message} tableCell={tableCell} error={error}>
@@ -108,11 +128,7 @@ export function MoneyField({
           value={text}
           aria-invalid={error ? true : undefined}
           aria-describedby={message ? `${fid}-msg` : undefined}
-          onChange={(e) => {
-            setText(e.target.value);
-            setError(false);
-            setPending(null);
-          }}
+          onChange={(e) => typed(e.target.value)}
           onBlur={(e) => {
             check();
             onBlur?.(e);

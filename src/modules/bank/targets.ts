@@ -10,6 +10,8 @@ import type { AccountTarget, MatchTargets, OpenTarget } from "./target-choice";
 type InvoiceRow = { invoice_id: string; kind: "sales" | "purchase"; partner_id: string; number: string; issue_date: string; amount_open: string };
 type BillRow = { entry_id: string; partner_id: string | null; credit: string;
   journal_entries: { entry_no: string; entry_date: string; description: string } };
+type RentTaxRow = { entry_id: string; tax_entry_id: string; tax: string };
+type BalanceRow = { account_id: string; debit: string; credit: string };
 type AccountRow = { id: string; code: string; name_sq: string; name_en: string | null; type: AccountTarget["type"] };
 
 /**
@@ -32,6 +34,21 @@ export async function getMatchAccounts(context: CompanyContext, language: "sq" |
   }));
 }
 
+/** What is owed on each liability today, over every month: the credit left on it. */
+async function withOwed({ db, company }: CompanyContext, accounts: AccountTarget[]): Promise<AccountTarget[]> {
+  const liabilities = accounts.filter((account) => account.type === "liability").map((account) => account.id);
+  if (!liabilities.length) return accounts;
+  const rows = await readRows<BalanceRow>((from, to) => db.from("account_balances")
+    .select("account_id,debit::text,credit::text").eq("company_id", company.id).in("account_id", liabilities)
+    .order("account_id").order("period_id").range(from, to).overrideTypes<BalanceRow[], { merge: false }>());
+  const owed = new Map<string, bigint>();
+  for (const row of rows) owed.set(row.account_id, (owed.get(row.account_id) ?? BigInt(0)) + toCents(row.credit) - toCents(row.debit));
+  return accounts.map((account) => {
+    const amount = owed.get(account.id) ?? BigInt(0);
+    return amount > BigInt(0) ? { ...account, owed: fromCents(amount) } : account;
+  });
+}
+
 /** Bills approved from a document while their supplier is still owed that much without an invoice row. */
 async function openBills(context: CompanyContext): Promise<OpenTarget[]> {
   const { db, company } = context;
@@ -39,7 +56,7 @@ async function openBills(context: CompanyContext): Promise<OpenTarget[]> {
   const payables = posting.get("payables");
   if (!owed?.length || !payables) return [];
   const owedTo = new Map(owed.map((row) => [row.partnerId, toCents(row.amount)]));
-  const [bills, reversals] = await Promise.all([
+  const [bills, reversals, rentTaxes] = await Promise.all([
     readRows<BillRow>((from, to) => db.from("journal_lines")
       .select("entry_id,partner_id,credit::text,journal_entries!inner(entry_no,entry_date,description)")
       .eq("company_id", company.id).eq("account_id", payables).gt("credit", 0).eq("journal_entries.source", "ai")
@@ -47,12 +64,18 @@ async function openBills(context: CompanyContext): Promise<OpenTarget[]> {
     readRows<{ reversal_of: string }>((from, to) => db.from("journal_entries").select("reversal_of")
       .eq("company_id", company.id).eq("source", "reversal").order("seq").range(from, to)
       .overrideTypes<{ reversal_of: string }[], { merge: false }>()),
+    readRows<RentTaxRow>((from, to) => db.from("rent_tax_decisions").select("entry_id,tax_entry_id,tax::text")
+      .eq("company_id", company.id).eq("decision", "withheld").order("id").range(from, to)
+      .overrideTypes<RentTaxRow[], { merge: false }>()),
   ]);
   const reversed = new Set(reversals.map((row) => row.reversal_of));
+  // The landlord is paid the bill less the rent tax held back from it, as rent_tax_held says in the database (#330).
+  const held = new Map(rentTaxes.filter((row) => !reversed.has(row.tax_entry_id)).map((row) => [row.entry_id, toCents(row.tax)]));
+  const left = (bill: BillRow) => toCents(bill.credit) - (held.get(bill.entry_id) ?? BigInt(0));
   return bills
-    .filter((bill) => !reversed.has(bill.entry_id) && toCents(bill.credit) <= (owedTo.get(bill.partner_id) ?? BigInt(0)))
+    .filter((bill) => !reversed.has(bill.entry_id) && left(bill) <= (owedTo.get(bill.partner_id) ?? BigInt(0)))
     .map((bill) => ({ kind: "bill", id: bill.entry_id, label: bill.journal_entries.description || bill.journal_entries.entry_no,
-      date: bill.journal_entries.entry_date, amountOpen: fromCents(toCents(bill.credit)) }));
+      date: bill.journal_entries.entry_date, amountOpen: fromCents(left(bill)) }));
 }
 
 export async function getMatchTargets(context: CompanyContext, language: "sq" | "en" = "sq"): Promise<MatchTargets> {
@@ -64,7 +87,7 @@ export async function getMatchTargets(context: CompanyContext, language: "sq" | 
     readRows<{ id: string; name: string }>((from, to) => db.from("partners").select("id,name")
       .eq("company_id", company.id).order("id").range(from, to)),
     openBills(context),
-    getMatchAccounts(context, language),
+    getMatchAccounts(context, language).then((list) => withOwed(context, list)),
   ]);
   const names = new Map(partners.map((partner) => [partner.id, partner.name]));
   return {

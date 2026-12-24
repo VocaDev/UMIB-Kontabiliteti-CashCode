@@ -9,7 +9,9 @@ import { toCents } from "../../lib/money";
  */
 export type OpenTarget = { kind: "sales" | "purchase" | "bill"; id: string; label: string; date: string; amountOpen: string };
 
-export type AccountTarget = { id: string; code: string; name: string; type: "asset" | "liability" | "equity" | "revenue" | "expense" };
+export type AccountTarget = { id: string; code: string; name: string; type: "asset" | "liability" | "equity" | "revenue" | "expense";
+  /** What the books say is still owed on a liability (wages, taxes, a loan): a payment out usually settles it. */
+  owed?: string };
 
 export type MatchTargets = { open: OpenTarget[]; accounts: AccountTarget[] };
 
@@ -32,13 +34,24 @@ export function fittingTargets(targets: OpenTarget[], line: LineToMatch): OpenTa
     .sort((a, b) => Number(exact(b)) - Number(exact(a)) || b.date.localeCompare(a.date) || a.label.localeCompare(b.label));
 }
 
-/** The accounts in the order of the choice: expenses first for money out, income first for money in, then the rest. */
+/**
+ * The accounts in the order of the choice. For money out what is already owed comes first (paying the wages isn't
+ * a new expense), then the expenses; for money in the income; then the rest.
+ */
 export function accountGroups(accounts: AccountTarget[], line: LineToMatch) {
   const main = toCents(line.amount) > BigInt(0) ? "revenue" as const : "expense" as const;
   const second = main === "revenue" ? "expense" as const : "revenue" as const;
+  const owed = main === "expense" ? accounts.filter((account) => account.owed) : [];
   return [
+    { group: "owed" as const, accounts: owed },
     { group: main, accounts: accounts.filter((account) => account.type === main) },
-    { group: "other" as const, accounts: accounts.filter((account) => account.type !== main && account.type !== second) },
+    { group: "other" as const, accounts: accounts.filter((account) => account.type !== main && account.type !== second && !owed.includes(account)) },
     { group: second, accounts: accounts.filter((account) => account.type === second) },
   ].filter(({ accounts }) => accounts.length > 0);
+}
+
+/** The one account that is owed exactly what the line pays; none when two fit, so nothing is guessed. */
+export function owedExactly(accounts: AccountTarget[], line: LineToMatch): AccountTarget | null {
+  const fits = accounts.filter((account) => account.owed && toCents(account.owed) === -toCents(line.amount));
+  return fits.length === 1 ? fits[0] : null;
 }

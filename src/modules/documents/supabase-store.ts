@@ -5,7 +5,7 @@
 import { createClient } from "../../lib/supabase/server";
 import { fromCents, toCents } from "../../lib/money";
 import { postDraft, rejectDraft } from "../ledger";
-import { isChangeable } from "./change";
+import { isChangeable, Z_REPORT } from "./change";
 import { readFailures } from "./failure";
 import { DRAFT_REQUESTS, draftQuestions, type DraftRequestRow } from "./questions";
 import type { AddResult, DocumentsStore } from "./store";
@@ -101,6 +101,7 @@ export function toCard(d: DraftRow, check: DraftCheck = { warnings: [], lastEntr
     confidence: sure.length ? Math.round(Math.min(...sure) * 100) : null,
     grp: d.grp,
     hasLines: d.lines.length > 0,
+    ...(d.unbalanced_reason === Z_REPORT && { zReport: true as const }),
     canChange: isChangeable(d.unbalanced_reason, d.lines.map((l) => l.vat?.code ?? null), d.rates, d.line_items),
     lines: [...d.lines]
       .sort((a, b) => (a.line_no ?? 0) - (b.line_no ?? 0))

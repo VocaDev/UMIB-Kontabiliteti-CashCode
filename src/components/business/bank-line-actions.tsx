@@ -7,7 +7,7 @@
 import { useRouter } from "next/navigation";
 import { createContext, useContext, useId, useState, useTransition, type FormEvent, type ReactNode } from "react";
 import type { MatchError, MatchResult } from "../../modules/bank/matching-actions";
-import { accountGroups, fittingTargets, type LineToMatch, type MatchTargets } from "../../modules/bank/target-choice";
+import { accountGroups, fittingTargets, owedExactly, type LineToMatch, type MatchTargets } from "../../modules/bank/target-choice";
 import { formatMoney } from "../../lib/money";
 import { useT } from "../shell/i18n";
 import { Button } from "../ui/Button";
@@ -95,19 +95,20 @@ export function PickForm({ companyId, lineId, line, confirm }: FormProps) {
 export function WriteForm({ companyId, lineId, line, bankAccount, post }: FormProps) {
   const t = useT();
   const id = useId();
-  const groups = accountGroups(useContext(Targets).accounts.filter((account) => account.id !== bankAccount), line);
+  const accounts = useContext(Targets).accounts.filter((account) => account.id !== bankAccount);
+  const groups = accountGroups(accounts, line);
   const { error, pending, submit, clear } = useChoice("account", (accountId) => post({ companyId, lineId, accountId }));
   return (
     <form onSubmit={submit} noValidate className={FORM}>
       <div className="w-full min-w-0">
         <FieldWrapper id={id} label={t("bank.match.write.label")} error={error !== null}
           message={t(error ? matchErrorKey(error) : "bank.match.write.help")}>
-          <select id={id} name="choice" required defaultValue="" onChange={clear} aria-invalid={error ? true : undefined}
+          <select id={id} name="choice" required defaultValue={owedExactly(accounts, line)?.id ?? ""} onChange={clear} aria-invalid={error ? true : undefined}
             aria-describedby={`${id}-msg`} className={`${CONTROL} ${error ? "border-bad" : "border-input"}`}>
             <option value="">{t("bank.match.write.choose")}</option>
             {groups.map(({ group, accounts }) => (
               <optgroup key={group} label={t(`bank.match.write.${group}`)}>
-                {accounts.map((account) => <option key={account.id} value={account.id}>{account.code} · {account.name}</option>)}
+                {accounts.map((account) => <option key={account.id} value={account.id}>{account.code} · {account.name}{group === "owed" && ` · ${formatMoney(account.owed!)} €`}</option>)}
               </optgroup>
             ))}
           </select>

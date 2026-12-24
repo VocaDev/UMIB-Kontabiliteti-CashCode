@@ -17,10 +17,10 @@ const entry = (over: Partial<StornoEntry> = {}): StornoEntry => ({
   id: "e1", entryNo: "RK-2026-0001", source: "manual", reversedBy: null, reversalOf: null, ...over,
 });
 const render = (e: StornoEntry, role: "admin" | "accountant" | "owner" = "admin", lang: Lang = "sq") =>
-  renderToStaticMarkup(<I18nProvider initialLang={lang}><StornoRefs entry={e} /><StornoControl entry={e} role={role} today="2026-11-24" /></I18nProvider>);
+  renderToStaticMarkup(<I18nProvider initialLang={lang}><StornoRefs entry={e} /><StornoControl entry={e} role={role} date="2026-11-24" /></I18nProvider>);
 
 describe("StornoControl", () => {
-  it("shows the Storno button and a dialog with a date (today) and a required reason", () => {
+  it("shows the Storno button and a dialog with a date and a required reason", () => {
     for (const role of ["admin", "accountant"] as const) {
       const html = render(entry(), role);
       expect(html).toContain(">Storno</button>");
