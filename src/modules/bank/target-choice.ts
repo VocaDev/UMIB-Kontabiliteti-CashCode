@@ -11,12 +11,14 @@ export type OpenTarget = { kind: "sales" | "purchase" | "bill"; id: string; labe
 
 export type AccountTarget = { id: string; code: string; name: string; type: "asset" | "liability" | "equity" | "revenue" | "expense";
   /** What the books say is still owed on a liability (wages, taxes, a loan): a payment out usually settles it. */
-  owed?: string };
+  owed?: string;
+  /** What the books say customers abroad or others still owe: money in usually pays it, it isn't new income. */
+  due?: string };
 
 export type MatchTargets = { open: OpenTarget[]; accounts: AccountTarget[] };
 
-/** The part of a line the choice depends on. `amount` is signed: above zero is money in. */
-export type LineToMatch = { bookingDate: string; amount: string };
+/** The part of a line the choice depends on. `amount` is signed: above zero is money in. `words`: its text and its partner. */
+export type LineToMatch = { bookingDate: string; amount: string; words?: string };
 
 /**
  * The open documents a line can pay, as reconcile_bank_line allows: money in for a sale, out for a purchase, not
@@ -36,22 +38,35 @@ export function fittingTargets(targets: OpenTarget[], line: LineToMatch): OpenTa
 
 /**
  * The accounts in the order of the choice. For money out what is already owed comes first (paying the wages isn't
- * a new expense), then the expenses; for money in the income; then the rest.
+ * a new expense), then the expenses; for money in what is already due (a client abroad who pays an invoice), then
+ * the income; then the rest.
  */
 export function accountGroups(accounts: AccountTarget[], line: LineToMatch) {
   const main = toCents(line.amount) > BigInt(0) ? "revenue" as const : "expense" as const;
   const second = main === "revenue" ? "expense" as const : "revenue" as const;
-  const owed = main === "expense" ? accounts.filter((account) => account.owed) : [];
+  const open = accounts.filter((account) => main === "expense" ? account.owed : account.due);
   return [
-    { group: "owed" as const, accounts: owed },
+    { group: main === "expense" ? "owed" as const : "due" as const, accounts: open },
     { group: main, accounts: accounts.filter((account) => account.type === main) },
-    { group: "other" as const, accounts: accounts.filter((account) => account.type !== main && account.type !== second && !owed.includes(account)) },
+    { group: "other" as const, accounts: accounts.filter((account) => account.type !== main && account.type !== second && !open.includes(account)) },
     { group: second, accounts: accounts.filter((account) => account.type === second) },
   ].filter(({ accounts }) => accounts.length > 0);
 }
 
-/** The one account that is owed exactly what the line pays; none when two fit, so nothing is guessed. */
+// Wages and what goes to ATK: another payment can have the same amount by chance (an advert of 70 € is not the
+// pension of 70 €), so the line has to name them too.
+const NAMED: readonly [RegExp, RegExp][] = [
+  [/^41/, /\b(paga|pagat|page|rrog\w*|neto|wages?|salar\w*)\b/],
+  [/^4[234]/, /\b(atk|tatim\w*|tax\w*|pension\w*|kontribut\w*|trust\w*|wm|cm|qira\w*|rent)\b/],
+];
+
+/** The one account whose open amount is exactly what the line pays; none when two fit, so nothing is guessed. */
 export function owedExactly(accounts: AccountTarget[], line: LineToMatch): AccountTarget | null {
-  const fits = accounts.filter((account) => account.owed && toCents(account.owed) === -toCents(line.amount));
-  return fits.length === 1 ? fits[0] : null;
+  const cents = toCents(line.amount);
+  const [amount, open] = cents < BigInt(0) ? [-cents, "owed" as const] : [cents, "due" as const];
+  const fits = accounts.filter((account) => account[open] && toCents(account[open]) === amount);
+  if (fits.length !== 1) return null;
+  const words = (line.words ?? "").normalize("NFD").replace(/\p{M}/gu, "").toLowerCase();
+  const rule = NAMED.find(([code]) => code.test(fits[0].code));
+  return !rule || rule[1].test(words) ? fits[0] : null;
 }

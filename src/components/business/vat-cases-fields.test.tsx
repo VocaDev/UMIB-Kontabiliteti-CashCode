@@ -43,8 +43,9 @@ describe("a service bought abroad", () => {
     expect(input(html, "vatCode")).toContain('value="rc_services_abroad"');
     expect(input(html, "companyId")).toContain('value="company-a"');
     expect(input(html, "entryDate")).toContain('value="2026-10-01"');
-    expect(select(html, "accountId")).toEqual(["x2100", "x2410", "x2420", "x2610", "x6830*"]);
-    expect(select(html, "counterAccountId")).toEqual(["x2100", "x2410", "x2420", "x2610", "x4020*"]);
+    // Only what fits the question: no stock and no customers among who is owed.
+    expect(select(html, "accountId")).toEqual(["x6830*"]);
+    expect(select(html, "counterAccountId")).toEqual(["x2610", "x4020*"]);
     expect(html).not.toContain('name="vatPaidFromId"');
     expect(html).not.toContain('name="partnerNui"');
     expect(html).not.toContain('name="reason"');
@@ -61,8 +62,8 @@ describe("goods imported", () => {
     expect(select(html, "vatCode")).toEqual(["in_import_18*", "in_import_8"]);
     expect(page).toContain("Norma e plotë");
     expect(page).toContain("Norma e ulët");
-    expect(select(html, "accountId")).toEqual(["x2100*", "x2410", "x2420", "x2610", "x6830"]);
-    expect(select(html, "vatPaidFromId")).toEqual(["x2100", "x2410", "x2420", "x2610*", "x4020"]);
+    expect(select(html, "accountId")).toEqual(["x2100*"]);
+    expect(select(html, "vatPaidFromId")).toEqual(["x2610*", "x4020"]);
     expect(html).not.toContain('<input type="hidden" name="vatCode"');
   });
 });
@@ -73,7 +74,7 @@ describe("a sale without VAT", () => {
     expect(input(html, "vatCode")).toContain('value="out_export"');
     expect(input(html, "reason")).toContain('value="Eksport mallrash jashtë Kosovës"');
     expect(select(html, "accountId")).toEqual(["x7010*", "x7020"]);
-    expect(select(html, "counterAccountId")).toEqual(["x2100", "x2410", "x2420*", "x2610"]);
+    expect(select(html, "counterAccountId")).toEqual(["x2410", "x2420*", "x2610"]);
     expect(html).not.toContain('name="partnerNui"');
   });
 
@@ -84,7 +85,7 @@ describe("a sale without VAT", () => {
     expect(text(html)).toContain("9 shifra, nëse blerësi e ka.");
     expect(input(html, "reason")).toContain('value=""');
     expect(select(html, "accountId")).toEqual(["x7010", "x7020*"]);
-    expect(select(html, "counterAccountId")).toEqual(["x2100", "x2410*", "x2420", "x2610"]);
+    expect(select(html, "counterAccountId")).toEqual(["x2410*", "x2420", "x2610"]);
   });
 
   it("gives each reason its VAT code", () => {

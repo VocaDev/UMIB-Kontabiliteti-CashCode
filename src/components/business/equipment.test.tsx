@@ -13,6 +13,7 @@ import { assetChangeInput, disposalInput, newAssetInput } from "./equipment-form
 
 let render: (context: unknown, i18n: unknown) => Promise<ReactNode>;
 let month: DepreciationMonth | null;
+let unlisted: string | null = null;
 vi.mock("./data-page", () => ({ PeriodPage: (props: { render: typeof render }) => { render = props.render; return null; } }));
 vi.mock("./i18n", () => ({
   formatDate: (date: string) => date.split("-").reverse().join("."),
@@ -25,6 +26,7 @@ vi.mock("@/modules/assets", async () => ({
   ...(await import("../../modules/assets/calc")),
   getDepreciationMonth: async () => month,
   getAssetAccounts: async () => ACCOUNTS,
+  getUnlistedEquipment: async () => unlisted,
 }));
 // Vitest runs without a config file, so it doesn't know the "@/" alias.
 vi.mock("@/components/ui", () => import("../ui"));
@@ -87,12 +89,28 @@ describe("Pajisjet, an open month", () => {
     expect(page).toContain("Në libra Llogaria Debi Kredi 6300 Amortizimi 170,00 – 6840 Shpenzime të tjera 27,77 – 1290 Amortizimi i akumuluar i pajisjeve – 197,77");
   });
 
-  it("explains depreciation and the method, with the years to confirm with ATK", async () => {
+  it("explains depreciation and the method", async () => {
     const page = text(await screen());
     expect(page).toContain("Kjo quhet amortizim.");
-    expect(page).toContain("nga muaji pas blerjes; muaji i fundit rregullon centët. Vitet e përdorimit janë për t'u konfirmuar me rregullat e ATK-së.");
+    expect(page).toContain("nga muaji pas blerjes; muaji i fundit rregullon centët.");
     expect(page).not.toContain("u regjistrua në libra");
     expect(page).not.toContain("Asnjë pajisje nuk ka amortizim");
+  });
+
+  it("says how much equipment is in the books but not on the list, and nothing when all of it is", async () => {
+    expect(text(await screen())).not.toContain("nuk janë në këtë listë");
+    unlisted = "593.22";
+    expect(text(await screen())).toContain("Në libra ka edhe 593,22 € pajisje që nuk janë në këtë listë.");
+    unlisted = null;
+  });
+
+  it("asks the owner one account, and keeps the two of depreciation folded, each list with only what fits", async () => {
+    const html = await screen();
+    const list = (name: string) => [...(new RegExp(`<select[^>]*name="${name}"[^>]*>([\\s\\S]*?)</select>`).exec(html)?.[1] ?? "").matchAll(/value="([^"]*)"/g)].map((m) => m[1]);
+    expect(list("assetAccountId")).toEqual(["x1200"]);
+    expect(list("accumulatedAccountId")).toEqual(["x1290"]);
+    expect(html.indexOf("Llogaritë e amortizimit")).toBeLessThan(html.indexOf('name="accumulatedAccountId"'));
+    expect(html).not.toContain("<details open");
   });
 
   it("lets the admin and the accountant post the month, register and change assets", async () => {

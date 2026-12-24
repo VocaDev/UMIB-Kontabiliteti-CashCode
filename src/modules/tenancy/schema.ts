@@ -121,6 +121,20 @@ export const COMPANY_NAME_MAX = 160;
 // A Kosovo NUI (fiscal number) has 9 digits. Spaces typed between groups are dropped.
 const NUI = /^\d{9}$/;
 
+/**
+ * The months a new company can start its books in: this month first, then the 11 before it. Whoever starts in December
+ * with October's bills lands in October, not in an empty December. `today` is YYYY-MM-DD in Kosovo.
+ */
+export function startMonths(today: string): string[] {
+  const [year, month] = today.split("-").map(Number);
+  return Array.from({ length: 12 }, (_, back) => new Date(Date.UTC(year, month - 1 - back, 1)).toISOString().slice(0, 7));
+}
+/** The month the form sent, or this month when it sent none or one that isn't in the list. */
+export function startMonth(form: Form, today: string): string {
+  const months = startMonths(today);
+  return months.find((month) => month === read(form, "startMonth")) ?? months[0];
+}
+
 export type CompanyField = "name" | "nui" | "businessKind" | "vatRegistered";
 export type CompanyInput = { name: string; nui: string; businessKind: BusinessKind; vatRegistered: boolean };
 export function parseCompany(form: Form): Parsed<CompanyInput, CompanyField> {

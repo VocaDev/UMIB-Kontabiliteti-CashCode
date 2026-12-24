@@ -3,7 +3,7 @@
 -- Run with: npx supabase test db
 begin;
 create extension if not exists pgtap with schema extensions;
-select plan(44);
+select plan(49);
 
 insert into auth.users (id, email) values
   ('9a000000-0000-0000-0000-000000000001', 'a@small.kontix'),
@@ -125,6 +125,18 @@ select is(pg_temp.balance('3600') || ' ' || pg_temp.balance('6900') || ' ' || pg
   'The owner''s tax and pension are his drawings, not a cost');
 select public.pay_payroll_balance(current_setting('test.a')::uuid, 'income_tax', 176.70, '2026-04-10', 'bank', gen_random_uuid());
 select is(pg_temp.balance('4410'), 0.00, 'It is paid from Shpenzimet');
+
+-- What is owed to suppliers abroad (4020) is paid by the same function (#330)
+select pg_temp.post('2026-04-11', '[["6830","100.00","0"],["4020","0","100.00"]]');
+select public.pay_payroll_balance(current_setting('test.a')::uuid, 'foreign_suppliers', 60.00, '2026-04-12', 'bank', gen_random_uuid());
+select is(pg_temp.balance('4020'), -40.00, 'An advert bought abroad can be paid in part');
+select throws_ok($$select public.pay_payroll_balance(current_setting('test.a')::uuid, 'foreign_suppliers', 40.01, '2026-04-12', 'cash', gen_random_uuid())$$,
+  'P0001', 'KX007', 'never more than is owed');
+select lives_ok($$select public.pay_payroll_balance(current_setting('test.a')::uuid, 'foreign_suppliers', 40.00, '2026-04-12', 'cash', gen_random_uuid())$$, 'and in cash');
+select is(pg_temp.balance('4020'), 0.00, 'until nothing is left');
+select is((select string_agg(code || ' ' || name_sq, ', ' order by code) from public.accounts
+           where company_id = current_setting('test.a')::uuid and code in ('2610', '2620')),
+  '2610 Banka, 2620 Banka, llogaria e dytë', 'A new company''s bank accounts name no bank');
 
 -- A quarter without income: the return is kept, nothing is posted, and it can be done again
 select set_config('test.q3', pg_temp.declare_(3, '{}')::text, true);

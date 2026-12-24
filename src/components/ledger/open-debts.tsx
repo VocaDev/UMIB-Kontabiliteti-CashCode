@@ -3,7 +3,7 @@
 // "Arkëto" and "Paguaj" on what is owed without an invoice (#219): on Shitjet a customer's debt from before Kontix,
 // on Shpenzimet the wages, wage tax and pension of a posted payroll. The same date and bank-or-cash choice as a bill.
 import type { BalancePayResult, BillMethod } from "../../modules/ledger";
-import type { PayrollKind } from "../../modules/reports/open-items";
+import type { OwedKind } from "../../modules/reports/open-items";
 import { formatMoney } from "../ui";
 import { DueOn, OWED_ROW, PayChooser, type PayError } from "./open-bills";
 import type { PostingContext } from "./plain-draft";
@@ -47,7 +47,7 @@ export function CustomerDebts({ collect, ...props }: Common & {
 }
 
 export function PayrollDebts({ pay, ...props }: Common & {
-  rows: OpenDebt<PayrollKind>[]; pay: (input: Payment & { kind: PayrollKind }) => Promise<BalancePayResult>;
+  rows: OpenDebt<OwedKind>[]; pay: (input: Payment & { kind: OwedKind }) => Promise<BalancePayResult>;
 }) {
   return <Debts {...props} side="pay" pay={(payment, kind) => pay({ ...payment, kind })} />;
 }

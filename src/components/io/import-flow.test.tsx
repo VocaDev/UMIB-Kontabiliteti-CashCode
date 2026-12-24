@@ -34,7 +34,7 @@ describe("ImportFlow", () => {
     const html = draw(<ImportFlow kind="bank_statement" companyId="c1" bankAccounts={[{ id: "a1", label: "ProCredit" }, { id: "a2", label: "TEB" }]} backHref="/business-bank" />);
     expect(html).toContain(sq["io.bankAccount"]);
     expect(html).toContain("ProCredit");
-    expect(html).toContain('accept=".csv,text/csv"');
+    expect(html).toContain('accept=".csv,text/csv,.xlsx,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"');
     expect(button(html, sq["io.read"])).toMatch(disabled);
     expect(html).toContain(sq["io.blocked.account"]);
   });

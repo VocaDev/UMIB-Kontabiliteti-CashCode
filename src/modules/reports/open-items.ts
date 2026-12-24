@@ -9,6 +9,8 @@ const positive = (value: bigint) => (value > ZERO ? value : ZERO);
 export type Month = { year: number; month: number };
 /** What is owed month by month and paid with pay_payroll_balance: a payroll, the tax held back from rent and the tax of a quarter (#392). */
 export type PayrollKind = "wages" | "wage_tax" | "pension" | "rent_tax" | "income_tax";
+/** What pay_payroll_balance pays: the months above, and what is owed to suppliers abroad (4020), which has no invoice. */
+export type OwedKind = PayrollKind | "foreign_suppliers";
 
 /** `name` is the partner's or the account's. The kinds with no name get their words from the messages. */
 export type OpenItem = {
@@ -23,6 +25,8 @@ export type OpenItem = {
   dueDate: string | null;
   /** The amount is on the posting account, so "Arkëto" or "Paguaj" can settle it without an invoice. */
   settles: boolean;
+  /** Owed to suppliers abroad (4020) with no partner on it, as an advert or an import is booked: "Paguaj" settles the account. */
+  abroad?: true;
 };
 
 export type InvoiceRow = { id: string; partnerId: string; name: string; number: string; dueDate: string | null; amount: bigint };
@@ -37,7 +41,7 @@ const item = (fields: Pick<OpenItem, "key" | "kind" | "amount"> & Partial<OpenIt
  * The open invoices, then what each partner owes beyond them, then what has no partner. `total` is the balance of
  * the accounts; when a payment was booked without its invoice, the last line takes the difference.
  */
-export function partnerItems(invoices: InvoiceRow[], balances: PartnerRow[], mainAccount: string | undefined, total: bigint): OpenItem[] {
+export function partnerItems(invoices: InvoiceRow[], balances: PartnerRow[], mainAccount: string | undefined, total: bigint, foreignAccount?: string): OpenItem[] {
   const items = invoices.filter(({ amount }) => amount > ZERO).map((row) => item({
     key: `invoice-${row.id}`, kind: "invoice", amount: row.amount, name: row.name, partnerId: row.partnerId,
     number: row.number, dueDate: row.dueDate,
@@ -51,7 +55,8 @@ export function partnerItems(invoices: InvoiceRow[], balances: PartnerRow[], mai
       continue;
     }
     if (row.name !== null) {
-      items.push(item({ key: `account-${row.accountId}`, kind: "account", amount: rest, name: row.name }));
+      items.push(item({ key: `account-${row.accountId}`, kind: "account", amount: rest, name: row.name,
+        ...(row.accountId === foreignAccount && { abroad: true as const }) }));
       continue;
     }
     // Payments with no partner settle the opening balance first.

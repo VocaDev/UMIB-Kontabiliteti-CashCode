@@ -52,10 +52,11 @@ describe("the AI draft card", () => {
     expect(html).toContain("Kontabilisti juaj e regjistron këtë.");
   });
 
-  it("puts the supplier's last entries in \"Pse?\" and the lines in \"Ndrysho\", in the user's language", () => {
+  it("puts the supplier's last entries in \"Pse?\" and the entry with debit and credit behind its own word, in the user's language", () => {
     const html = card(true, "en");
     expect(html).toContain("05.10.2026: 118,00 € (Office supplies)");
-    expect(html).toContain(">Change</summary>");
+    expect(html).toContain(">The entry in the books</summary>");
+    expect(html).not.toContain(">Change</summary>");
     expect(html).toContain("6600 Office supplies");
     expect(html).toContain("4010 Furnitorët");
     expect(html).toContain(">No</button>");
@@ -70,13 +71,14 @@ describe("the AI draft card", () => {
   it("has no warning list and no \"Ndrysho\" lines when there is nothing to show", () => {
     const html = card(true, "sq", { warnings: [], hasLines: false, lines: [] });
     expect(html).not.toContain('aria-label="Paralajmërime"');
-    expect(html).not.toContain(">Ndrysho</summary>");
+    expect(html).not.toContain(">Regjistrimi në libra</summary>");
   });
 
   it("leads to the form that corrects the bill, or says what to do when the form can't hold it", () => {
     const link = 'href="/business-documents/d1"';
     expect(card(true)).toContain(link);
-    expect(card(true)).toContain("Ndryshojeni këtë faturë");
+    // One tap: "Ndrysho" is the link itself, beside Po and Jo (#330).
+    expect(card(true)).toMatch(/<a [^>]*href="\/business-documents\/d1"[^>]*>Ndrysho<\/a>/);
     expect(card(true, "sq", { hasLines: false, lines: [] })).toContain("Plotësojeni me dorë");
     const twoRates = card(true, "sq", { canChange: false });
     expect(twoRates).not.toContain(link);

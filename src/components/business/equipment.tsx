@@ -1,6 +1,6 @@
 import { Money } from "@/components/ui";
 import { formatMoney, sumCents, toCents } from "@/lib/money";
-import { getAssetAccounts, getDepreciationMonth, type AssetAccount, type AssetErrorCode, type AssetMonth, type DepreciationMonth } from "@/modules/assets";
+import { getAssetAccounts, getDepreciationMonth, getUnlistedEquipment, type AssetAccount, type AssetErrorCode, type AssetMonth, type DepreciationMonth } from "@/modules/assets";
 import { PeriodPage } from "./data-page";
 import { AddAsset, DisposeAsset, EditAsset, PostDepreciation } from "./equipment-forms";
 import { formatDate, monthName, type T } from "./i18n";
@@ -59,7 +59,8 @@ function BookLines({ month, accounts, t, lang }: { month: DepreciationMonth; acc
 export function EquipmentScreen() {
   return <PeriodPage titleKey="nav.equipment" render={async (context, { t, lang }) => {
     const { db, company, period, role } = context;
-    const [month, accounts] = await Promise.all([getDepreciationMonth(db, period.id), getAssetAccounts(db, company.id)]);
+    const [month, accounts, unlisted] = await Promise.all([getDepreciationMonth(db, period.id), getAssetAccounts(db, company.id),
+      getUnlistedEquipment(db, company.id, period)]);
     if (!month) return <><PageHeader title={t("nav.equipment")} /><p role="alert" className="text-bad">{t("data.error")}</p></>;
 
     const label = monthName(t, period);
@@ -78,6 +79,7 @@ export function EquipmentScreen() {
           {month.runId === null && <PostDepreciation periodId={period.id} month={label} total={formatMoney(month.total)}
             count={month.assets.filter((a) => toCents(a.thisMonth) > BigInt(0)).length} blocked={blockedBy(month, role)} />}
         </PageHeader>
+        {unlisted && <Note tone="warn">{t("assets.unlisted", { amount: formatMoney(unlisted) })}</Note>}
         {month.runId !== null && <Note>{t("assets.posted", { month: label })}</Note>}
         {month.runId === null && month.status === "sealed" && <Note tone="warn">{t("data.periodSealed", { month: label })}</Note>}
         {month.runId === null && month.assets.length > 0 && total === BigInt(0) && <Note>{t("assets.nothing", { month: label })}</Note>}

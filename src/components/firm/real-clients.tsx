@@ -71,7 +71,7 @@ export function RealClientList({ clients }: { clients: RealClient[] }) {
         </div>
       </div>
       {visible.length ? (
-        <ListTable wide columns="minmax(0, 1fr) 9.5rem repeat(5, 4.75rem) 15rem" heads={[
+        <ListTable wide columns="minmax(0, 1fr) 8.5rem repeat(5, 4.5rem) 13.5rem" heads={[
           t("approve.client"), t("firm.real.nextVat"), ...METRICS.map(([, label]) => ({ label: t(label), right: true })), "",
         ]}>
           {visible.map((client) => {

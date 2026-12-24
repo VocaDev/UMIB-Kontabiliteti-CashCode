@@ -8,7 +8,7 @@ import { useEffect, useRef, useState, useTransition, type ReactNode } from "reac
 import { useI18n, useT } from "@/components/shell/i18n";
 import type { MessageKey } from "@/components/shell/messages";
 import {
-  Button, PhotoUpload, formatDate, SNIFF_BYTES, checkUploadFile, sha256Hex, sniffUploadType, type UploadProblem,
+  Button, PhotoUpload, buttonClass, formatDate, SNIFF_BYTES, checkUploadFile, sha256Hex, sniffUploadType, type UploadProblem,
 } from "@/components/ui";
 import { formatMoney, toCents } from "@/lib/money";
 import { createClient } from "@/lib/supabase/client";
@@ -18,7 +18,7 @@ import { errorMessageKey, type LedgerErrorCode } from "@/modules/ledger";
 import { AnswerForm } from "./answer-form";
 import { ConfirmButton } from "./confirm-button";
 import { announce } from "./draft-notice";
-import { historyText, warningText } from "./draft-text";
+import { historyText, questionText, reasonText, warningText } from "./draft-text";
 import { Disclosure } from "./parts";
 
 type T = ReturnType<typeof useT>;
@@ -192,7 +192,7 @@ export function RefreshWhileReading({ reading }: { reading: boolean }) {
   return null;
 }
 
-/** "Pse?" and "Ndrysho" stand beside the facts of a draft; the one that opens takes the whole line. */
+/** "Pse?" and the lines stand beside the facts of a draft; the one that opens takes the whole line. */
 export const DETAILS = "flex flex-wrap items-baseline gap-x-4 gap-y-0.5 text-[13px] text-ink-2 [&>details]:mt-0 [&>details]:text-[13px] [&>details[open]]:basis-full";
 
 type DraftLine = DraftCard["lines"][number];
@@ -206,7 +206,8 @@ const vatName = (code: string | null) => code?.replace(/^.*_(\d+)$/, "$1%") ?? "
  * post_draft). A draft without lines has nothing to post, so "Po" is disabled with the reason.
  * "Jo" asks once and then rejects it, for every member. After "Po" the page's DraftNotice says what was posted.
  * The questions to the owner about it and their answers show on it (#389); with `answerable`, who is asked answers here.
- * The warnings come first, never as a block; "Ndrysho" shows the lines that would be recorded, and leads to the form that corrects them. `primary` fills "Po": only one filled button per page (#218).
+ * The warnings come first, never as a block. "Ndrysho" leads straight to the form that corrects it; the lines that would be recorded, with
+ * debit and credit, open on their own (#330). `primary` fills "Po": only one filled button per page (#218).
  * `firm` is Për miratim: it lists every client's drafts, so the form opens under the draft and not in the open company.
  * There a changed draft also has its own text: who changed it isn't saved, so it doesn't say "you".
  * A Z report has no lines: the same link leads to its totals, to check and book (#330).
@@ -239,18 +240,21 @@ export function DraftCardView({ draft, canPost, primary = false, firm = false, a
   const facts = { partner: draft.partnerName, amount: formatMoney(draft.amount), date: formatDate(draft.entryDate) };
 
   const change = (
-    <Link href={firm ? `/approve/${draft.id}/change` : `/business-documents/${draft.id}`} className="font-medium text-link underline">
-      {t(draft.zReport ? "business.documents.zReport.book" : draft.hasLines ? "business.documents.change.link" : "business.documents.change.fill")}
+    <Link href={firm ? `/approve/${draft.id}/change` : `/business-documents/${draft.id}`} className={buttonClass("soft")}>
+      {t(draft.zReport ? "business.documents.zReport.book" : draft.hasLines ? "business.change" : "business.documents.change.fill")}
     </Link>
   );
-  const title = draft.changed ? t(firm ? "approve.changed" : "business.documents.draft.changed") : (draft.question ?? draft.partnerName);
+  // The largest debit line: where the money goes, such as 6600 Materiale zyre.
+  const goesTo = draft.lines.reduce<DraftCard["lines"][number] | null>((top, line) =>
+    toCents(line.debit) > (top ? toCents(top.debit) : BigInt(0)) ? line : top, null);
+  // The AI writes in Albanian and names the category; in English the account has a name to say instead.
+  const goesToName = lang === "en" ? goesTo?.accountNameEn ?? null : null;
+  const title = draft.changed ? t(firm ? "approve.changed" : "business.documents.draft.changed")
+    : draft.question ? questionText(t, draft.question, goesToName) : draft.partnerName;
 
   // With no question to ask, the facts themselves are the title, so the supplier isn't written twice.
   const factsAsTitle = title === draft.partnerName;
   const factsText = t("business.documents.draft.meta", facts);
-  // The largest debit line: where the money goes, such as 6600 Materiale zyre.
-  const goesTo = draft.lines.reduce<DraftCard["lines"][number] | null>((top, line) =>
-    toCents(line.debit) > (top ? toCents(top.debit) : BigInt(0)) ? line : top, null);
 
   return (
     <li className="grid items-center gap-x-6 gap-y-2 px-4 py-2.5 sm:grid-cols-[minmax(0,1fr)_auto]">
@@ -262,7 +266,7 @@ export function DraftCardView({ draft, canPost, primary = false, firm = false, a
         {goesTo && <span className="text-ink-3">{!factsAsTitle && " · "}{accountName(goesTo, lang)}</span>}
       </p>
       <Disclosure label={t("business.why")}>
-        <span className="block">{draft.reason}</span>
+        {reasonText(t, draft.reason, goesToName).map((sentence) => <span key={sentence} className="block">{sentence}</span>)}
         {draft.confidence !== null && <span className="mt-1 block">{t("business.why.score", { value: draft.confidence })}</span>}
         <span className="mt-1 block">
           {t("business.why.history")}: {historyText(t, lang, draft.lastEntries)}
@@ -270,9 +274,9 @@ export function DraftCardView({ draft, canPost, primary = false, firm = false, a
         <small className="mt-1 block">{t("business.why.log")}</small>
       </Disclosure>
       {draft.hasLines && (
-        <Disclosure label={t("business.change")}>
+        <Disclosure label={t("business.documents.lines.title")}>
           <table className="w-full max-w-2xl text-left">
-            <caption className="mb-1 text-left font-medium">{t("business.documents.lines.title")}</caption>
+            <caption className="sr-only">{t("business.documents.lines.title")}</caption>
             <thead>
               <tr className="text-[13px] text-ink-3">
                 <th scope="col" className="font-medium">{t("business.documents.lines.account")}</th>
@@ -292,7 +296,7 @@ export function DraftCardView({ draft, canPost, primary = false, firm = false, a
               ))}
             </tbody>
           </table>
-          <p className="mt-2">{canPost && draft.canChange ? change : <small>{t("business.documents.lines.note")}</small>}</p>
+          {!(canPost && draft.canChange) && <p className="mt-2"><small>{t("business.documents.lines.note")}</small></p>}
         </Disclosure>
       )}
       </div>
@@ -324,7 +328,7 @@ export function DraftCardView({ draft, canPost, primary = false, firm = false, a
         )}
         <ConfirmButton label={t("business.no")} question={t("business.documents.draft.rejectAsk")} confirm={t("business.documents.draft.reject")}
           cancel={t("business.documents.draft.rejectCancel")} busy={busy} onConfirm={() => answer(rejectDraftReply)} />
-        {canPost && !draft.hasLines && (draft.canChange || draft.zReport) && <span className="text-sm">{change}</span>}
+        {canPost && (draft.canChange || draft.zReport) && change}
         {children}
       </div>
     </li>

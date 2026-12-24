@@ -85,7 +85,7 @@ function OpenLine({ line, companyId, bankAccount, canMatch, canAsk, t }: {
           )}
           {canMatch && <div className="flex flex-wrap items-center gap-x-4 gap-y-2 [&>details]:mt-0 [&>details[open]]:basis-full">
           <LineActions companyId={companyId} lineId={line.id} bankAccount={bankAccount}
-            line={{ bookingDate: line.bookingDate, amount: fromCents(line.amount) }} confirm={confirmMatch} post={postLineToAccount} />
+            line={{ bookingDate: line.bookingDate, amount: fromCents(line.amount), words: [line.description, line.counterparty].filter(Boolean).join(" ") }} confirm={confirmMatch} post={postLineToAccount} />
           {canAsk && !line.waiting && (
             <Disclosure label={t("bank.question.ask")}>
               <QuestionForm companyId={companyId} lineId={line.id} kind="ask" send={askClient} />

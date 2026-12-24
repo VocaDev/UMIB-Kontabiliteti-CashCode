@@ -2,6 +2,8 @@
 import type { ReactNode } from "react";
 import { getReports } from "@/modules/reports";
 import { periodEnd } from "@/modules/periods/calendar";
+import { getMonthReports } from "../../modules/periods/owner-queries";
+import { MonthReports } from "../ceo/month-reports";
 import { PeriodPage } from "./data-page";
 import { ExportLink } from "./export-link";
 import { GeneralLedger } from "./general-ledger";
@@ -19,23 +21,28 @@ function Figure({ label, value, explain, total }: { label: string; value: bigint
   );
 }
 
-/** `official`: where "Pasqyrat zyrtare" is for this mode (#238). */
-export function ReportsScreen({ pdf, official = "/business-reports/official" }: { pdf?: string; official?: string } = {}) {
+/** `official`: where "Pasqyrat zyrtare" is in the accountant's mode (#238). Without it, the page is an own business's. */
+export function ReportsScreen({ pdf, official }: { pdf?: string; official?: string } = {}) {
   return <PeriodPage titleKey="nav.reports" render={async (context, { lang, t }) => {
-    const { chart, pl, balance } = await getReports(context);
+    const [{ chart, pl, balance }, sent] = await Promise.all([
+      getReports(context),
+      // What an invited accountant sent for a sealed month (#330).
+      official || context.role === "accountant" ? [] : getMonthReports(context),
+    ]);
     const { period } = context;
     const explain = (children: ReactNode) => <Disclosure label={t("business.explain")}>{children}</Disclosure>;
 
     return (
       <>
         <PageHeader title={t("nav.reports")} lede={t("business.reports.lede")}>
-          <LinkButton href={official}>{t("business.reports.official")}</LinkButton>
+          <LinkButton href={official ?? "/business-reports/official"}>{t("business.reports.official")}</LinkButton>
           <ExportLink path="/api/export/trial-balance" period={period}>{t("export.trialBalance")}</ExportLink>
           <ExportLink path="/api/export/trial-balance" params={{ format: "xlsx" }} period={period}>{t("export.trialBalanceExcel")}</ExportLink>
           <PdfButton kind="reports" target={period.id} back="/business-reports" label={t("export.pdf.reports")} primary />
         </PageHeader>
         <PdfStatus context={context} jobId={pdf} back="/business-reports" t={t} />
 
+        {sent.length > 0 && <Section title={t("ceo.reports.sentTitle")}><MonthReports reports={sent} t={t} /></Section>}
         {!chart.hasMovements && <p className="text-ink-2">{t("data.noBalances")}</p>}
         <div className="grid gap-x-8 lg:grid-cols-2">
           <Section title={t("business.reports.profitTitle", { month: monthName(t, period) })}>

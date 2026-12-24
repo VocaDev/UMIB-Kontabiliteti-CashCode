@@ -23,6 +23,7 @@ vi.mock("./i18n", () => ({ formatDate: (date: string) => date, monthName: () => 
 vi.mock("./decision-cards", () => ({ DecisionCards: () => null }));
 vi.mock("next/navigation", () => ({ useRouter: () => ({ refresh: () => {} }) }));
 vi.mock("@/modules/documents", () => ({ getDocumentsPage: async () => page }));
+vi.mock("@/modules/documents/requests", () => ({ getDocumentRequests: async () => requests }));
 vi.mock("@/modules/bank", () => ({ getBookCash: async () => zero }));
 vi.mock("@/modules/bank/owner-queries", () => ({ countOpenBankLines: async () => openLines, getOwnerBankQuestions: async () => asked }));
 vi.mock("../../modules/bank/matching-actions", () => ({ answerClientQuestion: vi.fn() }));
@@ -47,6 +48,8 @@ vi.mock("@/modules/ledger", () => ({ errorMessageKey: (code: string) => `ledger.
 vi.mock("@/modules/periods/calendar", () => import("../../modules/periods/calendar"));
 vi.mock("@/messages/sq.json", async () => ({ default: (await import("../../messages/sq.json")).default }));
 vi.mock("@/messages/en.json", async () => ({ default: (await import("../../messages/en.json")).default }));
+
+let requests: { status: string }[] = [];
 
 const draft = (id: string, partnerName: string, amount: string): DraftCard => ({
   id, companyId: "company-a", documentId: `doc-${id}`, partnerName, amount, entryDate: "2026-10-05",
@@ -160,5 +163,16 @@ describe("Përmbledhja, Kërkon vëmendjen tuaj (#218)", () => {
     expect(await screen({ role: "accountant" })).not.toContain("Për çfarë ishte?");
     asked = [{ ...asked[0], askedBy: "me" }];
     expect(await screen()).not.toContain("Për çfarë ishte?");
+  });
+
+  it("tells the owner that an invited accountant asked for something (#330)", async () => {
+    expect(await screen()).not.toContain("Kontabilisti ju ka kërkuar");
+    requests = [{ status: "open" }, { status: "open" }, { status: "fulfilled" }];
+    const html = await screen();
+    expect(html).toContain("Kontabilisti ju ka kërkuar dokumente ose përgjigje: 2.");
+    expect(html).toContain('href="/business-documents"');
+    expect(html).not.toContain(sq["business.summary.allClear"]);
+    expect(await screen({ role: "accountant" })).not.toContain("Kontabilisti ju ka kërkuar");
+    requests = [];
   });
 });

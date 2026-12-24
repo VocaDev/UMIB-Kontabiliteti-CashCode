@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { formatMoney } from "../../lib/money";
 import { translate, type Lang, type MessageKey, type MessageVars } from "../shell/messages";
-import { historyText, warningText } from "./draft-text";
+import { historyText, questionText, reasonText, warningText } from "./draft-text";
 
 const t = (lang: Lang) => (key: MessageKey, vars?: MessageVars) => translate(lang, key, vars);
 const sq = t("sq");
@@ -59,5 +59,31 @@ describe("\"Pse?\": the supplier's last entries", () => {
   it("says so when the supplier has no entries yet", () => {
     expect(historyText(sq, "sq", [])).toBe("Ky furnitor nuk ka ende regjistrime.");
     expect(historyText(en, "en", [])).toBe("This supplier has no entries yet.");
+  });
+});
+
+// The sentences are written by services/ai/kontix_ai/drafting.py; these are copies of what it writes.
+describe("what the AI wrote, in the reader's language (#330)", () => {
+  const asked = "KESCO SH.A., 48,30 €: e regjistrojmë te \"Rryma\"?";
+
+  it("asks the question in both languages, with the account's name in English", () => {
+    expect(questionText(sq, asked, null)).toBe(asked);
+    expect(questionText(en, asked, "Electricity expense")).toBe("KESCO SH.A., 48,30 €: record it under \"Electricity expense\"?");
+    expect(questionText(en, "Dyqani A, B, shuma e panjohur: e regjistrojmë te \"Uji\"?", null)).toContain("Dyqani A, B, shuma e panjohur");
+    expect(questionText(en, "Kjo është faturë shitjeje?", null)).toBe("Is this a sales invoice?");
+  });
+
+  it("gives the reasons one by one, without the codes of the program", () => {
+    const reason = "Kërkon kontroll: furnitor i ri ose pa kategori të konfirmuar, kategoria \"Rryma\" është propozim; besueshmëri e ulët në supplier_nui, date; TVSH 8%: kodi është propozim.";
+    expect(reasonText(sq, reason, null)).toEqual(["Furnitori është i ri, ndaj kategoria \"Rryma\" është vetëm propozim.",
+      "AI-ja nuk është e sigurt për një fushë të rëndësishme. Krahasojeni me letrën.", "Kontrolloni TVSH-në 8%."]);
+    expect(reasonText(en, reason, "Electricity expense")[0]).toBe("The supplier is new, so the category \"Electricity expense\" is only a suggestion.");
+    expect(reasonText(sq, "E njëjta kategori si herën e fundit nga ky furnitor. Shuma, TVSH dhe data përputhen me dokumentin.", null))
+      .toEqual(["E njëjta kategori si herën e fundit nga ky furnitor.", "Shuma, TVSH-ja dhe data përputhen me dokumentin."]);
+  });
+
+  it("shows a sentence it doesn't know as it was written", () => {
+    for (const text of ["Furnitori i njohur.", "Kërkon kontroll: diçka e re."]) expect(reasonText(en, text, null)).toEqual([text]);
+    expect(questionText(en, "Fatura e Librarisë, 118,00 €?", null)).toBe("Fatura e Librarisë, 118,00 €?");
   });
 });

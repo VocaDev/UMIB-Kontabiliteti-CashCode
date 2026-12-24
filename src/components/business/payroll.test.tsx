@@ -82,8 +82,8 @@ describe("Pagat, an open month", () => {
 
   it("shows what is paid and when, and the entry with debit equal to credit", async () => {
     const page = text(await screen());
-    expect(page).toMatch(/Tatimi në pagë, te ATK \(WM\) deri më 15\.11\.2026 61,20 €/);
-    expect(page).toMatch(/te ATK \(CM\) deri më 15\.11\.2026 125,00 €/);
+    expect(page).toMatch(/Tatimi në pagë, te ATK \(WM\) deri më 16\.11\.2026 61,20 €/);
+    expect(page).toMatch(/te ATK \(CM\) deri më 16\.11\.2026 125,00 €/);
     expect(page).toContain(`Kostoja e plotë e pagave ${fm("1312.50")} €`);
     // Debit 1 250,00 + 62,50 = credit 1 126,30 + 61,20 + 125,00 = 1 312,50. "–" is an empty side.
     expect(page).toContain(`Debi Kredi 6100 Pagat bruto ${fm("1250.00")} – 6110 62,50 – 4110 – ${fm("1126.30")} 4210 – 61,20 4310 – 125,00 `);

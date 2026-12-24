@@ -108,7 +108,7 @@ export function WriteForm({ companyId, lineId, line, bankAccount, post }: FormPr
             <option value="">{t("bank.match.write.choose")}</option>
             {groups.map(({ group, accounts }) => (
               <optgroup key={group} label={t(`bank.match.write.${group}`)}>
-                {accounts.map((account) => <option key={account.id} value={account.id}>{account.code} · {account.name}{group === "owed" && ` · ${formatMoney(account.owed!)} €`}</option>)}
+                {accounts.map((account) => <option key={account.id} value={account.id}>{account.code} · {account.name}{group === "owed" || group === "due" ? ` · ${formatMoney(account[group]!)} €` : ""}</option>)}
               </optgroup>
             ))}
           </select>

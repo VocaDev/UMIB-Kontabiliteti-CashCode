@@ -34,17 +34,21 @@ export async function getMatchAccounts(context: CompanyContext, language: "sq" |
   }));
 }
 
-/** What is owed on each liability today, over every month: the credit left on it. */
+// Customers abroad and other receivables. The customers in Kosovo are matched by invoice, not here.
+const DUE = /^24[23]/;
+
+/** What is owed on each liability and due on each receivable today, over every month. */
 async function withOwed({ db, company }: CompanyContext, accounts: AccountTarget[]): Promise<AccountTarget[]> {
-  const liabilities = accounts.filter((account) => account.type === "liability").map((account) => account.id);
-  if (!liabilities.length) return accounts;
+  const open = accounts.filter((account) => account.type === "liability" || DUE.test(account.code)).map((account) => account.id);
+  if (!open.length) return accounts;
   const rows = await readRows<BalanceRow>((from, to) => db.from("account_balances")
-    .select("account_id,debit::text,credit::text").eq("company_id", company.id).in("account_id", liabilities)
+    .select("account_id,debit::text,credit::text").eq("company_id", company.id).in("account_id", open)
     .order("account_id").order("period_id").range(from, to).overrideTypes<BalanceRow[], { merge: false }>());
   const owed = new Map<string, bigint>();
   for (const row of rows) owed.set(row.account_id, (owed.get(row.account_id) ?? BigInt(0)) + toCents(row.credit) - toCents(row.debit));
   return accounts.map((account) => {
     const amount = owed.get(account.id) ?? BigInt(0);
+    if (DUE.test(account.code)) return amount < BigInt(0) ? { ...account, due: fromCents(-amount) } : account;
     return amount > BigInt(0) ? { ...account, owed: fromCents(amount) } : account;
   });
 }

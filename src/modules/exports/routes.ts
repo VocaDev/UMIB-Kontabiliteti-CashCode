@@ -9,14 +9,15 @@ import { resolveBusinessPeriod, type PeriodContext } from "../periods/queries";
 import { quarterDays } from "../quarter/calc";
 import { getSmallBook } from "../quarter/queries";
 import { getGeneralLedger } from "../reports/general-ledger";
-import { balanceSheetRows, generalLedgerRows, incomeStatementRows, journalRows, smallBookRows, trialBalanceRows, vatBookRows } from "./books";
+import { atkVatBook, balanceSheetRows, generalLedgerRows, incomeStatementRows, journalRows, smallBookRows, trialBalanceRows, vatBookRows } from "./books";
 import { amount, atkDate, csvResponse, downloadResponse, text, toCsv } from "./csv";
 import { getVatBook } from "./queries";
-import { toXlsx } from "./xlsx";
+import { toXlsx, type Heading } from "./xlsx";
 
 type I18n = Awaited<ReturnType<typeof serverT>>;
 // `moneyFrom` is the first column of amounts. All the columns after it are amounts too.
-type Sheet = { rows: string[][]; fileName: string; moneyFrom: number };
+// `excel` is for a file whose Excel layout differs from its CSV (ATK's template).
+type Sheet = { rows: string[][]; fileName: string; moneyFrom: number; excel?: { rows: string[][]; moneyFrom: number; heading: Heading } };
 type Build = (context: PeriodContext, i18n: I18n) => Promise<Sheet | Response>;
 
 const XLSX_TYPE = "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet";
@@ -44,7 +45,8 @@ async function exportFile(request: Request, build: Build): Promise<Response> {
     if (result instanceof Response) return result;
     const fileName = `${result.fileName}-${periodKey(period)}.${format}`;
     if (format === "csv") return csvResponse(toCsv(result.rows), fileName);
-    return downloadResponse(new Uint8Array(toXlsx(result.fileName, result.rows, result.moneyFrom)), XLSX_TYPE, fileName);
+    const excel = result.excel ?? result;
+    return downloadResponse(new Uint8Array(toXlsx(result.fileName, excel.rows, excel.moneyFrom, result.excel?.heading)), XLSX_TYPE, fileName);
   } catch (error) {
     unstable_rethrow(error);
     console.error("Could not export", typeof error === "object" && error && "code" in error ? error.code : undefined);
@@ -71,7 +73,8 @@ export function exportVatBook(request: Request) {
       return { rows: smallBookRows(book, await getSmallBook(context, book), last), fileName: `${t(`export.file.${book}`)}-TM${quarter}`, moneyFrom: 4 };
     }
     const rows = vatBookRows(book, await getVatBook(context, book), context.period);
-    return { rows, fileName: t(`export.file.${book}`), moneyFrom: 5 };
+    // The CSV keeps its one heading row. The Excel file has the layout of ATK's own template, one column further for "Nr.".
+    return { rows, fileName: t(`export.file.${book}`), moneyFrom: 5, excel: { ...atkVatBook(book, rows), moneyFrom: 6 } };
   });
 }
 

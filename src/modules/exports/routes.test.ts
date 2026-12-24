@@ -154,7 +154,7 @@ const textCell = (reference: string, value: string) =>
   `<c r="${reference}" t="inlineStr"><is><t xml:space="preserve">${value}</t></is></c>`;
 const amountCell = (reference: string, value: string) => `<c r="${reference}" s="1"><v>${value}</v></c>`;
 
-it("sends a VAT book as an Excel file with the CSV's columns and exact amounts", async () => {
+it("sends a VAT book as an Excel file in the layout of ATK's template, with exact amounts", async () => {
   resolveBusinessPeriod.mockResolvedValue(ready(vi.fn(async () => Response.json([{ entry_date: "2026-10-05",
     document_no: "SH-2026-0001", partner_name: "Furra Çelësi", partner_nui: "081000001", partner_vat_number: null,
     c12: "1000.00", k1: "180.00", c30: "1180.00" }]))));
@@ -164,11 +164,15 @@ it("sends a VAT book as an Excel file with the CSV's columns and exact amounts",
   expect(response.headers.get("content-disposition")).toBe('attachment; filename="export.file.sales-2026-10.xlsx"');
   expect(response.headers.get("cache-control")).toBe("private, no-store");
   const sheet = await sheetOf(response);
-  expect(sheet).toContain(textCell("F1", "9"));
-  expect(sheet).toContain(textCell("C2", "Furra Çelësi"));
-  expect(sheet).toContain(textCell("D2", "081000001")); // the NUI keeps its leading zero
-  expect(sheet).toContain(amountCell("W2", "1180.00")); // box 30
-  expect(sheet).toContain(amountCell("F2", "0.00"));
+  for (const [reference, heading] of [["A1", "Nr."], ["D1", "Blerësi"], ["E2", "Numri Fiskal i blerësit"], ["G3", "[9]"], ["X3", "[30]"]]) {
+    expect(sheet).toContain(textCell(reference, heading));
+  }
+  expect(sheet).toContain('<mergeCell ref="A3:F3"/>');
+  expect(sheet).toContain(textCell("A4", "1")); // the first row under ATK's three heading rows
+  expect(sheet).toContain(textCell("D4", "Furra Çelësi"));
+  expect(sheet).toContain(textCell("E4", "081000001")); // the NUI keeps its leading zero
+  expect(sheet).toContain(amountCell("X4", "1180.00")); // box 30
+  expect(sheet).toContain(amountCell("G4", "0.00"));
 });
 
 it("sends the journal and the trial balance as Excel files", async () => {
@@ -223,12 +227,12 @@ it.each([["sales", "vat_sales"], ["purchases", "vat_purchases"]] as const)(
     const sheet = await sheetOf(await GET(request(`book=${book}&format=xlsx`)));
     const letter = (index: number) => (index >= 26 ? "A" : "") + String.fromCharCode(65 + (index % 26));
     const sums = VAT_BOOK_COLUMNS[book].map((column, i) => {
-      const cells = [...sheet.matchAll(new RegExp(`<c r="${letter(i + 5)}\\d+" s="1"><v>([^<]+)</v></c>`, "g"))];
+      const cells = [...sheet.matchAll(new RegExp(`<c r="${letter(i + 6)}\\d+" s="1"><v>([^<]+)</v></c>`, "g"))];
       expect(cells).toHaveLength(rows.length);
       return [column, fromCents(cells.reduce((sum, [, value]) => sum + toCents(value), BigInt(0)))];
     });
     expect(Object.fromEntries(sums.filter(([, value]) => value !== "0.00"))).toEqual(totals);
-    codes.forEach((code, i) => { if (code) expect(sheet).toContain(textCell(`D${i + 2}`, code)); });
+    codes.forEach((code, i) => { if (code) expect(sheet).toContain(textCell(`E${i + 4}`, code)); });
   });
 
 it("sends the general ledger as Excel: opening, lines with the running balance, and closing per account", async () => {

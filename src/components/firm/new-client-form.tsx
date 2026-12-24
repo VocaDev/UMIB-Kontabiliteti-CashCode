@@ -8,7 +8,7 @@ import type { MessageKey } from "@/components/shell/messages";
 import { useOpenClient } from "@/components/shell/open-client";
 import { Button, SelectField, TextField } from "@/components/ui";
 import { addClient, type AddClientResult } from "@/modules/tenancy/client-actions";
-import { BUSINESS_KINDS } from "@/modules/tenancy";
+import { BUSINESS_KINDS, startMonths } from "@/modules/tenancy";
 import { CLIENT_SETUP_PATH } from "./client-setup-path";
 
 /**
@@ -25,7 +25,7 @@ export async function addAndOpen(input: FormData, openClient: (id: string, href:
   }
 }
 
-export function NewClientForm() {
+export function NewClientForm({ today }: { today: string }) {
   const t = useT();
   const openClient = useOpenClient();
   const [pending, startTransition] = useTransition();
@@ -59,6 +59,8 @@ export function NewClientForm() {
         <SelectField name="vatRegistered" label={t("company.vat")} defaultValue="" error={text(fields.vatRegistered)}
           options={[{ value: "", label: t("company.kindPick") }, { value: "yes", label: t("company.vat.yes") },
             { value: "no", label: t("company.vat.no") }]} />
+        <SelectField name="startMonth" label={t("company.start")} hint={t("company.startHint")} defaultValue={startMonths(today)[0]}
+          options={startMonths(today).map((month) => ({ value: month, label: `${t(`month.${Number(month.slice(5))}` as MessageKey)} ${month.slice(0, 4)}` }))} />
         <div className="self-end sm:col-span-2">
           <Button type="submit" variant="primary">{t(pending ? "clientNew.saving" : "clientNew.save")}</Button>
         </div>

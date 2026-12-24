@@ -2,7 +2,7 @@
 
 import { useT } from "@/components/shell/i18n";
 import type { MessageKey } from "@/components/shell/messages";
-import { BUSINESS_KINDS, parseCompany } from "@/modules/tenancy";
+import { BUSINESS_KINDS, parseCompany, startMonths } from "@/modules/tenancy";
 import { createCompany } from "@/modules/tenancy/actions";
 import { AuthField, AuthHeading, FormAlert, SubmitButton, useAuthForm } from "../auth-ui";
 
@@ -13,7 +13,7 @@ function ErrorText({ id, error }: { id: string; error?: MessageKey }) {
   return error ? <p id={id} className="text-[13px] text-bad">{t(error)}</p> : null;
 }
 
-export function CompanyForm() {
+export function CompanyForm({ today }: { today: string }) {
   const t = useT();
   const { state, form, pending, fields, clear } = useAuthForm(createCompany, parseCompany);
   const vat = state.values?.vatRegistered;
@@ -93,6 +93,17 @@ export function CompanyForm() {
           </div>
           <ErrorText id="company-vat-err" error={fields.vatRegistered} />
         </fieldset>
+
+        <div className="flex flex-col gap-1.5">
+          <label htmlFor="company-start" className="text-[13px] font-medium text-ink-2">{t("company.start")}</label>
+          <select id="company-start" name="startMonth" defaultValue={state.values?.startMonth || startMonths(today)[0]}
+            aria-describedby="company-start-hint" className={`${CONTROL} border-input`}>
+            {startMonths(today).map((month) => (
+              <option key={month} value={month}>{t(`month.${Number(month.slice(5))}` as MessageKey)} {month.slice(0, 4)}</option>
+            ))}
+          </select>
+          <p id="company-start-hint" className="text-[13px] text-ink-3">{t("company.startHint")}</p>
+        </div>
 
         <FormAlert error={state.error} />
         <SubmitButton pending={pending} label={t("company.new.submit")} pendingLabel={t("company.new.submitting")} />

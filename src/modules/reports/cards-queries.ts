@@ -166,7 +166,8 @@ export async function getOpenAmounts(context: PeriodContext, chart: Chart, lang:
   const payableAccounts = lines(now, isPayable, -1);
   const receivables = partnerItems(openInvoices("sales"), partnerRows("receivable"), ar, sumItems(receivableAccounts));
 
-  const suppliers = partnerItems(openInvoices("purchase"), partnerRows("payable"), ap, sumItems(lines(now, isSupplier, -1)));
+  const suppliers = partnerItems(openInvoices("purchase"), partnerRows("payable"), ap, sumItems(lines(now, isSupplier, -1)),
+    now.balances.find((row) => row.code === FOREIGN_SUPPLIERS)?.id);
   const others = lines(now, (row) => isPayable(row) && !isSupplier(row), -1);
   const vatBalance = -sumItems(now.balances.filter((row) => row.id === vatOut || row.id === vatIn).map((row) => ({ amount: row.closing })));
   const owes = (wanted: (kind: PayrollKind) => boolean) => others.some((row) => row.accountCode in PAYROLL_CODES && wanted(PAYROLL_CODES[row.accountCode]));
