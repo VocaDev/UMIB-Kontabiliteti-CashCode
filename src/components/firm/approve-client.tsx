@@ -6,7 +6,7 @@
 // on its own and refuses any draft that isn't safe (KX014) or isn't the user's client (KX006).
 import { useRouter } from "next/navigation";
 import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
-import { DETAILS, DraftCardView } from "@/components/business/documents-client";
+import { DETAILS, DRAFT_ROW, DraftCardView } from "@/components/business/documents-client";
 import { DraftNotice } from "@/components/business/draft-notice";
 import { Disclosure, LinkButton, PageHeader } from "@/components/business/parts";
 import { useI18n } from "@/components/shell/i18n";
@@ -194,8 +194,8 @@ function SafeRow({ draft, filter, problem, onApprove }: {
 }) {
   const { t } = useI18n();
   return (
-    <li className="grid items-center gap-x-6 gap-y-2 px-4 py-2 sm:grid-cols-[minmax(0,1fr)_auto]">
-      <div className="min-w-0">
+    <li className={`${DRAFT_ROW} py-2`}>
+      <div>
         <p className="font-medium wrap-anywhere">{draft.partnerName}</p>
         <div className={DETAILS}>
           <span className="tabular-nums">{formatMoney(draft.amount)} €</span>
@@ -208,7 +208,7 @@ function SafeRow({ draft, filter, problem, onApprove }: {
         </div>
         {problem && <p className="mt-1"><NotPosted code={problem} /></p>}
       </div>
-      <div className="flex flex-wrap gap-2 sm:justify-end">
+      <div className="flex flex-wrap gap-2">
         <OpenLink id={draft.id} filter={filter} />
         <Button onClick={() => onApprove([draft.id])} disabledReason={draft.hasLines ? undefined : t("business.documents.draft.noLines")} disabled={!draft.hasLines}>
           {t("approve.one")}
