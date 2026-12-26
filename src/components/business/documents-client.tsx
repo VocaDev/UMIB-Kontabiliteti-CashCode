@@ -195,6 +195,9 @@ export function RefreshWhileReading({ reading }: { reading: boolean }) {
 /** "Pse?" and the lines stand beside the facts of a draft; the one that opens takes the whole line. */
 export const DETAILS = "flex flex-wrap items-baseline gap-x-4 gap-y-0.5 text-[13px] text-ink-2 [&>details]:mt-0 [&>details]:text-[13px] [&>details[open]]:basis-full";
 
+/** A draft's text and its buttons: side by side while both fit, otherwise the buttons go below, so a long reason never squeezes the text (#424). */
+export const DRAFT_ROW = "flex flex-wrap items-center justify-between gap-x-6 gap-y-2 px-4 [&>:first-child]:min-w-0 [&>:first-child]:flex-[1_1_18rem]";
+
 type DraftLine = DraftCard["lines"][number];
 const accountName = (line: DraftLine, lang: string) =>
   `${line.accountCode} ${lang === "en" ? (line.accountNameEn ?? line.accountNameSq) : line.accountNameSq}`;
@@ -257,8 +260,8 @@ export function DraftCardView({ draft, canPost, primary = false, firm = false, a
   const factsText = t("business.documents.draft.meta", facts);
 
   return (
-    <li className="grid items-center gap-x-6 gap-y-2 px-4 py-2.5 sm:grid-cols-[minmax(0,1fr)_auto]">
-      <div className="min-w-0">
+    <li className={`${DRAFT_ROW} py-2.5`}>
+      <div>
       <p className="font-medium wrap-anywhere">{factsAsTitle ? factsText : title}</p>
       <div className={DETAILS}>
       <p className="wrap-anywhere empty:hidden">
@@ -320,7 +323,7 @@ export function DraftCardView({ draft, canPost, primary = false, firm = false, a
       <ErrorLine code={error} />
       </div>
 
-      <div className="flex flex-wrap items-center gap-2 sm:justify-end">
+      <div className="flex flex-wrap items-center gap-2">
         {canPost && (
           <Button variant={primary ? "primary" : "soft"} disabled={busy} disabledReason={draft.hasLines ? undefined : t(draft.zReport ? "business.documents.zReport.check" : "business.documents.draft.noLines")} onClick={() => answer(approveDraft, t("business.documents.draft.posted", facts))}>
             {busy ? t("business.documents.draft.busy") : t("business.yes")}
