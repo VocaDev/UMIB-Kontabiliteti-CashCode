@@ -34,28 +34,33 @@ Nëse koha nuk mjafton, temat **1–6** janë të detyrueshme.
 
 | Koha në video | Kush | Pjesa | Fillon kur del |
 |---|---|---|---|
-| para videos, 30 s | Gentian | Hapja, si në ashensor |  |
-| 0:00–0:36 | Gentian | Problemi | centi bie: "Një cent." |
-| 0:36–1:38 | Albatrit | Pronarja | PRONARJA |
+| para videos | Gentian | Përshëndetja, ekipi, çka është Kontix-i |  |
+| 0:00–1:38 | Albatrit | Problemi dhe pronarja | fillimi i videos |
 | 1:38–2:48 | Edonik | Rregullat e Kosovës | KOSOVA |
 | 2:48–3:44 | Leart | Kontabilisti | KONTABILISTI |
-| 3:44–4:29 | Albert | Vula dhe klientja | muajt që vulosen |
+| 3:44–4:29 | Gentian (në vend të Albertit) | Vula dhe klientja | muajt që vulosen |
 | 4:29–5:28 | Arianit | Siguria dhe prova | "Dhe centi?" |
 | 5:28–5:55 | Gentian | Çmimi | "Sa kushton?" |
-| pas videos, 30 s | Gentian | Çka kërkojmë, "A keni pyetje?" |  |
+| pas videos | Gentian | Mbyllja, "A keni pyetje?" |  |
 
 **Tri rregulla:** mos e lexoni ekranin me zë, thoni pse ka rëndësi. Kur mbaroni herët, heshtni derisa të dalë i radhës. Kur ju ikën videoja, kaloni te fjalia e pamjes që shihet.
 
 ## Fjalët (secili me fjalët e veta)
 
-**Gentian, para videos:** "Imagjinoni një pronare biznesi, datën 19 të muajit. Nesër skadon TVSH-ja, kurse faturat i ka në çantë, në telefon dhe te kontabilisti. Ne ndërtuam Kontix-in: fotografon faturën, ai pyet në shqip dhe i përgatit librat. Në fund do t'ju kërkojmë vetëm një gjë: një muaj provë."
+**Gentian, para videos** (videoja ende nuk ka filluar):
 
-**Gentian (0:00):**
+> "Përshëndetje të gjithëve! Ne jemi ekipi CashCode. Unë jam Gentiani, dhe me mua janë Albatriti, Arianiti, Edoniki dhe Learti. Në ekip është edhe Alberti, por sot nuk është me ne.
+>
+> Ne kemi ndërtuar Kontix-in, një sistem të kontabilitetit. E kemi bërë sa më të lehtë për pronarin e një biznesi të vogël ose të mesëm, që i mban vetë librat, por nuk di asgjë nga kontabiliteti. Nga ana tjetër, u ndihmon zyrave të kontabilitetit dhe kontabilistëve të pavarur ta kryejnë punën me klientët më shpejt dhe më lehtë.
+>
+> Pra, me ndihmën e AI-së, pronari i mban vetë librat, dhe kontabilisti arrin të punojë me më shumë klientë.
+>
+> Kemi përgatitur një video, dhe kolegët e mi do t'jua shpjegojnë."
+
+**Albatrit (0:00):**
 - 0:00 centi: "Po fillojmë me një cent. Dikush e ndryshon një shifër në libra, vetëm një. Kush e vëren? Në fund do ta shihni."
 - 0:15 Kontix: "Ky është Kontix-i. AI-ja përgatit, njeriu vendos."
 - 0:23 letrat: "Çdo muaj, deri më datën 20, këto letra duhet të bëhen libra. Po sikur të mjaftonte një foto?"
-
-**Albatrit (0:36):**
 - 0:40 fatura: "Dafina ka studio dhe nuk di kontabilitet. E fotografon faturën, dhe AI-ja e lexon furnitorin, datën, TVSH-në dhe totalin."
 - 0:58 pyetja: "Pastaj Kontix-i e pyet në shqip: a ta regjistroj te pajisjet? Ajo thotë Po. Pa këtë fjalë, asgjë nga AI-ja nuk hyn në libra."
 - 1:08 Pse?: "Nëse nuk është e sigurt, shtyp Pse?, dhe e sheh regjistrimin para se të vendosë."
@@ -76,7 +81,7 @@ Nëse koha nuk mjafton, temat **1–6** janë të detyrueshme.
 - 3:24 pyetja: "Për një pagesë nuk e di arsyen. Nuk telefonon: e pyet klientin te vetë pagesa."
 - 3:39 përgjigjja: "Dafinës i del në faqen e parë, përgjigjet, dhe përgjigjja mbetet aty."
 
-**Albert (3:44):**
+**Gentian (3:44), në vend të Albertit:**
 - 3:44 vula: "Kur muaji është gati, vuloset. Pas vulës, askush nuk regjistron më në atë muaj."
 - 3:56 lista: "Para vulës, Kontix-i i kontrollon vetë pikat e listës. Këtu janë të gjitha në rregull."
 - 4:13 telefoni: "Drita e ka librin te kontabilisti. Ajo vetëm e dërgon faturën nga telefoni, përgjigjet dhe e sheh fitimin me fjalë të thjeshta."
@@ -89,11 +94,17 @@ Nëse koha nuk mjafton, temat **1–6** janë të detyrueshme.
 - 5:06: "AI-ja i lexoi saktë totalin, TVSH-në, datën dhe NUI-në në 50 nga 50 dokumente."
 - 5:13 krahasimi: "Këto janë katër arsyet pse Kontix-i ia vlen."
 
-**Gentian (5:28):**
-- 5:28 çmimi: "Sa kushton? Gjatë beta-s, falas. Pastaj 39 euro në muaj, ose 59 kur biznesi është në TVSH. Kontabilisti paguan 25 euro në muaj për klient."
-- 5:39 fundi: "Ky është Kontix-i, dhe ky është ekipi ynë."
+**Gentian (5:28), derisa çmimet janë në ekran:** "Ne e hulumtuam tregun dhe i caktuam këto çmime. Biznesi që nuk është në TVSH paguan 39 euro në muaj, ai në TVSH 59, kurse kontabilisti 25 euro për klient. Me këto mbulohen serveri, databaza dhe mirëmbajtja."
 
-**Gentian, pas videos:** "Kontix-i punon sot, në kontix.onrender.com. Nuk ju kërkojmë ta blini sot. Ju kërkojmë një muaj: provojeni me biznesin tuaj, falas, dhe vendosni pastaj. A keni pyetje?"
+**Gentian, në ekranin e fundit dhe pas videos:**
+
+> "Ky ishte Kontix-i. Këtë kemi ndërtuar, dhe e patë sa më lehtë dhe më shpejt kryhet puna me të.
+>
+> Tani kërkojmë një pronar biznesi dhe një kontabilist që ta provojnë dhe të na tregojnë çka duhet ndryshuar ose përmirësuar, që ta bëjmë produkt të vërtetë.
+>
+> E ndërtuam duke hulumtuar tregun dhe duke u nisur nga sisteme që i kemi përdorur ose i kemi parë vetë. Kemi edhe plane të tjera për ta zhvilluar. Duam që AI-ja t'ua lehtësojë punën njerëzve.
+>
+> Faleminderit shumë të gjithëve! A keni pyetje?"
 
 ## Çmimi ynë dhe të tjerët (lexuar në faqet e tyre më 24.12.2026)
 
