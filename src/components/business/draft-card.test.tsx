@@ -68,6 +68,13 @@ describe("the AI draft card", () => {
     expect(po(card(true, "sq", {}, true))).toContain("bg-action");
   });
 
+  it("lets the buttons go below the text when the reason under a disabled \"Po\" is long, so the text keeps its width (#424)", () => {
+    const row = card(true, "sq", { hasLines: false, lines: [] }).match(/<li class="([^"]*)"/)?.[1] ?? "";
+    expect(row).toContain("flex-wrap");
+    expect(row).toContain("flex-[1_1_18rem]");
+    expect(row).not.toContain("_auto]");
+  });
+
   it("has no warning list and no \"Ndrysho\" lines when there is nothing to show", () => {
     const html = card(true, "sq", { warnings: [], hasLines: false, lines: [] });
     expect(html).not.toContain('aria-label="Paralajmërime"');
